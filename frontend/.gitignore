@@ -1,0 +1,39 @@
+# Logs
+logs
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
+
+node_modules
+dist
+dist-ssr
+*.local
+
+# Editor directories and files
+.vscode/*
+!.vscode/extensions.json
+.idea
+.DS_Store
+*.suo
+*.ntvs*
+*.njsproj
+*.sln
+*.sw?
+
+# Local settings
+.env
+.env.local
+.env.*.local
+
+# TanStack Router plugin working files
+.tanstack/
+
+# End-to-end runs (npm run e2e)
+/e2e-report
+/e2e-results
+
+# Coverage runs (npm run test:all:cov)
+/coverage

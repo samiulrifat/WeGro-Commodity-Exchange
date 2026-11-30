@@ -1,0 +1,9 @@
+{
+  "name": "commodity-exchange",
+  "private": true,
+  "scripts": {
+    "dev": "bash scripts/dev.sh",
+    "dev:stop": "bash scripts/dev.sh stop",
+    "dev:reset": "bash scripts/dev.sh reset"
+  }
+}

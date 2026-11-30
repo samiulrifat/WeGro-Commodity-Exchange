@@ -1,0 +1,416 @@
+import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { randomBytes } from 'node:crypto';
+import type { INestApplicationContext } from '@nestjs/common';
+import { DataSource } from 'typeorm';
+import { ChainClock } from '../../blockchain/chain-clock';
+import { bdDate } from '../../common/time/bd-dates';
+import type { AuthUser } from '../../modules/auth/auth-user';
+import { BankAccountsService } from '../../modules/bank-accounts/bank-accounts.service';
+import { PhotosService } from '../../modules/photos/photos.service';
+import { RequestsService } from '../../modules/trade/requests.service';
+import { TradeService } from '../../modules/trade/trade.service';
+import { User } from '../../modules/users/entities/user.entity';
+import { WarehouseService } from '../../modules/warehouse/warehouse.service';
+import { ImportRecord } from '../entities/import-record.entity';
+import { type Credential, Importer } from '../import/importer';
+import { buildDataset, type Dataset, type DatasetDeposit } from './dataset';
+
+/** Sample sizes: how many times the showcase is repeated. */
+export const SEED_SIZES = { showcase: 1, large: 5 } as const;
+
+const DAY_MS = 86_400_000;
+const MARKER = { kind: 'seed', externalId: 'sample-data' } as const;
+
+/** The two sample warehouses. */
+const SITES = [
+  {
+    name: 'Bogura Central Store',
+    districtCode: 'BOGURA',
+    address: 'Shibganj Road, Bogura',
+  },
+  {
+    name: 'Rangpur Grain Store',
+    districtCode: 'RANGPUR',
+    address: 'Station Road, Rangpur',
+  },
+] as const;
+
+export interface SeedSummary {
+  people: number;
+  receipts: number;
+  stories: Record<string, number>;
+  /** Every sample person's one-time password: the only way to sign in as them. */
+  credentials: Credential[];
+}
+
+/**
+ * Builds the sample world through the real services, so every record is on
+ * the ledger exactly as if people had used the app: the people go in
+ * through the importer, two warehouses open, then each seller's deposit is
+ * taken through its story (held, re-checked, sold and paid out, part sold,
+ * offers waiting), outside sellers list their own produce and a buyer posts
+ * a request. Deterministic; refuses to run twice on the same data.
+ */
+export class Seeder {
+  private readonly ds: DataSource;
+  private ids = new Map<string, string>();
+  private sites: string[] = [];
+  private photoCount = 0;
+  private refCount = 0;
+  /**
+   * In every payment reference: the ledger keeps used references for good,
+   * so a reseed onto the same contracts must not repeat them.
+   */
+  private readonly tag = randomBytes(3).toString('hex').toUpperCase();
+
+  constructor(
+    private readonly app: INestApplicationContext,
+    private readonly opts: { scale: number; log: (m: string) => void },
+  ) {
+    this.ds = app.get(DataSource);
+  }
+
+  private get<T>(cls: new (...args: never[]) => T): T {
+    return this.app.get(cls, { strict: false });
+  }
+
+  async run(): Promise<SeedSummary> {
+    const records = this.ds.getRepository(ImportRecord);
+    if (await records.existsBy(MARKER)) {
+      throw new Error(
+        'Sample data is already loaded; reset first (npm run data:reset)',
+      );
+    }
+    const data = buildDataset(this.opts.scale);
+    let credentials: Credential[] = [];
+
+    // 1. People through the importer.
+    const folder = mkdtempSync(join(tmpdir(), 'exchange-seed-'));
+    try {
+      for (const [file, text] of Object.entries(data.files)) {
+        writeFileSync(join(folder, file), text);
+      }
+      const importer = new Importer(this.app, { folder });
+      const problems = await importer.validate();
+      if (problems.length) {
+        throw new Error(
+          `Sample data failed validation: ${problems
+            .slice(0, 5)
+            .map((p) => `${p.file}:${p.line} ${p.message}`)
+            .join('; ')}`,
+        );
+      }
+      this.opts.log('Importing people...');
+      const applied = await importer.apply();
+      credentials = applied.credentials;
+      const failed = applied.outcomes.filter((o) => o.result === 'failed');
+      if (failed.length) {
+        throw new Error(
+          `Import failed: ${failed
+            .slice(0, 5)
+            .map((f) => `${f.id}: ${f.message}`)
+            .join('; ')}`,
+        );
+      }
+    } finally {
+      rmSync(folder, { recursive: true, force: true });
+    }
+    this.ids = new Map(
+      (await records.find({ where: { kind: 'person' } })).map((r) => [
+        r.externalId,
+        r.internalId,
+      ]),
+    );
+
+    // 2. The warehouses, each with its operator.
+    await this.openSites(data);
+
+    // 3. Each deposit through its story.
+    const summary: SeedSummary = {
+      people: Object.values(data.people).flat().length,
+      receipts: data.deposits.length,
+      stories: {},
+      credentials,
+    };
+    for (const deposit of data.deposits) {
+      this.opts.log(`Story ${deposit.story}: ${deposit.sellerId}`);
+      await this.story(data, deposit);
+      summary.stories[deposit.story] =
+        (summary.stories[deposit.story] ?? 0) + 1;
+    }
+
+    // 4. Outside sellers and a buyer's request.
+    await this.outsideSellers(data);
+    await this.buyerRequest(data);
+    await records.insert({
+      ...MARKER,
+      internalId: String(data.deposits.length),
+    });
+    return summary;
+  }
+
+  // --- Stories -------------------------------------------------------------------
+
+  private async story(data: Dataset, d: DatasetDeposit): Promise<void> {
+    const receipt = await this.deposit(data, d);
+    const seller = await this.as(d.sellerId);
+    const trade = this.get(TradeService);
+    const [b1, b2] = data.people.buyer;
+    switch (d.story) {
+      case 'stored':
+        return;
+      case 'rechecked': {
+        const today = await this.today();
+        await this.get(WarehouseService).extend(
+          await this.operator(data, d.site),
+          receipt,
+          {
+            checkedOn: today,
+            newExpiresOn: this.day(today, 270),
+            moisturePercent: '12.8',
+            notes: 'Dry and free of pests',
+          } as never,
+        );
+        return;
+      }
+      case 'sold-and-paid-out': {
+        const listing = await trade.listReceipt(seller, {
+          receiptId: receipt,
+          askingUnitPrice: '32',
+        });
+        const offer = await this.paidDeal(
+          data,
+          seller,
+          listing.id,
+          b1,
+          d.quantity,
+          '31',
+        );
+        const buyer = await this.as(b1);
+        await trade.confirmDelivery(buyer, offer, { quantity: d.quantity });
+        await trade.confirmDelivery(await this.operator(data, d.site), offer, {
+          quantity: d.quantity,
+        });
+        await this.bankDetails(data, d.sellerId);
+        await trade.recordSellerPayout(
+          await this.accounts(data),
+          offer,
+          this.ref('PAYOUT'),
+        );
+        return;
+      }
+      case 'part-sold': {
+        const listing = await trade.listReceipt(seller, {
+          receiptId: receipt,
+          askingUnitPrice: '26',
+        });
+        // Paid: the buyer's part is split off, waiting to be collected.
+        await this.paidDeal(data, seller, listing.id, b2, 2000, '25');
+        return;
+      }
+      case 'open-offers': {
+        const listing = await trade.listReceipt(seller, {
+          receiptId: receipt,
+          askingUnitPrice: '95',
+        });
+        const deal = await trade.makeOffer(await this.as(b1), listing.id, {
+          quantity: 800,
+          unitPrice: '94',
+        });
+        await trade.approveOffer(seller, deal.id); // awaits the buyer's payment
+        await trade.makeOffer(await this.as(b2), listing.id, {
+          quantity: 500,
+          unitPrice: '92',
+        }); // awaits the seller's decision
+        return;
+      }
+    }
+  }
+
+  /** Two outside sellers: one listing approved with an offer on it, one waiting for an admin. */
+  private async outsideSellers(data: Dataset) {
+    const trade = this.get(TradeService);
+    const [s1, s2] = data.outsideSellers;
+    const first = await this.as(s1);
+    const approved = await trade.listExternal(first, {
+      produceCode: 'ONION',
+      quantity: 1500,
+      askingUnitPrice: '58',
+      districtCode: 'PABNA',
+      description: 'Dry red onions, sorted and bagged',
+      photoIds: [await this.photo(first, 'onions')],
+    });
+    await trade.approveListing(await this.admin(data), approved.id);
+    await trade.makeOffer(await this.as(data.people.buyer[2]), approved.id, {
+      quantity: 400,
+      unitPrice: '56',
+    });
+    const second = await this.as(s2);
+    await trade.listExternal(second, {
+      produceCode: 'GARLIC',
+      quantity: 600,
+      askingUnitPrice: '140',
+      districtCode: 'NATORE',
+      description: 'Local garlic, this season',
+      photoIds: [],
+    });
+  }
+
+  private async buyerRequest(data: Dataset) {
+    const buyer = await this.as(data.people.buyer[2]);
+    await this.get(RequestsService).post(buyer, {
+      produceCode: 'PADDY',
+      quantity: 3000,
+      maxUnitPrice: '30',
+      validUntil: this.day(await this.today(), 30),
+    });
+  }
+
+  // --- Steps ---------------------------------------------------------------------
+
+  private async openSites(data: Dataset) {
+    const warehouse = this.get(WarehouseService);
+    const admin = await this.admin(data);
+    for (const [i, site] of SITES.entries()) {
+      const id = (
+        await warehouse.createSite(admin, {
+          ...site,
+          storageType: 'warehouse',
+        } as never)
+      ).id;
+      await warehouse.assignOperator(
+        admin,
+        this.id(data.people.warehouse[i]),
+        id,
+      );
+      this.sites.push(id);
+    }
+  }
+
+  /** The seller brings the crop in; the site's operator issues the receipt. */
+  private async deposit(data: Dataset, d: DatasetDeposit): Promise<string> {
+    const today = await this.today();
+    const receipt = await this.get(WarehouseService).issue(
+      await this.operator(data, d.site),
+      {
+        sellerId: this.id(d.sellerId),
+        produceCode: d.produceCode,
+        quantity: d.quantity,
+        intakeDate: today,
+        expiresOn: this.day(today, 180),
+        bagCount: Math.ceil(d.quantity / 50),
+        moisturePercent: '13.5',
+        storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
+      } as never,
+    );
+    this.refCount++;
+    return receipt.id;
+  }
+
+  /** An offer approved by an admin and paid, confirmed by Accounts. Returns the deal. */
+  /** An offer the seller approved and Accounts saw paid. */
+  private async paidDeal(
+    data: Dataset,
+    seller: AuthUser,
+    listingId: number,
+    buyerExternal: string,
+    quantity: number,
+    unitPrice: string,
+  ): Promise<number> {
+    const trade = this.get(TradeService);
+    const offer = await trade.makeOffer(
+      await this.as(buyerExternal),
+      listingId,
+      {
+        quantity,
+        unitPrice,
+      },
+    );
+    await trade.approveOffer(seller, offer.id);
+    await trade.confirmPayment(
+      await this.accounts(data),
+      offer.id,
+      this.ref('SALE'),
+    );
+    return offer.id;
+  }
+
+  /** The seller gives their bank details; an admin verifies them. */
+  private async bankDetails(data: Dataset, sellerExternal: string) {
+    const bank = this.get(BankAccountsService);
+    const seller = await this.as(sellerExternal);
+    await bank.submit(seller, seller.id, {
+      holderName: 'Account holder',
+      // 13 digits derived from the seller's id: stable and distinct.
+      accountNumber: BigInt(`0x${seller.id.replace(/-/g, '').slice(0, 12)}`)
+        .toString()
+        .padStart(13, '0')
+        .slice(-13),
+      // Sonali Bank, Bogra Bazar branch (on the bank list).
+      routingNumber: '200100405',
+    });
+    await bank.verify(await this.admin(data), seller.id);
+  }
+
+  // --- Helpers -------------------------------------------------------------------
+
+  /** A tiny JPEG (structure only), unique per call, uploaded by `by`. */
+  private async photo(by: AuthUser, label: string): Promise<string> {
+    const data = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
+      Buffer.from('JFIF\0', 'latin1'),
+      Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
+      Buffer.from(`sample-${label}-${++this.photoCount}`, 'latin1'),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    return (await this.get(PhotosService).store(data, by.id)).id;
+  }
+
+  private ref(kind: string): string {
+    return `SEED-${kind}-${this.tag}-${String(++this.refCount).padStart(5, '0')}`;
+  }
+
+  private id(external: string): string {
+    const id = this.ids.get(external);
+    if (!id) throw new Error(`${external} was not imported`);
+    return id;
+  }
+
+  private async as(external: string): Promise<AuthUser> {
+    const u = await this.ds
+      .getRepository(User)
+      .findOneByOrFail({ id: this.id(external) });
+    return {
+      id: u.id,
+      role: u.role,
+      status: u.status,
+      chainState: u.chainState,
+      keyIndex: u.keyIndex,
+      mustChangePassword: false,
+    };
+  }
+
+  private admin(data: Dataset) {
+    return this.as(data.people.admin[0]);
+  }
+
+  private accounts(data: Dataset) {
+    return this.as(data.people.accounts[0]);
+  }
+
+  private operator(data: Dataset, site: 0 | 1) {
+    return this.as(data.people.warehouse[site]);
+  }
+
+  private async today(): Promise<string> {
+    return bdDate(await this.get(ChainClock).now());
+  }
+
+  private day(from: string, offset: number): string {
+    return new Date(Date.parse(`${from}T00:00:00Z`) + offset * DAY_MS)
+      .toISOString()
+      .slice(0, 10);
+  }
+}

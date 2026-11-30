@@ -1,0 +1,59 @@
+import type { ContractName } from '../../../blockchain/contracts.registry';
+
+/** How a record's id appears in event arguments. */
+export type IdKind = 'uuid' | 'number' | 'bytes32';
+
+interface Source {
+  contract: ContractName;
+  /** Argument names that hold the id. */
+  keys: string[];
+}
+
+export interface HistoryType {
+  kind: IdKind;
+  sources: Source[];
+}
+
+/**
+ * Every ledger record with a history, and where its id appears in events.
+ * A receipt's history spans the warehouse and the marketplace.
+ */
+export const HISTORY_TYPES = {
+  participant: {
+    kind: 'uuid',
+    sources: [
+      { contract: 'AccessRegistry', keys: ['participantId'] },
+    ],
+  },
+  'warehouse-site': {
+    kind: 'uuid',
+    sources: [{ contract: 'WarehouseReceipt', keys: ['siteId'] }],
+  },
+  receipt: {
+    kind: 'bytes32',
+    sources: [
+      {
+        contract: 'WarehouseReceipt',
+        keys: ['receiptId', 'parentId', 'childId'],
+      },
+      { contract: 'TradeLedger', keys: ['receiptId', 'receiptPartId'] },
+    ],
+  },
+  listing: {
+    kind: 'number',
+    sources: [{ contract: 'TradeLedger', keys: ['listingId'] }],
+  },
+  offer: {
+    kind: 'number',
+    sources: [{ contract: 'TradeLedger', keys: ['offerId'] }],
+  },
+  'buyer-request': {
+    kind: 'number',
+    sources: [{ contract: 'TradeLedger', keys: ['requestId'] }],
+  },
+} as const satisfies Record<string, HistoryType>;
+
+export type HistoryTypeName = keyof typeof HISTORY_TYPES;
+export const HISTORY_TYPE_NAMES = Object.keys(
+  HISTORY_TYPES,
+) as HistoryTypeName[];

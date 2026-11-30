@@ -1,0 +1,250 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'shadcn/tailwind.css';
+@import '@fontsource-variable/manrope';
+@import '@fontsource-variable/noto-sans-bengali';
+
+/* Dark mode comes later: every colour below is a token, so a .dark block
+   redefining them is all it will take. */
+@custom-variant dark (&:is(.dark *));
+
+/*
+ * WeGro palette, from the logo and WeGro's current product. Where a product
+ * colour is too faint for text on white (WCAG AA: 4.5:1 for text, 3:1 for
+ * large numbers), a darker shade of the same hue is used for text and the
+ * original stays for decoration (charts, progress, icons).
+ */
+:root {
+  /* Brand green (logo, status pills, navigation) */
+  --wegro-green-50: #e8f3f0;
+  --wegro-green-100: #c9e3dc;
+  --wegro-green-200: #96c8bb;
+  --wegro-green-500: #0b7a63;
+  --wegro-green-700: #045747; /* logo green, 8.5:1 on white */
+  --wegro-green-800: #03463a;
+  --wegro-green-900: #02352c;
+  --wegro-ink: #04221f; /* the sign-in button: near-black green, 16:1 with white */
+
+  /* Leaf green (main actions) */
+  --wegro-leaf-50: #f1f8e6;
+  --wegro-leaf-100: #ddefc2;
+  --wegro-leaf-200: #addb90; /* the product's current-page fill; dark text on it */
+  --wegro-leaf-500: #64a30c; /* product button colour: decoration only, 3.1:1 */
+  --wegro-leaf-600: #51840a; /* buttons with white text, 4.5:1 */
+  --wegro-leaf-700: #436d08; /* button hover */
+
+  /* Orange: the logo's, and the amber of totals in the product */
+  --wegro-orange-500: #f15d2d; /* logo orange */
+  --wegro-amber-50: #fef4e8;
+  --wegro-amber-500: #f7922a; /* product totals: decoration only, 2.3:1 */
+  --wegro-amber-600: #e47809; /* large numbers, 3:1 */
+  --wegro-amber-700: #b55f07; /* text, 4.6:1 */
+  --wegro-amber-800: #aa5907; /* text on amber-50, 4.7:1 */
+
+  /* Red (rejected, overdue, refused) */
+  --wegro-red-50: #fdecea;
+  --wegro-red-500: #e6483f; /* product red: decoration only, 3.9:1 */
+  --wegro-red-600: #e22d22; /* text and buttons, 4.5:1 */
+  --wegro-red-700: #cf251b; /* text on red-50, 4.7:1 */
+  --wegro-red-800: #b81f16; /* text on red tints, 4.8:1 even at hover */
+
+  /* Neutrals */
+  --wegro-navy-900: #0e192b; /* titles and body text, 17.6:1 */
+  --wegro-slate-600: #4f565c; /* labels and secondary text, 7.5:1 */
+  --wegro-grey-500: #6b7280; /* "not started" pills, white text 4.8:1 */
+  --wegro-grey-400: #aeaeae; /* product grey: decoration only */
+  --wegro-grey-200: #e6e6e6; /* card borders */
+  --wegro-grey-100: #f4f5f6; /* muted backgrounds */
+
+  /* Semantic tokens (shadcn/ui names, plus WeGro's) */
+  --background: #ffffff;
+  --foreground: var(--wegro-navy-900);
+  --card: #ffffff;
+  --card-foreground: var(--wegro-navy-900);
+  --popover: #ffffff;
+  --popover-foreground: var(--wegro-navy-900);
+  --primary: var(--wegro-leaf-600);
+  --primary-hover: var(--wegro-leaf-700);
+  --primary-foreground: #ffffff;
+  --secondary: var(--wegro-green-50);
+  --secondary-foreground: var(--wegro-green-700);
+  --muted: var(--wegro-grey-100);
+  --muted-foreground: var(--wegro-slate-600);
+  --accent: var(--wegro-green-50);
+  --accent-foreground: var(--wegro-green-800);
+  --destructive: var(--wegro-red-600);
+  --destructive-on-soft: var(--wegro-red-800);
+  --border: var(--wegro-grey-200);
+  --input: #d5d9dd;
+  --ring: var(--wegro-leaf-500);
+
+  --brand: var(--wegro-green-700);
+  --brand-foreground: #ffffff;
+  --success: var(--wegro-green-700);
+  --success-soft: var(--wegro-green-50);
+  --warning: var(--wegro-amber-700);
+  --warning-strong: var(--wegro-amber-600); /* large bold figures only (3:1) */
+  --warning-soft: var(--wegro-amber-50);
+  --warning-on-soft: var(--wegro-amber-800);
+  --danger: var(--wegro-red-600);
+  --danger-soft: var(--wegro-red-50);
+  --danger-on-soft: var(--wegro-red-700);
+  --neutral: var(--wegro-grey-500);
+
+  --chart-1: var(--wegro-green-700);
+  --chart-2: var(--wegro-leaf-500);
+  --chart-3: var(--wegro-amber-500);
+  --chart-4: var(--wegro-orange-500);
+  --chart-5: #8a949c;
+
+  --radius: 0.5rem;
+
+  --sidebar: #ffffff;
+  --sidebar-foreground: var(--wegro-navy-900);
+  --sidebar-primary: var(--wegro-green-700);
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: var(--wegro-green-50);
+  --sidebar-accent-foreground: var(--wegro-green-800);
+  --sidebar-border: var(--wegro-grey-200);
+  --sidebar-ring: var(--wegro-leaf-500);
+
+  /* The page you are on, in the menus: as in WeGro's admin product. */
+  --nav-active: var(--wegro-leaf-200);
+  --nav-active-foreground: var(--wegro-navy-900);
+
+  /* The main action before signing in: as in WeGro's sign-in box. */
+  --ink: var(--wegro-ink);
+  --ink-hover: var(--wegro-green-900);
+  --ink-foreground: #ffffff;
+}
+
+@theme inline {
+  /* Manrope has no Bengali letters: they come from Noto Sans Bengali. */
+  --font-sans:
+    'Manrope Variable', 'Noto Sans Bengali Variable', ui-sans-serif, system-ui,
+    sans-serif;
+  --font-heading: var(--font-sans);
+  --color-primary-hover: var(--primary-hover);
+  --color-brand: var(--brand);
+  --color-brand-foreground: var(--brand-foreground);
+  --color-success: var(--success);
+  --color-success-soft: var(--success-soft);
+  --color-warning: var(--warning);
+  --color-warning-strong: var(--warning-strong);
+  --color-warning-soft: var(--warning-soft);
+  --color-warning-on-soft: var(--warning-on-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-danger-on-soft: var(--danger-on-soft);
+  --color-neutral: var(--neutral);
+  --color-wegro-leaf: var(--wegro-leaf-500);
+  --color-ink: var(--ink);
+  --color-ink-hover: var(--ink-hover);
+  --color-ink-foreground: var(--ink-foreground);
+  --color-nav-active: var(--nav-active);
+  --color-nav-active-foreground: var(--nav-active-foreground);
+  --color-wegro-amber: var(--wegro-amber-500);
+  --color-wegro-orange: var(--wegro-orange-500);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-on-soft: var(--destructive-on-soft);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html {
+    @apply font-sans;
+    /* Bengali needs room above and below the line for its vowel signs. */
+    line-height: 1.5;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+  body {
+    @apply bg-background text-foreground;
+  }
+  :lang(bn) {
+    line-height: 1.65;
+  }
+}
+
+/*
+ * Printing (components/print-sheet.tsx): only the sheet goes on paper.
+ * Label sheets fill A4 like the common 21-per-sheet stickers (3 × 7 of
+ * 63.5 × 38.1 mm), so the page carries no margin of its own.
+ */
+.print-sheet {
+  display: none;
+}
+@page labels {
+  size: A4;
+  margin: 0;
+}
+@page receipt {
+  size: A4;
+  margin: 15mm;
+}
+@media print {
+  body.printing > :not(.print-sheet) {
+    display: none !important;
+  }
+  body.printing > .print-sheet {
+    display: block;
+    color: #000;
+    background: #fff;
+  }
+  .label-sheet {
+    page: labels;
+  }
+  .receipt-sheet {
+    page: receipt;
+  }
+  .label-page {
+    display: grid;
+    grid-template-columns: repeat(3, 63.5mm);
+    grid-auto-rows: 38.1mm;
+    column-gap: 2.5mm;
+    padding: 15.1mm 7.2mm 0;
+    break-after: page;
+  }
+  .label-page:last-child {
+    break-after: auto;
+  }
+}
