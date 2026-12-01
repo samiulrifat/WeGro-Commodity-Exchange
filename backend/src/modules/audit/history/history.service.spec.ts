@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import { NotFoundException } from '@nestjs/common';
+import { encodeBytes32String } from 'ethers';
 import { codeToBytes32, uuidToBytes32 } from '../../../blockchain/utils/ids';
 import { fakeRepo, matchesWhere, Role } from '../../../../test/support/unit';
 import { readableArgs } from './event-format';
@@ -121,7 +122,24 @@ describe('HistoryService', () => {
     expect(query.mock.calls[2][1]).toEqual([
       JSON.stringify({ siteId: uuidToBytes32(SITE) }),
       'WarehouseReceipt',
+      JSON.stringify({ siteId: uuidToBytes32(SITE) }),
+      'ProductRegistry',
     ]);
+    // A product by its catalog code.
+    await service.history('product', 'MAIZE-BOG', {
+      limit: 5,
+      skip: 0,
+    } as never);
+    expect(query.mock.calls[4][1]).toEqual([
+      JSON.stringify({ productId: codeToBytes32('MAIZE-BOG').toLowerCase() }),
+      'ProductRegistry',
+    ]);
+    await expect(
+      service.history('product', 'not a code', {
+        limit: 5,
+        skip: 0,
+      } as never),
+    ).rejects.toThrow(NotFoundException);
     await expect(
       service.history('warehouse-site', 'nope', {
         limit: 5,
@@ -215,6 +233,28 @@ describe('HistoryService', () => {
     ).items;
     expect(stray.records).toEqual([]);
     expect(site.records).toEqual([{ type: 'warehouse-site', id: SITE }]);
+  });
+
+  it('opens a product by its code, and never bytes that are not one', async () => {
+    const { service } = build(
+      [
+        codeToBytes32('MAIZE-BOG'),
+        // Lower case and a space: words, but not a product code.
+        encodeBytes32String('not a code'),
+        // No closing zero byte: not text at all.
+        `0x${'41'.repeat(32)}`,
+      ].map((productId) =>
+        event({
+          contract: 'ProductRegistry',
+          event_name: 'ProductRegistered',
+          args: { productId },
+        }),
+      ),
+    );
+    const records = (
+      await service.activity({ limit: 20, skip: 0 } as never)
+    ).items.map((e) => e.records);
+    expect(records).toEqual([[{ type: 'product', id: 'MAIZE-BOG' }], [], []]);
   });
 
   it('opens a receipt by its hash id, lower-cased, and never the empty one', async () => {

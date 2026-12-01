@@ -12,6 +12,7 @@ The ledger behind the commodity exchange: three Solidity contracts that hold eve
 |---|---|
 | `AccessRegistry` | People: role, status (pending, verified, rejected), account and details fingerprint |
 | `WarehouseReceipt` | Warehouse sites, their operators and the quality inspectors assigned to them (`setInspector`: many to many, only a verified inspector, only on an open site; taking one off works on any site), and one-of-a-kind receipts for stored produce, issued to the verified seller who deposited it (`issueReceipt` refuses anyone else: `NotASeller`). Which produce may be stored (not perishables) is checked by the backend |
+| `ProductRegistry` | Standard products: what each one is (crop, warehouse site, a fingerprint of its quality limits and names; fixed once registered) and its trading terms (lot size, price unit, tick in poisha, daily price limit in basis points, active or paused). `registerProduct` (admin) needs a registered, open site; every `setTerms` makes a new version, pausing and resuming included, and `termsAt` reads any earlier version so an order keeps the terms it was placed under. Refuses terms that change nothing (`TermsUnchanged`) or do not fit together (`InvalidTerms`: a lot not a whole number of price units, a zero tick, a limit of 0 or above 100%) |
 | `TradeLedger` | Marketplace listings (a seller's receipt, listed by that seller, or a seller's own produce), offers decided by the listing's seller, deals (whose clock stops while a payment proof is reviewed: `pauseDeal` by the buyer or Accounts, `resumeDeal` by Accounts), buyer payment and delivery, the seller's payout, buyer requests. Every deal carries the platform fee on both sides, by its total, from slabs the super admin sets |
 
 `AccessGuarded` is the base each contract uses to check roles through `AccessRegistry`. `Roles` lists the seven roles held on the ledger: admin, accounts, auditor and inspector (staff), warehouse, buyer and seller; the super admin is the deploying account. The super admin holds the powers of the office roles (admin, accounts, auditor), never the inspector's, so a check always needs a second person. The super admin registers staff; admins register everyone else. Buyers and sellers who sign up in the app are registered and verified at once by the platform's key (`selfRegisterParticipant`, for those two roles only). Rejecting a verified participant revokes their role (access revoked); verifying again restores it.
@@ -31,7 +32,7 @@ Add `--reset` to the deploy command to deploy again on a node that already has a
 
 ## Deployment
 
-`ignition/modules/Platform.ts` deploys the three contracts in order (`AccessRegistry`, `WarehouseReceipt`, `TradeLedger`), passing each the addresses it depends on, and links `TradeLedger` to `WarehouseReceipt`, which it uses to lock, sell and collect receipts.
+`ignition/modules/Platform.ts` deploys the four contracts in order (`AccessRegistry`, `WarehouseReceipt`, `TradeLedger`, `ProductRegistry`), passing each the addresses it depends on, and links `TradeLedger` to `WarehouseReceipt`, which it uses to lock, sell and collect receipts.
 
 One timeout can be changed as an Ignition parameter:
 

@@ -210,7 +210,7 @@ function Filters({
   );
 }
 
-function FilterSelect({
+export function FilterSelect({
   label,
   items,
   value,

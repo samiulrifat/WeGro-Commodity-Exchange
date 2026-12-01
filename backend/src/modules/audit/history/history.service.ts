@@ -3,10 +3,13 @@ import { InjectRepository } from '@nestjs/typeorm';
 import { DataSource, In, Repository } from 'typeorm';
 import { KeyService } from '../../../blockchain/keys/key.service';
 import {
+  bytes32ToCode,
   bytes32ToUuid,
   bytes32ToUuidOrNull,
+  codeToBytes32,
   uuidToBytes32,
 } from '../../../blockchain/utils/ids';
+import { CODE_PATTERN } from '../../catalog/catalog.enums';
 import { Paginated } from '../../../common/dto/pagination.dto';
 import { PeopleNames } from '../../users/people-names';
 import { User } from '../../users/entities/user.entity';
@@ -265,7 +268,7 @@ export class HistoryService {
 }
 
 /** The record id as it appears in event arguments; 404 for an id that cannot be one. */
-function ledgerValue(kind: 'uuid' | 'number' | 'bytes32', id: string): string {
+function ledgerValue(kind: IdKind, id: string): string {
   switch (kind) {
     case 'uuid':
       if (!UUID.test(id))
@@ -288,6 +291,13 @@ function ledgerValue(kind: 'uuid' | 'number' | 'bytes32', id: string): string {
           code: ErrorCode.RECORD_NOT_FOUND,
         });
       return id.toLowerCase();
+    case 'code':
+      if (!CODE_PATTERN.test(id))
+        throw new NotFoundException({
+          message: 'Record not found',
+          code: ErrorCode.RECORD_NOT_FOUND,
+        });
+      return codeToBytes32(id).toLowerCase();
   }
 }
 
@@ -314,7 +324,16 @@ function recordId(kind: IdKind, value: unknown): string | null {
   const v = String(value);
   if (kind === 'uuid') return bytes32ToUuidOrNull(v);
   if (kind === 'number') return NUMBER.test(v) && v !== '0' ? v : null;
-  return BYTES32.test(v) && !/^0x0{64}$/.test(v) ? v.toLowerCase() : null;
+  if (!BYTES32.test(v) || /^0x0{64}$/.test(v)) return null;
+  if (kind === 'code') {
+    try {
+      const code = bytes32ToCode(v);
+      return CODE_PATTERN.test(code) ? code : null;
+    } catch {
+      return null;
+    }
+  }
+  return v.toLowerCase();
 }
 
 /** The records an event names, by kind, each once. */

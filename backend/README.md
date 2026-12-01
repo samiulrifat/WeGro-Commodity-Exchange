@@ -128,6 +128,15 @@ Sites are the warehouses and cold stores WeGro works with. An admin adds one (`P
 
 An operator records goods coming in and issues a receipt to the seller who brought them (`POST /api/warehouse-receipts`: `sellerId`, a verified seller, else `SELLER_NOT_FOUND`, and `produceCode`, catalog produce that can be stored, not a perishable). The operator finds the seller by the phone number they give at the counter (`GET /api/warehouse-receipts/depositor?phone=`): only an exact match on a verified seller, and only their id and name come back. Receipts are searched by the owner's name words or the printed number (`WR-` and the id's first eight characters; `q`), and `expiresBy` lists those still held that expire on or before a day (the app uses today + 14 for Expiring Soon). The issuing site re-checks and extends them (`…/:id/extend`) or marks unsold goods collected (`…/:id/collect`). Anyone can check a receipt by its QR without signing in (`GET /api/verify/receipts/:id`, `…/qr.svg`).
 
+### Standard products
+
+A standard product is what the exchange trades: one crop, of one quality, at one warehouse site (`MAIZE-BOG`: maize at Bogura with at most 14% moisture). Two qualities of one crop are two products; there is no grade. Its code, crop (storable only, else `NOT_STORABLE`), variety, quality limits and site never change once defined. Its names and terms may: lot size (whole crop units), price unit (a catalog unit of the crop's kind, and how many crop units it stands for; the lot must be a whole number of them), tick (taka), daily price limit (percent of the last close) and sort order.
+
+- Everyone signed in reads them: `GET /api/products` (`q` finds words of the name, variety, crop, code or site; filters `produceCode`, `siteId`, `status`), `GET /api/products/:code` and `GET /api/products/:code/versions`, every version of the terms the ledger holds.
+- An admin defines one (`POST /api/products`; the site must be registered and open), changes it (`PATCH /api/products/:code`) and pauses or resumes trading (`…/:code/pause`, `…/:code/resume`). Each change of terms, pausing and resuming included, is a new version on the ledger (`ProductRegistry.setTerms`); a change of sort order alone stays off the ledger. If the ledger refuses, the database is put back as it was.
+- Quality limits are "at most" values for the fixed `QualityMeasure` list (moisture, foreign matter, broken, damaged and immature grains and other varieties in %, aflatoxin in ppb).
+- Product history and checks use record type `product` with the code as its id.
+
 ### Marketplace
 
 Two kinds of listing are for sale, both a seller's (`seller`, who signs up themselves or is registered by an admin): their warehouse receipt, listed whole (`POST /api/listings/receipt`, only by the seller who owns it, else `NOT_RECEIPT_OWNER`; its district is the warehouse site's), and their own produce (`POST /api/listings/external`). Own produce is catalog produce only (its catalog unit, quantity, price per unit, district, a description and 1 to 3 photos from `POST /api/photos`). Their listing waits as `pending` until an admin approves it (`POST /api/listings/:id/approve`) or turns it down with a reason (`…/reject`); only staff and the seller see it until then. The details are kept off the ledger with their fingerprint on it (`listing_details`).
@@ -219,7 +228,7 @@ npm run data:seed                  # the showcase: 20 people, 5 receipts
 npm run data:seed -- --size large  # five times as much
 ```
 
-This loads made-up people (staff, sellers, buyers, warehouse operators and a quality inspector), opens two warehouses (the inspector covering both), and takes each depositing seller's crop through one story: stored, re-checked, sold and paid out, part sold, and listed with offers waiting. Two other sellers list their own produce (one approved with an offer on it, one waiting for an admin) and a buyer posts a request. Everything goes through the real services. It runs only on the local chain, and it refuses to run a second time; reset first.
+This loads made-up people (staff, sellers, buyers, warehouse operators and a quality inspector), opens two warehouses (the inspector covering both), defines four standard products at them (one paused), and takes each depositing seller's crop through one story: stored, re-checked, sold and paid out, part sold, and listed with offers waiting. Two other sellers list their own produce (one approved with an offer on it, one waiting for an admin) and a buyer posts a request. Everything goes through the real services. It runs only on the local chain, and it refuses to run a second time; reset first.
 
 Each sample person gets a one-time password, written to `sample-credentials-<time>.csv` in this folder (readable only by you, ignored by git). Sign in with a phone and password from it; the platform then asks for a new password. Delete the file when you no longer need it.
 

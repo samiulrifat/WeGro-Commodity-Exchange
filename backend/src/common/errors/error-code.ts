@@ -154,6 +154,8 @@ export enum ErrorCode {
   LISTING_NOT_FOUND = 'LISTING_NOT_FOUND',
   /** This listing is {status} */
   LISTING_WRONG_STATUS = 'LISTING_WRONG_STATUS',
+  /** A lot must be a whole number of price units */
+  LOT_NOT_WHOLE_PRICE_UNITS = 'LOT_NOT_WHOLE_PRICE_UNITS',
   /** {key}: above the maximum {max} */
   MEASUREMENT_ABOVE_MAX = 'MEASUREMENT_ABOVE_MAX',
   /** {key}: below the minimum {min} */
@@ -236,6 +238,10 @@ export enum ErrorCode {
   PHOTO_SIZE = 'PHOTO_SIZE',
   /** Photos must be JPEG, PNG or WebP */
   PHOTO_TYPE = 'PHOTO_TYPE',
+  /** Prices must be per a unit of the same kind as the crop */
+  PRICE_UNIT_KIND_MISMATCH = 'PRICE_UNIT_KIND_MISMATCH',
+  /** Product not found */
+  PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND',
   /** This proof is already {status} */
   PROOF_ALREADY_DECIDED = 'PROOF_ALREADY_DECIDED',
   /** The amount must be above zero and at most {remaining}, what is left to pay */
@@ -256,6 +262,8 @@ export enum ErrorCode {
   PROOF_FILE_TYPE = 'PROOF_FILE_TYPE',
   /** Payment proof not found */
   PROOF_NOT_FOUND = 'PROOF_NOT_FOUND',
+  /** A quality measure is limited more than once */
+  QUALITY_LIMIT_REPEATED = 'QUALITY_LIMIT_REPEATED',
   /** Saved on the ledger, but the database copy could not be updated yet; it will be retried automatically. Do not repeat the action. */
   READ_MODEL_UPDATE_FAILED = 'READ_MODEL_UPDATE_FAILED',
   /** This receipt has expired; the site must re-check and extend it first */

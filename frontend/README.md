@@ -54,7 +54,7 @@ e2e/            Playwright tests
 docs/           Bengali glossary and the translation review sheet
 ```
 
-Business areas in `src/features/`: account, people, sign-up, bank-details, catalog, warehouse, marketplace, dashboard, notifications, audit, system. The payment parts the marketplace's screens share (WeGro's accounts to pay into, the proof dialog, a proof's review card, the refund dialog) are in `src/components/payments`.
+Business areas in `src/features/`: account, people, sign-up, bank-details, catalog, products, warehouse, marketplace, dashboard, notifications, audit, system. The payment parts the marketplace's screens share (WeGro's accounts to pay into, the proof dialog, a proof's review card, the refund dialog) are in `src/components/payments`.
 
 ## Roles and pages
 

@@ -1,5 +1,6 @@
 import { getMetadataArgsStorage } from 'typeorm';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
+import { Product } from '../modules/products/entities/product.entity';
 import { ListingDetails } from '../modules/trade/entities/listing-details.entity';
 
 /**
@@ -22,7 +23,8 @@ describe('column defaults', () => {
     expect(defaults(ListingDetails)).toMatchObject({ createdAt: 'now()' });
   });
 
-  it('starts objects empty, never null', () => {
+  it('starts objects and lists empty, never null', () => {
     expect(defaults(AuditLog)).toEqual({ at: 'now()', params: "'{}'" });
+    expect(defaults(Product)).toEqual({ qualityLimits: "'[]'" });
   });
 });

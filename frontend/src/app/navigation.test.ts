@@ -134,10 +134,10 @@ describe('access', () => {
     const lists = (role: Role) =>
       NAV[role].find((n) => n.area === 'catalog')?.pages?.map((p) => p.label);
     for (const role of ['super_admin', 'admin', 'auditor'] as const) {
-      expect(lists(role)).toEqual(['units', 'produce']);
+      expect(lists(role)).toEqual(['units', 'produce', 'products']);
     }
     for (const role of ['seller', 'buyer', 'warehouse', 'accounts'] as const) {
-      expect(lists(role)).toEqual(['produce']);
+      expect(lists(role)).toEqual(['produce', 'products']);
     }
   });
 });
@@ -261,7 +261,10 @@ describe('someone with several roles', () => {
       '/marketplace/requests',
       '/marketplace/fees',
     ]);
-    expect(pages(both, 'catalog')).toEqual(['/catalog/produce']);
+    expect(pages(both, 'catalog')).toEqual([
+      '/catalog/produce',
+      '/catalog/products',
+    ]);
   });
 
   it('gets the same menu whichever way round they chose', () => {

@@ -28,6 +28,9 @@ const TITLES: Readonly<Record<string, string>> = {
   ReceiptListed: 'Receipt listing changed',
   ReceiptSplit: 'Receipt split for a buyer',
   ReceiptCollected: 'Goods collected from the warehouse',
+  // ProductRegistry
+  ProductRegistered: 'Product registered',
+  ProductTermsSet: 'Product terms set',
   // TradeLedger
   ListingCreated: 'Listed for sale',
   ExternalListingCreated: 'Listed by an outside seller',

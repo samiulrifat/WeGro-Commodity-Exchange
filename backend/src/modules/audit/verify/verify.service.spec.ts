@@ -8,6 +8,7 @@ import {
 import { matchesWhere } from '../../../../test/support/unit';
 import { Photo } from '../../photos/entities/photo.entity';
 import { photoHash } from '../../photos/photos.service';
+import { Product } from '../../products/entities/product.entity';
 import { BuyerRequest } from '../../trade/entities/buyer-request.entity';
 import { Delivery } from '../../trade/entities/delivery.entity';
 import { Listing } from '../../trade/entities/listing.entity';
@@ -131,6 +132,23 @@ describe('VerifyService', () => {
     await expect(
       unknown.service.verify('warehouse-site', SITE),
     ).resolves.toMatchObject({ onLedger: false });
+  });
+
+  it('calls a product the ledger does not know missing, and passes other ledger failures on', async () => {
+    const rows = new Map([[Product, [{ code: 'MAIZE-BOG' }]]]);
+    const failing = (error: object) =>
+      build(rows, {
+        ProductRegistry: { getProduct: () => Promise.reject(error) },
+      }).service;
+    await expect(
+      failing({ revert: { name: 'ProductNotFound' } }).verify(
+        'product',
+        'MAIZE-BOG',
+      ),
+    ).resolves.toMatchObject({ onLedger: false });
+    await expect(
+      failing(new Error('node down')).verify('product', 'MAIZE-BOG'),
+    ).rejects.toThrow('node down');
   });
 
   it('checks a receipt split off for a buyer against its original intake', async () => {

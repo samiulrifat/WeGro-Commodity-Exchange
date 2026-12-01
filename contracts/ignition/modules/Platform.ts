@@ -11,9 +11,10 @@ export default buildModule("PlatformModule", (m) => {
   const registry = m.contract("AccessRegistry", [superAdmin]);
   const warehouseReceipt = m.contract("WarehouseReceipt", [registry]);
   const tradeLedger = m.contract("TradeLedger", [registry, warehouseReceipt, dealTtl]);
+  const productRegistry = m.contract("ProductRegistry", [registry, warehouseReceipt]);
 
   // TradeLedger locks, sells and collects receipts.
   m.call(warehouseReceipt, "setLinkedContract", [tradeLedger, true], { from: superAdmin });
 
-  return { registry, warehouseReceipt, tradeLedger };
+  return { registry, warehouseReceipt, tradeLedger, productRegistry };
 });

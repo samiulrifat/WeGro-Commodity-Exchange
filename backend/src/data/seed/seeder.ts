@@ -13,6 +13,11 @@ import { RequestsService } from '../../modules/trade/requests.service';
 import { TradeService } from '../../modules/trade/trade.service';
 import { User } from '../../modules/users/entities/user.entity';
 import { WarehouseService } from '../../modules/warehouse/warehouse.service';
+import {
+  ProductStatus,
+  QualityMeasure,
+} from '../../modules/products/product.enums';
+import { ProductsService } from '../../modules/products/products.service';
 import { ImportRecord } from '../entities/import-record.entity';
 import { type Credential, Importer } from '../import/importer';
 import { buildDataset, type Dataset, type DatasetDeposit } from './dataset';
@@ -40,6 +45,7 @@ const SITES = [
 export interface SeedSummary {
   people: number;
   receipts: number;
+  products: number;
   stories: Record<string, number>;
   /** Every sample person's one-time password: the only way to sign in as them. */
   credentials: Credential[];
@@ -124,13 +130,16 @@ export class Seeder {
       ]),
     );
 
-    // 2. The warehouses, each with its operator, and the inspector at both.
+    // 2. The warehouses, each with its operator, and the inspector at both;
+    // then the standard products traded there.
     await this.openSites(data);
+    const products = await this.defineProducts(data);
 
     // 3. Each deposit through its story.
     const summary: SeedSummary = {
       people: Object.values(data.people).flat().length,
       receipts: data.deposits.length,
+      products,
       stories: {},
       credentials,
     };
@@ -293,6 +302,87 @@ export class Seeder {
       );
       this.sites.push(id);
     }
+  }
+
+  /**
+   * Standard products at the two warehouses, one of them paused. Each is on
+   * the ledger as its first version of terms (the paused one, its second).
+   */
+  private async defineProducts(data: Dataset): Promise<number> {
+    const products = this.get(ProductsService);
+    const admin = await this.admin(data);
+    const [bogura, rangpur] = this.sites;
+    const kg = { priceUnitCode: 'KG', priceUnitSize: 1 };
+    const limit = (measure: QualityMeasure, max: string) => ({ measure, max });
+    const list = [
+      {
+        code: 'MAIZE-BOG',
+        name: 'Maize, Bogura',
+        nameBn: 'ভুট্টা, বগুড়া',
+        produceCode: 'MAIZE',
+        qualityLimits: [
+          limit(QualityMeasure.MOISTURE, '14.0'),
+          limit(QualityMeasure.FOREIGN_MATTER, '1.0'),
+          limit(QualityMeasure.BROKEN_GRAINS, '3.0'),
+          limit(QualityMeasure.AFLATOXIN, '20'),
+        ],
+        lotSize: 1000,
+        tick: '0.10',
+        priceLimitPercent: '10',
+        siteId: bogura,
+      },
+      {
+        code: 'PADDY-BRRI28-BOG',
+        name: 'Paddy BRRI-28, Bogura',
+        nameBn: 'ধান ব্রি-২৮, বগুড়া',
+        produceCode: 'PADDY',
+        variety: 'BRRI-28',
+        varietyBn: 'ব্রি-২৮',
+        qualityLimits: [
+          limit(QualityMeasure.MOISTURE, '14.0'),
+          limit(QualityMeasure.FOREIGN_MATTER, '1.0'),
+          limit(QualityMeasure.OTHER_VARIETIES, '5.0'),
+        ],
+        lotSize: 1000,
+        tick: '0.10',
+        priceLimitPercent: '10',
+        siteId: bogura,
+      },
+      {
+        code: 'WHEAT-RNG',
+        name: 'Wheat, Rangpur',
+        nameBn: 'গম, রংপুর',
+        produceCode: 'WHEAT',
+        qualityLimits: [
+          limit(QualityMeasure.MOISTURE, '12.5'),
+          limit(QualityMeasure.DAMAGED_GRAINS, '2.0'),
+        ],
+        lotSize: 500,
+        tick: '0.05',
+        priceLimitPercent: '7.5',
+        siteId: rangpur,
+      },
+      {
+        code: 'TURMERIC-RNG',
+        name: 'Dried Turmeric, Rangpur',
+        nameBn: 'শুকনো হলুদ, রংপুর',
+        produceCode: 'TURMERIC',
+        qualityLimits: [
+          limit(QualityMeasure.MOISTURE, '10.0'),
+          limit(QualityMeasure.FOREIGN_MATTER, '0.5'),
+        ],
+        lotSize: 100,
+        tick: '0.50',
+        priceLimitPercent: '10',
+        siteId: rangpur,
+      },
+    ];
+    for (const p of list) {
+      await products.create(admin, { ...kg, ...p } as never);
+    }
+    // Not trading for now: a paused product.
+    await products.setStatus(admin, 'TURMERIC-RNG', ProductStatus.PAUSED);
+    return list.length;
   }
 
   /** The seller brings the crop in; the site's operator issues the receipt. */

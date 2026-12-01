@@ -3,6 +3,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AccessRegistry__factory,
+  ProductRegistry__factory,
   TradeLedger__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
@@ -21,6 +22,7 @@ const ABIS = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
   TradeLedger: TradeLedger__factory.abi,
+  ProductRegistry: ProductRegistry__factory.abi,
 } as const;
 
 type AbiItem = {

@@ -102,6 +102,7 @@ export type SubLabel =
   | 'bankDetails'
   | 'units'
   | 'produce'
+  | 'products'
   | 'allReceipts'
   | 'sites'
   | 'mySite'
@@ -131,6 +132,7 @@ export type SubPath =
   | '/people/bank-details'
   | '/catalog/units'
   | '/catalog/produce'
+  | '/catalog/products'
   | '/warehouse'
   | '/warehouse/sites'
   | '/marketplace'
@@ -175,10 +177,12 @@ const sub = (to: SubPath, label: SubLabel): SubPage => ({ to, label });
 /** The catalog's lists, each role seeing those its work uses. */
 const UNITS = sub('/catalog/units', 'units');
 const PRODUCE = sub('/catalog/produce', 'produce');
+/** The standard products: what is traded, of what quality, where. */
+const PRODUCTS = sub('/catalog/products', 'products');
 const catalog = (...pages: SubPage[]) => item('catalog', 'catalog', pages);
-const WHOLE_CATALOG = catalog(UNITS, PRODUCE);
-/** Only the produce, for those who trade or store it. */
-const PRODUCE_ONLY = catalog(PRODUCE);
+const WHOLE_CATALOG = catalog(UNITS, PRODUCE, PRODUCTS);
+/** The produce and the products, for those who trade or store them. */
+const PRODUCE_ONLY = catalog(PRODUCE, PRODUCTS);
 
 const RECEIPTS = sub('/warehouse', 'allReceipts');
 const WAREHOUSE = item('warehouse', 'warehouse', [

@@ -7,6 +7,11 @@ import {
   ZERO_BYTES32,
 } from '../../../blockchain/utils/ids';
 import { ErrorCode } from '../../../common/errors/error-code';
+import type { ProductRegistry } from '../../../blockchain/generated';
+import { CODE_PATTERN } from '../../catalog/catalog.enums';
+import { Product } from '../../products/entities/product.entity';
+import { ProductStatus } from '../../products/product.enums';
+import { productFingerprint } from '../../products/products.service';
 import { ParticipantsService } from '../../participants/participants.service';
 import { Photo } from '../../photos/entities/photo.entity';
 import { photoHash, PhotosService } from '../../photos/photos.service';
@@ -71,6 +76,7 @@ export const VERIFY_TYPES = [
   'listing',
   'offer',
   'buyer-request',
+  'product',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -110,7 +116,38 @@ export class VerifyService {
         return this.offer(num(id));
       case 'buyer-request':
         return this.request(num(id));
+      case 'product':
+        return this.product(code(id));
     }
+  }
+
+  // --- Catalog ---
+
+  private async product(id: string): Promise<Verification> {
+    const p = await this.row(Product, { code: id });
+    let c: Awaited<ReturnType<ProductRegistry['getProduct']>>;
+    try {
+      c = await this.c('ProductRegistry').getProduct(codeToBytes32(id));
+    } catch (error) {
+      if (
+        (error as { revert?: { name?: string } }).revert?.name ===
+        'ProductNotFound'
+      )
+        return missing();
+      throw error;
+    }
+    const [product, terms] = c;
+    const m = new Mismatches();
+    m.fingerprint(productFingerprint(p), p.detailsHash, product.detailsHash);
+    m.check('produceCode', codeToBytes32(p.produceCode), product.produceCode);
+    m.check('siteId', uuidToBytes32(p.siteId), product.siteId);
+    m.check('version', BigInt(p.version), product.version);
+    m.check('lotSize', BigInt(p.lotSize), terms.lotSize);
+    m.check('priceUnitSize', BigInt(p.priceUnitSize), terms.priceUnitSize);
+    m.check('tick', BigInt(p.tickPoisha), terms.tick);
+    m.check('priceLimitBps', BigInt(p.priceLimitBps), terms.priceLimitBps);
+    m.check('active', p.status === ProductStatus.ACTIVE, terms.active);
+    return m.done();
   }
 
   // --- Warehouse ---
@@ -336,6 +373,15 @@ function num(id: string): number {
       code: ErrorCode.RECORD_NOT_FOUND,
     });
   return Number(id);
+}
+
+function code(id: string): string {
+  if (!CODE_PATTERN.test(id))
+    throw new NotFoundException({
+      message: 'Record not found',
+      code: ErrorCode.RECORD_NOT_FOUND,
+    });
+  return id;
 }
 
 function bytes32(id: string): string {

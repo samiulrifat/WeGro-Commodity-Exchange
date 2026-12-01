@@ -75,6 +75,7 @@ export const ERROR_CODES = [
   'LISTING_CANCEL_NOT_ALLOWED',
   'LISTING_NOT_FOUND',
   'LISTING_WRONG_STATUS',
+  'LOT_NOT_WHOLE_PRICE_UNITS',
   'MEASUREMENT_ABOVE_MAX',
   'MEASUREMENT_BELOW_MIN',
   'MEASUREMENT_NOT_A_NUMBER',
@@ -116,6 +117,8 @@ export const ERROR_CODES = [
   'PHOTO_NOT_YOURS',
   'PHOTO_SIZE',
   'PHOTO_TYPE',
+  'PRICE_UNIT_KIND_MISMATCH',
+  'PRODUCT_NOT_FOUND',
   'PROOF_ALREADY_DECIDED',
   'PROOF_AMOUNT_INVALID',
   'PROOF_BANK_REQUIRED',
@@ -126,6 +129,7 @@ export const ERROR_CODES = [
   'PROOF_FILE_SIZE',
   'PROOF_FILE_TYPE',
   'PROOF_NOT_FOUND',
+  'QUALITY_LIMIT_REPEATED',
   'READ_MODEL_UPDATE_FAILED',
   'RECEIPT_EXPIRED',
   'RECEIPT_NOT_FOUND',
@@ -176,6 +180,7 @@ export const LEDGER_ERROR_CODES = [
   'ListingNotFound',
   'OfferNotFound',
   'ParticipantNotFound',
+  'ProductNotFound',
   'ReceiptNotFound',
   'RequestNotFound',
   'SiteNotFound',
@@ -191,15 +196,18 @@ export const LEDGER_ERROR_CODES = [
   'ParticipantAlreadyRegistered',
   'PaymentOverdue',
   'PaymentRefAlreadyUsed',
+  'ProductExists',
   'ReceiptExists',
   'ReceiptExpired',
   'RequestClosed',
   'SiteExists',
   'SiteIsClosed',
   'StatusUnchanged',
+  'TermsUnchanged',
   'WrongOfferStatus',
   'WrongStatus',
   'ExceedsAvailable',
+  'InvalidTerms',
   'OwnListing',
   'InvalidRecipient',
   'NotASeller',
@@ -346,3 +354,15 @@ export const ID_CHECK_REASONS = [
   'NID_DISTRICT_DIFFERENT',
 ] as const;
 export type IdCheckReason = (typeof ID_CHECK_REASONS)[number];
+
+/** What a product’s quality limit measures. */
+export const QUALITY_MEASURES = [
+  'MOISTURE',
+  'FOREIGN_MATTER',
+  'BROKEN_GRAINS',
+  'DAMAGED_GRAINS',
+  'IMMATURE_GRAINS',
+  'OTHER_VARIETIES',
+  'AFLATOXIN',
+] as const;
+export type QualityMeasure = (typeof QUALITY_MEASURES)[number];

@@ -47,6 +47,8 @@ import { Route as AppAuditChecksIndexRouteImport } from './routes/_app/audit/che
 import { Route as AppAuditChecksSweepIdRouteImport } from './routes/_app/audit/checks/$sweepId'
 import { Route as AppCatalogProduceIndexRouteImport } from './routes/_app/catalog/produce/index'
 import { Route as AppCatalogProduceCodeRouteImport } from './routes/_app/catalog/produce/$code'
+import { Route as AppCatalogProductsIndexRouteImport } from './routes/_app/catalog/products/index'
+import { Route as AppCatalogProductsCodeRouteImport } from './routes/_app/catalog/products/$code'
 import { Route as AppCatalogUnitsIndexRouteImport } from './routes/_app/catalog/units/index'
 import { Route as AppCatalogUnitsCodeRouteImport } from './routes/_app/catalog/units/$code'
 import { Route as AppMarketplaceDealsIndexRouteImport } from './routes/_app/marketplace/deals/index'
@@ -250,6 +252,16 @@ const AppCatalogProduceCodeRoute = AppCatalogProduceCodeRouteImport.update({
   path: '/catalog/produce/$code',
   getParentRoute: () => AppRoute,
 } as any)
+const AppCatalogProductsIndexRoute = AppCatalogProductsIndexRouteImport.update({
+  id: '/catalog/products/',
+  path: '/catalog/products/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppCatalogProductsCodeRoute = AppCatalogProductsCodeRouteImport.update({
+  id: '/catalog/products/$code',
+  path: '/catalog/products/$code',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppCatalogUnitsIndexRoute = AppCatalogUnitsIndexRouteImport.update({
   id: '/catalog/units/',
   path: '/catalog/units/',
@@ -347,6 +359,7 @@ export interface FileRoutesByFullPath {
   '/warehouse/': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
   '/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
+  '/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
   '/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
@@ -355,6 +368,7 @@ export interface FileRoutesByFullPath {
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks/': typeof AppAuditChecksIndexRoute
   '/catalog/produce/': typeof AppCatalogProduceIndexRoute
+  '/catalog/products/': typeof AppCatalogProductsIndexRoute
   '/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/marketplace/deals/': typeof AppMarketplaceDealsIndexRoute
   '/people/changes/': typeof AppPeopleChangesIndexRoute
@@ -397,6 +411,7 @@ export interface FileRoutesByTo {
   '/warehouse': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
   '/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
+  '/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
   '/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
@@ -405,6 +420,7 @@ export interface FileRoutesByTo {
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks': typeof AppAuditChecksIndexRoute
   '/catalog/produce': typeof AppCatalogProduceIndexRoute
+  '/catalog/products': typeof AppCatalogProductsIndexRoute
   '/catalog/units': typeof AppCatalogUnitsIndexRoute
   '/marketplace/deals': typeof AppMarketplaceDealsIndexRoute
   '/people/changes': typeof AppPeopleChangesIndexRoute
@@ -449,6 +465,7 @@ export interface FileRoutesById {
   '/_app/warehouse/': typeof AppWarehouseIndexRoute
   '/_app/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
   '/_app/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
+  '/_app/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/_app/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/_app/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
   '/_app/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
@@ -457,6 +474,7 @@ export interface FileRoutesById {
   '/_app/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/_app/audit/checks/': typeof AppAuditChecksIndexRoute
   '/_app/catalog/produce/': typeof AppCatalogProduceIndexRoute
+  '/_app/catalog/products/': typeof AppCatalogProductsIndexRoute
   '/_app/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/_app/marketplace/deals/': typeof AppMarketplaceDealsIndexRoute
   '/_app/people/changes/': typeof AppPeopleChangesIndexRoute
@@ -501,6 +519,7 @@ export interface FileRouteTypes {
     | '/warehouse/'
     | '/audit/checks/$sweepId'
     | '/catalog/produce/$code'
+    | '/catalog/products/$code'
     | '/catalog/units/$code'
     | '/marketplace/deals/$offerId'
     | '/marketplace/listings/$listingId'
@@ -509,6 +528,7 @@ export interface FileRouteTypes {
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks/'
     | '/catalog/produce/'
+    | '/catalog/products/'
     | '/catalog/units/'
     | '/marketplace/deals/'
     | '/people/changes/'
@@ -551,6 +571,7 @@ export interface FileRouteTypes {
     | '/warehouse'
     | '/audit/checks/$sweepId'
     | '/catalog/produce/$code'
+    | '/catalog/products/$code'
     | '/catalog/units/$code'
     | '/marketplace/deals/$offerId'
     | '/marketplace/listings/$listingId'
@@ -559,6 +580,7 @@ export interface FileRouteTypes {
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks'
     | '/catalog/produce'
+    | '/catalog/products'
     | '/catalog/units'
     | '/marketplace/deals'
     | '/people/changes'
@@ -602,6 +624,7 @@ export interface FileRouteTypes {
     | '/_app/warehouse/'
     | '/_app/audit/checks/$sweepId'
     | '/_app/catalog/produce/$code'
+    | '/_app/catalog/products/$code'
     | '/_app/catalog/units/$code'
     | '/_app/marketplace/deals/$offerId'
     | '/_app/marketplace/listings/$listingId'
@@ -610,6 +633,7 @@ export interface FileRouteTypes {
     | '/_app/warehouse/receipts/$receiptId'
     | '/_app/audit/checks/'
     | '/_app/catalog/produce/'
+    | '/_app/catalog/products/'
     | '/_app/catalog/units/'
     | '/_app/marketplace/deals/'
     | '/_app/people/changes/'
@@ -895,6 +919,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppCatalogProduceCodeRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/catalog/products/': {
+      id: '/_app/catalog/products/'
+      path: '/catalog/products'
+      fullPath: '/catalog/products/'
+      preLoaderRoute: typeof AppCatalogProductsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/catalog/products/$code': {
+      id: '/_app/catalog/products/$code'
+      path: '/catalog/products/$code'
+      fullPath: '/catalog/products/$code'
+      preLoaderRoute: typeof AppCatalogProductsCodeRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/catalog/units/': {
       id: '/_app/catalog/units/'
       path: '/catalog/units'
@@ -1005,6 +1043,7 @@ interface AppRouteChildren {
   AppWarehouseIndexRoute: typeof AppWarehouseIndexRoute
   AppAuditChecksSweepIdRoute: typeof AppAuditChecksSweepIdRoute
   AppCatalogProduceCodeRoute: typeof AppCatalogProduceCodeRoute
+  AppCatalogProductsCodeRoute: typeof AppCatalogProductsCodeRoute
   AppCatalogUnitsCodeRoute: typeof AppCatalogUnitsCodeRoute
   AppMarketplaceDealsOfferIdRoute: typeof AppMarketplaceDealsOfferIdRoute
   AppMarketplaceListingsListingIdRoute: typeof AppMarketplaceListingsListingIdRoute
@@ -1013,6 +1052,7 @@ interface AppRouteChildren {
   AppWarehouseReceiptsReceiptIdRoute: typeof AppWarehouseReceiptsReceiptIdRoute
   AppAuditChecksIndexRoute: typeof AppAuditChecksIndexRoute
   AppCatalogProduceIndexRoute: typeof AppCatalogProduceIndexRoute
+  AppCatalogProductsIndexRoute: typeof AppCatalogProductsIndexRoute
   AppCatalogUnitsIndexRoute: typeof AppCatalogUnitsIndexRoute
   AppMarketplaceDealsIndexRoute: typeof AppMarketplaceDealsIndexRoute
   AppPeopleChangesIndexRoute: typeof AppPeopleChangesIndexRoute
@@ -1050,6 +1090,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppWarehouseIndexRoute: AppWarehouseIndexRoute,
   AppAuditChecksSweepIdRoute: AppAuditChecksSweepIdRoute,
   AppCatalogProduceCodeRoute: AppCatalogProduceCodeRoute,
+  AppCatalogProductsCodeRoute: AppCatalogProductsCodeRoute,
   AppCatalogUnitsCodeRoute: AppCatalogUnitsCodeRoute,
   AppMarketplaceDealsOfferIdRoute: AppMarketplaceDealsOfferIdRoute,
   AppMarketplaceListingsListingIdRoute: AppMarketplaceListingsListingIdRoute,
@@ -1058,6 +1099,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppWarehouseReceiptsReceiptIdRoute: AppWarehouseReceiptsReceiptIdRoute,
   AppAuditChecksIndexRoute: AppAuditChecksIndexRoute,
   AppCatalogProduceIndexRoute: AppCatalogProduceIndexRoute,
+  AppCatalogProductsIndexRoute: AppCatalogProductsIndexRoute,
   AppCatalogUnitsIndexRoute: AppCatalogUnitsIndexRoute,
   AppMarketplaceDealsIndexRoute: AppMarketplaceDealsIndexRoute,
   AppPeopleChangesIndexRoute: AppPeopleChangesIndexRoute,

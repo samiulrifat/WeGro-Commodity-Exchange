@@ -10,6 +10,7 @@ const LISTS = {
   ValidationRule: 'What an input check found wrong with a field.',
   District: 'The 64 districts, by the code the API uses (BOGURA).',
   IdCheckReason: 'Why an ID check rule passed, warned or failed.',
+  QualityMeasure: 'What a product’s quality limit measures.',
 };
 
 const doc = await (await fetch(url)).json();

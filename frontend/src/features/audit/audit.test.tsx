@@ -363,6 +363,7 @@ describe('audit helpers', () => {
       listing: '/marketplace/listings/x',
       offer: '/marketplace/deals/x',
       'buyer-request': '/marketplace/requests',
+      product: '/catalog/products/x',
       unknown: null,
     };
     for (const [type, path] of Object.entries(pagesBy))

@@ -27,6 +27,7 @@ import { PhotosModule } from './modules/photos/photos.module';
 import { TradeModule } from './modules/trade/trade.module';
 import { UsersModule } from './modules/users/users.module';
 import { WarehouseModule } from './modules/warehouse/warehouse.module';
+import { ProductsModule } from './modules/products/products.module';
 
 @Module({
   imports: [
@@ -64,6 +65,7 @@ import { WarehouseModule } from './modules/warehouse/warehouse.module';
     CatalogModule,
     PhotosModule,
     WarehouseModule,
+    ProductsModule,
     TradeModule,
     BankListModule,
     PaymentAccountsModule,

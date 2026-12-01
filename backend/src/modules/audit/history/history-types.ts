@@ -1,7 +1,7 @@
 import type { ContractName } from '../../../blockchain/contracts.registry';
 
 /** How a record's id appears in event arguments. */
-export type IdKind = 'uuid' | 'number' | 'bytes32';
+export type IdKind = 'uuid' | 'number' | 'bytes32' | 'code';
 
 interface Source {
   contract: ContractName;
@@ -25,7 +25,15 @@ export const HISTORY_TYPES = {
   },
   'warehouse-site': {
     kind: 'uuid',
-    sources: [{ contract: 'WarehouseReceipt', keys: ['siteId'] }],
+    sources: [
+      { contract: 'WarehouseReceipt', keys: ['siteId'] },
+      { contract: 'ProductRegistry', keys: ['siteId'] },
+    ],
+  },
+  /** A standard product, by its catalog code (a bytes32 string on the ledger). */
+  product: {
+    kind: 'code',
+    sources: [{ contract: 'ProductRegistry', keys: ['productId'] }],
   },
   receipt: {
     kind: 'bytes32',

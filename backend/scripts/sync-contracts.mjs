@@ -14,6 +14,7 @@ const CONTRACTS = [
   ['access', 'AccessRegistry'],
   ['warehouse', 'WarehouseReceipt'],
   ['trade', 'TradeLedger'],
+  ['catalog', 'ProductRegistry'],
 ];
 
 if (!existsSync(source)) {

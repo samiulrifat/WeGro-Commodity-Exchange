@@ -5,3 +5,5 @@ export type { WarehouseReceipt } from './warehouse/WarehouseReceipt.js';
 export { WarehouseReceipt__factory } from './factories/warehouse/WarehouseReceipt__factory.js';
 export type { TradeLedger } from './trade/TradeLedger.js';
 export { TradeLedger__factory } from './factories/trade/TradeLedger__factory.js';
+export type { ProductRegistry } from './catalog/ProductRegistry.js';
+export { ProductRegistry__factory } from './factories/catalog/ProductRegistry__factory.js';

@@ -104,6 +104,7 @@ export type AuditActivityApiArg = {
   type?:
     | 'participant'
     | 'warehouse-site'
+    | 'product'
     | 'receipt'
     | 'listing'
     | 'offer'
@@ -120,6 +121,7 @@ export type AuditRecordHistoryApiArg = {
   type:
     | 'participant'
     | 'warehouse-site'
+    | 'product'
     | 'receipt'
     | 'listing'
     | 'offer'
@@ -140,7 +142,8 @@ export type AuditVerifyApiArg = {
     | 'receipt'
     | 'listing'
     | 'offer'
-    | 'buyer-request';
+    | 'buyer-request'
+    | 'product';
   id: string;
 };
 export type AuditStartSweepApiResponse =
@@ -198,6 +201,7 @@ export type RecordRefDto = {
   type:
     | 'participant'
     | 'warehouse-site'
+    | 'product'
     | 'receipt'
     | 'listing'
     | 'offer'
