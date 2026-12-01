@@ -13,18 +13,18 @@ import {
 describe('Catalog (database)', () => {
   let chain: ChainApp;
   let http: ReturnType<typeof request>;
-  let ops: string;
+  let superAdmin: string;
   let admin: string;
-  let investor: string;
+  let buyer: string;
 
   beforeAll(async () => {
     chain = await startChainApp({ DEMO_MODE: 'true' });
     http = request(chain.app.getHttpServer());
     await waitForDemoAccounts(chain);
-    [ops, admin, investor] = await Promise.all([
-      demoToken(http, Role.OPERATIONS),
+    [superAdmin, admin, buyer] = await Promise.all([
+      demoToken(http, Role.SUPER_ADMIN),
       demoToken(http, Role.ADMIN),
-      demoToken(http, Role.INVESTOR),
+      demoToken(http, Role.BUYER),
     ]);
   });
 
@@ -47,7 +47,7 @@ describe('Catalog (database)', () => {
 
   describe('reading', () => {
     it('serves the seeded defaults, sorted, with districts', async () => {
-      const res = await get(investor).expect(200);
+      const res = await get(buyer).expect(200);
       const c = res.body.data;
       expect(c.units.map((u: { code: string }) => u.code)).toEqual([
         'KG',
@@ -74,29 +74,27 @@ describe('Catalog (database)', () => {
     });
 
     it('answers 304 to an unchanged catalog, and a new ETag after a change', async () => {
-      const first = await get(investor).expect(200);
+      const first = await get(buyer).expect(200);
       const etag = first.headers.etag;
       expect(etag).toBe(`"${first.body.data.version}"`);
-      const again = await get(investor).set('If-None-Match', etag).expect(304);
+      const again = await get(buyer).set('If-None-Match', etag).expect(304);
       expect(again.text).toBe('');
 
-      await post(ops, 'produce-types', {
+      await post(superAdmin, 'produce-types', {
         code: 'SESAME',
         name: 'Sesame',
         nameBn: 'তিল',
         category: 'storable_crop',
         unitCode: 'KG',
       }).expect(201);
-      const changed = await get(investor)
-        .set('If-None-Match', etag)
-        .expect(200);
+      const changed = await get(buyer).set('If-None-Match', etag).expect(200);
       expect(changed.headers.etag).not.toBe(etag);
     });
 
     it('derives the version from content, so a reload gives the same ETag', async () => {
-      const before = (await get(investor).expect(200)).headers.etag;
+      const before = (await get(buyer).expect(200)).headers.etag;
       await chain.app.get(CatalogService).reload();
-      expect((await get(investor).expect(200)).headers.etag).toBe(before);
+      expect((await get(buyer).expect(200)).headers.etag).toBe(before);
     });
 
     it('needs sign-in', async () => {
@@ -105,7 +103,7 @@ describe('Catalog (database)', () => {
   });
 
   describe('writing', () => {
-    it('lets Operations and Admin edit, and nobody else', async () => {
+    it('lets the super admin and Admin edit, and nobody else', async () => {
       const body = {
         code: 'BUNDLE',
         name: 'Bundle',
@@ -114,8 +112,8 @@ describe('Catalog (database)', () => {
         symbol: 'bdl',
         symbolBn: 'আঁটি',
       };
-      await post(investor, 'units', body).expect(403);
-      await post(ops, 'units', body).expect(201);
+      await post(buyer, 'units', body).expect(403);
+      await post(superAdmin, 'units', body).expect(201);
       await patch(admin, 'units/BUNDLE', { sortOrder: 9 }).expect(200);
     });
 
@@ -251,9 +249,9 @@ describe('Catalog (database)', () => {
 
     it('shows deactivated entries only on request', async () => {
       await patch(admin, 'produce-types/OKRA', { active: false }).expect(200);
-      const active = (await get(investor).expect(200)).body.data.produceTypes;
-      const all = (await get(investor, '?includeInactive=true').expect(200))
-        .body.data.produceTypes;
+      const active = (await get(buyer).expect(200)).body.data.produceTypes;
+      const all = (await get(buyer, '?includeInactive=true').expect(200)).body
+        .data.produceTypes;
       expect(active.some((p: { code: string }) => p.code === 'OKRA')).toBe(
         false,
       );

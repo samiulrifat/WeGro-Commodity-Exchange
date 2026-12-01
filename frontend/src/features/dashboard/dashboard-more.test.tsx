@@ -86,12 +86,18 @@ async function words() {
 describe('waiting items in words', () => {
   it('words each queue from its values, with names and units from the catalog', async () => {
     const say = await words();
-    expect(say('participants.pending', { role: 'farmer' })).toBe(
-      'Registration as Farmer',
+    expect(say('participants.pending', { role: 'seller' })).toBe(
+      'Registration as Seller',
     );
     expect(say('participants.pending', { role: 'astronaut' })).toBe(
       'Registration as astronaut',
     );
+    expect(
+      say('sites.no-inspector', { site: 'Bogura Central', district: 'BOGURA' }),
+    ).toBe('Bogura Central, Bogura');
+    expect(
+      say('sites.no-inspector', { site: 'Far Store', district: 'NOWHERE' }),
+    ).toBe('Far Store, NOWHERE');
     expect(say('bank-accounts.pending', { change: true })).toBe(
       'Changed bank details',
     );
@@ -117,22 +123,6 @@ describe('waiting items in words', () => {
         unitPrice: '7',
       }),
     ).toBe('Listing #6: 2 JUTE at ৳ 7');
-    expect(
-      say('offers.pending', {
-        id: 12,
-        produce: 'MAIZE',
-        quantity: '2000',
-        unitPrice: '31.00',
-      }),
-    ).toBe('Offer #12: 2,000 kg Maize at ৳ 31/kg');
-    expect(
-      say('offers.pending', {
-        id: 13,
-        produce: 'JUTE',
-        quantity: '5',
-        unitPrice: '9',
-      }),
-    ).toBe('Offer #13: 5 JUTE at ৳ 9');
     expect(
       say('deals.awaiting-payment', {
         id: 3,
@@ -202,6 +192,10 @@ describe('where a waiting item opens', () => {
       '/people/u1',
     );
     expect(itemPath('bank-accounts.pending', item())).toBeNull();
+    expect(itemPath('sites.no-inspector', item())).toBe('/warehouse/sites');
+    expect(QUEUE_LIST['sites.no-inspector']).toEqual({
+      to: '/warehouse/sites',
+    });
     expect(itemPath('listings.pending', item())).toBe(
       '/marketplace/listings/x1',
     );
@@ -283,7 +277,7 @@ describe('the dashboard, further', () => {
         feesEarned: '0.00',
         sellerPayouts: '0.00',
         receiptsStored: 0,
-        participants: { farmer: 3 },
+        participants: { seller: 3 },
       },
       trends: {
         months: ['2026-10'],

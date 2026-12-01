@@ -10,14 +10,14 @@ describe('the people list address', () => {
     expect(
       parsePeopleSearch({
         page: '3',
-        role: 'farmer',
+        role: 'seller',
         status: 'pending',
         district: 'BOGURA',
         q: ' 01712345678 ',
       }),
     ).toEqual({
       page: 3,
-      role: 'farmer',
+      role: 'seller',
       status: 'pending',
       district: 'BOGURA',
       q: '01712345678',
@@ -36,18 +36,20 @@ describe('the people list address', () => {
 
 describe('who manages and registers whom', () => {
   it('leaves staff to the super admin, everyone else to admins and the super admin', () => {
-    expect(canManage('super_admin', 'field_officer')).toBe(true);
-    expect(canManage('admin', 'field_officer')).toBe(false);
-    expect(canManage('admin', 'farmer')).toBe(true);
-    expect(canManage('super_admin', 'farmer')).toBe(true);
-    expect(canManage('field_officer', 'farmer')).toBe(false);
+    expect(canManage('super_admin', 'accounts')).toBe(true);
+    expect(canManage('admin', 'accounts')).toBe(false);
+    expect(canManage('admin', 'seller')).toBe(true);
+    expect(canManage('super_admin', 'seller')).toBe(true);
+    expect(canManage('auditor', 'seller')).toBe(false);
   });
 
-  it('lets field officers register farmers only', () => {
-    expect(registrableRoles('field_officer')).toEqual(['farmer']);
-    expect(registrableRoles('admin')).not.toContain('admin');
+  it('lets admins register sellers, buyers and operators, and the super admin staff too', () => {
+    expect(registrableRoles('admin')).toEqual(['seller', 'buyer', 'warehouse']);
     expect(registrableRoles('super_admin')).toContain('auditor');
-    expect(registrableRoles('super_admin')).toContain('farmer');
+    expect(registrableRoles('super_admin')).toContain('inspector');
+    expect(registrableRoles('admin')).not.toContain('inspector');
+    expect(canManage('admin', 'inspector')).toBe(false);
+    expect(registrableRoles('super_admin')).toContain('seller');
     expect(registrableRoles('auditor')).toEqual([]);
   });
 });

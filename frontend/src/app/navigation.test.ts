@@ -42,32 +42,24 @@ describe('navigation', () => {
     expect(homes).toEqual({
       super_admin: '/dashboard',
       admin: '/dashboard',
-      operations: '/dashboard',
       accounts: '/dashboard',
       auditor: '/dashboard',
-      field_officer: '/people',
-      farmer: '/warehouse',
-      // Roles the exchange has no work for yet (TODO item 12).
-      investor: '/catalog/produce',
-      supplier: '/catalog/produce',
       warehouse: '/warehouse',
+      inspector: '/warehouse',
       buyer: '/marketplace',
-      bank: '/catalog/produce',
-      insurer: '/catalog/produce',
       seller: '/marketplace/mine',
     });
   });
 
   it('follows the agreed map, with each role’s own words', () => {
     const labels = (role: Role) => NAV[role].map((n) => n.label);
-    expect(labels('field_officer')).toEqual([
-      'farmers',
-      'warehouse',
-      'marketplace',
-      'catalog',
+    expect(labels('seller')).toEqual(['marketplace', 'receipts', 'catalog']);
+    expect(labels('warehouse')).toEqual(['receipts', 'marketplace', 'catalog']);
+    expect(labels('inspector')).toEqual(['receipts', 'catalog']);
+    expect(NAV.inspector[0]!.pages!.map((page) => page.label)).toEqual([
+      'allReceipts',
+      'mySites',
     ]);
-    expect(labels('farmer')).toEqual(['warehouse', 'marketplace', 'catalog']);
-    expect(labels('investor')).toEqual(['catalog']);
     expect(labels('buyer')).toEqual([
       'marketplace',
       'offers',
@@ -76,7 +68,7 @@ describe('navigation', () => {
       'catalog',
     ]);
     expect(labels('auditor')).toContain('audit');
-    expect(labels('operations')).not.toContain('people');
+    expect(labels('accounts')).not.toContain('people');
   });
 
   it('lists each area once per role, and uses every area somewhere', () => {
@@ -92,7 +84,7 @@ describe('navigation', () => {
   });
 
   it('shows someone not yet verified only where their registration stands', () => {
-    const pending = user('farmer', 'pending');
+    const pending = user('seller', 'pending');
     expect(navFor(pending).map((n) => n.area)).toEqual(['status']);
     expect(homeOf(pending)).toBe('/status');
     expect(access(session({ user: pending }), 'warehouse')).toBe('no-access');
@@ -120,12 +112,12 @@ describe('access', () => {
     expect(
       access(session({ status: 'offline', accessToken: null }), 'offers'),
     ).toBe('no-access');
-    const officer = session({
+    const operator = session({
       status: 'offline',
       accessToken: null,
-      user: user('field_officer'),
+      user: user('warehouse'),
     });
-    expect(access(officer, 'warehouse')).toBe('ok');
+    expect(access(operator, 'warehouse')).toBe('ok');
   });
 
   it('opens a role’s own areas and pages for everyone, and nothing else', () => {
@@ -141,25 +133,10 @@ describe('access', () => {
   it('shows each role the catalog lists its work uses', () => {
     const lists = (role: Role) =>
       NAV[role].find((n) => n.area === 'catalog')?.pages?.map((p) => p.label);
-    for (const role of [
-      'super_admin',
-      'admin',
-      'operations',
-      'auditor',
-    ] as const) {
+    for (const role of ['super_admin', 'admin', 'auditor'] as const) {
       expect(lists(role)).toEqual(['units', 'produce']);
     }
-    for (const role of [
-      'farmer',
-      'field_officer',
-      'investor',
-      'buyer',
-      'warehouse',
-      'accounts',
-      'supplier',
-      'bank',
-      'insurer',
-    ] as const) {
+    for (const role of ['seller', 'buyer', 'warehouse', 'accounts'] as const) {
       expect(lists(role)).toEqual(['produce']);
     }
   });
@@ -167,15 +144,15 @@ describe('access', () => {
 
 describe('after signing in', () => {
   it('returns to the page asked for, if this person may open it', () => {
-    const officer = user('field_officer');
-    expect(landingFor(officer, '/marketplace?tab=warehouse')).toBe(
+    const operator = user('warehouse');
+    expect(landingFor(operator, '/marketplace?tab=warehouse')).toBe(
       '/marketplace?tab=warehouse',
     );
-    expect(landingFor(officer, '/warehouse/receipts/0x1')).toBe(
+    expect(landingFor(operator, '/warehouse/receipts/0x1')).toBe(
       '/warehouse/receipts/0x1',
     );
-    expect(landingFor(officer, '/account')).toBe('/account');
-    expect(landingFor(officer, undefined)).toBe('/people');
+    expect(landingFor(operator, '/account')).toBe('/account');
+    expect(landingFor(operator, undefined)).toBe('/warehouse');
   });
 
   it('goes home instead of to another role’s page', () => {
@@ -183,14 +160,14 @@ describe('after signing in', () => {
     expect(landingFor(buyer, '/people')).toBe('/marketplace');
     // A prefix of an area's path is not that area.
     expect(landingFor(buyer, '/peoplex')).toBe('/peoplex');
-    expect(landingFor(user('farmer', 'pending'), '/warehouse')).toBe('/status');
+    expect(landingFor(user('seller', 'pending'), '/warehouse')).toBe('/status');
   });
 
   it('opens a section page only for roles that have it', () => {
-    const officer = session({ user: user('field_officer') });
-    expect(access(officer, 'people', '/people/new')).toBe('ok');
-    expect(access(officer, 'people', '/people/changes')).toBe('no-access');
-    expect(access(officer, 'people', '/people/pending')).toBe('no-access');
+    const operator = session({ user: user('warehouse') });
+    expect(access(operator, 'warehouse', '/warehouse/sites')).toBe('ok');
+    const seller = session({ user: user('seller') });
+    expect(access(seller, 'warehouse', '/warehouse/sites')).toBe('no-access');
     expect(access(session(), 'people', '/people/changes')).toBe('ok');
     const auditor = session({ user: user('auditor') });
     expect(access(auditor, 'people')).toBe('ok');
@@ -214,26 +191,17 @@ describe('the super admin', () => {
     const pages = (r: Role) =>
       NAV[r].flatMap((n) => [n.area, ...(n.pages ?? []).map((p) => p.to)]);
     const own = new Set(pages('super_admin'));
-    for (const r of ['admin', 'operations', 'accounts', 'auditor'] as const) {
+    for (const r of ['admin', 'accounts', 'auditor'] as const) {
       expect(pages(r).filter((x) => !own.has(x))).toEqual([]);
     }
   });
 
   it('acts as every office role, never as people outside the office', () => {
-    for (const r of ['admin', 'operations', 'accounts', 'auditor'] as const) {
+    for (const r of ['admin', 'accounts', 'auditor'] as const) {
       expect(actsAs('super_admin', r)).toBe(true);
       expect(actsAs(r, r)).toBe(true);
     }
-    for (const r of [
-      'supplier',
-      'buyer',
-      'farmer',
-      'investor',
-      'warehouse',
-      'field_officer',
-      'bank',
-      'insurer',
-    ] as const) {
+    for (const r of ['buyer', 'seller', 'warehouse'] as const) {
       expect(actsAs('super_admin', r)).toBe(false);
     }
     expect(actsAs('admin', 'accounts')).toBe(false);
@@ -242,11 +210,11 @@ describe('the super admin', () => {
 
 describe('which links lead somewhere', () => {
   it('opens a section without pages only at its start', () => {
-    // A farmer's warehouse is one page; an officer's has the sites too.
-    expect(mayOpen(user('farmer'), '/warehouse')).toBe(true);
-    expect(mayOpen(user('farmer'), '/warehouse/receipts/0x1')).toBe(true);
-    expect(mayOpen(user('farmer'), '/warehouse/sites')).toBe(false);
-    expect(mayOpen(user('field_officer'), '/warehouse/sites')).toBe(true);
+    // A seller's warehouse is one page; an operator's has the sites too.
+    expect(mayOpen(user('seller'), '/warehouse')).toBe(true);
+    expect(mayOpen(user('seller'), '/warehouse/receipts/0x1')).toBe(true);
+    expect(mayOpen(user('seller'), '/warehouse/sites')).toBe(false);
+    expect(mayOpen(user('warehouse'), '/warehouse/sites')).toBe(true);
     // Accounts keep WeGro's payment accounts; admins do not.
     expect(mayOpen(user('accounts'), '/marketplace/payment-accounts')).toBe(
       true,
@@ -259,8 +227,8 @@ describe('which links lead somewhere', () => {
 
 describe('someone with several roles', () => {
   const person = (
-    role: 'investor' | 'buyer' | 'seller',
-    extraRoles: Array<'investor' | 'buyer' | 'seller'>,
+    role: 'buyer' | 'seller',
+    extraRoles: Array<'buyer' | 'seller'>,
     status: 'verified' | 'pending' = 'verified',
   ) => ({ id: 'me', role, extraRoles, status, language: 'en' as const });
   const areas = (user: ReturnType<typeof person>) =>
@@ -272,15 +240,15 @@ describe('someone with several roles', () => {
   const signedIn = (who: ReturnType<typeof person>) => session({ user: who });
 
   it('gets all the sections of all their roles, each once, the catalog last', () => {
-    const all = person('investor', ['buyer', 'seller']);
-    expect(areas(all)).toEqual([
+    const both = person('buyer', ['seller']);
+    expect(areas(both)).toEqual([
       'marketplace',
+      'warehouse',
       'offers',
       'requests',
-      'warehouse',
       'catalog',
     ]);
-    expect(new Set(areas(all)).size).toBe(areas(all).length);
+    expect(new Set(areas(both)).size).toBe(areas(both).length);
   });
 
   it('gets every page of a section they share, each once', () => {
@@ -303,10 +271,8 @@ describe('someone with several roles', () => {
   });
 
   it('lands on a section of theirs', () => {
-    expect(homeOf(person('investor', ['buyer', 'seller']))).toBe(
-      '/marketplace/mine',
-    );
     expect(homeOf(person('buyer', ['seller']))).toBe('/marketplace/mine');
+    expect(homeOf(person('seller', ['buyer']))).toBe('/marketplace/mine');
   });
 
   it('opens what each role opens, and nothing else', () => {
@@ -317,11 +283,9 @@ describe('someone with several roles', () => {
     expect(access(both, 'marketplace', '/marketplace/approvals')).toBe(
       'no-access',
     );
-    const mixed = signedIn(person('investor', ['buyer']));
-    expect(access(mixed, 'catalog', '/catalog/produce')).toBe('ok');
-    expect(access(mixed, 'offers')).toBe('ok');
-    expect(access(mixed, 'marketplace', '/marketplace/mine')).toBe('no-access');
-    expect(access(mixed, 'people')).toBe('no-access');
+    expect(access(both, 'catalog', '/catalog/produce')).toBe('ok');
+    expect(access(both, 'warehouse')).toBe('ok');
+    expect(access(both, 'people')).toBe('no-access');
   });
 
   it('waits like anyone until verified', () => {
@@ -336,7 +300,7 @@ describe('someone with several roles', () => {
     const both = person('buyer', ['seller']);
     expect(holdsRole(both, 'buyer')).toBe(true);
     expect(holdsRole(both, 'seller')).toBe(true);
-    expect(holdsRole(both, 'investor')).toBe(false);
+    expect(holdsRole(both, 'warehouse')).toBe(false);
     expect(holdsRole({ role: 'buyer' }, 'seller')).toBe(false);
     expect(allRoles(both)).toEqual(['buyer', 'seller']);
     expect(allRoles({ role: 'buyer' })).toEqual(['buyer']);

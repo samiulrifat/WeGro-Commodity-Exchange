@@ -15,13 +15,12 @@ afterEach(() => {
 
 const person = (over: object) => ({
   id: crypto.randomUUID(),
-  role: 'farmer',
+  role: 'seller',
   status: 'pending',
   chainState: 'confirmed',
   fullName: 'Rahima Begum',
   phone: '+88017•••••678',
   district: 'BOGURA',
-  fieldOfficerId: null,
   idCheckOutcome: 'passed',
   createdAt: '2026-10-18T04:00:00.000Z',
   ...over,
@@ -108,14 +107,14 @@ describe('the people list, further', () => {
         await screen.findByRole('option', { name: option }),
       );
     };
-    await choose('Role', 'Investor');
+    await choose('Role', 'Seller');
     await waitFor(() =>
-      expect(router.state.location.search).toEqual({ role: 'investor' }),
+      expect(router.state.location.search).toEqual({ role: 'seller' }),
     );
     await choose('Status', 'Verified');
     await waitFor(() =>
       expect(router.state.location.search).toEqual({
-        role: 'investor',
+        role: 'seller',
         status: 'verified',
       }),
     );
@@ -151,7 +150,7 @@ describe('the people list, further', () => {
     );
   });
 
-  it('shows the waiting list without a status filter, and an officer’s own farmers without roles', async () => {
+  it('shows the waiting list without a status filter', async () => {
     await signedInAs('admin');
     const sent = fakeServer(() => page([]));
     await renderPage(<PeopleList search={{}} pending />, '/people/pending');
@@ -161,17 +160,6 @@ describe('the people list, further', () => {
     expect(sent[0]!.url.searchParams.get('status')).toBe('pending');
     expect(sent[0]!.url.searchParams.get('manageable')).toBe('true');
     expect(screen.queryByRole('combobox', { name: 'Status' })).toBeNull();
-    cleanup();
-
-    await signedInAs('field_officer');
-    await renderPage(<PeopleList search={{}} />, '/people');
-    expect(
-      await screen.findByRole('heading', { name: 'My Farmers' }),
-    ).toBeTruthy();
-    expect(screen.queryByRole('combobox', { name: 'Role' })).toBeNull();
-    expect(
-      screen.getAllByRole('link', { name: /Register Farmer/ }).length,
-    ).toBeGreaterThan(0);
   });
 
   it('lets the auditor read but not register, and tries again after an error', async () => {
@@ -191,7 +179,13 @@ describe('the people list, further', () => {
   });
 });
 
-describe('registering a farmer', () => {
+describe('registering a person', () => {
+  /** An admin's form, the seller role chosen. */
+  const openForm = async () => {
+    await renderPage(<RegisterPerson />, '/people/new');
+    await userEvent.click(screen.getByRole('button', { name: 'Seller' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+  };
   const fillIn = async () => {
     await userEvent.type(screen.getByLabelText('Full Name'), 'Abdul Hamid');
     await userEvent.type(screen.getByLabelText('Mobile Number'), '01712345678');
@@ -205,9 +199,9 @@ describe('registering a farmer', () => {
   };
 
   it('asks for every detail before checking anything', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('admin');
     const sent = fakeServer(() => undefined);
-    await renderPage(<RegisterPerson />, '/people/new');
+    await openForm();
     await userEvent.click(
       screen.getByRole('button', { name: 'Check Details' }),
     );
@@ -216,7 +210,7 @@ describe('registering a farmer', () => {
   });
 
   it('checks first, shows the warnings, then registers and hands over the password', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('admin');
     const sent = fakeServer(({ method, url }) => {
       if (method === 'POST' && url.pathname === '/api/participants/check') {
         return {
@@ -252,9 +246,7 @@ describe('registering a farmer', () => {
       }
       return undefined;
     });
-    await renderPage(<RegisterPerson />, '/people/new');
-    // A field officer registers farmers only: no role to choose.
-    expect(screen.queryByText('Role', { selector: 'legend' })).toBeNull();
+    await openForm();
     await fillIn();
     await userEvent.click(
       screen.getByRole('button', { name: 'Check Details' }),
@@ -269,7 +261,7 @@ describe('registering a farmer', () => {
       ),
     ).toBeTruthy();
     expect(sent[0]!.body).toMatchObject({
-      role: 'farmer',
+      role: 'seller',
       phone: '01712345678',
       nid: '2612345678901',
       district: 'BOGURA',
@@ -277,7 +269,7 @@ describe('registering a farmer', () => {
     });
 
     await userEvent.click(
-      screen.getByRole('button', { name: 'Register Farmer' }),
+      screen.getByRole('button', { name: 'Register Seller' }),
     );
     expect(await screen.findByText('Kp7w-Xq3m-Rt9z')).toBeTruthy();
     expect(screen.getByText('SMS Not Sent')).toBeTruthy();
@@ -285,7 +277,7 @@ describe('registering a farmer', () => {
   });
 
   it('stops at taken details, saying which', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('admin');
     fakeServer(() => ({
       body: {
         data: {
@@ -296,7 +288,7 @@ describe('registering a farmer', () => {
         },
       },
     }));
-    await renderPage(<RegisterPerson />, '/people/new');
+    await openForm();
     await fillIn();
     await userEvent.click(
       screen.getByRole('button', { name: 'Check Details' }),
@@ -341,7 +333,7 @@ describe('registering a farmer', () => {
                 data: {
                   participant: person({
                     id: 'n1',
-                    role: 'investor',
+                    role: 'seller',
                     fullName: 'Abdul Hamid',
                     chainState: 'submitted',
                   }),
@@ -360,16 +352,16 @@ describe('registering a farmer', () => {
     ).toBeTruthy();
     const next = screen.getByRole('button', { name: 'Next' });
     expect(next.hasAttribute('disabled')).toBe(true);
-    await userEvent.click(screen.getByRole('button', { name: 'Investor' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Seller' }));
     expect(
       screen
-        .getByRole('button', { name: 'Investor' })
+        .getByRole('button', { name: 'Seller' })
         .getAttribute('aria-pressed'),
     ).toBe('true');
     await userEvent.click(next);
     expect(
       screen.getByText(
-        'Details of the new Investor, as on their national ID card.',
+        'Details of the new Seller, as on their national ID card.',
       ),
     ).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Back/ }));
@@ -383,7 +375,7 @@ describe('registering a farmer', () => {
     await userEvent.click(checkDetails);
     expect(await screen.findByText('Ready to Register')).toBeTruthy();
     expect(sent.at(-1)!.body).toMatchObject({
-      role: 'investor',
+      role: 'seller',
       language: 'en',
     });
 
@@ -396,13 +388,13 @@ describe('registering a farmer', () => {
       screen.getByRole('button', { name: 'Check Details' }),
     );
     const register = await screen.findByRole('button', {
-      name: 'Register Investor',
+      name: 'Register Seller',
     });
     await userEvent.click(register);
     expect(await screen.findByRole('alert')).toBeTruthy();
     await userEvent.click(register);
     expect(
-      await screen.findByText('Abdul Hamid is registered as Investor.'),
+      await screen.findByText('Abdul Hamid is registered as Seller.'),
     ).toBeTruthy();
     expect(
       screen.getByText(
@@ -421,7 +413,7 @@ describe('registering a farmer', () => {
     ).toBe(true);
   });
 
-  it('tells an admin what comes next, and a field officer starts over on the details', async () => {
+  it('tells an admin what comes next, and starts over from the role', async () => {
     await signedInAs('admin');
     fakeServer(({ url }) =>
       url.pathname === '/api/participants/check'
@@ -459,32 +451,18 @@ describe('registering a farmer', () => {
     expect(
       await screen.findByText('Next, verify them from their page.'),
     ).toBeTruthy();
-    cleanup();
-
-    await signedInAs('field_officer');
-    await renderPage(<RegisterPerson />, '/people/new');
-    await fillIn();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Check Details' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Register Farmer' }),
-    );
-    expect(
-      await screen.findByText(
-        'An admin verifies them next. They are assigned to you.',
-      ),
-    ).toBeTruthy();
     await userEvent.click(
       screen.getByRole('button', { name: 'Register Another' }),
     );
+    await userEvent.click(screen.getByRole('button', { name: 'Buyer' }));
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect((screen.getByLabelText('Full Name') as HTMLInputElement).value).toBe(
       '',
     );
   });
 
   it('stops when a rule fails, pointing at what failed', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('admin');
     fakeServer(() => ({
       body: {
         data: {
@@ -503,7 +481,7 @@ describe('registering a farmer', () => {
         },
       },
     }));
-    await renderPage(<RegisterPerson />, '/people/new');
+    await openForm();
     await fillIn();
     await userEvent.click(
       screen.getByRole('button', { name: 'Check Details' }),

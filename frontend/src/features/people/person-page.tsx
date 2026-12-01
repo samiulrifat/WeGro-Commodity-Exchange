@@ -40,7 +40,7 @@ import { PersonStatus } from './person-status';
 import { HistoryButton } from '@/features/audit/history-button';
 
 /** Who is paid out, and who may see where. */
-const PAYEES = new Set<string>(['farmer', 'investor']);
+const PAYEES = new Set<string>(['seller']);
 const BANK_READERS = new Set<Role>([
   'super_admin',
   'admin',
@@ -50,7 +50,7 @@ const BANK_READERS = new Set<Role>([
 
 /**
  * One person: their details (partly hidden from the auditor), the ID check,
- * how they were registered and who looks after them, how their record
+ * how they were registered, how their record
  * stands against the ledger, and what the reader may do.
  */
 export function PersonPage({ id }: { id: string }) {
@@ -64,7 +64,7 @@ export function PersonPage({ id }: { id: string }) {
         className="inline-flex min-h-11 items-center gap-1.5 text-sm font-medium text-muted-foreground hover:text-foreground"
       >
         <ArrowLeft className="size-4" />
-        {viewer === 'field_officer' ? t('nav.sub.myFarmers') : t('nav.people')}
+        {t('nav.people')}
       </Link>
       <HistoryButton type="participant" id={id} />
     </div>
@@ -96,7 +96,7 @@ export function PersonPage({ id }: { id: string }) {
             <PersonStatus person={person} />
           </span>
         }
-        actions={manages && <PersonActions person={person} viewer={viewer} />}
+        actions={manages && <PersonActions person={person} />}
       />
 
       {person.revocation && (
@@ -143,7 +143,7 @@ export function PersonPage({ id }: { id: string }) {
         <DetailsCard person={person} />
         <IdCheckCard person={person} />
         <RegistrationCard person={person} />
-        {viewer !== 'field_officer' && <LedgerCard person={person} />}
+        <LedgerCard person={person} />
         {allRoles(person).some((r) => PAYEES.has(r)) &&
           BANK_READERS.has(viewer) && (
             <PersonBankAccountCard
@@ -252,11 +252,6 @@ function RegistrationCard({ person }: { person: ParticipantDetailDto }) {
             {fmt.dateTime(person.createdAt)}
           </Row>
           <Row label={t('people.registeredBy')}>{by}</Row>
-          {person.role === 'farmer' && (
-            <Row label={t('people.fieldOfficer')}>
-              {person.fieldOfficer?.name ?? t('people.noOfficer')}
-            </Row>
-          )}
           {person.statusChangedAt && (
             <Row label={t('people.statusChanged')}>
               {fmt.dateTime(person.statusChangedAt)}

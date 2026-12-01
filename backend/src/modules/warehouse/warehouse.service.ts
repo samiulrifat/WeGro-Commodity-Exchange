@@ -65,6 +65,7 @@ import type {
   UpdateSiteDto,
 } from './dto/warehouse.dto';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
+import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
@@ -102,6 +103,8 @@ export class WarehouseService {
     private readonly sites: Repository<WarehouseSite>,
     @InjectRepository(WarehouseOperator)
     private readonly operators: Repository<WarehouseOperator>,
+    @InjectRepository(WarehouseInspector)
+    private readonly inspectors: Repository<WarehouseInspector>,
     @InjectRepository(WarehouseReceipt)
     private readonly receipts: Repository<WarehouseReceipt>,
     @InjectRepository(ReceiptRecheck)
@@ -160,19 +163,17 @@ export class WarehouseService {
   }
 
   /**
-   * Sites by name; an operator sees only their own. Searched by words of
-   * the name, the address or the district (every word must match one).
+   * Sites by name; an operator or an inspector sees only their own.
+   * Searched by words of the name, the address or the district (every word
+   * must match one).
    */
   async listSites(
     actor: AuthUser,
     q: ListSitesQueryDto = {},
   ): Promise<SiteDto[]> {
     const qb = this.sites.createQueryBuilder('s');
-    if (actor.role === Role.WAREHOUSE) {
-      qb.where('s.id = :mine', {
-        mine: (await this.siteOf(actor.id)) ?? ZERO_UUID,
-      });
-    }
+    const mine = await this.ownSites(actor);
+    if (mine) qb.where('s.id IN (:...mine)', { mine: orNone(mine) });
     if (q.state)
       qb.andWhere('s.closed = :closed', { closed: q.state === 'closed' });
     searchWords(q.q).forEach((w, i) => {
@@ -262,10 +263,8 @@ export class WarehouseService {
 
   async site(actor: AuthUser, id: string): Promise<SiteDto> {
     const site = await this.sites.findOneBy({ id });
-    if (
-      !site ||
-      (actor.role === Role.WAREHOUSE && (await this.siteOf(actor.id)) !== id)
-    ) {
+    const mine = await this.ownSites(actor);
+    if (!site || (mine && !mine.includes(id))) {
       throw new NotFoundException({
         message: 'Site not found',
         code: ErrorCode.SITE_NOT_FOUND,
@@ -308,6 +307,48 @@ export class WarehouseService {
       ),
     );
     return siteId ? this.site(actor, siteId) : null;
+  }
+
+  /**
+   * Puts a verified quality inspector on an open site, or takes them off it
+   * (open or closed). Asking for what already holds changes nothing.
+   */
+  async setInspector(
+    actor: AuthUser,
+    siteId: string,
+    inspectorId: string,
+    assigned: boolean,
+  ): Promise<SiteDto> {
+    const site = await this.registeredSite(siteId);
+    const now = await this.inspectors.existsBy({
+      inspectorId,
+      siteId,
+      assigned: true,
+    });
+    if (now === assigned) return this.site(actor, siteId);
+    if (assigned) {
+      const inspector = await this.users.findOneBy({ id: inspectorId });
+      if (
+        !inspector ||
+        inspector.role !== Role.INSPECTOR ||
+        inspector.status !== ParticipantStatus.VERIFIED ||
+        inspector.chainState !== ChainState.CONFIRMED
+      ) {
+        throw new UnprocessableEntityException({
+          message: 'Only a verified quality inspector can be assigned',
+          code: ErrorCode.INSPECTOR_INVALID,
+        });
+      }
+      if (site.closed) throw siteClosed();
+    }
+    await this.send(actor, (c) =>
+      c.setInspector.populateTransaction(
+        uuidToBytes32(inspectorId),
+        uuidToBytes32(siteId),
+        assigned,
+      ),
+    );
+    return this.site(actor, siteId);
   }
 
   // --- Receipts ---
@@ -702,6 +743,26 @@ export class WarehouseService {
     );
   }
 
+  /**
+   * The sites someone works at, for those who see only theirs: an
+   * operator's one (or none), an inspector's any number. Null for everyone
+   * else.
+   */
+  private async ownSites(actor: AuthUser): Promise<string[] | null> {
+    if (actor.role === Role.WAREHOUSE) {
+      const site = await this.siteOf(actor.id);
+      return site ? [site] : [];
+    }
+    if (actor.role === Role.INSPECTOR) {
+      const rows = await this.inspectors.find({
+        where: { inspectorId: actor.id, assigned: true },
+        select: { siteId: true },
+      });
+      return rows.map((r) => r.siteId);
+    }
+    return null;
+  }
+
   private async siteOf(operatorId: string): Promise<string | null> {
     const row = await this.operators.findOne({
       where: { operatorId, siteId: Not(IsNull()) },
@@ -739,18 +800,17 @@ export class WarehouseService {
   }
 
   /**
-   * Staff see every receipt; operators their site's; sellers and buyers the
-   * ones they own.
+   * Office staff see every receipt; operators and inspectors their sites';
+   * sellers and buyers the ones they own.
    */
   private async scope(
     actor: AuthUser,
     qb: SelectQueryBuilder<WarehouseReceipt>,
   ): Promise<void> {
     if (STAFF.has(actor.role)) return;
-    if (actor.role === Role.WAREHOUSE) {
-      qb.andWhere('r.site_id = :site', {
-        site: (await this.siteOf(actor.id)) ?? ZERO_UUID,
-      });
+    const mine = await this.ownSites(actor);
+    if (mine) {
+      qb.andWhere('r.site_id IN (:...sites)', { sites: orNone(mine) });
       return;
     }
     // A seller and a buyer (or someone who is both) see what they own.
@@ -776,10 +836,15 @@ export class WarehouseService {
 
   private async siteDtos(rows: WarehouseSite[]): Promise<SiteDto[]> {
     if (rows.length === 0) return [];
-    const ops = await this.operators.find({
-      where: { siteId: In(rows.map((s) => s.id)) },
-    });
-    const names = await this.people.names(ops.map((o) => o.operatorId));
+    const ids = In(rows.map((s) => s.id));
+    const [ops, checkers] = await Promise.all([
+      this.operators.find({ where: { siteId: ids } }),
+      this.inspectors.find({ where: { siteId: ids, assigned: true } }),
+    ]);
+    const names = await this.people.names([
+      ...ops.map((o) => o.operatorId),
+      ...checkers.map((i) => i.inspectorId),
+    ]);
     return rows.map((s) => ({
       id: s.id,
       name: s.name,
@@ -796,6 +861,12 @@ export class WarehouseService {
         .map((o) => ({
           id: o.operatorId,
           name: names.get(o.operatorId) ?? '',
+        })),
+      inspectors: checkers
+        .filter((i) => i.siteId === s.id)
+        .map((i) => ({
+          id: i.inspectorId,
+          name: names.get(i.inspectorId) ?? '',
         })),
     }));
   }
@@ -856,6 +927,9 @@ export class WarehouseService {
 }
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+
+/** A list for `IN (...)`: never empty, matching nothing when it would be. */
+const orNone = (ids: string[]): string[] => (ids.length ? ids : [ZERO_UUID]);
 
 function districtName(code: string): string {
   return isDistrictCode(code) ? BD_DISTRICTS[code].name : code;

@@ -236,7 +236,10 @@ describe('AuthService', () => {
     it('says when a role has no ready-made account yet', async () => {
       const { service } = build({ demo: true, user: null });
       await expect(service.demoLogin(Role.WAREHOUSE)).rejects.toMatchObject({
-        response: { code: 'NO_DEMO_ACCOUNT', details: { role: Role.WAREHOUSE } },
+        response: {
+          code: 'NO_DEMO_ACCOUNT',
+          details: { role: Role.WAREHOUSE },
+        },
       });
     });
 

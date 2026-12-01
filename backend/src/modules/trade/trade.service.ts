@@ -271,10 +271,7 @@ export class TradeService {
       ListingStatus.OPEN,
       ListingStatus.PENDING,
     ]);
-    if (
-      !actsAs(actor.role, Role.ADMIN) &&
-      !this.isSellerSide(actor, listing)
-    ) {
+    if (!actsAs(actor.role, Role.ADMIN) && !this.isSellerSide(actor, listing)) {
       throw new ForbiddenException({
         message: 'Only the seller side or an admin can cancel this listing',
         code: ErrorCode.LISTING_CANCEL_NOT_ALLOWED,
@@ -1240,9 +1237,7 @@ export class TradeService {
           (d) => d && d.quantity !== o.quantity,
         ),
         deliveredAt: o.deliveredAt,
-        seller: listing
-          ? sellerOf(listing)
-          : { id: null, name: null },
+        seller: listing ? sellerOf(listing) : { id: null, name: null },
         external,
         buyerFee: o.buyerFee == null ? null : poishaToTaka(o.buyerFee),
         sellerFee: o.sellerFee == null ? null : poishaToTaka(o.sellerFee),

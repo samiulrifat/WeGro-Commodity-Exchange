@@ -25,7 +25,7 @@ const sentCode = {
  */
 async function upToCreate(email = '', password = 'my-own-password-1') {
   const user = userEvent.setup({ delay: null });
-  await user.click(screen.getByRole('button', { name: /Investor/ }));
+  await user.click(screen.getByRole('button', { name: /Buyer/ }));
   await afterTheRoles(user, email, password);
 }
 
@@ -119,7 +119,7 @@ describe('signing up', () => {
     expect(await screen.findByText('Account Created')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Go to Sign In' })).toBeTruthy();
     expect(sent.at(-1)!.body).toMatchObject({
-      roles: ['investor'],
+      roles: ['buyer'],
       phone: '01712345678',
       phoneCode: '123456',
       district: 'KHULNA',
@@ -133,7 +133,7 @@ const tokens = {
   tokenType: 'Bearer',
   expiresIn: 900,
   mustChangePassword: false,
-  user: { id: 'u9', role: 'investor', status: 'pending', language: 'en' },
+  user: { id: 'u9', role: 'buyer', status: 'pending', language: 'en' },
 };
 const refusedWith = (code: string, status = 409) => ({
   status,
@@ -148,7 +148,7 @@ describe('signing up, further', () => {
     );
     await renderPage(<SignUpPage />, '/register');
     const user = userEvent.setup({ delay: null });
-    await user.click(screen.getByRole('button', { name: /Investor/ }));
+    await user.click(screen.getByRole('button', { name: /Buyer/ }));
     await user.click(screen.getByRole('button', { name: 'Next' }));
     // No number, no code: still the number.
     await user.click(screen.getByRole('button', { name: 'Next' }));
@@ -166,7 +166,7 @@ describe('signing up, further', () => {
     await user.click(screen.getByRole('button', { name: /Back/ }));
     expect(screen.getByLabelText('SMS Code')).toBeTruthy();
     await user.click(screen.getByRole('button', { name: /Back/ }));
-    expect(screen.getByRole('button', { name: /Investor/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Buyer/ })).toBeTruthy();
   });
 
   it('takes one role or several, and at least one', async () => {
@@ -205,15 +205,13 @@ describe('signing up, further', () => {
     expect(next().disabled).toBe(true);
     await user.click(card(/Buyer/));
     await user.click(card(/Seller/));
-    await user.click(card(/Investor/));
-    for (const r of [/Buyer/, /Seller/, /Investor/]) {
+    for (const r of [/Buyer/, /Seller/]) {
       expect(card(r).getAttribute('aria-pressed')).toBe('true');
     }
     expect(next().disabled).toBe(false);
     // Clicking again takes one off; taking all off stops them going on.
-    await user.click(card(/Investor/));
-    expect(card(/Investor/).getAttribute('aria-pressed')).toBe('false');
     await user.click(card(/Buyer/));
+    expect(card(/Buyer/).getAttribute('aria-pressed')).toBe('false');
     await user.click(card(/Seller/));
     expect(next().disabled).toBe(true);
     await user.click(card(/Seller/));

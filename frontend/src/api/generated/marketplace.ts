@@ -374,7 +374,7 @@ export type TradeSetFeesApiArg = {
   setFeeSlabsDto: SetFeeSlabsDto;
 };
 export type TradeListReceiptApiResponse =
-  /** status 201 List a farmer's warehouse receipt, as their field officer; locks it */ {
+  /** status 201 List a warehouse receipt you own, the whole of it; locks it */ {
     data: ListingDto;
   };
 export type TradeListReceiptApiArg = {
@@ -583,8 +583,6 @@ export type ProduceRefDto = {
   unitBn: string;
 };
 export type SellerDto = {
-  /** A farmer selling a receipt, or an external seller */
-  kind: 'farmer' | 'seller';
   id?: string | null;
   /** Null to buyers and others outside the sale, who never learn who it is */
   name?: string | null;

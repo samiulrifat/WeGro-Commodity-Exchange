@@ -49,18 +49,8 @@ import { TradeService } from './trade.service';
 const ledgerId = new ParseIntPipe({
   errorHttpStatusCode: HttpStatus.NOT_FOUND,
 });
-const STAFF = [
-  Role.SUPER_ADMIN,
-  Role.ADMIN,
-  Role.ACCOUNTS,
-  Role.AUDITOR,
-];
-const OFFER_READERS = [
-  ...STAFF,
-  Role.BUYER,
-  Role.WAREHOUSE,
-  Role.SELLER,
-];
+const STAFF = [Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
+const OFFER_READERS = [...STAFF, Role.BUYER, Role.WAREHOUSE, Role.SELLER];
 
 /** The marketplace (TradeLedger): listings, offers, deals, payment and delivery. */
 @ApiTags('Marketplace')

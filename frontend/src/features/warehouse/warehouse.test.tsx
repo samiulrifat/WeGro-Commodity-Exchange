@@ -44,13 +44,14 @@ const site = (over: Partial<SiteDto> = {}): SiteDto => ({
   closed: false,
   closedAt: null,
   operators: [{ id: 'me', name: 'Anwar Bepari' }],
+  inspectors: [],
   ...over,
 });
 
 const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   id: ID,
   site: { id: SITE, name: 'Bogura Central' },
-  owner: { kind: 'farmer', id: 'f1', name: 'Karim Islam' },
+  owner: { kind: 'seller', id: 'f1', name: 'Karim Islam' },
   produce: {
     code: 'POTATO',
     name: 'Potato',
@@ -200,7 +201,7 @@ describe('receipt page', () => {
   });
 
   it('prints an A4 receipt with its number and QR', async () => {
-    await signedInAs('farmer');
+    await signedInAs('seller');
     Object.assign(URL, {
       createObjectURL: () => 'blob:qr',
       revokeObjectURL: () => undefined,
@@ -316,7 +317,7 @@ describe('sites', () => {
   });
 
   it('shows others the sites without the admin’s moves', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('accounts');
     fakeServer(({ url }) =>
       url.pathname === '/api/warehouse-sites'
         ? {

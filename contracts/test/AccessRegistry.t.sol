@@ -101,11 +101,12 @@ contract AccessRegistryTest is Test {
         assertEq(registry.participantOf(tania), TANIA);
     }
 
-    function test_SixDistinctPlatformRoles() public view {
-        bytes32[6] memory roles = [
+    function test_SevenDistinctPlatformRoles() public view {
+        bytes32[7] memory roles = [
             registry.ADMIN_ROLE(),
             registry.ACCOUNTS_ROLE(),
             registry.AUDITOR_ROLE(),
+            registry.INSPECTOR_ROLE(),
             registry.WAREHOUSE_ROLE(),
             registry.BUYER_ROLE(),
             registry.SELLER_ROLE()
@@ -118,7 +119,7 @@ contract AccessRegistryTest is Test {
                 assertTrue(roles[i] != roles[j]);
             }
         }
-        assertEq(staff, 3);
+        assertEq(staff, 4);
         assertFalse(registry.isPlatformRole(SUPER));
         assertFalse(registry.isPlatformRole(keccak256("ADMN_ROLE")));
         // WeGro's other roles are not the exchange's.
@@ -397,6 +398,18 @@ contract AccessRegistryTest is Test {
         vm.prank(tania);
         vm.expectRevert(abi.encodeWithSelector(AccessRegistry.NotAuthorized.selector, tania));
         registry.registerParticipant(id, ACCOUNTS, stranger, keccak256("x"));
+
+        // A quality inspector is staff: the super admin's to register, not an admin's.
+        bytes32 inspector = registry.INSPECTOR_ROLE();
+        vm.prank(tania);
+        vm.expectRevert(abi.encodeWithSelector(AccessRegistry.NotAuthorized.selector, tania));
+        registry.registerParticipant(id, inspector, stranger, keccak256("x"));
+        vm.startPrank(superAdmin);
+        registry.registerParticipant(id, inspector, stranger, keccak256("x"));
+        registry.verifyParticipant(id);
+        vm.stopPrank();
+        assertTrue(registry.isVerifiedAs(id, inspector));
+        assertTrue(registry.hasRole(inspector, stranger));
     }
 
     function test_RegisterTwiceReverts() public {

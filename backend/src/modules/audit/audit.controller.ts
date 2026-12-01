@@ -48,12 +48,7 @@ import {
 } from './verify/verify.service';
 import { ErrorCode } from '../../common/errors/error-code';
 
-const STAFF = [
-  Role.SUPER_ADMIN,
-  Role.ADMIN,
-  Role.ACCOUNTS,
-  Role.AUDITOR,
-];
+const STAFF = [Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
 const AUDITORS = [Role.SUPER_ADMIN, Role.ADMIN, Role.AUDITOR];
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 

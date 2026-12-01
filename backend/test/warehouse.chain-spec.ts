@@ -35,8 +35,10 @@ describe('Warehouse (node + database)', () => {
       http.get(`/api${path}`).auth(token, { type: 'bearer' }),
     post: (path: string, body: object = {}) =>
       http.post(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
-    put: (path: string, body: object) =>
+    put: (path: string, body: object = {}) =>
       http.put(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
+    delete: (path: string) =>
+      http.delete(`/api${path}`).auth(token, { type: 'bearer' }),
     patch: (path: string, body: object) =>
       http.patch(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
   });
@@ -47,7 +49,7 @@ describe('Warehouse (node + database)', () => {
   }
 
   const intake = async (over: object = {}) => ({
-    farmerId: user.farmer.id,
+    sellerId: user.seller.id,
     produceCode: 'MAIZE',
     quantity: 5000,
     bagCount: 100,
@@ -66,11 +68,11 @@ describe('Warehouse (node + database)', () => {
     for (const r of [
       Role.ADMIN,
       Role.ACCOUNTS,
-      Role.INVESTOR,
       Role.WAREHOUSE,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
+      Role.SELLER,
       Role.BUYER,
+      Role.INSPECTOR,
+      Role.SUPER_ADMIN,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db
@@ -125,7 +127,7 @@ describe('Warehouse (node + database)', () => {
         })
         .expect(409);
       await as(t.admin)
-        .put(`/warehouse-operators/${user.farmer.id}`, { siteId })
+        .put(`/warehouse-operators/${user.seller.id}`, { siteId })
         .expect(422);
       await as(t.warehouse)
         .put(`/warehouse-operators/${user.warehouse.id}`, { siteId })
@@ -134,33 +136,33 @@ describe('Warehouse (node + database)', () => {
   });
 
   describe('issuing', () => {
-    it('finds the depositing farmer by their exact phone number, for an operator only', async () => {
+    it('finds the depositing seller by their exact phone number, for an operator only', async () => {
       const phoneOf = async (id: string) =>
         (await as(t.admin).get(`/participants/${id}`).expect(200)).body.data
           .phone as string;
-      const farmerPhone = await phoneOf(user.farmer.id);
+      const sellerPhone = await phoneOf(user.seller.id);
       const found = await as(t.warehouse)
         .get(
-          `/warehouse-receipts/depositor?phone=${encodeURIComponent(farmerPhone)}`,
+          `/warehouse-receipts/depositor?phone=${encodeURIComponent(sellerPhone)}`,
         )
         .expect(200);
       expect(found.body.data).toEqual({
-        id: user.farmer.id,
-        fullName: 'Demo Farmer',
+        id: user.seller.id,
+        fullName: 'Demo Seller',
       });
       // As people type it, in the local form.
-      const local = `0${farmerPhone.slice(-10)}`;
+      const local = `0${sellerPhone.slice(-10)}`;
       await as(t.warehouse)
         .get(`/warehouse-receipts/depositor?phone=${local}`)
         .expect(200);
-      // A buyer's number, or nobody's: no farmer.
+      // A buyer's number, or nobody's: no seller.
       for (const phone of [await phoneOf(user.buyer.id), '01999999999']) {
         const none = await as(t.warehouse)
           .get(
             `/warehouse-receipts/depositor?phone=${encodeURIComponent(phone)}`,
           )
           .expect(404);
-        expect(none.body.code).toBe('FARMER_NOT_FOUND');
+        expect(none.body.code).toBe('SELLER_NOT_FOUND');
       }
       await as(t.warehouse).get('/warehouse-receipts/depositor').expect(400);
       await as(t.buyer)
@@ -168,7 +170,7 @@ describe('Warehouse (node + database)', () => {
         .expect(403);
     });
 
-    it('issues a receipt to the farmer with the intake record in canonical form', async () => {
+    it('issues a receipt to the seller with the intake record in canonical form', async () => {
       const res = await as(t.warehouse)
         .post('/warehouse-receipts', await intake())
         .expect(201);
@@ -177,7 +179,7 @@ describe('Warehouse (node + database)', () => {
       expect(res.body.data).toMatchObject({
         status: 'issued',
         quantity: 5000,
-        owner: { kind: 'farmer', id: user.farmer.id, name: 'Demo Farmer' },
+        owner: { kind: 'seller', id: user.seller.id, name: 'Demo Seller' },
         site: { id: siteId },
         produce: { code: 'MAIZE', unit: 'kg' },
         intake: {
@@ -195,7 +197,7 @@ describe('Warehouse (node + database)', () => {
       ).body.data.id;
     });
 
-    it('refuses bad details, fresh produce, anyone but a farmer, and anyone but a site operator', async () => {
+    it('refuses bad details, fresh produce, anyone but a seller, and anyone but a site operator', async () => {
       const bad = await as(t.warehouse)
         .post(
           '/warehouse-receipts',
@@ -212,11 +214,11 @@ describe('Warehouse (node + database)', () => {
         .post('/warehouse-receipts', await intake({ produceCode: 'TOMATO' }))
         .expect(422);
       expect(fresh.body.code).toBe('NOT_STORABLE');
-      for (const farmerId of [user.buyer.id, randomUUID()]) {
-        const notFarmer = await as(t.warehouse)
-          .post('/warehouse-receipts', await intake({ farmerId }))
+      for (const sellerId of [user.buyer.id, randomUUID()]) {
+        const notSeller = await as(t.warehouse)
+          .post('/warehouse-receipts', await intake({ sellerId }))
           .expect(422);
-        expect(notFarmer.body.code).toBe('FARMER_NOT_FOUND');
+        expect(notSeller.body.code).toBe('SELLER_NOT_FOUND');
       }
       await as(t.admin)
         .post('/warehouse-receipts', await intake())
@@ -236,7 +238,7 @@ describe('Warehouse (node + database)', () => {
         site: { name: `Bogura Central ${RUN}`, district: 'Bogura' },
         partOfLargerReceipt: false,
       });
-      expect(JSON.stringify(res.body)).not.toMatch(/Demo Farmer|owner/);
+      expect(JSON.stringify(res.body)).not.toMatch(/Demo Seller|owner/);
       const qr = await http
         .get(`/api/verify/receipts/${receiptA}/qr.svg`)
         .expect(200);
@@ -267,12 +269,11 @@ describe('Warehouse (node + database)', () => {
       ).toBe(false);
     });
 
-    it('shows receipts to the farmer, their officer, the site and staff only', async () => {
-      for (const token of [t.farmer, t.field_officer, t.warehouse, t.admin]) {
+    it('shows receipts to the seller, the site and staff only', async () => {
+      for (const token of [t.seller, t.warehouse, t.admin, t.accounts]) {
         await as(token).get(`/warehouse-receipts/${receiptA}`).expect(200);
       }
       await as(t.buyer).get(`/warehouse-receipts/${receiptA}`).expect(404);
-      await as(t.investor).get(`/warehouse-receipts/${receiptA}`).expect(403);
       const atSite = await as(t.warehouse)
         .get(`/warehouse-receipts?siteId=${siteId}`)
         .expect(200);
@@ -280,6 +281,76 @@ describe('Warehouse (node + database)', () => {
         expect.arrayContaining([receiptA, receiptB]),
       );
       expect(atSite.body.meta.total).toBeGreaterThanOrEqual(2);
+    });
+  });
+
+  describe('quality inspectors', () => {
+    const notes = async (kind: string) =>
+      (
+        (await as(t.inspector).get('/notifications?limit=100').expect(200)).body
+          .data.items as Array<{ kind: string }>
+      ).filter((n) => n.kind === kind);
+    const path = () => `/warehouse-sites/${siteId}/inspectors`;
+
+    it('puts an inspector on a site, who then sees it and its receipts only', async () => {
+      // Before: none of the sites, none of the receipts.
+      await as(t.inspector).get(`/warehouse-sites/${siteId}`).expect(404);
+      expect(
+        (await as(t.inspector).get('/warehouse-sites').expect(200)).body.data,
+      ).toEqual([]);
+      await as(t.inspector).get(`/warehouse-receipts/${receiptA}`).expect(404);
+
+      // Only admins assign, and only a verified inspector.
+      await as(t.inspector).put(`${path()}/${user.inspector.id}`).expect(403);
+      await as(t.warehouse).put(`${path()}/${user.inspector.id}`).expect(403);
+      const wrong = await as(t.admin)
+        .put(`${path()}/${user.warehouse.id}`)
+        .expect(422);
+      expect(wrong.body.code).toBe('INSPECTOR_INVALID');
+
+      const on = await as(t.admin)
+        .put(`${path()}/${user.inspector.id}`)
+        .expect(200);
+      expect(on.body.data.inspectors).toEqual([
+        { id: user.inspector.id, name: 'Demo Quality Inspector' },
+      ]);
+      // Again: nothing changes, nothing sent.
+      await as(t.admin).put(`${path()}/${user.inspector.id}`).expect(200);
+      expect(await notes('site.inspection-assigned')).toHaveLength(1);
+
+      const sites = (await as(t.inspector).get('/warehouse-sites').expect(200))
+        .body.data as Array<{ id: string }>;
+      expect(sites.map((x) => x.id)).toEqual([siteId]);
+      await as(t.inspector).get(`/warehouse-receipts/${receiptA}`).expect(200);
+      const seen = (
+        await as(t.inspector).get('/warehouse-receipts?limit=100').expect(200)
+      ).body.data as Array<{ id: string }>;
+      expect(seen.map((r) => r.id)).toEqual(
+        expect.arrayContaining([receiptA, receiptB]),
+      );
+      // They confirm, not record: no intake of their own.
+      await as(t.inspector).post('/warehouse-receipts', {}).expect(403);
+
+      // What they cover shows before their access is taken away.
+      const work = await as(t.super_admin)
+        .get(`/participants/${user.inspector.id}/open-work`)
+        .expect(200);
+      expect(work.body.data.items).toEqual([
+        { kind: 'sites_inspected', count: 1 },
+      ]);
+    });
+
+    it('takes an inspector off a site, after which it is closed to them', async () => {
+      const off = await as(t.admin)
+        .delete(`${path()}/${user.inspector.id}`)
+        .expect(200);
+      expect(off.body.data.inspectors).toEqual([]);
+      await as(t.admin).delete(`${path()}/${user.inspector.id}`).expect(200);
+      expect(await notes('site.inspection-ended')).toHaveLength(1);
+      await as(t.inspector).get(`/warehouse-sites/${siteId}`).expect(404);
+      await as(t.inspector).get(`/warehouse-receipts/${receiptA}`).expect(404);
+      // Back on, for the rebuild check below.
+      await as(t.admin).put(`${path()}/${user.inspector.id}`).expect(200);
     });
   });
 
@@ -292,10 +363,10 @@ describe('Warehouse (node + database)', () => {
             .expect(200)
         ).body.data.map((r: { id: string }) => r.id);
       const q = (text: string) => ids(`q=${encodeURIComponent(text)}`);
-      expect(await q('Demo Farmer')).toEqual(
+      expect(await q('Demo Seller')).toEqual(
         expect.arrayContaining([receiptA, receiptB]),
       );
-      expect(await q('emo Farmer')).not.toContain(receiptA);
+      expect(await q('emo Seller')).not.toContain(receiptA);
       const printed = `WR-${receiptA.slice(2, 10).toUpperCase()}`;
       expect(await q(printed)).toEqual([receiptA]);
       expect(await q(receiptA)).toEqual([receiptA]);
@@ -339,7 +410,7 @@ describe('Warehouse (node + database)', () => {
     });
 
     it('marks unsold goods collected, once and finally', async () => {
-      await as(t.field_officer)
+      await as(t.seller)
         .post(`/warehouse-receipts/${receiptB}/collect`)
         .expect(403);
       const res = await as(t.warehouse)
@@ -410,7 +481,7 @@ describe('Warehouse (node + database)', () => {
           .post(`/listings/${listingId}/offers`, { quantity, unitPrice: '31' })
           .expect(201)
       ).body.data.id;
-      await as(t.admin).post(`/offers/${offer}/approve`).expect(200);
+      await as(t.seller).post(`/offers/${offer}/approve`).expect(200);
       return (
         await as(t.accounts)
           .post(`/offers/${offer}/payment`, {
@@ -422,7 +493,7 @@ describe('Warehouse (node + database)', () => {
 
     it('mirrors a sale: the buyer gets a split-off receipt and the rest stays listed', async () => {
       listingId = (
-        await as(t.field_officer)
+        await as(t.seller)
           .post('/listings/receipt', {
             receiptId: receiptA,
             askingUnitPrice: '30',
@@ -449,8 +520,8 @@ describe('Warehouse (node + database)', () => {
         parentId: receiptA,
         owner: { kind: 'buyer', id: user.buyer.id, name: 'Demo Buyer' },
       });
-      // The farmer sees their own receipt, not the buyer's part.
-      await as(t.farmer).get(`/warehouse-receipts/${childId}`).expect(404);
+      // The seller sees their own receipt, not the buyer's part.
+      await as(t.seller).get(`/warehouse-receipts/${childId}`).expect(404);
       const check = (
         await http.get(`/api/verify/receipts/${childId}`).expect(200)
       ).body.data;
@@ -485,7 +556,7 @@ describe('Warehouse (node + database)', () => {
           .expect(201)
       ).body.data.id;
       await travel(chain.app, 2 * 86_400);
-      const res = await as(t.field_officer)
+      const res = await as(t.seller)
         .post('/listings/receipt', { receiptId: c, askingUnitPrice: '30' })
         .expect(409);
       expect(res.body.message).toMatch(/expired/);
@@ -600,7 +671,7 @@ describe('Warehouse (node + database)', () => {
       expect(await ledgerDisagreements(chain)).toEqual([]);
     });
 
-    it('rebuilds identical sites, operators and receipts from the ledger', async () => {
+    it('rebuilds identical sites, operators, inspectors and receipts from the ledger', async () => {
       const snapshot = async () => ({
         receipts: await db.query(
           'SELECT id, status, owner_id, quantity, expires_on, parent_id FROM warehouse_receipts ORDER BY id',
@@ -610,6 +681,9 @@ describe('Warehouse (node + database)', () => {
         ),
         operators: await db.query(
           'SELECT operator_id, site_id FROM warehouse_operators ORDER BY operator_id',
+        ),
+        inspectors: await db.query(
+          'SELECT inspector_id, site_id, assigned FROM warehouse_inspectors ORDER BY inspector_id, site_id',
         ),
         rechecks: await db.query(
           'SELECT id, status FROM receipt_rechecks ORDER BY id',

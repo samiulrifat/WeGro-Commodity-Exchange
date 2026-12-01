@@ -28,8 +28,8 @@ const MAIZE = {
   unitBn: 'কেজি',
 };
 const meta = { page: 1, limit: 12, total: 1, totalPages: 1 };
-const hiddenSeller = { kind: 'seller' as const, id: null, name: null };
-const mine = { kind: 'seller' as const, id: 'me', name: 'Salma Traders' };
+const hiddenSeller = { id: null, name: null };
+const mine = { id: 'me', name: 'Salma Traders' };
 
 const offer = (over: Partial<OfferDto> = {}): OfferDto => ({
   id: 12,
@@ -323,15 +323,13 @@ describe('someone who both buys and sells', () => {
     it('asks for no side for someone on just one', async () => {
       await expect(asked('mine')).resolves.toBeNull();
       await expect(asked('deals', undefined, 'seller')).resolves.toBeNull();
-      // Investing does not make them both.
-      await expect(asked('mine', ['investor'])).resolves.toBeNull();
     });
   });
 
   it('shows every role beside their name', async () => {
-    await signedInAs('investor', ['buyer', 'seller']);
+    await signedInAs('buyer', ['seller']);
     fakeServer(() => undefined);
     await renderPage(<AccountMenu />, '/');
-    expect(await screen.findByText('Investor, Buyer, Seller')).toBeTruthy();
+    expect(await screen.findByText('Buyer, Seller')).toBeTruthy();
   });
 });

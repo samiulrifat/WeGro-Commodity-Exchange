@@ -69,9 +69,7 @@ describe('Notifications (node + database)', () => {
       Role.SUPER_ADMIN,
       Role.ADMIN,
       Role.ACCOUNTS,
-      Role.INVESTOR,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
+      Role.SELLER,
       Role.AUDITOR,
       Role.BUYER,
       Role.WAREHOUSE,
@@ -85,7 +83,7 @@ describe('Notifications (node + database)', () => {
       as,
       {
         t,
-        farmerId: user.farmer.id,
+        sellerId: user.seller.id,
         operatorId: user.warehouse.id,
       },
       async (offset = 0) =>
@@ -103,10 +101,10 @@ describe('Notifications (node + database)', () => {
   });
 
   it('tells the admins about a registration waiting for them, not whoever registered it', async () => {
-    const reg = await as(t.field_officer)
+    const reg = await as(t.super_admin)
       .post('/participants', {
-        role: 'farmer',
-        fullName: 'Notified Farmer',
+        role: 'seller',
+        fullName: 'Notified Seller',
         phone: `0199${String(randomInt(1e6, 1e7))}`,
         nid: `${randomInt(2, 9)}${randomInt(1e8, 1e9)}`,
         dateOfBirth: '1987-07-07',
@@ -118,20 +116,19 @@ describe('Notifications (node + database)', () => {
     const [note] = await ofKind(t.admin, 'participant.registered');
     expect(note).toMatchObject({
       category: 'action',
-      title: 'New farmer registration awaiting verification',
-      params: { role: 'farmer' },
+      title: 'New seller registration awaiting verification',
+      params: { role: 'seller' },
       subject: { type: 'participant', id: registered },
       readAt: null,
     });
-    // The officer did it, so is not told. Staff registrations go to the
-    // super admin, who registered the demo staff themselves: nothing either.
-    expect(await ofKind(t.field_officer, 'participant.registered')).toEqual([]);
+    // The super admin did it, so is not told; they also registered the demo
+    // staff themselves, whose registrations would be theirs alone.
     expect(await ofKind(t.super_admin, 'participant.registered')).toEqual([]);
   });
 
-  it('tells the farmer and their officer of a receipt, not the operator who issued it', async () => {
+  it('tells the seller of a receipt, not the operator who issued it', async () => {
     const receipt = await m.receipt({ quantity: 1000 });
-    for (const token of [t.farmer, t.field_officer]) {
+    for (const token of [t.seller]) {
       expect(await ofKind(token, 'receipt.issued')).toMatchObject([
         {
           category: 'outcome',
@@ -144,9 +141,10 @@ describe('Notifications (node + database)', () => {
     listing = await m.listing(receipt, '20');
   });
 
-  it('puts an offer on a farmer’s receipt in the admins’ inbox, then reminds the buyer once', async () => {
+  it('puts an offer on a seller’s receipt in that seller’s inbox, then reminds the buyer once', async () => {
     lapsing = await m.offer(listing, 10, '20');
-    const [made] = await ofKind(t.admin, 'offer.made');
+    expect(await ofKind(t.admin, 'offer.made')).toEqual([]);
+    const [made] = await ofKind(t.seller, 'offer.made');
     expect(made).toMatchObject({
       category: 'action',
       title: `Offer #${lapsing} awaiting approval`,
@@ -156,16 +154,11 @@ describe('Notifications (node + database)', () => {
     // The super admin only when the work is theirs alone.
     expect(await ofKind(t.super_admin, 'offer.made')).toEqual([]);
 
-    await as(t.admin).post(`/offers/${lapsing}/approve`).expect(200);
+    await as(t.seller).post(`/offers/${lapsing}/approve`).expect(200);
     expect(await ofKind(t.buyer, 'offer.approved')).toHaveLength(1);
     expect(await ofKind(t.accounts, 'deal.awaiting-payment')).toMatchObject([
       { category: 'action', subject: { type: 'offer', id: String(lapsing) } },
     ]);
-    // Everyone connected hears it: the farmer and their officer; the admin did it.
-    for (const token of [t.farmer, t.field_officer]) {
-      expect(await ofKind(token, 'deal.agreed')).toHaveLength(1);
-    }
-    expect(await ofKind(t.admin, 'deal.agreed')).toEqual([]);
 
     const reminders = chain.app.get(ReminderJob);
     await expect(reminders.run()).resolves.toBe(0); // not within 24 h yet
@@ -185,10 +178,10 @@ describe('Notifications (node + database)', () => {
     });
   });
 
-  it('tells the buyer and the farmer’s side when the deal lapses', async () => {
+  it('tells the buyer and the seller when the deal lapses', async () => {
     await travel(21 * 3600);
     await expect(chain.app.get(DealExpiryJob).run()).resolves.toBe(1);
-    for (const token of [t.buyer, t.farmer, t.field_officer]) {
+    for (const token of [t.buyer, t.seller]) {
       expect(await ofKind(token, 'deal.expired')).toMatchObject([
         {
           category: 'outcome',
@@ -200,25 +193,25 @@ describe('Notifications (node + database)', () => {
 
   it('tells the buyer when an offer is turned down', async () => {
     const turned = await m.offer(listing, 5, '15');
-    await as(t.admin).post(`/offers/${turned}/reject`).expect(200);
+    await as(t.seller).post(`/offers/${turned}/reject`).expect(200);
     expect(await ofKind(t.buyer, 'offer.rejected')).toMatchObject([
       { category: 'outcome', subject: { type: 'offer', id: String(turned) } },
     ]);
   });
 
   it('notifies about bank details off the ledger too', async () => {
-    await as(t.investor)
+    await as(t.seller)
       .put('/me/bank-account', {
-        holderName: 'Demo Investor',
+        holderName: 'Demo Seller',
         accountNumber: String(randomInt(1e9, 1e10)),
         routingNumber: '200100405',
       })
       .expect(200);
     expect(await ofKind(t.admin, 'bank-account.submitted')).toHaveLength(1);
     await as(t.admin)
-      .post(`/participants/${user.investor.id}/bank-account/verify`)
+      .post(`/participants/${user.seller.id}/bank-account/verify`)
       .expect(200);
-    expect(await ofKind(t.investor, 'bank-account.verified')).toHaveLength(1);
+    expect(await ofKind(t.seller, 'bank-account.verified')).toHaveLength(1);
   });
 
   it('pages, counts and marks read, each person only their own', async () => {

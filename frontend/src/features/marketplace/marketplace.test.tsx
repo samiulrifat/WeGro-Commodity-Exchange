@@ -62,7 +62,7 @@ const listing = (over: Partial<ListingDto> = {}): ListingDto => ({
   produce: MAIZE,
   source: 'seller',
   receiptId: null,
-  seller: { kind: 'seller', id: 's1', name: 'Rahim Traders' },
+  seller: { id: 's1', name: 'Rahim Traders' },
   quantity: 1000,
   available: 1000,
   askingUnitPrice: '32.00',
@@ -98,7 +98,7 @@ const offer = (over: Partial<OfferDto> = {}): OfferDto => ({
   discrepancy: false,
   deliveredAt: null,
   paymentReference: null,
-  seller: { kind: 'seller', id: 's1', name: 'Rahim Traders' },
+  seller: { id: 's1', name: 'Rahim Traders' },
   external: true,
   buyerFee: null,
   sellerFee: null,
@@ -287,7 +287,7 @@ describe('listings', () => {
 });
 
 describe('deals', () => {
-  it('lets the outside seller decide offers on their own listing, not an admin', async () => {
+  it('lets the seller decide offers on their own listing, not an admin', async () => {
     await signedInAs('seller');
     const sent = fakeServer(({ method, url }) => {
       if (url.pathname === '/api/offers/12')
@@ -648,7 +648,7 @@ describe('deals, further', () => {
     const approved = offer({
       status: 'approved',
       external: false,
-      seller: { kind: 'farmer', id: null, name: null },
+      seller: { id: null, name: null },
       buyerPays: '15075.00',
     });
     let sent = await deal('admin', approved);
@@ -831,7 +831,7 @@ describe('listings, further', () => {
   it('lets a seller take down their own listing, unless deals wait for payment', async () => {
     const { sent } = await view(
       'seller',
-      listing({ seller: { kind: 'seller', id: 'me', name: 'Me' } }),
+      listing({ seller: { id: 'me', name: 'Me' } }),
     );
     expect(
       (await screen.findByRole('link', { name: /My Listings/ })).getAttribute(
@@ -855,7 +855,7 @@ describe('listings, further', () => {
     await view(
       'seller',
       listing({
-        seller: { kind: 'seller', id: 'me', name: 'Me' },
+        seller: { id: 'me', name: 'Me' },
         unpaidDeals: 1,
       }),
     );
@@ -1287,17 +1287,17 @@ describe('the lists, further', () => {
     });
   });
 
-  it('opens the right new-listing form for a farmer’s officer and for an outside seller', async () => {
-    await signedInAs('field_officer');
+  it('opens the receipt form or the own-produce form for a seller', async () => {
+    await signedInAs('seller');
     fakeServer(({ url }) =>
       url.pathname === '/api/catalog' ? { body: catalog } : { body: page([]) },
     );
     await renderPage(
-      <ListingsList search={{}} mode="browse" />,
-      '/marketplace',
+      <ListingsList search={{}} mode="mine" />,
+      '/marketplace/mine',
     );
     await userEvent.click(
-      await screen.findByRole('button', { name: /New Listing/ }),
+      await screen.findByRole('button', { name: /List a Receipt/ }),
     );
     expect(
       within(await screen.findByRole('dialog')).getByLabelText(
@@ -1311,18 +1311,7 @@ describe('the lists, further', () => {
       }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-    cleanup();
-    await signedInAs('seller');
-    fakeServer(({ url }) =>
-      url.pathname === '/api/catalog' ? { body: catalog } : { body: page([]) },
-    );
-    await renderPage(
-      <ListingsList search={{}} mode="mine" />,
-      '/marketplace/mine',
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: /New Listing/ }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /New Listing/ }));
     expect(
       within(await screen.findByRole('dialog')).getByRole('button', {
         name: 'Send for Approval',
@@ -1460,8 +1449,11 @@ describe('the marketplace, last details', () => {
     return sent;
   }
 
-  it('closes each move on a deal on Escape, and lets WeGro reject an offer', async () => {
-    let sent = await deal('admin', offer({ external: false }));
+  it('closes each move on a deal on Escape, and lets a seller reject an offer on their receipt', async () => {
+    let sent = await deal(
+      'seller',
+      offer({ external: false, seller: { id: 'me', name: 'Me' } }),
+    );
     await escapeCloses('Reject Offer');
     await userEvent.click(screen.getByRole('button', { name: 'Reject Offer' }));
     await userEvent.click(
@@ -1478,10 +1470,10 @@ describe('the marketplace, last details', () => {
     sent = await deal('accounts', offer({ status: 'approved' }));
     await escapeCloses('Confirm Payment');
     cleanup();
-    // The handler confirms too, with a photo from the phone's camera.
+    // The site's operator confirms too, with a photo from the phone's camera.
     await deal(
-      'field_officer',
-      offer({ status: 'paid', handlerDelivery: null }),
+      'warehouse',
+      offer({ status: 'paid', handlerDelivery: null, external: false }),
     );
     await userEvent.click(
       await screen.findByRole('button', { name: 'Confirm Delivery' }),

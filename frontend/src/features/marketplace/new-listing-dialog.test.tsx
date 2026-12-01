@@ -50,7 +50,7 @@ const POTATO = {
 };
 const receipt = (over: Record<string, unknown> = {}) => ({
   id: `0x${'ab'.repeat(32)}`,
-  owner: { kind: 'farmer', name: 'Karim Mia' },
+  owner: { kind: 'seller', name: 'Karim Mia' },
   expired: false,
   produce: POTATO,
   quantity: 600,
@@ -89,7 +89,7 @@ async function open(
       case '/api/warehouse-receipts':
         return page([
           receipt(),
-          // A buyer's part of a receipt is not the farmer's to list.
+          // A part they bought is not theirs to list.
           receipt({
             id: `0x${'cd'.repeat(32)}`,
             owner: { kind: 'buyer', name: 'Rina Das' },
@@ -228,9 +228,9 @@ describe('an outside seller’s listing', () => {
   });
 });
 
-describe('a farmer’s receipt listed by their officer', () => {
-  it('lists it at a price per unit, offering only the farmers’ live receipts', async () => {
-    const { sent, dialog, router } = await open('field_officer', 'receipt');
+describe('a seller’s own receipt, listed by them', () => {
+  it('lists it at a price per unit, offering only their own live receipts', async () => {
+    const { sent, dialog, router } = await open('seller', 'receipt');
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'List for Sale' }),
     );
@@ -267,7 +267,7 @@ describe('a farmer’s receipt listed by their officer', () => {
   });
 
   it('keeps the form with the reason when the ledger refuses the listing', async () => {
-    const { dialog } = await open('field_officer', 'receipt', () => ({
+    const { dialog } = await open('seller', 'receipt', () => ({
       status: 409,
       body: {
         statusCode: 409,
@@ -287,7 +287,7 @@ describe('a farmer’s receipt listed by their officer', () => {
   });
 
   it('closes on Escape', async () => {
-    const { onClose } = await open('field_officer', 'receipt');
+    const { onClose } = await open('seller', 'receipt');
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(onClose).toHaveBeenCalled());
   });

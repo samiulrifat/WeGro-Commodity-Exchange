@@ -1,5 +1,5 @@
 import { Link, useNavigate } from '@tanstack/react-router';
-import { ImageOff, PackagePlus, Store } from 'lucide-react';
+import { ImageOff, PackagePlus, ReceiptText, Store } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toApiError } from '@/api/errors';
@@ -88,7 +88,7 @@ export function ListingsList({
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.session.user!);
   const role = user.role;
-  const [adding, setAdding] = useState(false);
+  const [adding, setAdding] = useState<'produce' | 'receipt' | null>(null);
   const tabs = mode === 'browse' && isStaff(role) ? STAFF_TABS : TABS[mode];
   const tab = tabs.find((x) => x === search.tab) ?? tabs[0]!;
   const page = search.page ?? 1;
@@ -109,8 +109,8 @@ export function ListingsList({
     });
   const meta = query.data?.meta;
   const seller = holdsRole(user, 'seller');
-  // A farmer's officer lists their receipts; an outside seller their own produce.
-  const lists = role === 'field_officer' || seller;
+  // A seller lists their receipts and their own produce.
+  const lists = seller;
   const intro =
     mode === 'browse'
       ? t(`market.intro.${introKey(user)}`)
@@ -124,9 +124,14 @@ export function ListingsList({
         actions={
           lists &&
           mode !== 'approvals' && (
-            <Button onClick={() => setAdding(true)}>
-              <PackagePlus /> {t('market.newListing')}
-            </Button>
+            <>
+              <Button variant="outline" onClick={() => setAdding('receipt')}>
+                <ReceiptText /> {t('market.listReceipt')}
+              </Button>
+              <Button onClick={() => setAdding('produce')}>
+                <PackagePlus /> {t('market.newListing')}
+              </Button>
+            </>
           )
         }
       />
@@ -204,12 +209,12 @@ export function ListingsList({
           )}
         </>
       )}
-      {adding &&
-        (seller ? (
-          <SellerListingDialog onClose={() => setAdding(false)} />
-        ) : (
-          <NewListingDialog onClose={() => setAdding(false)} />
-        ))}
+      {adding === 'produce' && (
+        <SellerListingDialog onClose={() => setAdding(null)} />
+      )}
+      {adding === 'receipt' && (
+        <NewListingDialog onClose={() => setAdding(null)} />
+      )}
     </div>
   );
 }
@@ -219,13 +224,9 @@ const introKey = (user: Parameters<typeof holdsRole>[0]) =>
     ? 'buyer'
     : holdsRole(user, 'seller')
       ? 'seller'
-      : user.role === 'farmer'
-        ? 'farmer'
-        : user.role === 'field_officer'
-          ? 'officer'
-          : user.role === 'warehouse'
-            ? 'operator'
-            : 'office';
+      : user.role === 'warehouse'
+        ? 'operator'
+        : 'office';
 
 /** The first photo of an outside seller's listing, small. */
 export function ListingThumb({

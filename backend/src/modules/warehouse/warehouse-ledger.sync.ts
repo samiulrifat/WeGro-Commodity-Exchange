@@ -5,6 +5,7 @@ import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.reg
 import { bytes32ToUuidOrNull, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { bdLastDay } from '../../common/time/bd-dates';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
+import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
@@ -14,6 +15,7 @@ const EVENTS = [
   'SiteRegistered',
   'SiteClosedSet',
   'OperatorAssigned',
+  'InspectorAssigned',
   'ReceiptIssued',
   'ReceiptTransferred',
   'ExpiryExtended',
@@ -23,8 +25,9 @@ const EVENTS = [
 ] as const;
 
 /**
- * Keeps sites, operators and receipts in step with WarehouseReceipt. Every
- * apply is idempotent: per-receipt and per-operator changes are guarded by
+ * Keeps sites, operators, inspectors and receipts in step with
+ * WarehouseReceipt. Every apply is idempotent: per-receipt, per-operator and
+ * per-assignment changes are guarded by
  * the event's (block, log) position, and a split moves quantity only when it
  * creates the buyer's receipt (unique id), so it cannot happen twice.
  */
@@ -59,6 +62,11 @@ export class WarehouseLedgerSync implements OnModuleInit {
         .createQueryBuilder()
         .update(WarehouseOperator)
         .set({ siteId: null, chainEventBlock: -1, chainEventLog: -1 })
+        .execute();
+      await m
+        .createQueryBuilder()
+        .update(WarehouseInspector)
+        .set({ assigned: false, chainEventBlock: -1, chainEventLog: -1 })
         .execute();
     });
   }
@@ -109,6 +117,33 @@ export class WarehouseLedgerSync implements OnModuleInit {
            WHERE ("warehouse_operators"."chain_event_block", "warehouse_operators"."chain_event_log")
               <= (EXCLUDED."chain_event_block", EXCLUDED."chain_event_log")`,
           [operatorId, siteId, event.blockNumber, event.logIndex],
+        );
+        return;
+      }
+
+      case 'InspectorAssigned': {
+        const inspectorId = bytes32ToUuidOrNull(a.inspectorId);
+        const siteId = bytes32ToUuidOrNull(a.siteId);
+        if (!inspectorId || !siteId) return;
+        await m.query(
+          `INSERT INTO "warehouse_inspectors" ("inspector_id", "site_id", "assigned", "chain_event_block", "chain_event_log", "updated_at")
+           SELECT $1, $2, $3, $4, $5, now()
+            WHERE EXISTS (SELECT 1 FROM "users" WHERE "id" = $1)
+              AND EXISTS (SELECT 1 FROM "warehouse_sites" WHERE "id" = $2)
+           ON CONFLICT ("inspector_id", "site_id") DO UPDATE
+             SET "assigned" = EXCLUDED."assigned",
+                 "chain_event_block" = EXCLUDED."chain_event_block",
+                 "chain_event_log" = EXCLUDED."chain_event_log",
+                 "updated_at" = now()
+           WHERE ("warehouse_inspectors"."chain_event_block", "warehouse_inspectors"."chain_event_log")
+              <= (EXCLUDED."chain_event_block", EXCLUDED."chain_event_log")`,
+          [
+            inspectorId,
+            siteId,
+            Boolean(a.assigned),
+            event.blockNumber,
+            event.logIndex,
+          ],
         );
         return;
       }

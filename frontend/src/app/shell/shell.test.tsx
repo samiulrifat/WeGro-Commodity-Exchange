@@ -104,8 +104,8 @@ describe('the frame around every page', () => {
   });
 
   it('takes someone on to their home once verified while waiting', async () => {
-    await signedInAs('investor');
-    store.dispatch(sessionStarted(tokens('investor', 'pending')));
+    await signedInAs('buyer');
+    store.dispatch(sessionStarted(tokens('buyer', 'pending')));
     fakeServer(() => undefined);
     const router = createRouter({
       routeTree,
@@ -120,7 +120,7 @@ describe('the frame around every page', () => {
     );
     expect(await screen.findByText('Registration Under Review')).toBeTruthy();
     act(() => {
-      store.dispatch(sessionStarted(tokens('investor', 'verified')));
+      store.dispatch(sessionStarted(tokens('buyer', 'verified')));
     });
     await waitFor(() =>
       expect(router.state.location.pathname).not.toBe('/status'),

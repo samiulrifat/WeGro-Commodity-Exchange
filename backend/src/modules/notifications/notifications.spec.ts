@@ -120,21 +120,31 @@ describe('notification rules', () => {
     const sent: Array<{
       to: string[];
       kind: string;
+      title?: string;
       body?: string;
       params?: object;
+      subject?: object | null;
     }> = [];
     const writer = {
       send: jest.fn(
         (
           _m: unknown,
           to: Iterable<string | null>,
-          note: { kind: string; body?: string; params?: object },
+          note: {
+            kind: string;
+            title?: string;
+            body?: string;
+            params?: object;
+            subject?: object | null;
+          },
         ) => {
           sent.push({
             to: [...to].filter((t): t is string => !!t),
             kind: note.kind,
+            title: note.title,
             body: note.body,
             params: note.params,
+            subject: note.subject,
           });
           return Promise.resolve(0);
         },
@@ -223,6 +233,43 @@ describe('notification rules', () => {
         [['seller'], 'deal.deliver'],
         [['admin'], 'deal.arrange-handover'],
       ]);
+    });
+  });
+
+  describe('a quality inspector', () => {
+    const site = uuidToBytes32('11111111-1111-4111-8111-111111111111');
+    const inspector = uuidToBytes32('22222222-2222-4222-8222-222222222222');
+    const told = (assigned: boolean, named = true) =>
+      notify(
+        'WarehouseReceipt',
+        'InspectorAssigned',
+        { inspectorId: inspector, siteId: site, assigned },
+        named ? [[/FROM warehouse_sites/, [{ name: 'Hub' }]]] : [],
+      );
+
+    it('is told of a site to cover, and of being taken off one', async () => {
+      const [on] = await told(true);
+      expect(on).toMatchObject({
+        kind: 'site.inspection-assigned',
+        title: 'You now inspect at Hub',
+        params: { site: 'Hub' },
+        subject: { type: 'site', id: '11111111-1111-4111-8111-111111111111' },
+      });
+      expect(on!.to).toEqual(['22222222-2222-4222-8222-222222222222']);
+      const [off] = await told(false);
+      expect(off).toMatchObject({
+        kind: 'site.inspection-ended',
+        title: 'You no longer inspect at Hub',
+        subject: null,
+      });
+    });
+
+    it('still hears of a site gone from the database', async () => {
+      const [on] = await told(true, false);
+      expect(on).toMatchObject({
+        title: 'You now inspect at a warehouse site',
+        params: { site: null },
+      });
     });
   });
 

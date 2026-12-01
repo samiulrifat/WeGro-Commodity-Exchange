@@ -1,10 +1,10 @@
-import { expect, go, RUN, signInAs, signOut, test } from './support';
+import { expect, go, RUN, signInAs, test } from './support';
 
 /**
- * A field officer registers a farmer in the field (details as on the NID,
- * checked before saving), then an admin verifies them from their page.
+ * An admin registers a seller (details as on the NID, checked before
+ * saving), then verifies them from their page.
  */
-test('a field officer registers a farmer and an admin verifies them', async ({
+test('an admin registers a seller and verifies them', async ({
   page,
   errors,
 }) => {
@@ -15,8 +15,10 @@ test('a field officer registers a farmer and an admin verifies them', async ({
   const digits = (n: number) =>
     Array.from({ length: n }, () => Math.floor(Math.random() * 10)).join('');
 
-  await signInAs(page, 'field_officer');
+  await signInAs(page, 'admin');
   await go(page, '/people/new');
+  await page.getByRole('button', { name: 'Seller', exact: true }).click();
+  await page.getByRole('button', { name: 'Next' }).click();
   await page.getByLabel('Full Name').fill(name);
   await page.getByLabel('Mobile Number').fill(`0197${digits(7)}`);
   await page
@@ -30,20 +32,15 @@ test('a field officer registers a farmer and an admin verifies them', async ({
   await expect(
     page.getByText(/Ready to Register|Can Be Registered with Warnings/),
   ).toBeVisible();
-  await page.getByRole('button', { name: 'Register Farmer' }).click();
+  await page.getByRole('button', { name: 'Register Seller' }).click();
   await expect(
-    page.getByText(`${name} is registered as Farmer.`),
+    page.getByText(`${name} is registered as Seller.`),
   ).toBeVisible();
   await expect(
-    page.getByText(/assigned to you|completes on its own/),
+    page.getByText(/verify them from their page|completes on its own/),
   ).toBeVisible();
   await page.getByRole('link', { name: 'View Profile' }).click();
   await page.waitForURL(/\/people\/[0-9a-f-]{36}$/);
-  const personPath = new URL(page.url()).pathname;
-  await signOut(page);
-
-  await signInAs(page, 'admin');
-  await go(page, personPath);
   await page.getByRole('button', { name: 'Verify', exact: true }).click();
   const dialog = page.getByRole('dialog');
   const warnings = dialog.getByLabel('I have reviewed the warnings.');

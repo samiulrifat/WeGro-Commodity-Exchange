@@ -24,17 +24,10 @@ const ROLES: readonly Role[] = [
   'super_admin',
   'admin',
   'accounts',
-  'operations',
-  'field_officer',
   'auditor',
-  'farmer',
-  'investor',
   'buyer',
   'seller',
-  'supplier',
-  'bank',
   'warehouse',
-  'insurer',
 ];
 
 /** Where a page belongs: who may open it (see navigation.ts). */
@@ -249,7 +242,7 @@ describe('the page guards', () => {
   });
 
   it('keep someone awaiting verification on the status page, saying as what', async () => {
-    await signedInAs('investor');
+    await signedInAs('buyer');
     fakeServer(() => undefined);
     store.dispatch(
       sessionStarted({
@@ -257,11 +250,11 @@ describe('the page guards', () => {
         tokenType: 'Bearer',
         expiresIn: 900,
         mustChangePassword: false,
-        user: { id: 'me', role: 'investor', status: 'pending', language: 'en' },
+        user: { id: 'me', role: 'buyer', status: 'pending', language: 'en' },
       }),
     );
     await open('/status');
     expect(await screen.findByText('Registration Under Review')).toBeTruthy();
-    expect(screen.getByText('Investor', { selector: 'strong' })).toBeTruthy();
+    expect(screen.getByText('Buyer', { selector: 'strong' })).toBeTruthy();
   });
 });

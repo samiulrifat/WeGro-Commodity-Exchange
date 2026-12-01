@@ -68,7 +68,7 @@ describe('Blockchain layer (node + database)', () => {
   let handlers: EventHandlerRegistry;
   let db: DataSource;
   let adminRole: string;
-  let farmerRole: string;
+  let sellerRole: string;
 
   /** Registers a participant as the operator (staff roles need the super admin). */
   async function register(id: string, role: string, account: string) {
@@ -103,9 +103,9 @@ describe('Blockchain layer (node + database)', () => {
     db = app.get(DataSource);
 
     const access = contracts.get('AccessRegistry');
-    [adminRole, farmerRole] = await Promise.all([
+    [adminRole, sellerRole] = await Promise.all([
       access.ADMIN_ROLE(),
-      access.FARMER_ROLE(),
+      access.SELLER_ROLE(),
     ]);
   });
 
@@ -212,7 +212,7 @@ describe('Blockchain layer (node + database)', () => {
     });
 
     it('funds a new key on its first transaction, once', async () => {
-      // A verified admin with an empty key registers a farmer.
+      // A verified admin with an empty key registers a seller.
       const adminIndex = freshIndex();
       const adminAddress = keys.addressOf(adminIndex);
       const adminId = freshId();
@@ -222,13 +222,13 @@ describe('Blockchain layer (node + database)', () => {
       );
       expect(await contracts.provider.getBalance(adminAddress)).toBe(0n);
 
-      const farmerId = freshId();
+      const sellerId = freshId();
       await tx.send(adminIndex, 'AccessRegistry', (c) =>
         c.registerParticipant.populateTransaction(
-          farmerId,
-          farmerRole,
+          sellerId,
+          sellerRole,
           keys.addressOf(freshIndex()),
-          details(farmerId),
+          details(sellerId),
         ),
       );
 
@@ -236,7 +236,7 @@ describe('Blockchain layer (node + database)', () => {
         0n,
       );
       await expect(tx.ensureFunded(adminAddress)).resolves.toBe(false);
-      const p = await contracts.get('AccessRegistry').getParticipant(farmerId);
+      const p = await contracts.get('AccessRegistry').getParticipant(sellerId);
       expect(p.status).toBe(1n); // Pending
     });
   });

@@ -124,7 +124,7 @@ export class Seeder {
       ]),
     );
 
-    // 2. The warehouses, each with its operator.
+    // 2. The warehouses, each with its operator, and the inspector at both.
     await this.openSites(data);
 
     // 3. Each deposit through its story.
@@ -284,6 +284,12 @@ export class Seeder {
         admin,
         this.id(data.people.warehouse[i]),
         id,
+      );
+      await warehouse.setInspector(
+        admin,
+        id,
+        this.id(data.people.inspector[0]),
+        true,
       );
       this.sites.push(id);
     }

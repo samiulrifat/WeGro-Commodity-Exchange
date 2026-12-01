@@ -258,35 +258,23 @@ export type SessionUserDto = {
   id: string;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
+    | 'warehouse'
+    | 'buyer'
     | 'seller'
+    | 'inspector'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   /** The language the person chose; null until chosen (English) */
@@ -316,35 +304,23 @@ export type MeResponseDto = {
   id: string;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
+    | 'warehouse'
+    | 'buyer'
     | 'seller'
+    | 'inspector'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   fullName: string;
@@ -396,37 +372,25 @@ export type PasswordResetCompleteDto = {
 export type DemoAccountDto = {
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   fullName: string;
 };
 export type DemoLoginDto = {
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
 };
 export type SignUpCodeRequestDto = {
   phone: string;
@@ -509,7 +473,7 @@ export type SignUpDto = {
   address: string;
   /** The language WeGro writes to them in (SMS, the app); English if not given */
   language?: Language;
-  roles: ('investor' | 'buyer' | 'seller')[];
+  roles: ('buyer' | 'seller')[];
   /** The 6 digits from the SMS */
   phoneCode: string;
   password: string;

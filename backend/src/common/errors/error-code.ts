@@ -126,6 +126,8 @@ export enum ErrorCode {
   ID_CHECK_FAILED = 'ID_CHECK_FAILED',
   /** The ID check flagged this person; review the flags and confirm with acknowledgeFlags */
   ID_CHECK_FLAGS_NOT_ACKNOWLEDGED = 'ID_CHECK_FLAGS_NOT_ACKNOWLEDGED',
+  /** Only a verified quality inspector can be assigned to a site */
+  INSPECTOR_INVALID = 'INSPECTOR_INVALID',
   /** intakeDate cannot be in the future */
   INTAKE_IN_FUTURE = 'INTAKE_IN_FUTURE',
   /** Some details are not valid */

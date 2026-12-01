@@ -12,16 +12,15 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const officer = (over: Partial<ParticipantDetailDto> = {}) =>
+const staffer = (over: Partial<ParticipantDetailDto> = {}) =>
   ({
     id: '11111111-1111-4111-8111-111111111111',
-    role: 'field_officer',
+    role: 'admin',
     status: 'verified',
     chainState: 'confirmed',
     fullName: 'Imran Hossain',
     phone: '01712345678',
     district: 'BOGURA',
-    fieldOfficerId: null,
     idCheckOutcome: 'passed',
     accessRevoked: false,
     revocation: null,
@@ -36,7 +35,6 @@ const officer = (over: Partial<ParticipantDetailDto> = {}) =>
     registeredById: null,
     registeredBy: null,
     selfRegistered: false,
-    fieldOfficer: null,
     email: null,
     registrationTx: null,
     idCheck: null,
@@ -44,7 +42,7 @@ const officer = (over: Partial<ParticipantDetailDto> = {}) =>
   }) as ParticipantDetailDto;
 
 describe('revoking access', () => {
-  it('asks why, shows open work, and hands a field officer’s farmers over', async () => {
+  it('asks why and shows open work, then revokes', async () => {
     await signedInAs('super_admin');
     const sent = fakeServer(({ method, url }) => {
       if (url.pathname.endsWith('/open-work')) {
@@ -52,39 +50,21 @@ describe('revoking access', () => {
           body: {
             data: {
               items: [
-                { kind: 'farmers_assigned', count: 2 },
+                { kind: 'bank_details_entered', count: 2 },
                 { kind: 'receipts_held', count: 1 },
               ],
-              farmersToMove: 2,
             },
-          },
-        };
-      }
-      if (url.pathname === '/api/participants') {
-        return {
-          body: {
-            data: [
-              officer(),
-              officer({
-                id: '22222222-2222-4222-8222-222222222222',
-                fullName: 'Sumon Ahmed',
-              }),
-            ],
-            meta: { page: 1, limit: 20, total: 2, totalPages: 1 },
           },
         };
       }
       if (method === 'POST' && url.pathname.endsWith('/revoke')) {
         return {
-          body: { data: officer({ status: 'rejected', accessRevoked: true }) },
+          body: { data: staffer({ status: 'rejected', accessRevoked: true }) },
         };
       }
       return undefined;
     });
-    await renderPage(
-      <PersonActions person={officer()} viewer="super_admin" />,
-      '/people/x',
-    );
+    await renderPage(<PersonActions person={staffer()} />, '/people/x');
     // A verified person is not rejected: their access is revoked.
     expect(screen.queryByRole('button', { name: /^Reject/ })).toBeNull();
     await userEvent.click(
@@ -93,7 +73,9 @@ describe('revoking access', () => {
 
     const dialog = await screen.findByRole('dialog');
     expect(
-      await within(dialog).findByText('2 farmers they look after'),
+      await within(dialog).findByText(
+        '2 payees’ bank details they entered, waiting for verification',
+      ),
     ).toBeTruthy();
     expect(
       within(dialog).getByText('1 receipt still in store, unsold'),
@@ -110,9 +92,6 @@ describe('revoking access', () => {
       within(dialog).getByRole('button', { name: 'Revoke Access' }),
     );
     expect(within(dialog).getByText('Choose one.')).toBeTruthy();
-    expect(
-      within(dialog).getByText('Choose the field officer who takes over.'),
-    ).toBeTruthy();
     expect(sent.some((s) => s.method === 'POST')).toBe(false);
 
     await userEvent.click(within(dialog).getByRole('radio', { name: 'Other' }));
@@ -126,18 +105,6 @@ describe('revoking access', () => {
       within(dialog).getByLabelText('Note'),
       'Moved to head office',
     );
-    await userEvent.type(within(dialog).getByRole('searchbox'), 'sumon');
-    await userEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
-    await waitFor(() =>
-      expect(sent.at(-1)!.url.searchParams.get('q')).toBe('sumon'),
-    );
-    // The leaving officer is not offered as their own replacement.
-    expect(
-      within(dialog).queryByRole('button', { name: /Imran Hossain/ }),
-    ).toBeNull();
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: /Sumon Ahmed/ }),
-    );
     await userEvent.click(
       within(dialog).getByRole('button', { name: 'Revoke Access' }),
     );
@@ -145,16 +112,16 @@ describe('revoking access', () => {
       expect(sent.find((s) => s.method === 'POST')?.body).toEqual({
         reason: 'other',
         note: 'Moved to head office',
-        replacementOfficerId: '22222222-2222-4222-8222-222222222222',
       }),
     );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
   it('says when nothing is open, keeps the dialog with the reason when refused, and closes on Escape', async () => {
     await signedInAs('admin');
     const sent = fakeServer(({ method, url }) => {
       if (url.pathname.endsWith('/open-work'))
-        return { body: { data: { items: [], farmersToMove: 0 } } };
+        return { body: { data: { items: [] } } };
       if (method === 'POST')
         return {
           status: 409,
@@ -168,8 +135,7 @@ describe('revoking access', () => {
     });
     await renderPage(
       <PersonActions
-        person={officer({ role: 'investor', fullName: 'Rahima Begum' })}
-        viewer="admin"
+        person={staffer({ role: 'seller', fullName: 'Rahima Begum' })}
       />,
       '/people/x',
     );
@@ -194,48 +160,31 @@ describe('revoking access', () => {
 
   it('says why open work could not be loaded', async () => {
     await signedInAs('super_admin');
-    const sent = fakeServer(({ url }) => {
-      if (url.pathname.endsWith('/open-work'))
-        return {
-          status: 500,
-          body: { statusCode: 500, code: 'X', message: 'x' },
-        };
-      if (url.pathname === '/api/participants')
-        return {
-          body: {
-            data: [],
-            meta: { page: 1, limit: 20, total: 0, totalPages: 0 },
-          },
-        };
-      return undefined;
-    });
-    await renderPage(
-      <PersonActions person={officer()} viewer="super_admin" />,
-      '/people/x',
+    fakeServer(({ url }) =>
+      url.pathname.endsWith('/open-work')
+        ? { status: 500, body: { statusCode: 500, code: 'X', message: 'x' } }
+        : undefined,
     );
+    await renderPage(<PersonActions person={staffer()} />, '/people/x');
     await userEvent.click(
       screen.getByRole('button', { name: /Revoke Access/ }),
     );
     const dialog = await screen.findByRole('dialog');
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    expect(within(dialog).queryByRole('searchbox')).toBeNull();
-    expect(sent.some((s) => s.url.pathname === '/api/participants')).toBe(
-      false,
-    );
   });
 
   it('offers restoring revoked access, and says it is revoked', async () => {
     await signedInAs('admin');
     fakeServer(() => undefined);
-    const revoked = officer({
-      role: 'investor',
+    const revoked = staffer({
+      role: 'seller',
       status: 'rejected',
       accessRevoked: true,
     });
     await renderPage(
       <>
         <PersonStatus person={revoked} />
-        <PersonActions person={revoked} viewer="admin" />
+        <PersonActions person={revoked} />
       </>,
       '/people/x',
     );

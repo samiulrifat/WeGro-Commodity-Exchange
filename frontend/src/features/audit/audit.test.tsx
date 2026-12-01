@@ -312,20 +312,14 @@ describe('who reaches history', () => {
     ({ id: 'me', role, status: 'verified' }) as never;
 
   it('follows each role’s pages', () => {
-    for (const role of [
-      'super_admin',
-      'admin',
-      'auditor',
-      'operations',
-      'accounts',
-    ])
+    for (const role of ['super_admin', 'admin', 'auditor', 'accounts'])
       expect(mayOpen(user(role), `/audit/history/participant/${PERSON}`)).toBe(
         true,
       );
     expect(
-      mayOpen(user('farmer'), `/audit/history/participant/${PERSON}`),
+      mayOpen(user('seller'), `/audit/history/participant/${PERSON}`),
     ).toBe(false);
-    // Ledger checks: not for Operations or Accounts; the log: not for admins.
+    // Ledger checks: not for Accounts; the log: not for admins.
     expect(mayOpen(user('accounts'), '/audit/checks')).toBe(false);
     expect(mayOpen(user('admin'), '/audit/checks')).toBe(true);
     expect(mayOpen(user('admin'), '/audit/log')).toBe(false);
@@ -333,7 +327,7 @@ describe('who reaches history', () => {
   });
 
   it('shows History on a record only to those', async () => {
-    await signedInAs('operations');
+    await signedInAs('accounts');
     await renderPage(
       <HistoryButton type="listing" id="3" />,
       '/marketplace/listings/3',
@@ -342,7 +336,7 @@ describe('who reaches history', () => {
       screen.getByRole('link', { name: 'History' }).getAttribute('href'),
     ).toBe('/audit/history/listing/3');
     cleanup();
-    await signedInAs('farmer');
+    await signedInAs('seller');
     await renderPage(
       <HistoryButton type="listing" id="3" />,
       '/marketplace/listings/3',

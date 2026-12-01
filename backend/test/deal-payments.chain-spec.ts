@@ -1,5 +1,5 @@
 /** Paying for deals end to end: proofs, the stopped clock, confirmation, refunds. */
-import { randomBytes, randomInt, randomUUID } from 'node:crypto';
+import { randomBytes, randomUUID } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../src/blockchain/chain-clock';
@@ -17,6 +17,7 @@ import {
 } from './support/chain-app';
 import { travel } from './support/chain-time';
 import { market } from './support/market';
+import { registerPerson } from './support/people';
 
 // Payment references are used once, across runs too: make them unique.
 const RUN = randomBytes(4).toString('hex').toUpperCase();
@@ -40,12 +41,12 @@ describe('Paying for deals (node + database)', () => {
   let db: DataSource;
   let admin: string;
   let accounts: string;
-  let investor: string;
+  let warehouse: string;
   let buyer: string;
   let auditor: string;
-  let fieldOfficer: string;
+  let seller: string;
   let otherBuyer: string;
-  let farmerId: string;
+  let sellerId: string;
   let listing: number;
   const ledger = () => chain.app.get(ContractsRegistry).get('TradeLedger');
 
@@ -63,54 +64,27 @@ describe('Paying for deals (node + database)', () => {
     http = request(chain.app.getHttpServer());
     db = chain.app.get(DataSource);
     await waitForDemoAccounts(chain);
-    [admin, accounts, investor, buyer, auditor, fieldOfficer] =
-      await Promise.all(
-        [
-          Role.ADMIN,
-          Role.ACCOUNTS,
-          Role.INVESTOR,
-          Role.BUYER,
-          Role.AUDITOR,
-          Role.FIELD_OFFICER,
-        ].map((r) => demoToken(http, r)),
-      );
-    farmerId = (
+    [admin, accounts, warehouse, buyer, auditor, seller] = await Promise.all(
+      [
+        Role.ADMIN,
+        Role.ACCOUNTS,
+        Role.WAREHOUSE,
+        Role.BUYER,
+        Role.AUDITOR,
+        Role.SELLER,
+      ].map((r) => demoToken(http, r)),
+    );
+    sellerId = (
       await db
         .getRepository(User)
-        .findOneByOrFail({ role: Role.FARMER, isDemo: true })
+        .findOneByOrFail({ role: Role.SELLER, isDemo: true })
     ).id;
 
     // A second buyer, who must never reach the first one's money.
-    const phone = `0194${String(randomInt(1e6, 1e7))}`;
-    const reg = await as(admin)
-      .post('/participants', {
-        role: 'buyer',
-        fullName: 'Other Buyer',
-        phone,
-        nid: `${randomInt(2, 9)}${randomInt(1e8, 1e9)}`,
-        dateOfBirth: '1984-04-04',
-        district: 'DHAKA',
-        address: 'Made-up trading address, Dhaka',
-      })
-      .expect(201);
-    await as(admin)
-      .post(`/participants/${reg.body.data.participant.id}/verify`)
-      .expect(200);
-    const temp = reg.body.data.temporaryPassword;
-    const login = await http
-      .post('/api/auth/login')
-      .send({ phone, password: temp })
-      .expect(200);
-    otherBuyer = (
-      await as(login.body.data.accessToken)
-        .post('/auth/change-password', {
-          currentPassword: temp,
-          newPassword: `${phone}-pw-ok`,
-        })
-        .expect(200)
-    ).body.data.accessToken;
+    otherBuyer = (await registerPerson(http, as, admin, 'buyer', 'Other Buyer'))
+      .token;
 
-    // The farmer's maize in store, listed for sale by their field officer.
+    // The seller's maize in store, listed for sale by that seller.
     const operator = await db
       .getRepository(User)
       .findOneByOrFail({ role: Role.WAREHOUSE, isDemo: true });
@@ -121,10 +95,10 @@ describe('Paying for deals (node + database)', () => {
           admin,
           accounts,
           buyer,
-          field_officer: fieldOfficer,
-          warehouse: await demoToken(http, Role.WAREHOUSE),
+          seller,
+          warehouse,
         },
-        farmerId,
+        sellerId,
         operatorId: operator.id,
       },
       async (offset = 0) =>
@@ -166,7 +140,7 @@ describe('Paying for deals (node + database)', () => {
     const made = await as(buyer)
       .post(`/listings/${listing}/offers`, { quantity, unitPrice: '40' })
       .expect(201);
-    const done = await as(admin)
+    const done = await as(seller)
       .post(`/offers/${made.body.data.id}/approve`)
       .expect(200);
     return { id: done.body.data.id, buyerPays: done.body.data.buyerPays };
@@ -259,7 +233,7 @@ describe('Paying for deals (node + database)', () => {
     // Who else sees the money: payment staff yes; the seller's side not.
     const staff = await as(auditor).get(`/offers/${id}`).expect(200);
     expect(staff.body.data.underReview).toBe('1500.00');
-    const sellerSide = await as(fieldOfficer).get(`/offers/${id}`).expect(200);
+    const sellerSide = await as(seller).get(`/offers/${id}`).expect(200);
     expect(sellerSide.body.data.onHold).toBe(true);
     expect(sellerSide.body.data).not.toHaveProperty('paid');
     expect(sellerSide.body.data).not.toHaveProperty('remaining');
@@ -274,9 +248,9 @@ describe('Paying for deals (node + database)', () => {
     expect(Buffer.from(file.body as Buffer).toString()).toContain('statement');
     await http.get(url).auth(buyer, { type: 'bearer' }).expect(200);
     await http.get(url).auth(otherBuyer, { type: 'bearer' }).expect(404);
-    await http.get(url).auth(investor, { type: 'bearer' }).expect(403);
+    await http.get(url).auth(seller, { type: 'bearer' }).expect(403);
     await as(otherBuyer).get(`/offers/${id}/proofs`).expect(404);
-    await as(fieldOfficer).get(`/offers/${id}/proofs`).expect(403);
+    await as(warehouse).get(`/offers/${id}/proofs`).expect(403);
     await sendProof(
       id,
       { amount: '1', transferredOn: today(), method: 'cash' },

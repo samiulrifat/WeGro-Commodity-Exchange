@@ -56,12 +56,13 @@ const site = (over: Partial<SiteDto> = {}): SiteDto => ({
   closed: false,
   closedAt: null,
   operators: [{ id: 'me', name: 'Anwar Bepari' }],
+  inspectors: [],
   ...over,
 });
 const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   id: ID,
   site: { id: SITE, name: 'Bogura Central' },
-  owner: { kind: 'farmer', id: 'f1', name: 'Karim Islam' },
+  owner: { kind: 'seller', id: 'f1', name: 'Karim Islam' },
   produce: {
     code: 'POTATO',
     name: 'Potato',
@@ -166,7 +167,7 @@ describe('issuing a receipt', () => {
       },
     },
   };
-  const FARMER = '22222222-2222-4222-8222-222222222222';
+  const SELLER = '22222222-2222-4222-8222-222222222222';
   const answer =
     (sites: SiteDto[], write?: () => Reply) =>
     (s: Sent): Reply | undefined => {
@@ -177,8 +178,8 @@ describe('issuing a receipt', () => {
       if (s.url.pathname === '/api/catalog') return crops;
       if (s.url.pathname === '/api/warehouse-receipts/depositor')
         return s.url.searchParams.get('phone') === '01711000001'
-          ? { body: { data: { id: FARMER, fullName: 'Karim Islam' } } }
-          : failure(404, 'FARMER_NOT_FOUND');
+          ? { body: { data: { id: SELLER, fullName: 'Karim Islam' } } }
+          : failure(404, 'SELLER_NOT_FOUND');
       return undefined;
     };
 
@@ -207,7 +208,7 @@ describe('issuing a receipt', () => {
     });
     await userEvent.click(issue);
     for (const m of [
-      'Find the farmer by their mobile number.',
+      'Find the seller by their mobile number.',
       'Choose the produce.',
       'Enter a whole number of at least 1.',
       'Enter a whole number of bags, or leave it empty.',
@@ -216,13 +217,13 @@ describe('issuing a receipt', () => {
     ])
       expect(within(dialog).getByText(m)).toBeTruthy();
 
-    // The farmer, by the number they give: a wrong one finds nobody.
-    const phone = within(dialog).getByLabelText('Farmer’s Mobile Number');
+    // The seller, by the number they give: a wrong one finds nobody.
+    const phone = within(dialog).getByLabelText('Seller’s Mobile Number');
     const find = within(dialog).getByRole('button', { name: 'Find' });
     await userEvent.type(phone, '01811000002');
     await userEvent.click(find);
     expect(
-      await within(dialog).findByText(/No verified farmer has this number/),
+      await within(dialog).findByText(/No verified seller has this number/),
     ).toBeTruthy();
     await userEvent.clear(phone);
     await userEvent.type(phone, '01711000001');
@@ -261,7 +262,7 @@ describe('issuing a receipt', () => {
       expect(router.state.location.pathname).toBe(`/warehouse/receipts/${ID}`),
     );
     expect(writes(sent).at(-1)!.body).toEqual({
-      farmerId: FARMER,
+      sellerId: SELLER,
       produceCode: 'POTATO',
       quantity: 2000,
       intakeDate: todayBd(),
@@ -307,6 +308,20 @@ describe('issuing a receipt', () => {
 });
 
 describe('the receipts list, further', () => {
+  it('shows an inspector the receipts at the sites they cover, without intake', async () => {
+    await show('inspector', <ReceiptsList search={{}} />, '/warehouse', (s) =>
+      s.url.pathname === '/api/warehouse-receipts'
+        ? { body: page([receipt()]) }
+        : undefined,
+    );
+    expect(
+      await screen.findByText(
+        'Receipts at the sites you inspect, and until when.',
+      ),
+    ).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Issue Receipt/ })).toBeNull();
+  });
+
   it('moves between tabs and pages, searches, and lets the operator issue', async () => {
     const { router } = await show(
       'warehouse',
@@ -373,7 +388,7 @@ describe('a receipt, further', () => {
 
   it('shows where it was split from and to, and each re-check', async () => {
     await at(
-      'farmer',
+      'seller',
       receipt({
         parentId: CHILD,
         children: [CHILD, ID],
@@ -494,7 +509,7 @@ describe('a receipt, further', () => {
 
   it('says why it cannot be opened, and tries again', async () => {
     let calls = 0;
-    await at('farmer', () =>
+    await at('seller', () =>
       ++calls > 1 ? { body: { data: receipt() } } : failure(500, 'X'),
     );
     await userEvent.click(
@@ -721,6 +736,111 @@ describe('sites, further', () => {
     await userEvent.click(screen.getByRole('button', { name: /Remove/ }));
     await userEvent.keyboard('{Escape}');
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('adds a quality inspector, and takes one off after asking', async () => {
+    let refuse = true;
+    const { sent } = await show(
+      'admin',
+      <SitesPage search={{}} />,
+      '/warehouse/sites',
+      answer(
+        [site({ inspectors: [{ id: 'in1', name: 'Nasrin Akter' }] })],
+        () =>
+          refuse
+            ? failure(422, 'INSPECTOR_INVALID')
+            : { body: { data: site() } },
+      ),
+    );
+    expect(await screen.findByText('Nasrin Akter')).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Add Inspector/ }),
+    );
+    let dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('Add an Inspector to Bogura Central'),
+    ).toBeTruthy();
+    await userEvent.click(
+      await within(dialog).findByRole('button', { name: /Rahima Khatun/ }),
+    );
+    expect(
+      await within(dialog).findByText('Choose a verified quality inspector.'),
+    ).toBeTruthy();
+    refuse = false;
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /Rahima Khatun/ }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes(sent).at(-1)).toMatchObject({ method: 'PUT' });
+    expect(writes(sent).at(-1)!.url.pathname).toBe(
+      `/api/warehouse-sites/${SITE}/inspectors/op2`,
+    );
+    // Only quality inspectors were offered.
+    expect(
+      sent.some((x) => x.url.searchParams.get('role') === 'inspector'),
+    ).toBe(true);
+
+    // The inspector's Remove comes after the operator's.
+    await userEvent.click(
+      screen.getAllByRole('button', { name: /Remove/ }).at(-1)!,
+    );
+    dialog = screen.getByRole('dialog');
+    expect(
+      within(dialog).getByText('Remove Nasrin Akter from Bogura Central?'),
+    ).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Remove' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(writes(sent).at(-1)).toMatchObject({ method: 'DELETE' });
+    expect(writes(sent).at(-1)!.url.pathname).toBe(
+      `/api/warehouse-sites/${SITE}/inspectors/in1`,
+    );
+  });
+
+  it('says when no inspector can be added, and that a site has none', async () => {
+    await show('admin', <SitesPage search={{}} />, '/warehouse/sites', (s) =>
+      s.url.pathname === '/api/warehouse-sites'
+        ? { body: { data: [site()] } }
+        : s.url.pathname === '/api/participants'
+          ? { body: page([]) }
+          : undefined,
+    );
+    expect(
+      await screen.findByText(
+        'No inspector yet: no receipt here can be confirmed.',
+      ),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: /Add Inspector/ }),
+    );
+    expect(
+      await screen.findByText('No other verified quality inspector found.'),
+    ).toBeTruthy();
+  });
+
+  it('shows an inspector the sites they cover, or that they cover none', async () => {
+    await show(
+      'inspector',
+      <SitesPage search={{}} />,
+      '/warehouse/sites',
+      answer([]),
+    );
+    expect(
+      await screen.findByText('You Do Not Inspect Any Site Yet'),
+    ).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'My Sites' })).toBeTruthy();
+    expect(screen.getByText('The sites you inspect.')).toBeTruthy();
+    cleanup();
+    await show(
+      'inspector',
+      <SitesPage search={{}} />,
+      '/warehouse/sites',
+      answer([site({ inspectors: [{ id: 'me', name: 'Me' }] })]),
+    );
+    expect(await screen.findByText('Bogura Central')).toBeTruthy();
+    expect(screen.queryByRole('button', { name: /Add Inspector/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Remove/ })).toBeNull();
   });
 
   it('says when no other operator can be added, and that a site has none', async () => {

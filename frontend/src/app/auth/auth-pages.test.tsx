@@ -25,7 +25,7 @@ afterEach(() => {
 });
 
 const tokens = (
-  role: Role = 'investor',
+  role: Role = 'buyer',
   mustChangePassword = false,
 ): TokenResponseDto => ({
   accessToken: 'new-token',
@@ -41,7 +41,7 @@ async function signedOut(
   answer: (s: Sent) => Reply | undefined = () => undefined,
   ended?: 'expired' | 'signedOut',
 ) {
-  await signedInAs('investor');
+  await signedInAs('buyer');
   store.dispatch(sessionEnded(ended));
   const sent = fakeServer(answer);
   const router = createRouter({
@@ -180,7 +180,7 @@ describe('signing in', () => {
         return {
           body: {
             data: [
-              { role: 'farmer', fullName: 'Demo Farmer' },
+              { role: 'seller', fullName: 'Demo Seller' },
               { role: 'admin', fullName: 'Demo Admin' },
             ],
           },
@@ -188,20 +188,20 @@ describe('signing in', () => {
       if (s.url.pathname === '/api/auth/demo/login')
         return refuse
           ? refused('DEMO_DISABLED', 404)
-          : { body: { data: tokens('farmer') } };
+          : { body: { data: tokens('seller') } };
       return undefined;
     });
     await userEvent.click(await screen.findByRole('tab', { name: 'Demo' }));
     expect(screen.getByText('Demo: Choose a Role')).toBeTruthy();
-    await userEvent.click(screen.getByRole('button', { name: /Farmer/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Seller/ }));
     await waitFor(() => expect(failed).toHaveBeenCalled());
     refuse = false;
-    await userEvent.click(screen.getByRole('button', { name: /Farmer/ }));
+    await userEvent.click(screen.getByRole('button', { name: /Seller/ }));
     await waitFor(() =>
       expect(router.state.location.pathname).not.toBe('/sign-in'),
     );
     expect(posted(sent, '/api/auth/demo/login').at(-1)!.body).toEqual({
-      role: 'farmer',
+      role: 'seller',
     });
     failed.mockRestore();
   });
@@ -222,7 +222,7 @@ describe('resetting a forgotten password', () => {
           case '/api/auth/password-reset/verify':
             return { body: { data: { valid: true } } };
           case '/api/auth/password-reset/complete':
-            return { body: { data: tokens('farmer') } };
+            return { body: { data: tokens('seller') } };
           default:
             return undefined;
         }
@@ -373,8 +373,8 @@ describe('resetting a forgotten password', () => {
 
 describe('changing a temporary password', () => {
   async function temporary(answer: (s: Sent) => Reply | undefined) {
-    await signedInAs('farmer');
-    store.dispatch(sessionStarted(tokens('farmer', true)));
+    await signedInAs('seller');
+    store.dispatch(sessionStarted(tokens('seller', true)));
     const sent = fakeServer(answer);
     const router = createRouter({
       routeTree,
@@ -396,7 +396,7 @@ describe('changing a temporary password', () => {
       s.url.pathname === '/api/auth/change-password'
         ? refuse
           ? refused('BAD_CREDENTIALS')
-          : { body: { data: tokens('farmer') } }
+          : { body: { data: tokens('seller') } }
         : undefined,
     );
     expect(screen.getByText('Set Your Password')).toBeTruthy();

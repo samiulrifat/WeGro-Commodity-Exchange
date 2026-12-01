@@ -38,25 +38,23 @@ describe('where a notification leads', () => {
     expect(recordLink(offer as never, user('buyer'))).toBe(
       '/marketplace/deals/4',
     );
-    // An operator sees their site on its own page; an officer the list.
+    // An office reader sees the sites list; a seller their receipts.
     const site = { kind: 'site.assigned', subject: { type: 'site', id: 's1' } };
     expect(recordLink(site as never, user('admin'))).toBe('/warehouse/sites');
-    expect(recordLink(site as never, user('farmer'))).toBe('/warehouse');
-    // Their own registration: their account; an officer's farmer: the person.
+    expect(recordLink(site as never, user('seller'))).toBe('/warehouse');
+    // Their own registration: their account; someone else's: the person.
     const verified = {
       kind: 'participant.verified',
       subject: { type: 'participant', id: 'me' },
     };
-    expect(recordLink(verified as never, user('investor'))).toBe('/account');
-    const farmer = {
-      kind: 'farmer.verified',
+    expect(recordLink(verified as never, user('buyer'))).toBe('/account');
+    const other = {
+      kind: 'participant.registered',
       subject: { type: 'participant', id: 'f1' },
     };
-    expect(recordLink(farmer as never, user('field_officer'))).toBe(
-      '/people/f1',
-    );
+    expect(recordLink(other as never, user('admin'))).toBe('/people/f1');
     // Nowhere this reader may go: no link at all.
-    expect(recordLink(site as never, user('supplier'))).toBeNull();
+    expect(recordLink(other as never, user('buyer'))).toBeNull();
     expect(
       recordLink(
         { kind: 'system.indexer-behind', subject: null } as never,
@@ -180,7 +178,7 @@ describe('inbox', () => {
 
 describe('bell', () => {
   it('shows how many are unread', async () => {
-    await signedInAs('farmer');
+    await signedInAs('seller');
     fakeServer(({ url }) =>
       url.pathname === '/api/notifications/unread-count'
         ? { body: { data: { unread: 120 } } }

@@ -40,7 +40,7 @@ const MAX_QUANTITY = 1_000_000_000_000;
 
 /**
  * An operator records goods coming in at their site and issues the
- * receipt to the farmer who brought them, found by the phone number they
+ * receipt to the seller who brought them, found by the phone number they
  * give at the counter. Only produce that can be stored (not fresh
  * produce) takes receipts.
  */
@@ -59,7 +59,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
   const [issue, issuing] = useWarehouseIssueMutation();
   const today = todayBd();
   const [phone, setPhone] = useState('');
-  const [farmer, setFarmer] = useState<PersonRefDto | null>(null);
+  const [seller, setSeller] = useState<PersonRefDto | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [produceCode, setProduceCode] = useState<string | null>(null);
   const [quantity, setQuantity] = useState('');
@@ -92,7 +92,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
   const bagCount = wholeNumber(bags);
   const moistureValue = moisture(moist);
   const missing = {
-    farmer: !farmer,
+    seller: !seller,
     produce: !produce,
     quantity:
       qty === null || Number.isNaN(qty) || qty < 1 || qty > MAX_QUANTITY,
@@ -107,9 +107,9 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
     setNotFound(false);
     try {
       const res = await lookUp({ phone: phone.trim() }).unwrap();
-      setFarmer(res.data);
+      setSeller(res.data);
     } catch {
-      setFarmer(null);
+      setSeller(null);
       setNotFound(true);
     }
   }
@@ -122,7 +122,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
     try {
       const res = await issue({
         issueReceiptDto: {
-          farmerId: farmer!.id,
+          sellerId: seller!.id,
           produceCode: produceCode!,
           quantity: qty!,
           intakeDate,
@@ -170,22 +170,22 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
           onSubmit={(e) => void submit(e)}
           className="grid gap-5"
         >
-          <Field data-invalid={show('farmer') || undefined}>
-            <FieldLabel htmlFor="receipt-farmer-phone">
-              {t('warehouse.farmerPhone')}
+          <Field data-invalid={show('seller') || undefined}>
+            <FieldLabel htmlFor="receipt-seller-phone">
+              {t('warehouse.sellerPhone')}
             </FieldLabel>
             <div className="flex gap-2">
               <Input
-                id="receipt-farmer-phone"
+                id="receipt-seller-phone"
                 inputMode="tel"
                 autoComplete="off"
                 value={phone}
                 onChange={(e) => {
                   setPhone(e.target.value);
-                  setFarmer(null);
+                  setSeller(null);
                   setNotFound(false);
                 }}
-                aria-invalid={show('farmer') || undefined}
+                aria-invalid={show('seller') || undefined}
               />
               <Button
                 type="button"
@@ -193,20 +193,20 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
                 disabled={lookingUp.isFetching || phone.trim() === ''}
                 onClick={() => void find()}
               >
-                {t('warehouse.findFarmer')}
+                {t('warehouse.findSeller')}
               </Button>
             </div>
-            {farmer ? (
+            {seller ? (
               <FieldDescription>
-                {t('warehouse.farmerFound', { name: farmer.fullName })}
+                {t('warehouse.sellerFound', { name: seller.fullName })}
               </FieldDescription>
             ) : notFound ? (
-              <FieldError>{t('warehouse.farmerNotFound')}</FieldError>
-            ) : show('farmer') ? (
-              <FieldError>{t('warehouse.required.farmer')}</FieldError>
+              <FieldError>{t('warehouse.sellerNotFound')}</FieldError>
+            ) : show('seller') ? (
+              <FieldError>{t('warehouse.required.seller')}</FieldError>
             ) : (
               <FieldDescription>
-                {t('warehouse.farmerPhoneHint')}
+                {t('warehouse.sellerPhoneHint')}
               </FieldDescription>
             )}
           </Field>

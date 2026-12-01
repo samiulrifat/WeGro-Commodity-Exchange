@@ -13,6 +13,7 @@ import {
   type PipeTransform,
   Post,
   Put,
+  Delete,
   Query,
 } from '@nestjs/common';
 import {
@@ -75,18 +76,10 @@ class AssignOperatorDto {
   siteId: string | null;
 }
 
-const STAFF = [
-  Role.SUPER_ADMIN,
-  Role.ADMIN,
-  Role.ACCOUNTS,
-  Role.AUDITOR,
-];
-const RECEIPT_READERS = [
-  ...STAFF,
-  Role.WAREHOUSE,
-  Role.BUYER,
-  Role.SELLER,
-];
+const STAFF = [Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
+/** Those who work at sites see only theirs. */
+const SITE_STAFF = [Role.WAREHOUSE, Role.INSPECTOR];
+const RECEIPT_READERS = [...STAFF, ...SITE_STAFF, Role.BUYER, Role.SELLER];
 
 /** Warehouse sites, operators and receipts (WarehouseReceipt). */
 @ApiTags('Warehouse')
@@ -106,7 +99,7 @@ export class WarehouseController {
   }
 
   @Get('warehouse-sites')
-  @Roles(...STAFF, Role.WAREHOUSE)
+  @Roles(...STAFF, ...SITE_STAFF)
   @ApiOkResponse({ type: [SiteDto] })
   listSites(
     @CurrentUser() actor: AuthUser,
@@ -116,7 +109,7 @@ export class WarehouseController {
   }
 
   @Get('warehouse-sites/:id')
-  @Roles(...STAFF, Role.WAREHOUSE)
+  @Roles(...STAFF, ...SITE_STAFF)
   @ApiOkResponse({ type: SiteDto })
   site(
     @CurrentUser() actor: AuthUser,
@@ -177,6 +170,35 @@ export class WarehouseController {
     @Body() dto: AssignOperatorDto,
   ): Promise<SiteDto | null> {
     return this.warehouse.assignOperator(actor, operatorId, dto.siteId ?? null);
+  }
+
+  @Put('warehouse-sites/:id/inspectors/:inspectorId')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({
+    type: SiteDto,
+    description:
+      'A verified quality inspector covers this open site too; nothing changes if they already do',
+  })
+  addInspector(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+    @Param('inspectorId', uuid) inspectorId: string,
+  ): Promise<SiteDto> {
+    return this.warehouse.setInspector(actor, id, inspectorId, true);
+  }
+
+  @Delete('warehouse-sites/:id/inspectors/:inspectorId')
+  @Roles(Role.ADMIN)
+  @ApiOkResponse({
+    type: SiteDto,
+    description: 'The inspector no longer covers this site, open or closed',
+  })
+  removeInspector(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+    @Param('inspectorId', uuid) inspectorId: string,
+  ): Promise<SiteDto> {
+    return this.warehouse.setInspector(actor, id, inspectorId, false);
   }
 
   @Post('warehouse-receipts')

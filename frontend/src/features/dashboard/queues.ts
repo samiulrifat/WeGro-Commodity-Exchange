@@ -4,8 +4,8 @@ import type { QueueDto, QueueItemDto } from '@/api/generated/dashboard';
 export const QUEUE_KEYS = [
   'participants.pending',
   'bank-accounts.pending',
+  'sites.no-inspector',
   'listings.pending',
-  'offers.pending',
   'deal-proofs.pending',
   'deals.awaiting-payment',
   'deliveries.discrepancy',
@@ -30,8 +30,8 @@ export interface Target {
 export const QUEUE_LIST: Record<QueueKey, Target> = {
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
+  'sites.no-inspector': { to: '/warehouse/sites' },
   'listings.pending': { to: '/marketplace/approvals' },
-  'offers.pending': { to: '/marketplace/deals', search: { tab: 'pending' } },
   'deal-proofs.pending': { to: '/marketplace/payments' },
   'deals.awaiting-payment': {
     to: '/marketplace/payments',
@@ -50,11 +50,12 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     case 'participants.pending':
     case 'bank-accounts.pending':
       return item.person ? `/people/${item.person.id}` : null;
+    case 'sites.no-inspector':
+      return '/warehouse/sites';
     case 'listings.pending':
       return `/marketplace/listings/${item.id}`;
     case 'deal-proofs.pending':
       return '/marketplace/payments';
-    case 'offers.pending':
     case 'deals.awaiting-payment':
     case 'deliveries.discrepancy':
     case 'payouts.due':

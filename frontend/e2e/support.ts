@@ -7,35 +7,23 @@ import { AREAS, NAV } from '../src/app/navigation';
 export type Role =
   | 'super_admin'
   | 'admin'
-  | 'operations'
   | 'accounts'
   | 'auditor'
-  | 'field_officer'
-  | 'farmer'
-  | 'investor'
   | 'buyer'
   | 'seller'
-  | 'supplier'
   | 'warehouse'
-  | 'insurer'
-  | 'bank';
+  | 'inspector';
 
 /** How each demo account's button reads (its role, in English). */
 const ROLE_NAMES: Record<Role, string> = {
   super_admin: 'Super Admin',
   admin: 'Admin',
-  operations: 'Operations',
   accounts: 'Accounts',
   auditor: 'Auditor',
-  field_officer: 'Field Officer',
-  farmer: 'Farmer',
-  investor: 'Investor',
   buyer: 'Buyer',
   seller: 'Seller',
-  supplier: 'Supplier',
   warehouse: 'Warehouse Operator',
-  insurer: 'Insurer',
-  bank: 'Bank',
+  inspector: 'Quality Inspector',
 };
 
 /**
@@ -102,6 +90,70 @@ export async function signInAs(
     await page.waitForTimeout(30_000);
   }
   throw new Error(`Could not sign in as ${role}`);
+}
+
+/** A demo account's calls to the API, for setting up what a story starts from. */
+async function apiAs(page: Page, role: Exclude<Role, 'super_admin'>) {
+  const wait = lastSignIn + SIGN_IN_GAP_MS - Date.now();
+  if (wait > 0) await page.waitForTimeout(wait);
+  lastSignIn = Date.now();
+  const signedIn = await page.request.post('/api/auth/demo/login', {
+    data: { role },
+  });
+  expect(signedIn.ok()).toBe(true);
+  const token = ((await signedIn.json()) as { data: { accessToken: string } })
+    .data.accessToken;
+  return async <T>(method: string, path: string, data?: object) => {
+    const res = await page.request.fetch(`/api${path}`, {
+      method,
+      headers: { authorization: `Bearer ${token}` },
+      data,
+    });
+    expect(res.ok(), `${method} ${path}: ${res.status()}`).toBe(true);
+    return ((await res.json()) as { data: T }).data;
+  };
+}
+
+const bdDay = (offset: number) =>
+  new Date(Date.now() + 6 * 3_600_000 + offset * 86_400_000)
+    .toISOString()
+    .slice(0, 10);
+
+/**
+ * A fresh receipt listing of the demo seller's, through the API: the demo
+ * operator (put on a site if they have none) takes in their maize, and the
+ * seller lists the receipt. The seller is who decides its offers.
+ */
+export async function demoSellerListing(page: Page): Promise<number> {
+  const operator = await apiAs(page, 'warehouse');
+  let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
+  if (!site) {
+    const admin = await apiAs(page, 'admin');
+    [site] = await admin<Array<{ id: string }>>('GET', '/warehouse-sites');
+    const { id } = await operator<{ id: string }>('GET', '/auth/me');
+    await admin('PUT', `/warehouse-operators/${id}`, { siteId: site!.id });
+  }
+  const seller = await apiAs(page, 'seller');
+  const { id: sellerId } = await seller<{ id: string }>('GET', '/auth/me');
+  const receipt = await operator<{ id: string }>(
+    'POST',
+    '/warehouse-receipts',
+    {
+      sellerId,
+      produceCode: 'MAIZE',
+      quantity: 100,
+      // A day back and a year on: inside the ledger's clock, wherever it is.
+      intakeDate: bdDay(-1),
+      expiresOn: bdDay(365),
+    },
+  );
+  const listing = await seller<{ id: number }>('POST', '/listings/receipt', {
+    receiptId: receipt.id,
+    askingUnitPrice: '30',
+  });
+  // The API sign-ins left their session cookie: the story signs in afresh.
+  await page.context().clearCookies();
+  return listing.id;
 }
 
 /** Signs out through the account menu, as a person would. */

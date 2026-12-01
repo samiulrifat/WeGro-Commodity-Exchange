@@ -18,8 +18,23 @@ import { type ParticipantRole, ParticipantStatus, Role } from '../users/roles';
 import { ParticipantsService } from './participants.service';
 
 /** Staff first (the super admin registers them), then everyone the demo admin registers. */
-const STAFF: ParticipantRole[] = [Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
+const STAFF: ParticipantRole[] = [
+  Role.ADMIN,
+  Role.ACCOUNTS,
+  Role.AUDITOR,
+  Role.INSPECTOR,
+];
 const OTHERS: ParticipantRole[] = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
+/** Whose demo number is which: roles added later go last, so none moves. */
+const PHONE_ORDER: ParticipantRole[] = [
+  Role.ADMIN,
+  Role.ACCOUNTS,
+  Role.AUDITOR,
+  Role.WAREHOUSE,
+  Role.BUYER,
+  Role.SELLER,
+  Role.INSPECTOR,
+];
 
 const LABEL: Record<Role, string> = {
   [Role.SUPER_ADMIN]: 'Super Admin',
@@ -29,6 +44,7 @@ const LABEL: Record<Role, string> = {
   [Role.WAREHOUSE]: 'Warehouse Operator',
   [Role.BUYER]: 'Buyer',
   [Role.SELLER]: 'Seller',
+  [Role.INSPECTOR]: 'Quality Inspector',
 };
 
 /**
@@ -108,7 +124,7 @@ export class DemoAccountsService implements OnApplicationBootstrap {
     registrar: AuthUser,
     manager: AuthUser,
   ): Promise<void> {
-    const phone = demoPhone(STAFF.concat(OTHERS).indexOf(role) + 1);
+    const phone = demoPhone(PHONE_ORDER.indexOf(role) + 1);
     let user = await this.users.findOne({
       where: [
         { role, isDemo: true },

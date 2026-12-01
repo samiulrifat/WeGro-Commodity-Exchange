@@ -7,7 +7,7 @@ import { useFormat } from '@/i18n/use-format';
 import { receiptNumber } from './receipt-utils';
 
 /**
- * The receipt on A4 paper for the farmer to keep: what is stored, where,
+ * The receipt on A4 paper for the seller to keep: what is stored, where,
  * until when, and the QR anyone can scan to check it on WeGro's ledger.
  */
 export function ReceiptPrint({

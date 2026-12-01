@@ -34,6 +34,12 @@ const QUERIES: Partial<Record<Role, [OpenWorkKind, string][]>> = {
       `SELECT count(*) FROM warehouse_operators WHERE operator_id = $1 AND site_id IS NOT NULL`,
     ],
   ],
+  [Role.INSPECTOR]: [
+    [
+      OpenWorkKind.SITES_INSPECTED,
+      `SELECT count(*) FROM warehouse_inspectors WHERE inspector_id = $1 AND assigned`,
+    ],
+  ],
 };
 
 export interface OpenWorkItem {

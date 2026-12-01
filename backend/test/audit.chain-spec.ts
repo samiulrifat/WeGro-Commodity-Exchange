@@ -82,8 +82,7 @@ describe('Audit (node + database)', () => {
       Role.ADMIN,
       Role.ACCOUNTS,
       Role.BUYER,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
+      Role.SELLER,
       Role.WAREHOUSE,
       Role.AUDITOR,
     ]) {
@@ -125,10 +124,10 @@ describe('Audit (node + database)', () => {
       ).body.data.accessToken,
     };
 
-    // A farmer's maize in store, listed; one deal paid, one left to lapse.
+    // A seller's maize in store, listed; one deal paid, one left to lapse.
     const m = market(
       as,
-      { t, farmerId: user.farmer.id, operatorId: user.warehouse.id },
+      { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
       async (offset = 0) =>
         bdDate(
           new Date(
@@ -194,8 +193,8 @@ describe('Audit (node + database)', () => {
       expect(made.parties[newcomer.id]).toBe('Newcomer Buyer');
       expect(approved.actor).toMatchObject({
         kind: 'participant',
-        id: user.admin.id,
-        role: 'admin',
+        id: user.seller.id,
+        role: 'seller',
       });
       expect(confirmed.actor).toMatchObject({ id: user.accounts.id });
       // Lapsed by the clock, nobody's doing.
@@ -220,7 +219,7 @@ describe('Audit (node + database)', () => {
       expect(data[0]).toMatchObject({
         actor: { kind: 'participant', id: user.warehouse.id },
       });
-      expect(data[0].parties[user.farmer.id]).toBe('Demo Farmer');
+      expect(data[0].parties[user.seller.id]).toBe('Demo Seller');
     });
 
     it('pages either way and covers each kind of record', async () => {
@@ -303,7 +302,7 @@ describe('Audit (node + database)', () => {
       // Text no record id can be: nothing.
       const none = await as(t.auditor).get('/audit/events?q=maize').expect(200);
       expect(none.body.meta.total).toBe(0);
-      await as(t.farmer).get('/audit/events').expect(403);
+      await as(t.seller).get('/audit/events').expect(403);
     });
 
     it('is for staff, and only for record types it knows', async () => {
@@ -317,7 +316,7 @@ describe('Audit (node + database)', () => {
       await as(t.auditor)
         .get(`/audit/history/receipt/0x${'AB'.repeat(32)}`)
         .expect(200);
-      await as(t.farmer).get(`/audit/history/offer/${paid}`).expect(403);
+      await as(t.seller).get(`/audit/history/offer/${paid}`).expect(403);
       const none = await history('offer', 999999999);
       expect(none.data).toEqual([]);
     });
@@ -343,7 +342,7 @@ describe('Audit (node + database)', () => {
           mismatches: [],
         });
       }
-      await as(t.farmer).get(`/audit/verify/offer/${paid}`).expect(403);
+      await as(t.seller).get(`/audit/verify/offer/${paid}`).expect(403);
       await as(t.auditor).get('/audit/verify/offer/nope').expect(404);
     });
 
@@ -391,15 +390,15 @@ describe('Audit (node + database)', () => {
 
   describe('audit log', () => {
     it('records every write, refused ones too, without bodies', async () => {
-      await as(t.farmer)
+      await as(t.seller)
         .post('/warehouse-sites', { name: 'Not allowed' })
         .expect(403);
       const [denied] = (await auditRows(
         `actor_id = $1 AND route = '/api/warehouse-sites' AND method = 'POST'`,
-        [user.farmer.id],
+        [user.seller.id],
       )) as Array<Record<string, unknown>>;
       expect(denied).toMatchObject({
-        role: 'farmer',
+        role: 'seller',
         status_code: 403,
         outcome: 'failed',
       });
@@ -408,11 +407,14 @@ describe('Audit (node + database)', () => {
       const route = '/api/offers/:id/approve';
       await auditRows(`route = $1 AND outcome = 'ok'`, [route], 2);
       const res = await as(t.auditor)
-        .get(`/audit/log?actorId=${user.admin.id}&route=${route}`)
+        .get(`/audit/log?actorId=${user.seller.id}&route=${route}`)
         .expect(200);
       expect(res.body.data).toContainEqual(
         expect.objectContaining({
-          actor: expect.objectContaining({ id: user.admin.id, role: 'admin' }),
+          actor: expect.objectContaining({
+            id: user.seller.id,
+            role: 'seller',
+          }),
           method: 'POST',
           params: { id: String(paid) },
           statusCode: 200,
@@ -425,17 +427,19 @@ describe('Audit (node + database)', () => {
         .slice(0, 10);
       const inRange = await as(t.auditor)
         .get(
-          `/audit/log?actorId=${user.admin.id}&route=${route}&from=${today}&to=${today}`,
+          `/audit/log?actorId=${user.seller.id}&route=${route}&from=${today}&to=${today}`,
         )
         .expect(200);
       expect(inRange.body.data.length).toBeGreaterThan(0);
       const before = await as(t.auditor)
-        .get(`/audit/log?actorId=${user.admin.id}&route=${route}&to=2020-01-01`)
+        .get(
+          `/audit/log?actorId=${user.seller.id}&route=${route}&to=2020-01-01`,
+        )
         .expect(200);
       expect(before.body.data).toEqual([]);
       // A route's start finds every route under it.
       const under = await as(t.auditor)
-        .get(`/audit/log?actorId=${user.admin.id}&route=/api/offers&limit=100`)
+        .get(`/audit/log?actorId=${user.seller.id}&route=/api/offers&limit=100`)
         .expect(200);
       const routes = under.body.data.map((r: { route: string }) => r.route);
       expect(routes).toContain(route);

@@ -13,14 +13,15 @@ export declare namespace WarehouseReceipt {
     }
 
   export interface WarehouseReceiptInterface extends Interface {
-    getFunction(nameOrSignature: "assignOperator" | "collectSold" | "extendExpiry" | "getReceipt" | "isLinkedContract" | "isOwnerSide" | "issueReceipt" | "markCollected" | "ownerOf" | "registerSite" | "registry" | "sellPart" | "setLinkedContract" | "setListed" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "updateSite"): FunctionFragment;
+    getFunction(nameOrSignature: "assignOperator" | "collectSold" | "extendExpiry" | "getReceipt" | "inspects" | "isLinkedContract" | "isOwnerSide" | "issueReceipt" | "markCollected" | "ownerOf" | "registerSite" | "registry" | "sellPart" | "setInspector" | "setLinkedContract" | "setListed" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "updateSite"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "LinkedContractSet" | "OperatorAssigned" | "ReceiptCollected" | "ReceiptIssued" | "ReceiptListed" | "ReceiptSplit" | "ReceiptTransferred" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "InspectorAssigned" | "LinkedContractSet" | "OperatorAssigned" | "ReceiptCollected" | "ReceiptIssued" | "ReceiptListed" | "ReceiptSplit" | "ReceiptTransferred" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated"): EventFragment;
 
     encodeFunctionData(functionFragment: 'assignOperator', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'collectSold', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'extendExpiry', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'getReceipt', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'inspects', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'isLinkedContract', values: [AddressLike]): string;
 encodeFunctionData(functionFragment: 'isOwnerSide', values: [BytesLike, AddressLike]): string;
 encodeFunctionData(functionFragment: 'issueReceipt', values: [BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
@@ -29,6 +30,7 @@ encodeFunctionData(functionFragment: 'ownerOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'registerSite', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
 encodeFunctionData(functionFragment: 'sellPart', values: [BytesLike, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'setInspector', values: [BytesLike, BytesLike, boolean]): string;
 encodeFunctionData(functionFragment: 'setLinkedContract', values: [AddressLike, boolean]): string;
 encodeFunctionData(functionFragment: 'setListed', values: [BytesLike, boolean]): string;
 encodeFunctionData(functionFragment: 'setSiteClosed', values: [BytesLike, boolean]): string;
@@ -42,6 +44,7 @@ encodeFunctionData(functionFragment: 'updateSite', values: [BytesLike, BytesLike
 decodeFunctionResult(functionFragment: 'collectSold', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'extendExpiry', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getReceipt', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'inspects', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isOwnerSide', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'issueReceipt', data: BytesLike): Result;
@@ -50,6 +53,7 @@ decodeFunctionResult(functionFragment: 'ownerOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registerSite', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registry', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'sellPart', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'setInspector', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setListed', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setSiteClosed', data: BytesLike): Result;
@@ -65,6 +69,18 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
       export type InputTuple = [receiptId: BytesLike, newExpiresAt: BigNumberish, recheckHash: BytesLike, extendedBy: BytesLike];
       export type OutputTuple = [receiptId: string, newExpiresAt: bigint, recheckHash: string, extendedBy: string];
       export interface OutputObject {receiptId: string, newExpiresAt: bigint, recheckHash: string, extendedBy: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace InspectorAssignedEvent {
+      export type InputTuple = [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean];
+      export type OutputTuple = [inspectorId: string, siteId: string, assigned: boolean];
+      export interface OutputObject {inspectorId: string, siteId: string, assigned: boolean };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -259,6 +275,14 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     
 
     
+    inspects: TypedContractMethod<
+      [siteId: BytesLike, inspectorId: BytesLike, ],
+      [boolean],
+      'view'
+    >
+    
+
+    
     isLinkedContract: TypedContractMethod<
       [arg0: AddressLike, ],
       [boolean],
@@ -318,6 +342,14 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     sellPart: TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, buyerId: BytesLike, ],
       [string],
+      'nonpayable'
+    >
+    
+
+    
+    setInspector: TypedContractMethod<
+      [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean, ],
+      [void],
       'nonpayable'
     >
     
@@ -409,6 +441,11 @@ getFunction(nameOrSignature: 'getReceipt'): TypedContractMethod<
       [WarehouseReceipt.ReceiptStructOutput],
       'view'
     >;
+getFunction(nameOrSignature: 'inspects'): TypedContractMethod<
+      [siteId: BytesLike, inspectorId: BytesLike, ],
+      [boolean],
+      'view'
+    >;
 getFunction(nameOrSignature: 'isLinkedContract'): TypedContractMethod<
       [arg0: AddressLike, ],
       [boolean],
@@ -447,6 +484,11 @@ getFunction(nameOrSignature: 'registry'): TypedContractMethod<
 getFunction(nameOrSignature: 'sellPart'): TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, buyerId: BytesLike, ],
       [string],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'setInspector'): TypedContractMethod<
+      [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean, ],
+      [void],
       'nonpayable'
     >;
 getFunction(nameOrSignature: 'setLinkedContract'): TypedContractMethod<
@@ -491,6 +533,7 @@ getFunction(nameOrSignature: 'updateSite'): TypedContractMethod<
     >;
 
     getEvent(key: 'ExpiryExtended'): TypedContractEvent<ExpiryExtendedEvent.InputTuple, ExpiryExtendedEvent.OutputTuple, ExpiryExtendedEvent.OutputObject>;
+getEvent(key: 'InspectorAssigned'): TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
 getEvent(key: 'LinkedContractSet'): TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
 getEvent(key: 'OperatorAssigned'): TypedContractEvent<OperatorAssignedEvent.InputTuple, OperatorAssignedEvent.OutputTuple, OperatorAssignedEvent.OutputObject>;
 getEvent(key: 'ReceiptCollected'): TypedContractEvent<ReceiptCollectedEvent.InputTuple, ReceiptCollectedEvent.OutputTuple, ReceiptCollectedEvent.OutputObject>;
@@ -506,6 +549,10 @@ getEvent(key: 'SiteUpdated'): TypedContractEvent<SiteUpdatedEvent.InputTuple, Si
       
       'ExpiryExtended(bytes32,uint64,bytes32,bytes32)': TypedContractEvent<ExpiryExtendedEvent.InputTuple, ExpiryExtendedEvent.OutputTuple, ExpiryExtendedEvent.OutputObject>;
       ExpiryExtended: TypedContractEvent<ExpiryExtendedEvent.InputTuple, ExpiryExtendedEvent.OutputTuple, ExpiryExtendedEvent.OutputObject>;
+    
+
+      'InspectorAssigned(bytes32,bytes32,bool)': TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
+      InspectorAssigned: TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
     
 
       'LinkedContractSet(address,bool)': TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;

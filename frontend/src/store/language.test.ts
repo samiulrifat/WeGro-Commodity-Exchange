@@ -10,7 +10,7 @@ const signIn = (language: Language | null, id = 'u1'): TokenResponseDto => ({
   tokenType: 'Bearer',
   expiresIn: 900,
   mustChangePassword: false,
-  user: { id, role: 'farmer', status: 'verified', language },
+  user: { id, role: 'seller', status: 'verified', language },
 });
 
 /**

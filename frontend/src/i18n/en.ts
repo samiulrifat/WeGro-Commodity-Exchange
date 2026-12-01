@@ -34,16 +34,10 @@ export const en = {
   roles: {
     super_admin: 'Super Admin',
     admin: 'Admin',
-    operations: 'Operations',
     accounts: 'Accounts',
-    field_officer: 'Field Officer',
-    farmer: 'Farmer',
-    investor: 'Investor',
     warehouse: 'Warehouse Operator',
-    bank: 'Bank',
-    supplier: 'Supplier',
+    inspector: 'Quality Inspector',
     buyer: 'Buyer',
-    insurer: 'Insurer',
     auditor: 'Auditor',
     seller: 'Seller',
   },
@@ -209,12 +203,13 @@ export const en = {
       SWEEP_RUNNING: 'A check of all records is already running.',
       SWEEP_NOT_FOUND: 'This check could not be found.',
       PARTICIPANT_NOT_FOUND: 'This person could not be found.',
-      FARMER_NOT_FOUND: 'This farmer could not be found.',
+      SELLER_NOT_FOUND: 'This seller could not be found.',
       PHONE_ALREADY_REGISTERED: 'This phone number is already registered.',
       NID_ALREADY_REGISTERED: 'A person with this NID is already registered.',
       ID_CHECK_FAILED: 'The ID check failed. Check the details and try again.',
       ID_CHECK_FLAGS_NOT_ACKNOWLEDGED:
         'The ID check raised flags. Review them and confirm before verifying.',
+      INSPECTOR_INVALID: 'Choose a verified quality inspector.',
       DETAILS_MISMATCH:
         'The stored details don’t match the ledger, so this person can’t be verified.',
       LEDGER_MISMATCH: 'The ledger record doesn’t match this person.',
@@ -224,21 +219,17 @@ export const en = {
         'This person’s registration isn’t confirmed on the ledger yet.',
       ALREADY_VERIFIED: 'This person is already verified.',
       ALREADY_REJECTED: 'This person is already rejected.',
-      NOT_A_FARMER: 'Only farmers have a field officer.',
-      FIELD_OFFICER_INVALID: 'Choose a verified field officer.',
-      ALREADY_ASSIGNED: 'This farmer already has this field officer.',
       KEY_REPLACEMENT_PENDING: 'A key replacement is already in progress.',
       NO_FINGERPRINT: 'No ledger fingerprint is stored for this person.',
       STAFF_REGISTERED_BY_SUPER_ADMIN:
         'Only the super admin can register staff.',
-      REGISTRATION_NOT_ALLOWED:
-        'Only admins and field officers can register people.',
+      REGISTRATION_NOT_ALLOWED: 'Only admins can register people.',
       STAFF_MANAGED_BY_SUPER_ADMIN: 'Only the super admin can manage staff.',
       PARTICIPANTS_MANAGED_BY_ADMINS: 'Only admins can manage participants.',
       BANK_DETAILS_ALREADY_VERIFIED: 'These bank details are already verified.',
       SAME_PERSON:
         'Bank details must be verified by someone other than who entered them.',
-      NOT_A_PAYEE: 'Only farmers, sellers and investors are paid out to.',
+      NOT_A_PAYEE: 'Only sellers are paid out to.',
       NO_DETAILS_WAITING: 'No new bank details are waiting to be checked.',
       PAYMENT_ACCOUNT_NOT_FOUND: 'This payment account was not found.',
       PAYMENT_ACCOUNT_EXISTS: 'This account is already listed.',
@@ -260,8 +251,6 @@ export const en = {
       REJECT_VERIFIED: 'This person is verified: revoke their access instead.',
       REVOCATION_NOTE_REQUIRED:
         'Write a note saying why when the reason is Other.',
-      FIELD_OFFICER_HAS_FARMERS:
-        'This field officer looks after {{count, number}} farmers: choose the field officer they move to.',
       BANK_BRANCH_NOT_FOUND:
         'No branch on the bank list has routing number {{routingNumber}}.',
       BANK_LIST_INVALID:
@@ -369,7 +358,6 @@ export const en = {
       CHANGE_NOT_PENDING: 'This change of details is {{status, word}}.',
       CHANGE_OWN_REQUEST:
         'Someone else must review your own change of details.',
-      FIELD_OFFICER_FARMERS_ONLY: 'Field officers register farmers only.',
       EMAIL_ALREADY_REGISTERED: 'This email address is already in use.',
       EMAIL_UNCHANGED: 'This is already your email address.',
       EMAIL_NOT_SET: 'There is no email address on this account.',
@@ -436,15 +424,6 @@ export const en = {
         body: '{{reason}}',
       },
     },
-    farmer: {
-      assigned: { title: 'A farmer was assigned to you' },
-      verified: { title: 'A farmer of yours is verified' },
-      rejected: { title: 'A farmer’s registration was not accepted' },
-      'access-revoked': { title: 'A farmer of yours lost access to WeGro' },
-    },
-    officer: {
-      assigned: { title: 'You have a new field officer' },
-    },
     receipt: {
       issued: {
         title: 'Warehouse receipt issued',
@@ -460,6 +439,8 @@ export const en = {
     },
     site: {
       assigned: { title: 'You were placed at {{site}}' },
+      'inspection-assigned': { title: 'You now inspect at {{site}}' },
+      'inspection-ended': { title: 'You no longer inspect at {{site}}' },
     },
     offer: {
       made: {
@@ -487,10 +468,6 @@ export const en = {
       cancelled: { title: 'Your deal was cancelled' },
       expired: { title: 'Your deal lapsed: payment was not confirmed in time' },
       paid: { title: 'Your payment is confirmed' },
-      agreed: {
-        title:
-          'Offer #{{offerId}} on your produce was approved: awaiting the buyer’s payment',
-      },
       'buyer-paid': { title: 'The buyer paid for deal #{{offerId}}' },
       deliver: {
         title:
@@ -568,7 +545,6 @@ export const en = {
   nav: {
     dashboard: 'Dashboard',
     people: 'People',
-    farmers: 'Farmers',
     warehouse: 'Warehouse',
     receipts: 'Receipts',
     marketplace: 'Marketplace',
@@ -579,10 +555,8 @@ export const en = {
     system: 'System',
     sub: {
       allPeople: 'All People',
-      myFarmers: 'My Farmers',
       pendingPeople: 'Pending Verification',
       registerPerson: 'New Registration',
-      registerFarmer: 'Register Farmer',
       detailChanges: 'Detail Change Requests',
       bankDetails: 'Bank Details Verification',
       units: 'Units',
@@ -591,6 +565,7 @@ export const en = {
       allReceipts: 'Receipts',
       sites: 'Sites',
       mySite: 'My Site',
+      mySites: 'My Sites',
       listings: 'Listings',
       myListings: 'My Listings',
       listingApprovals: 'Listing Approvals',
@@ -664,15 +639,13 @@ export const en = {
     step: 'Step {{n, number}} of {{of, number}}',
     roleTitle: 'Account Type (Choose One or More)',
     roleHint: {
-      investor:
-        'Register as an investor; investing on the exchange is still to come.',
       buyer: 'Buy produce on the WeGro marketplace.',
       seller: 'Sell your produce to buyers on the WeGro marketplace.',
     },
     severalRoles:
       'Choose as many as you like: one account does everything each of them allows.',
     otherRoles:
-      'Farmers are registered by their field officer, and warehouses and other businesses by WeGro.',
+      'Warehouse operators and WeGro’s staff are registered by WeGro.',
     phoneNeeded:
       'We send a 6-digit code to this number by SMS, to confirm it is yours.',
     detailsIntro:
@@ -846,8 +819,6 @@ export const en = {
       other: 'Other',
     } satisfies Record<RevocationReason, string>,
     openWork: {
-      farmers_assigned_one: '{{count, number}} farmer they look after',
-      farmers_assigned_other: '{{count, number}} farmers they look after',
       bank_details_entered_one:
         '{{count, number}} payee’s bank details they entered, waiting for verification',
       bank_details_entered_other:
@@ -856,6 +827,8 @@ export const en = {
       offers_open_other: '{{count, number}} offers or deals not finished',
       site_assigned_one: 'Runs a warehouse site',
       site_assigned_other: 'Runs a warehouse site',
+      sites_inspected_one: 'Inspects at {{count, number}} warehouse site',
+      sites_inspected_other: 'Inspects at {{count, number}} warehouse sites',
       receipts_held_one: '{{count, number}} receipt still in store, unsold',
       receipts_held_other: '{{count, number}} receipts still in store, unsold',
     },
@@ -885,8 +858,6 @@ export const en = {
     registeredOn: 'Registered',
     registeredBy: 'Registered By',
     selfRegistered: 'Self-Registered',
-    fieldOfficer: 'Field Officer',
-    noOfficer: 'Not Assigned',
     statusChanged: 'Status Last Changed',
     ledger: 'Ledger',
     ledgerIntro:
@@ -919,7 +890,6 @@ export const en = {
       verify: 'Verify',
       reject: 'Reject',
       more: 'More',
-      assign: 'Assign Field Officer',
       reset: 'Reset Password',
       replaceKey: 'Replace Key',
       sync: 'Sync with Ledger',
@@ -948,12 +918,6 @@ export const en = {
       openWorkIntro:
         'What they still have open. It stays as it is: make sure someone takes it over.',
       openWorkNone: 'Nothing open.',
-      handOver: 'Farmer Hand-Over',
-      handOverText_one:
-        'They look after {{count, number}} farmer. Choose the field officer who takes over; the farmer moves on the ledger first.',
-      handOverText_other:
-        'They look after {{count, number}} farmers. Choose the field officer who takes them over; they all move on the ledger first.',
-      chooseReplacement: 'Choose the field officer who takes over.',
       revoked: 'Access revoked for {{name}}.',
       restore: 'Restore Access',
       restoreTitle: 'Restore Access for {{name}}?',
@@ -969,13 +933,6 @@ export const en = {
       replaceKeyTitle: 'Replace Key for {{name}}?',
       replaceKeyText:
         'A new signing key is made and registered on the ledger, and the old one stops working. Use this when a key may be lost or leaked.',
-      assigned: 'Field officer assigned.',
-      assignTitle: 'Field Officer of {{name}}',
-      assignNow: 'Now: {{name}}.',
-      assignNone: 'No field officer yet.',
-      chooseOfficer: 'Choose a field officer',
-      findOfficer: 'Name or mobile number of the officer',
-      narrowOfficers: 'More officers match: search to narrow the list.',
     },
     new: {
       intro:
@@ -995,7 +952,6 @@ export const en = {
       ledgerPending:
         'The ledger is still confirming the registration; it completes on its own.',
       next: 'Next, verify them from their page.',
-      nextOfficer: 'An admin verifies them next. They are assigned to you.',
       open: 'View Profile',
       another: 'Register Another',
       cannot: 'Cannot Be Registered',
@@ -1239,19 +1195,19 @@ export const en = {
     intro: {
       operator:
         'Receipts your site has issued. Record new goods with Issue Receipt; re-check them before they expire.',
-      farmer: 'Your produce stored in warehouses, and until when.',
+      inspector: 'Receipts at the sites you inspect, and until when.',
+      seller:
+        'Your produce stored in warehouses, and until when. List a receipt on the marketplace when you want to sell.',
       buyer: 'Produce you bought that is still stored, or collected.',
-      officer:
-        'Your farmers’ stored produce. List a receipt on the marketplace when the farmer wants to sell.',
       office:
         'Every warehouse receipt: what is stored, for whom, where and until when.',
     },
     issue: 'Issue Receipt',
     issueText:
-      'Goods coming in at {{site}}. The receipt is issued to the farmer who brought them and recorded on the ledger.',
+      'Goods coming in at {{site}}. The receipt is issued to the seller who brought them and recorded on the ledger.',
     noSite: 'You are not assigned to a site yet. Ask an admin.',
     siteClosedNoIntake: 'Your site is closed: it takes no new goods.',
-    issued: 'Receipt issued. Print it for the farmer.',
+    issued: 'Receipt issued. Print it for the seller.',
     quantity: 'Quantity',
     bags: 'Bags',
     bagsCount_one: '{{count, number}} bag',
@@ -1278,7 +1234,7 @@ export const en = {
       address: 'Enter the full address.',
       capacity:
         'Enter the capacity in kg as a whole number, or leave it empty.',
-      farmer: 'Find the farmer by their mobile number.',
+      seller: 'Find the seller by their mobile number.',
       produce: 'Choose the produce.',
     },
     tabs: 'Receipt Status',
@@ -1368,6 +1324,7 @@ export const en = {
       admin:
         'The warehouses and cold stores WeGro works with. Keep their details current, close a site that takes no more goods, and say who works where.',
       operator: 'The site you work at.',
+      inspector: 'The sites you inspect.',
       other: 'The warehouses and cold stores WeGro works with.',
     },
     siteState: 'Site Status',
@@ -1380,6 +1337,7 @@ export const en = {
     noSiteMatch: 'No Site Matches Your Search',
     noSites: 'No Sites Yet',
     noOwnSite: 'You Are Not Assigned to a Site',
+    noInspectedSites: 'You Do Not Inspect Any Site Yet',
     siteStatus: {
       submitted: 'Sending to Ledger',
       registered: 'Open',
@@ -1434,28 +1392,39 @@ export const en = {
     removeOperatorText:
       'They can no longer issue or manage receipts until assigned to a site again.',
     operatorRemoved: '{{name}} removed from the site.',
+    inspectors: 'Quality Inspectors',
+    noInspectors: 'No inspector yet: no receipt here can be confirmed.',
+    addInspector: 'Add Inspector',
+    addInspectorTo: 'Add an Inspector to {{site}}',
+    addInspectorText:
+      'Verified quality inspectors. One may inspect at several sites.',
+    noInspectorChoices: 'No other verified quality inspector found.',
+    inspectorAdded: '{{name}} now inspects at {{site}}.',
+    removeInspector: 'Remove',
+    removeInspectorTitle: 'Remove {{name}} from {{site}}?',
+    removeInspectorText:
+      'They no longer see this site or its receipts. Other sites they inspect stay theirs.',
+    inspectorRemoved: '{{name}} no longer inspects at this site.',
     findPerson: 'Name, Mobile Number or NID',
     qrAlt: 'QR Code',
     qrFailed: 'The QR code could not be loaded.',
     openCheck: 'Open Verification Page',
-    farmerPhone: 'Farmer’s Mobile Number',
-    farmerPhoneHint:
-      'Ask the farmer for the number they registered with, then choose Find.',
-    findFarmer: 'Find',
-    farmerFound: 'Receipt for {{name}}.',
-    farmerNotFound:
-      'No verified farmer has this number. Check it, or ask a field officer to register the farmer.',
+    sellerPhone: 'Seller’s Mobile Number',
+    sellerPhoneHint:
+      'Ask the seller for the number they registered with, then choose Find.',
+    findSeller: 'Find',
+    sellerFound: 'Receipt for {{name}}.',
+    sellerNotFound:
+      'No verified seller has this number. Check it, or ask an admin to register the seller.',
     chooseProduce: 'Choose the produce',
   },
   market: {
     tabs: 'Show',
     newListing: 'New Listing',
+    listReceipt: 'List a Receipt',
     intro: {
       office:
-        'What is for sale: farmers’ warehouse receipts and outside sellers’ produce.',
-      officer:
-        'What is for sale. List your farmers’ receipts and follow the offers.',
-      farmer: 'What is for sale on the marketplace, your own produce among it.',
+        'What is for sale: sellers’ warehouse receipts and their own produce.',
       operator: 'What is for sale, receipts from your site among it.',
       buyer:
         'Produce for sale. Make an offer at your own price; WeGro or the seller decides.',
@@ -1467,7 +1436,7 @@ export const en = {
       deliveries:
         'Paid deals waiting for the goods to change hands, and those whose counts disagree.',
       payouts:
-        'Delivered deals: pay each seller, a farmer or an outside seller, the deal amount less their fee.',
+        'Delivered deals: pay each seller the deal amount less their fee.',
       requests:
         'What buyers want to buy, with the open listings that already match.',
       sellerRequests:
@@ -1478,8 +1447,6 @@ export const en = {
     dealsIntro: {
       office:
         'Every offer and deal: decide offers on WeGro’s listings, confirm payments, follow deliveries.',
-      officer: 'Offers and deals on your farmers’ produce.',
-      farmer: 'Offers and deals on your produce.',
       operator: 'Deals on receipts from your site. Confirm what you hand over.',
       seller:
         'Offers on your listings: approve or reject them, then hand over the goods once paid.',
@@ -1590,14 +1557,14 @@ export const en = {
     sendOffer: 'Send Offer',
     offered: 'Offer sent. You are told when it is decided.',
     newListingText:
-      'A warehouse receipt your farmer holds, listed whole. Buyers see it at once.',
+      'A warehouse receipt you hold, listed whole. Buyers see it at once.',
     newExternalText:
       'Your produce, with clear photos. WeGro checks it before buyers see it.',
     receipt: 'Warehouse Receipt',
     chooseReceipt: 'Choose a receipt',
     noReceipts: 'No receipts you can list.',
     receiptHint:
-      'Issued receipts your side owns. The whole receipt is listed and locked until sold or taken down.',
+      'Issued receipts you own. The whole receipt is listed and locked until sold or taken down.',
     produce: 'Produce',
     chooseProduce: 'Choose produce',
     noProduce: 'No produce matches.',
@@ -1909,7 +1876,6 @@ export const en = {
       buyerFee: 'Buyer’s fee',
       buyerId: 'Buyer',
       cancelled: 'Cancelled',
-      farmerId: 'Farmer',
       listingId: 'Listing',
       maxUnitPrice: 'Highest price',
       owner: 'Owner',
@@ -1932,7 +1898,6 @@ export const en = {
       ParticipantExtraRole: 'Chose a Further Role',
       ParticipantStatusChanged: 'Status Changed',
       ParticipantDetailsUpdated: 'Details Updated',
-      FieldOfficerAssigned: 'Field Officer Assigned',
       ParticipantAccountChanged: 'Key Replaced',
       RoleGranted: 'Role Granted',
       RoleRevoked: 'Role Taken Away',
@@ -2081,10 +2046,6 @@ export const en = {
         title: 'Lapse Unpaid Bookings',
         text: 'Releases unpaid bookings past their deadline, returning their units.',
       },
-      'sale-expiry': {
-        title: 'Lapse Unconfirmed Input Sales',
-        text: 'Releases input sales the field officer did not confirm in time.',
-      },
       'sign-up-retry': {
         title: 'Retry Sign-Ups',
         text: 'Sends again the sign-ups the ledger has not confirmed, so those people can sign in.',
@@ -2150,8 +2111,8 @@ export const en = {
     queue: {
       participants: { pending: 'Registrations Awaiting Verification' },
       'bank-accounts': { pending: 'Bank Details Awaiting Verification' },
+      sites: { 'no-inspector': 'Open Sites Without a Quality Inspector' },
       listings: { pending: 'Outside Sellers’ Listings Awaiting Approval' },
-      offers: { pending: 'Offers Awaiting Approval' },
       'deal-proofs': { pending: 'Buyer Payment Proofs to Review' },
       deals: { 'awaiting-payment': 'Deals Awaiting the Buyer’s Payment' },
       deliveries: { discrepancy: 'Deliveries That Do Not Match' },
@@ -2170,9 +2131,9 @@ export const en = {
       registration: 'Registration as {{role}}',
       bankNew: 'New bank details',
       bankChange: 'Changed bank details',
+      siteNoInspector: '{{site}}, {{district}}',
       listing: 'Listing #{{id}}: {{quantity}} {{produce}} at {{price}}',
       dealProof: 'Deal #{{id}}: {{amount}} sent',
-      offer: 'Offer #{{id}}: {{quantity}} {{produce}} at {{price}}',
       dealUnpaid: 'Deal #{{id}}: {{quantity}} {{produce}}',
       delivery:
         'Deal #{{id}}: {{quantity}} sold; buyer confirmed {{buyer}}, handler {{handler}}',

@@ -12,7 +12,7 @@ export class ExchangeRoles1792630000000 implements MigrationInterface {
     await queryRunner.query(
       `ALTER TABLE "users" DROP CONSTRAINT "FK_89a84275246117bef695c49c0ec"`,
     );
-    await queryRunner.query(`DROP INDEX "public"."ix_users_field_officer"`);
+    await queryRunner.query(`DROP INDEX "ix_users_field_officer"`);
     await queryRunner.query(
       `ALTER TABLE "listings" DROP CONSTRAINT "ck_listings_external"`,
     );

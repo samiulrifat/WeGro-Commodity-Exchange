@@ -22,16 +22,14 @@ const STAFF: ReadonlySet<Role> = new Set<Role>([
   'super_admin',
   'admin',
   'accounts',
-  'operations',
-  'field_officer',
   'auditor',
+  'inspector',
 ]);
 export const isStaff = (role: Role) => STAFF.has(role);
 
 /** Office roles: the super admin holds every one of their powers. */
 const OFFICE_ROLES: ReadonlySet<Role> = new Set<Role>([
   'admin',
-  'operations',
   'accounts',
   'auditor',
 ]);
@@ -85,7 +83,6 @@ export type Area = keyof typeof AREAS;
 export type NavLabel =
   | 'dashboard'
   | 'people'
-  | 'farmers'
   | 'warehouse'
   | 'receipts'
   | 'marketplace'
@@ -99,10 +96,8 @@ export type NavLabel =
 /** A page inside a section with several (nav.sub.<label>). */
 export type SubLabel =
   | 'allPeople'
-  | 'myFarmers'
   | 'pendingPeople'
   | 'registerPerson'
-  | 'registerFarmer'
   | 'detailChanges'
   | 'bankDetails'
   | 'units'
@@ -110,6 +105,7 @@ export type SubLabel =
   | 'allReceipts'
   | 'sites'
   | 'mySite'
+  | 'mySites'
   | 'listings'
   | 'myListings'
   | 'listingApprovals'
@@ -243,8 +239,7 @@ const OFFICE: NavItem[] = [
 /**
  * What each role sees, in order; the first is where they land after
  * signing in. Areas not listed are refused (the backend refuses the calls
- * behind them too, or they are not this role's work). Roles the exchange
- * has no work for yet (TODO item 12) keep only the produce list.
+ * behind them too, or they are not this role's work).
  */
 export const NAV: Record<Role, readonly NavItem[]> = {
   // The super admin also keeps WeGro's payment accounts and reads the request log.
@@ -256,13 +251,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
         : n,
   ),
   admin: OFFICE,
-  operations: [
-    item('dashboard', 'dashboard'),
-    WHOLE_CATALOG,
-    marketplace(LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
-    WAREHOUSE,
-    item('audit', 'audit', [LEDGER_ACTIVITY]),
-  ],
   accounts: [
     item('dashboard', 'dashboard'),
     marketplace(
@@ -287,28 +275,20 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     WHOLE_CATALOG,
     SYSTEM,
   ],
-  field_officer: [
-    item('people', 'farmers', [
-      sub('/people', 'myFarmers'),
-      sub('/people/new', 'registerFarmer'),
-    ]),
-    WAREHOUSE,
-    marketplace(LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS),
-    PRODUCE_ONLY,
-  ],
-  farmer: [
-    item('warehouse', 'warehouse'),
-    marketplace(LISTINGS, DEALS),
-    PRODUCE_ONLY,
-  ],
-  investor: [PRODUCE_ONLY],
-  supplier: [PRODUCE_ONLY],
   warehouse: [
     item('warehouse', 'receipts', [
       RECEIPTS,
       sub('/warehouse/sites', 'mySite'),
     ]),
     marketplace(LISTINGS, DEALS, DELIVERIES),
+    PRODUCE_ONLY,
+  ],
+  // A quality inspector: what is stored at the sites they cover.
+  inspector: [
+    item('warehouse', 'receipts', [
+      RECEIPTS,
+      sub('/warehouse/sites', 'mySites'),
+    ]),
     PRODUCE_ONLY,
   ],
   buyer: [
@@ -318,13 +298,12 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('warehouse', 'receipts'),
     PRODUCE_ONLY,
   ],
-  // Outside sellers land on their own listings.
+  // Sellers land on their own listings; their stored produce is on receipts.
   seller: [
     marketplace(MY_LISTINGS, LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
+    item('warehouse', 'receipts'),
     PRODUCE_ONLY,
   ],
-  bank: [PRODUCE_ONLY],
-  insurer: [PRODUCE_ONLY],
 };
 
 /** Someone not verified yet sees only where their registration stands. */
@@ -333,7 +312,7 @@ const PENDING: readonly NavItem[] = [item('status', 'status')];
 type User = NonNullable<SessionState['user']>;
 
 /** Whose menu comes first for someone with several: sellers land on their listings. */
-const MERGE_ORDER: readonly Role[] = ['investor', 'seller', 'buyer'];
+const MERGE_ORDER: readonly Role[] = ['seller', 'buyer'];
 const merged = new Map<string, readonly NavItem[]>();
 
 /**

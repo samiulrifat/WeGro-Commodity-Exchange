@@ -22,6 +22,22 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "InspectorUnchanged",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "uint64",
         "name": "expiresAt",
         "type": "uint64"
@@ -93,6 +109,17 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "NotAWarehouseOperator",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "participantId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "NotAnInspector",
     "type": "error"
   },
   {
@@ -238,6 +265,31 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "ExpiryExtended",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bool",
+        "name": "assigned",
+        "type": "bool"
+      }
+    ],
+    "name": "InspectorAssigned",
     "type": "event"
   },
   {
@@ -618,6 +670,30 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "inspects",
+    "outputs": [
+      {
+        "internalType": "bool",
+        "name": "",
+        "type": "bool"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "",
         "type": "address"
@@ -785,6 +861,29 @@ import type { NonPayableOverrides } from "../../common.js"
         "type": "bytes32"
       }
     ],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bool",
+        "name": "assigned",
+        "type": "bool"
+      }
+    ],
+    "name": "setInspector",
+    "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
   },

@@ -2,7 +2,6 @@ import { Link, useNavigate } from '@tanstack/react-router';
 import {
   ArrowLeft,
   CircleCheck,
-  HandCoins,
   Hourglass,
   ShoppingBasket,
   Store,
@@ -63,14 +62,13 @@ const DETAILS: readonly DetailField[] = [
   'district',
   'address',
 ];
-const ROLES: ReadonlyArray<{ role: Role; icon: typeof HandCoins }> = [
-  { role: 'investor', icon: HandCoins },
+const ROLES: ReadonlyArray<{ role: Role; icon: typeof Store }> = [
   { role: 'buyer', icon: ShoppingBasket },
   { role: 'seller', icon: Store },
 ];
 
 /**
- * Signing up as one or more of investor, buyer and seller, in steps: what they
+ * Signing up as a buyer, a seller or both, in steps: what they
  * want to do (with several, everything each allows, on one account), their number
  * (confirmed by an SMS code), their details, their password and, if they
  * like, an email address. They are registered and verified at once and

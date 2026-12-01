@@ -19,16 +19,10 @@ export const bn: Translation = {
   roles: {
     super_admin: 'সুপার অ্যাডমিন',
     admin: 'অ্যাডমিন',
-    operations: 'অপারেশনস',
     accounts: 'হিসাব বিভাগ',
-    field_officer: 'মাঠ কর্মকর্তা',
-    farmer: 'কৃষক',
-    investor: 'বিনিয়োগকারী',
     warehouse: 'গুদাম পরিচালক',
-    bank: 'ব্যাংক',
-    supplier: 'সরবরাহকারী',
+    inspector: 'মান পরিদর্শক',
     buyer: 'ক্রেতা',
-    insurer: 'বীমাকারী',
     auditor: 'নিরীক্ষক',
     seller: 'বিক্রেতা',
   },
@@ -197,13 +191,14 @@ export const bn: Translation = {
       SWEEP_RUNNING: 'সব রেকর্ডের একটি যাচাই এখন চলছে।',
       SWEEP_NOT_FOUND: 'এই যাচাইটি খুঁজে পাওয়া যায়নি।',
       PARTICIPANT_NOT_FOUND: 'এই ব্যক্তিকে খুঁজে পাওয়া যায়নি।',
-      FARMER_NOT_FOUND: 'এই কৃষককে খুঁজে পাওয়া যায়নি।',
+      SELLER_NOT_FOUND: 'এই বিক্রেতাকে খুঁজে পাওয়া যায়নি।',
       PHONE_ALREADY_REGISTERED: 'এই ফোন নম্বরটি আগেই নিবন্ধিত।',
       NID_ALREADY_REGISTERED: 'এই এনআইডি দিয়ে একজন আগেই নিবন্ধিত।',
       ID_CHECK_FAILED:
         'পরিচয় যাচাই ব্যর্থ হয়েছে। তথ্য দেখে আবার চেষ্টা করুন।',
       ID_CHECK_FLAGS_NOT_ACKNOWLEDGED:
         'পরিচয় যাচাইয়ে কিছু সতর্কতা এসেছে। যাচাই করার আগে সেগুলো দেখে নিশ্চিত করুন।',
+      INSPECTOR_INVALID: 'একজন যাচাইকৃত মান পরিদর্শক বেছে নিন।',
       DETAILS_MISMATCH:
         'সংরক্ষিত তথ্য লেজারের সঙ্গে মেলে না, তাই এই ব্যক্তিকে যাচাই করা যাচ্ছে না।',
       LEDGER_MISMATCH: 'লেজারের রেকর্ড এই ব্যক্তির সঙ্গে মেলে না।',
@@ -212,15 +207,11 @@ export const bn: Translation = {
       PARTICIPANT_UNCONFIRMED: 'এই ব্যক্তির নিবন্ধন লেজারে এখনও নিশ্চিত হয়নি।',
       ALREADY_VERIFIED: 'এই ব্যক্তি আগেই যাচাই করা হয়েছে।',
       ALREADY_REJECTED: 'এই ব্যক্তিকে আগেই প্রত্যাখ্যান করা হয়েছে।',
-      NOT_A_FARMER: 'শুধু কৃষকদের মাঠ কর্মকর্তা থাকে।',
-      FIELD_OFFICER_INVALID: 'একজন যাচাইকৃত মাঠ কর্মকর্তা বেছে নিন।',
-      ALREADY_ASSIGNED: 'এই কৃষকের মাঠ কর্মকর্তা আগে থেকেই ইনি।',
       KEY_REPLACEMENT_PENDING: 'একটি চাবি বদলের কাজ আগে থেকেই চলছে।',
       NO_FINGERPRINT: 'এই ব্যক্তির কোনো লেজার ফিঙ্গারপ্রিন্ট সংরক্ষিত নেই।',
       STAFF_REGISTERED_BY_SUPER_ADMIN:
         'শুধু সুপার অ্যাডমিন কর্মী নিবন্ধন করতে পারেন।',
-      REGISTRATION_NOT_ALLOWED:
-        'শুধু অ্যাডমিন ও মাঠ কর্মকর্তারা নিবন্ধন করতে পারেন।',
+      REGISTRATION_NOT_ALLOWED: 'শুধু অ্যাডমিনরা নিবন্ধন করতে পারেন।',
       STAFF_MANAGED_BY_SUPER_ADMIN:
         'শুধু সুপার অ্যাডমিন কর্মীদের পরিচালনা করতে পারেন।',
       PARTICIPANTS_MANAGED_BY_ADMINS:
@@ -228,7 +219,7 @@ export const bn: Translation = {
       BANK_DETAILS_ALREADY_VERIFIED: 'এই ব্যাংকের তথ্য আগেই যাচাই করা হয়েছে।',
       SAME_PERSON:
         'যিনি ব্যাংকের তথ্য দিয়েছেন, তিনি ছাড়া অন্য কেউ তা যাচাই করবেন।',
-      NOT_A_PAYEE: 'শুধু কৃষক, বিক্রেতা ও বিনিয়োগকারীরা অর্থ পান।',
+      NOT_A_PAYEE: 'শুধু বিক্রেতারা অর্থ পান।',
       NO_DETAILS_WAITING:
         'যাচাইয়ের জন্য কোনো নতুন ব্যাংকের তথ্য অপেক্ষায় নেই।',
       PAYMENT_ACCOUNT_NOT_FOUND: 'এই পরিশোধ অ্যাকাউন্ট পাওয়া যায়নি।',
@@ -251,8 +242,6 @@ export const bn: Translation = {
       REJECT_VERIFIED:
         'এই ব্যক্তি যাচাই করা: বরং তাঁর প্রবেশাধিকার বাতিল করুন।',
       REVOCATION_NOTE_REQUIRED: 'কারণ "অন্যান্য" হলে কেন, তা মন্তব্যে লিখুন।',
-      FIELD_OFFICER_HAS_FARMERS:
-        'এই মাঠকর্মী {{count, number}} জন কৃষকের দেখাশোনা করেন: তাঁদের কোন মাঠকর্মীর কাছে সরানো হবে, বেছে নিন।',
       BANK_BRANCH_NOT_FOUND:
         'ব্যাংক তালিকায় {{routingNumber}} রাউটিং নম্বরের কোনো শাখা নেই।',
       BANK_LIST_INVALID:
@@ -356,7 +345,6 @@ export const bn: Translation = {
       CHANGE_NOT_FOUND: 'অপেক্ষায় থাকা কোনো তথ্য পরিবর্তন নেই।',
       CHANGE_NOT_PENDING: 'এই তথ্য পরিবর্তনটি {{status, word}}।',
       CHANGE_OWN_REQUEST: 'আপনার নিজের তথ্য পরিবর্তন অন্য কেউ যাচাই করবেন।',
-      FIELD_OFFICER_FARMERS_ONLY: 'মাঠ কর্মকর্তারা শুধু কৃষক নিবন্ধন করেন।',
       EMAIL_ALREADY_REGISTERED: 'এই ইমেইল ঠিকানাটি আগে থেকেই ব্যবহৃত হচ্ছে।',
       EMAIL_UNCHANGED: 'এটি আগে থেকেই আপনার ইমেইল ঠিকানা।',
       EMAIL_NOT_SET: 'এই অ্যাকাউন্টে কোনো ইমেইল ঠিকানা নেই।',
@@ -388,11 +376,10 @@ export const bn: Translation = {
   },
   /** By notification kind: reservation.made -> reservation.made.title. */
   notifications: {
-    officer: {
-      assigned: { title: 'আপনার নতুন মাঠ কর্মকর্তা নিযুক্ত হয়েছেন' },
-    },
     site: {
       assigned: { title: 'আপনাকে {{site}}-এ নিযুক্ত করা হয়েছে' },
+      'inspection-assigned': { title: 'আপনি এখন {{site}}-এ পরিদর্শন করেন' },
+      'inspection-ended': { title: 'আপনি আর {{site}}-এ পরিদর্শন করেন না' },
     },
     delivery: {
       mismatch: {
@@ -446,14 +433,6 @@ export const bn: Translation = {
         body: '{{reason}}',
       },
     },
-    farmer: {
-      verified: { title: 'আপনার একজন কৃষক যাচাই হয়েছেন' },
-      rejected: { title: 'একজন কৃষকের নিবন্ধন গ্রহণ করা হয়নি' },
-      'access-revoked': {
-        title: 'আপনার একজন কৃষক WeGro-তে প্রবেশাধিকার হারিয়েছেন',
-      },
-      assigned: { title: 'আপনার দায়িত্বে একজন কৃষক যোগ হয়েছেন' },
-    },
     receipt: {
       extended: { title: 'আপনার রসিদের সংরক্ষণের মেয়াদ বাড়ানো হয়েছে' },
       collected: { title: 'আপনার রসিদের পণ্য তুলে নেওয়া হয়েছে' },
@@ -480,10 +459,6 @@ export const bn: Translation = {
       rejected: { title: 'আপনার প্রস্তাব প্রত্যাখ্যাত হয়েছে' },
     },
     deal: {
-      agreed: {
-        title:
-          'আপনার পণ্যের ওপর প্রস্তাব #{{offerId}} অনুমোদিত হয়েছে: ক্রেতার পেমেন্টের অপেক্ষা',
-      },
       'buyer-paid': {
         title: 'ক্রেতা চুক্তি #{{offerId}}-এর দাম পরিশোধ করেছেন',
       },
@@ -565,7 +540,6 @@ export const bn: Translation = {
   nav: {
     dashboard: 'ড্যাশবোর্ড',
     people: 'ব্যক্তিরা',
-    farmers: 'কৃষকেরা',
     warehouse: 'গুদাম',
     receipts: 'রসিদ',
     marketplace: 'বাজার',
@@ -576,10 +550,8 @@ export const bn: Translation = {
     system: 'সিস্টেম',
     sub: {
       allPeople: 'সব মানুষ',
-      myFarmers: 'আমার কৃষক',
       pendingPeople: 'যাচাইয়ের অপেক্ষায়',
       registerPerson: 'নতুন নিবন্ধন',
-      registerFarmer: 'কৃষক নিবন্ধন',
       detailChanges: 'তথ্য পরিবর্তন',
       bankDetails: 'যাচাইয়ের অপেক্ষায় ব্যাংকের তথ্য',
       units: 'একক',
@@ -588,6 +560,7 @@ export const bn: Translation = {
       allReceipts: 'রসিদ',
       sites: 'গুদাম',
       mySite: 'আমার গুদাম',
+      mySites: 'আমার গুদামসমূহ',
       listings: 'তালিকা',
       myListings: 'আমার তালিকা',
       listingApprovals: 'তালিকা অনুমোদন',
@@ -661,15 +634,12 @@ export const bn: Translation = {
     step: 'ধাপ {{n, number}} / {{of, number}}',
     roleTitle: 'আমি চাই (এক বা একাধিক বেছে নিন)',
     roleHint: {
-      investor:
-        'বিনিয়োগকারী হিসেবে নিবন্ধন; এক্সচেঞ্জে বিনিয়োগ এখনো চালু হয়নি।',
       buyer: 'WeGro মার্কেটপ্লেস থেকে পণ্য কিনতে।',
       seller: 'WeGro মার্কেটপ্লেসে ক্রেতাদের কাছে নিজের পণ্য বিক্রি করতে।',
     },
     severalRoles:
       'যতগুলো খুশি বেছে নিন: একটি অ্যাকাউন্টেই প্রতিটির সব কাজ করা যাবে।',
-    otherRoles:
-      'কৃষকদের নিবন্ধন করেন তাঁদের মাঠ কর্মকর্তা, আর গুদাম ও অন্যান্য প্রতিষ্ঠানের নিবন্ধন করে WeGro।',
+    otherRoles: 'গুদাম পরিচালক ও WeGro-র কর্মীদের নিবন্ধন করে WeGro।',
     phoneNeeded:
       'নম্বরটি আপনার কি না নিশ্চিত করতে আমরা এসএমএসে ৬ অঙ্কের একটি কোড পাঠাব।',
     detailsIntro:
@@ -838,8 +808,6 @@ export const bn: Translation = {
       other: 'অন্যান্য',
     },
     openWork: {
-      farmers_assigned_one: 'তাঁর দেখাশোনার {{count, number}} জন কৃষক',
-      farmers_assigned_other: 'তাঁর দেখাশোনার {{count, number}} জন কৃষক',
       bank_details_entered_one:
         'তাঁর দেওয়া {{count, number}} জন প্রাপকের ব্যাংকের তথ্য, যাচাইয়ের অপেক্ষায়',
       bank_details_entered_other:
@@ -848,6 +816,8 @@ export const bn: Translation = {
       offers_open_other: '{{count, number}}টি প্রস্তাব বা চুক্তি শেষ হয়নি',
       site_assigned_one: 'একটি গুদাম পরিচালনা করেন',
       site_assigned_other: 'একটি গুদাম পরিচালনা করেন',
+      sites_inspected_one: '{{count, number}}টি গুদামে পরিদর্শন করেন',
+      sites_inspected_other: '{{count, number}}টি গুদামে পরিদর্শন করেন',
       receipts_held_one: 'গুদামে থাকা {{count, number}}টি রসিদ, বিক্রি হয়নি',
       receipts_held_other: 'গুদামে থাকা {{count, number}}টি রসিদ, বিক্রি হয়নি',
     },
@@ -881,8 +851,6 @@ export const bn: Translation = {
     registeredOn: 'নিবন্ধিত',
     registeredBy: 'যিনি নিবন্ধন করেছেন',
     selfRegistered: 'নিজেই নিবন্ধন করেছেন',
-    fieldOfficer: 'মাঠ কর্মকর্তা',
-    noOfficer: 'এখনও কেউ দায়িত্বে নেই',
     statusChanged: 'শেষবার অবস্থা বদলেছে',
     ledger: 'লেজার',
     ledgerIntro:
@@ -915,7 +883,6 @@ export const bn: Translation = {
       verify: 'যাচাই করুন',
       reject: 'প্রত্যাখ্যান করুন',
       more: 'আরও',
-      assign: 'মাঠ কর্মকর্তা নির্ধারণ',
       reset: 'পাসওয়ার্ড রিসেট',
       replaceKey: 'চাবি বদলান',
       sync: 'লেজারের সাথে মেলান',
@@ -945,12 +912,6 @@ export const bn: Translation = {
       openWorkIntro:
         'তাঁর যেসব কাজ এখনো খোলা। এগুলো যেমন আছে তেমনই থাকবে: কেউ দায়িত্ব নিচ্ছেন কি না, দেখে নিন।',
       openWorkNone: 'কিছুই খোলা নেই।',
-      handOver: 'কৃষক হস্তান্তর',
-      handOverText_one:
-        'তিনি {{count, number}} জন কৃষকের দেখাশোনা করেন। যে মাঠকর্মী দায়িত্ব নেবেন তাঁকে বেছে নিন; আগে কৃষককে লেজারে সরানো হবে।',
-      handOverText_other:
-        'তিনি {{count, number}} জন কৃষকের দেখাশোনা করেন। যে মাঠকর্মী দায়িত্ব নেবেন তাঁকে বেছে নিন; আগে সব কৃষককে লেজারে সরানো হবে।',
-      chooseReplacement: 'যে মাঠকর্মী দায়িত্ব নেবেন তাঁকে বেছে নিন।',
       revoked: '{{name}}-এর প্রবেশাধিকার বাতিল হয়েছে।',
       restore: 'প্রবেশাধিকার ফিরিয়ে দিন',
       restoreTitle: '{{name}}-এর প্রবেশাধিকার ফিরিয়ে দেবেন?',
@@ -966,13 +927,6 @@ export const bn: Translation = {
       replaceKeyTitle: '{{name}}-এর চাবি বদলাবেন?',
       replaceKeyText:
         'একটি নতুন স্বাক্ষর-চাবি তৈরি হয়ে লেজারে নিবন্ধিত হবে, পুরনোটি আর কাজ করবে না। চাবি হারালে বা ফাঁস হলে এটি করুন।',
-      assigned: 'মাঠ কর্মকর্তা নির্ধারিত হয়েছেন।',
-      assignTitle: '{{name}}-এর মাঠ কর্মকর্তা',
-      assignNow: 'এখন: {{name}}।',
-      assignNone: 'এখনও কোনো মাঠ কর্মকর্তা নেই।',
-      chooseOfficer: 'একজন মাঠ কর্মকর্তা বেছে নিন',
-      findOfficer: 'কর্মকর্তার নাম বা মোবাইল নম্বর',
-      narrowOfficers: 'আরও কর্মকর্তা মেলে: তালিকা ছোট করতে খুঁজুন।',
     },
     new: {
       intro:
@@ -991,8 +945,6 @@ export const bn: Translation = {
       ledgerPending:
         'লেজার এখনও নিবন্ধন নিশ্চিত করছে; এটি নিজে থেকেই সম্পূর্ণ হবে।',
       next: 'এরপর তাঁর পাতা থেকে তাঁকে যাচাই করুন।',
-      nextOfficer:
-        'এরপর একজন অ্যাডমিন তাঁকে যাচাই করবেন। তিনি আপনার দায়িত্বে থাকবেন।',
       open: 'তাঁর পাতা খুলুন',
       another: 'আরেকজন নিবন্ধন করুন',
       cannot: 'এভাবে নিবন্ধন করা যাবে না',
@@ -1231,18 +1183,19 @@ export const bn: Translation = {
     intro: {
       operator:
         'আপনার গুদামের দেওয়া রসিদ। নতুন মাল রসিদ দিন দিয়ে লিখুন; মেয়াদ শেষের আগে আবার যাচাই করুন।',
-      farmer: 'গুদামে রাখা আপনার ফসল, এবং কতদিন পর্যন্ত।',
+      inspector:
+        'আপনি যে গুদামগুলো পরিদর্শন করেন সেখানকার রসিদ, এবং কতদিন পর্যন্ত।',
+      seller:
+        'গুদামে রাখা আপনার ফসল, এবং কতদিন পর্যন্ত। বিক্রি করতে চাইলে রসিদটি মার্কেটপ্লেসে তালিকাভুক্ত করুন।',
       buyer: 'আপনার কেনা ফসল যা এখনো গুদামে আছে, বা নেওয়া হয়েছে।',
-      officer:
-        'আপনার কৃষকদের গুদামে রাখা ফসল। কৃষক বিক্রি করতে চাইলে রসিদটি বাজারে তালিকায় দিন।',
       office: 'প্রতিটি গুদাম রসিদ: কী রাখা, কার, কোথায় এবং কতদিন পর্যন্ত।',
     },
     issue: 'রসিদ দিন',
     issueText:
-      '{{site}}-এ আসা মাল। রসিদটি যে কৃষক মাল এনেছেন তাঁকে দেওয়া হবে এবং লেজারে লেখা হবে।',
+      '{{site}}-এ আসা মাল। রসিদটি যে বিক্রেতা মাল এনেছেন তাঁকে দেওয়া হবে এবং লেজারে লেখা হবে।',
     noSite: 'আপনাকে এখনো কোনো গুদামে দেওয়া হয়নি। অ্যাডমিনকে জানান।',
     siteClosedNoIntake: 'আপনার গুদাম বন্ধ: নতুন মাল নেওয়া হয় না।',
-    issued: 'রসিদ দেওয়া হয়েছে। কৃষকের জন্য প্রিন্ট করুন।',
+    issued: 'রসিদ দেওয়া হয়েছে। বিক্রেতার জন্য প্রিন্ট করুন।',
     quantity: 'পরিমাণ',
     bags: 'বস্তা',
     bagsCount_one: '{{count, number}} বস্তা',
@@ -1267,7 +1220,7 @@ export const bn: Translation = {
       district: 'জেলা বাছুন।',
       address: 'পূর্ণ ঠিকানা লিখুন।',
       capacity: 'ধারণক্ষমতা কেজিতে পূর্ণসংখ্যায় লিখুন, অথবা খালি রাখুন।',
-      farmer: 'মোবাইল নম্বর দিয়ে কৃষককে খুঁজুন।',
+      seller: 'মোবাইল নম্বর দিয়ে বিক্রেতাকে খুঁজুন।',
       produce: 'পণ্য বাছুন।',
     },
     tabs: 'রসিদের অবস্থা',
@@ -1355,6 +1308,7 @@ export const bn: Translation = {
       admin:
         'WeGro যেসব গুদাম ও হিমাগারের সাথে কাজ করে। তথ্য হালনাগাদ রাখুন, আর মাল না নেওয়া গুদাম বন্ধ করুন, এবং কে কোথায় কাজ করে তা ঠিক করুন।',
       operator: 'আপনি যে গুদামে কাজ করেন।',
+      inspector: 'আপনি যে গুদামগুলো পরিদর্শন করেন।',
       other: 'WeGro যেসব গুদাম ও হিমাগারের সাথে কাজ করে।',
     },
     siteState: 'গুদামের অবস্থা',
@@ -1367,6 +1321,7 @@ export const bn: Translation = {
     noSiteMatch: 'খোঁজার সাথে কোনো গুদাম মেলেনি',
     noSites: 'এখনো কোনো গুদাম নেই',
     noOwnSite: 'আপনাকে কোনো গুদামে দেওয়া হয়নি',
+    noInspectedSites: 'আপনি এখনো কোনো গুদাম পরিদর্শন করেন না',
     siteStatus: {
       submitted: 'লেজারে পাঠানো হচ্ছে',
       registered: 'খোলা',
@@ -1420,28 +1375,40 @@ export const bn: Translation = {
     removeOperatorText:
       'আবার কোনো গুদামে না দেওয়া পর্যন্ত তিনি রসিদ দিতে বা পরিচালনা করতে পারবেন না।',
     operatorRemoved: '{{name}}-কে গুদাম থেকে সরানো হয়েছে।',
+    inspectors: 'মান পরিদর্শক',
+    noInspectors:
+      'এখনো কোনো পরিদর্শক নেই: এখানকার কোনো রসিদ নিশ্চিত করা যাবে না।',
+    addInspector: 'পরিদর্শক যোগ',
+    addInspectorTo: '{{site}}-এ পরিদর্শক যোগ করুন',
+    addInspectorText:
+      'যাচাইকৃত মান পরিদর্শক। একজন একাধিক গুদামে পরিদর্শন করতে পারেন।',
+    noInspectorChoices: 'অন্য কোনো যাচাইকৃত মান পরিদর্শক পাওয়া যায়নি।',
+    inspectorAdded: '{{name}} এখন {{site}}-এ পরিদর্শন করেন।',
+    removeInspector: 'সরান',
+    removeInspectorTitle: '{{name}}-কে {{site}} থেকে সরাবেন?',
+    removeInspectorText:
+      'তিনি আর এই গুদাম বা এর রসিদ দেখবেন না। অন্য যেসব গুদামে পরিদর্শন করেন সেগুলো থাকবে।',
+    inspectorRemoved: '{{name}} আর এই গুদামে পরিদর্শন করেন না।',
     findPerson: 'নাম, মোবাইল নম্বর বা এনআইডি',
     qrAlt: 'QR কোড',
     qrFailed: 'QR কোড আনা যায়নি।',
     openCheck: 'যাচাইয়ের পাতা খুলুন',
-    farmerPhone: 'কৃষকের মোবাইল নম্বর',
-    farmerPhoneHint:
-      'কৃষক যে নম্বরে নিবন্ধিত তা জিজ্ঞেস করুন, তারপর খুঁজুন বাছুন।',
-    findFarmer: 'খুঁজুন',
-    farmerFound: '{{name}}-এর জন্য রসিদ।',
-    farmerNotFound:
-      'এই নম্বরে কোনো যাচাইকৃত কৃষক নেই। নম্বরটি দেখুন, অথবা কৃষককে নিবন্ধন করতে মাঠ কর্মকর্তাকে বলুন।',
+    sellerPhone: 'বিক্রেতার মোবাইল নম্বর',
+    sellerPhoneHint:
+      'বিক্রেতা যে নম্বরে নিবন্ধিত তা জিজ্ঞেস করুন, তারপর খুঁজুন বাছুন।',
+    findSeller: 'খুঁজুন',
+    sellerFound: '{{name}}-এর জন্য রসিদ।',
+    sellerNotFound:
+      'এই নম্বরে কোনো যাচাইকৃত বিক্রেতা নেই। নম্বরটি দেখুন, অথবা বিক্রেতাকে নিবন্ধন করতে অ্যাডমিনকে বলুন।',
     chooseProduce: 'পণ্য বাছুন',
   },
   market: {
     tabs: 'দেখান',
     newListing: 'নতুন তালিকা',
+    listReceipt: 'রসিদ তালিকাভুক্ত করুন',
     intro: {
       office:
-        'যা বিক্রি হচ্ছে: কৃষকদের গুদাম রসিদ এবং বাইরের বিক্রেতাদের পণ্য।',
-      officer:
-        'যা বিক্রি হচ্ছে। আপনার কৃষকদের রসিদ তালিকায় দিন এবং প্রস্তাবগুলো দেখুন।',
-      farmer: 'মার্কেটপ্লেসে যা বিক্রি হচ্ছে, আপনার নিজের পণ্যসহ।',
+        'যা বিক্রি হচ্ছে: বিক্রেতাদের গুদাম রসিদ এবং তাঁদের নিজেদের পণ্য।',
       operator: 'যা বিক্রি হচ্ছে, আপনার গুদামের রসিদসহ।',
       buyer:
         'বিক্রির জন্য পণ্য। নিজের দামে প্রস্তাব দিন; WeGro বা বিক্রেতা সিদ্ধান্ত নেবেন।',
@@ -1452,7 +1419,7 @@ export const bn: Translation = {
       deliveries:
         'পরিশোধিত চুক্তি যেগুলোর পণ্য হস্তান্তর বাকি, এবং যেগুলোর পরিমাণ মেলেনি।',
       payouts:
-        'সরবরাহ হওয়া চুক্তি: প্রত্যেক বিক্রেতাকে, কৃষক বা বাইরের বিক্রেতা, চুক্তির টাকা থেকে তাঁর ফি বাদ দিয়ে পরিশোধ করুন।',
+        'সরবরাহ হওয়া চুক্তি: প্রত্যেক বিক্রেতাকে চুক্তির টাকা থেকে তাঁর ফি বাদ দিয়ে পরিশোধ করুন।',
       requests: 'ক্রেতারা যা কিনতে চান, ইতিমধ্যে মিলে যাওয়া খোলা তালিকাসহ।',
       sellerRequests:
         'ক্রেতারা যা কিনতে চান। আপনার কাছে থাকলে নতুন তালিকা হিসেবে দিন; অনুমোদনের পর যেসব ক্রেতার সঙ্গে মেলে তাঁদের জানানো হবে।',
@@ -1462,8 +1429,6 @@ export const bn: Translation = {
     dealsIntro: {
       office:
         'সব প্রস্তাব ও চুক্তি: WeGro-এর তালিকার প্রস্তাবে সিদ্ধান্ত দিন, পেমেন্ট নিশ্চিত করুন, সরবরাহ দেখুন।',
-      officer: 'আপনার কৃষকদের পণ্যের প্রস্তাব ও চুক্তি।',
-      farmer: 'আপনার পণ্যের প্রস্তাব ও চুক্তি।',
       operator:
         'আপনার গুদামের রসিদের চুক্তি। যা হস্তান্তর করলেন তা নিশ্চিত করুন।',
       seller:
@@ -1567,14 +1532,14 @@ export const bn: Translation = {
     sendOffer: 'প্রস্তাব পাঠান',
     offered: 'প্রস্তাব পাঠানো হয়েছে। সিদ্ধান্ত হলে আপনাকে জানানো হবে।',
     newListingText:
-      'আপনার কৃষকের একটি গুদাম রসিদ, পুরোটা তালিকায়। ক্রেতারা সঙ্গে সঙ্গে দেখতে পান।',
+      'আপনার একটি গুদাম রসিদ, পুরোটা তালিকায়। ক্রেতারা সঙ্গে সঙ্গে দেখতে পান।',
     newExternalText:
       'আপনার পণ্য, স্পষ্ট ছবিসহ। ক্রেতারা দেখার আগে WeGro এটি যাচাই করে।',
     receipt: 'গুদাম রসিদ',
     chooseReceipt: 'একটি রসিদ বাছুন',
     noReceipts: 'তালিকায় দেওয়ার মতো কোনো রসিদ নেই।',
     receiptHint:
-      'আপনার পক্ষের মালিকানার ইস্যু করা রসিদ। পুরো রসিদ তালিকাভুক্ত হয় এবং বিক্রি বা সরানো পর্যন্ত আটকে থাকে।',
+      'আপনার মালিকানার ইস্যু করা রসিদ। পুরো রসিদ তালিকাভুক্ত হয় এবং বিক্রি বা সরানো পর্যন্ত আটকে থাকে।',
     produce: 'পণ্য',
     chooseProduce: 'পণ্য বাছুন',
     noProduce: 'কোনো পণ্য মেলেনি।',
@@ -1899,7 +1864,6 @@ export const bn: Translation = {
       buyerFee: 'ক্রেতার ফি',
       buyerId: 'ক্রেতা',
       cancelled: 'বাতিল',
-      farmerId: 'কৃষক',
       listingId: 'তালিকা',
       maxUnitPrice: 'সর্বোচ্চ দাম',
       owner: 'মালিক',
@@ -1922,7 +1886,6 @@ export const bn: Translation = {
       ParticipantExtraRole: 'আরও একটি ভূমিকা বেছে নিয়েছেন',
       ParticipantStatusChanged: 'অবস্থা বদলেছে',
       ParticipantDetailsUpdated: 'তথ্য হালনাগাদ',
-      FieldOfficerAssigned: 'মাঠ কর্মকর্তা নিযুক্ত',
       ParticipantAccountChanged: 'চাবি প্রতিস্থাপিত',
       RoleGranted: 'ভূমিকা দেওয়া হয়েছে',
       RoleRevoked: 'ভূমিকা প্রত্যাহার',
@@ -2068,10 +2031,6 @@ export const bn: Translation = {
         title: 'অপরিশোধিত বুকিং বাতিল',
         text: 'সময়সীমা পেরোনো অপরিশোধিত বুকিং ছেড়ে দেয়, ইউনিট ফিরিয়ে দেয়।',
       },
-      'sale-expiry': {
-        title: 'নিশ্চিত না হওয়া উপকরণ বিক্রি বাতিল',
-        text: 'মাঠ কর্মকর্তা সময়মতো নিশ্চিত না করা উপকরণ বিক্রি ছেড়ে দেয়।',
-      },
       'sign-up-retry': {
         title: 'নিবন্ধন আবার পাঠানো',
         text: 'লেজার যেসব নিবন্ধন নিশ্চিত করেনি সেগুলো আবার পাঠায়, যাতে তাঁরা সাইন ইন করতে পারেন।',
@@ -2137,8 +2096,8 @@ export const bn: Translation = {
     queue: {
       participants: { pending: 'যাচাইয়ের অপেক্ষায় নিবন্ধন' },
       'bank-accounts': { pending: 'যাচাইয়ের অপেক্ষায় ব্যাংক তথ্য' },
+      sites: { 'no-inspector': 'মান পরিদর্শক ছাড়া খোলা গুদাম' },
       listings: { pending: 'অনুমোদনের অপেক্ষায় বাইরের বিক্রেতার তালিকা' },
-      offers: { pending: 'অনুমোদনের অপেক্ষায় প্রস্তাব' },
       'deal-proofs': {
         pending: 'যাচাইয়ের অপেক্ষায় ক্রেতার পেমেন্টের প্রমাণ',
       },
@@ -2159,9 +2118,9 @@ export const bn: Translation = {
       registration: '{{role}} হিসেবে নিবন্ধন',
       bankNew: 'নতুন ব্যাংক তথ্য',
       bankChange: 'পরিবর্তিত ব্যাংক তথ্য',
+      siteNoInspector: '{{site}}, {{district}}',
       listing: 'তালিকা #{{id}}: {{quantity}} {{produce}}, দর {{price}}',
       dealProof: 'চুক্তি #{{id}}: {{amount}} পাঠানো হয়েছে',
-      offer: 'প্রস্তাব #{{id}}: {{quantity}} {{produce}}, দর {{price}}',
       dealUnpaid: 'চুক্তি #{{id}}: {{quantity}} {{produce}}',
       delivery:
         'চুক্তি #{{id}}: {{quantity}} বিক্রি; ক্রেতা নিশ্চিত করেছেন {{buyer}}, হস্তান্তরকারী {{handler}}',

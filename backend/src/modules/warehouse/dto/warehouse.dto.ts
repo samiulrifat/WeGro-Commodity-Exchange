@@ -276,6 +276,12 @@ export class SiteDto {
 
   @ApiProperty({ type: [NamedDto] })
   operators: NamedDto[];
+
+  @ApiProperty({
+    type: [NamedDto],
+    description: 'Quality inspectors assigned to it',
+  })
+  inspectors: NamedDto[];
 }
 
 export class OwnerDto {

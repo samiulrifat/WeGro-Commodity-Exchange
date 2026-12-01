@@ -358,13 +358,7 @@ function Moves({ listing: l }: { listing: ListingDto }) {
   if (mayOffer && l.status === 'open' && l.available > 0) moves.push('offer');
   if (actsAs(role, 'admin') && l.status === 'pending')
     moves.push('approve', 'reject');
-  if (
-    live &&
-    (actsAs(role, 'admin') ||
-      ownSeller ||
-      (role === 'field_officer' && l.seller.kind === 'farmer'))
-  )
-    moves.push('cancel');
+  if (live && (actsAs(role, 'admin') || ownSeller)) moves.push('cancel');
   if (moves.length === 0) return null;
   return (
     <Card>

@@ -59,7 +59,7 @@ describe('Demo mode (node + database)', () => {
     },
   );
 
-  it('has every demo participant verified on-chain, the farmer with the demo officer', async () => {
+  it('has every demo participant verified on-chain', async () => {
     const access = chain.app.get(ContractsRegistry).get('AccessRegistry');
     const users = chain.app.get(DataSource).getRepository(User);
     for (const role of PARTICIPANT_ROLES) {
@@ -68,15 +68,6 @@ describe('Demo mode (node + database)', () => {
         access.isVerifiedAs(uuidToBytes32(user.id), CHAIN_ROLE[role]),
       ).resolves.toBe(true);
     }
-    const farmer = await users.findOneByOrFail({
-      role: Role.FARMER,
-      isDemo: true,
-    });
-    const officer = await users.findOneByOrFail({
-      role: Role.FIELD_OFFICER,
-      isDemo: true,
-    });
-    expect(farmer.fieldOfficerId).toBe(officer.id);
   });
 
   it('demo accounts cannot sign in with a password', async () => {

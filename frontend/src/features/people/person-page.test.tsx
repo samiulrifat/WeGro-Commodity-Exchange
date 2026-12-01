@@ -30,7 +30,7 @@ const person = (
 ): ParticipantDetailDto =>
   ({
     id: 'u1',
-    role: 'farmer',
+    role: 'seller',
     status: 'pending',
     chainState: 'confirmed',
     fullName: 'Rahima Begum',
@@ -44,8 +44,7 @@ const person = (
     idCheck: { checks: [warn] },
     idCheckOutcome: 'flagged',
     selfRegistered: false,
-    registeredBy: { id: 'fo1', name: 'Officer Kamal' },
-    fieldOfficer: { id: 'fo1', name: 'Officer Kamal' },
+    registeredBy: { id: 'a1', name: 'Admin Kamal' },
     statusChangedAt: null,
     createdAt: '2026-10-18T04:00:00Z',
     account: '0x00000000000000000000000000000000000000a1',
@@ -92,7 +91,7 @@ describe('a person’s page', () => {
     expect(screen.getByText('01712345678')).toBeTruthy();
     expect(screen.getByText('5839204716')).toBeTruthy();
     expect(screen.getByText('Village 1, Shibganj')).toBeTruthy();
-    expect(screen.getAllByText('Officer Kamal')).toHaveLength(2);
+    expect(screen.getByText('Admin Kamal')).toBeTruthy();
     expect(screen.getByText('Status Last Changed')).toBeTruthy();
     expect(
       screen.getByText('0x00000000000000000000000000000000000000a1'),
@@ -106,7 +105,7 @@ describe('a person’s page', () => {
     await open(
       'auditor',
       person({
-        role: 'investor',
+        role: 'buyer',
         status: 'verified',
         masked: true,
         phone: '+88017•••••678',
@@ -204,7 +203,7 @@ describe('a person’s page', () => {
   });
 
   it('says what went wrong, and tries again', async () => {
-    await signedInAs('field_officer');
+    await signedInAs('auditor');
     let calls = 0;
     fakeServer(({ url }) =>
       url.pathname === '/api/participants/u1'
@@ -215,7 +214,7 @@ describe('a person’s page', () => {
     );
     await renderPage(<PersonPage id="u1" />, '/people/u1');
     expect(
-      (await screen.findByRole('link', { name: /My Farmers/ })).getAttribute(
+      (await screen.findByRole('link', { name: /People/ })).getAttribute(
         'href',
       ),
     ).toBe('/people');
@@ -223,8 +222,6 @@ describe('a person’s page', () => {
     expect(
       await screen.findByRole('heading', { name: 'Rahima Begum' }),
     ).toBeTruthy();
-    // Field officers do not see the ledger card.
-    expect(screen.queryByText('Verify Against Ledger')).toBeNull();
   });
 });
 
@@ -391,47 +388,6 @@ describe('what staff can do to a person', () => {
       }),
     );
     expect(screen.queryByRole('dialog')).toBeNull();
-  });
-
-  it('assigns a farmer another field officer, never the current one', async () => {
-    let refuse = true;
-    const { sent } = await open(
-      'admin',
-      person({ status: 'verified' }),
-      () => (refuse ? refused : { body: { data: person() } }),
-      (s) =>
-        s.url.pathname === '/api/participants'
-          ? {
-              body: {
-                data: [
-                  { id: 'fo1', fullName: 'Officer Kamal', district: 'BOGURA' },
-                  { id: 'fo2', fullName: 'Officer Rina', district: 'BOGURA' },
-                ],
-                meta: { total: 2, page: 1, limit: 20, totalPages: 1 },
-              },
-            }
-          : undefined,
-    );
-    const dialog = await fromMore('Assign Field Officer');
-    expect(within(dialog).getByText('Now: Officer Kamal.')).toBeTruthy();
-    const assign = within(dialog).getByRole('button', {
-      name: 'Assign Field Officer',
-    });
-    expect(assign.hasAttribute('disabled')).toBe(true);
-    expect(
-      within(dialog).queryByRole('button', { name: /Officer Kamal/ }),
-    ).toBeNull();
-    await userEvent.click(
-      await within(dialog).findByRole('button', { name: /Officer Rina/ }),
-    );
-    await userEvent.click(assign);
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    refuse = false;
-    await userEvent.click(assign);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(posted(sent, '/api/participants/u1/field-officer')!.body).toEqual({
-      officerId: 'fo2',
-    });
   });
 
   it('brings the record in line with the ledger from More, or says why not', async () => {

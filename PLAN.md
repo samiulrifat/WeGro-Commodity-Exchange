@@ -21,7 +21,7 @@ This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (
 | **Auditor** | Reads everything, checks records against the ledger, receives market surveillance alerts. |
 | **Super admin** | Creates staff, and holds every office power. Never acts as a buyer, seller or operator. |
 
-WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer, bank, operations) have no job here. Whether they are removed, and whether trading goes through registered trading members instead of directly, waits on section 6, question 2.
+WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer, bank, operations) have no job here and were removed on 2026-11-30 (TODO item 12). Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
 
 ---
 

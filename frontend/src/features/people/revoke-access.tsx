@@ -31,7 +31,6 @@ import {
 } from '@/components/ui/field';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
-import { OfficerPicker } from './officer-picker';
 
 /** The reasons that fit: staff leave a job; others leave the platform. */
 const STAFF_REASONS: readonly RevocationReason[] = [
@@ -49,9 +48,8 @@ const PARTICIPANT_REASONS: readonly RevocationReason[] = [
 const NOTE_MAX = 300;
 
 /**
- * Taking a verified person's access away: why, what they still have open,
- * and for a field officer who takes over their farmers. The server moves
- * the farmers on the ledger, then revokes.
+ * Taking a verified person's access away: why, and what they still have
+ * open, which is shown, not handed over.
  */
 export function RevokeAccessDialog({
   person,
@@ -67,24 +65,20 @@ export function RevokeAccessDialog({
   const [revoke, revoking] = useParticipantsRevokeMutation();
   const [reason, setReason] = useState<RevocationReason | null>(null);
   const [note, setNote] = useState('');
-  const [replacement, setReplacement] = useState<string | null>(null);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const reasons = isStaff(person.role as Role)
     ? STAFF_REASONS
     : PARTICIPANT_REASONS;
-  const farmers = work.data?.data.farmersToMove ?? 0;
   const items = work.data?.data.items ?? [];
   const missing = {
     reason: reason === null,
     note: reason === 'other' && note.trim() === '',
-    replacement: farmers > 0 && replacement === null,
   };
 
   function close() {
     setReason(null);
     setNote('');
-    setReplacement(null);
     setTried(false);
     setError(null);
     onClose();
@@ -101,8 +95,6 @@ export function RevokeAccessDialog({
         revokeAccessDto: {
           reason,
           ...(note.trim() && { note: note.trim() }),
-          ...(farmers > 0 &&
-            replacement && { replacementOfficerId: replacement }),
         },
       }).unwrap();
       toast.success(t('people.actions.revoked', { name: person.fullName }));
@@ -178,28 +170,6 @@ export function RevokeAccessDialog({
             )}
           </Field>
 
-          {farmers > 0 && (
-            <section className="grid gap-3" aria-labelledby="hand-over-title">
-              <div>
-                <h3 id="hand-over-title" className="font-semibold">
-                  {t('people.actions.handOver')}
-                </h3>
-                <p className="text-sm text-muted-foreground">
-                  {t('people.actions.handOverText', { count: farmers })}
-                </p>
-              </div>
-              <OfficerPicker
-                open={open}
-                exclude={[person.id]}
-                value={replacement}
-                onChange={setReplacement}
-              />
-              {tried && missing.replacement && (
-                <FieldError>{t('people.actions.chooseReplacement')}</FieldError>
-              )}
-            </section>
-          )}
-
           <FormError error={error} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={close}>
@@ -255,7 +225,7 @@ function OpenWork({
         <ul className="list-disc pl-5">
           {items.map((i) => (
             <li key={i.kind}>
-              {t(`people.openWork.${i.kind as 'farmers_assigned'}`, {
+              {t(`people.openWork.${i.kind as 'receipts_held'}`, {
                 count: i.count,
               })}
             </li>

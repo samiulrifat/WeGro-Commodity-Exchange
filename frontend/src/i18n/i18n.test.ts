@@ -99,8 +99,8 @@ describe('numbers put into sentences', () => {
     ).toBe('চুক্তি #১২: 200 kg টমেটো');
     expect(t('audit.block', { n: 4815 })).toBe('ব্লক ৪৮১৫');
     // Mixed text (a name with digits, an id) is someone's own: unchanged.
-    expect(t('warehouse.farmerFound', { name: 'Farmer 2' })).toBe(
-      'Farmer 2-এর জন্য রসিদ।',
+    expect(t('warehouse.sellerFound', { name: 'Seller 2' })).toBe(
+      'Seller 2-এর জন্য রসিদ।',
     );
     // Digits written into the sentence itself stay: a phone number to copy.
     expect(t('errors.code.PHONE_INVALID')).toContain('01712345678');
@@ -139,11 +139,11 @@ describe('server text in the reader’s language', () => {
           status: 404,
           messages: [],
           code: 'NO_DEMO_ACCOUNT',
-          details: { role: 'field_officer' },
+          details: { role: 'warehouse' },
         },
         i18n,
       ),
-    ).toBe('মাঠ কর্মকর্তা-এর জন্য এখনও কোনো ডেমো অ্যাকাউন্ট নেই।');
+    ).toBe('গুদাম পরিচালক-এর জন্য এখনও কোনো ডেমো অ্যাকাউন্ট নেই।');
   });
 
   it('words a status inside the sentence, and a missing one', async () => {

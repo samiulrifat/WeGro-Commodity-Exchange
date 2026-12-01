@@ -19,8 +19,8 @@ const months = Array.from(
 const zeros = months.map(() => '0.00');
 
 const queue = (over: Partial<QueueDto>): QueueDto => ({
-  key: 'offers.pending',
-  title: 'Offers awaiting approval',
+  key: 'bank-accounts.pending',
+  title: 'Bank details awaiting verification',
   actionBy: 'admin',
   count: 0,
   oldest: [],
@@ -35,7 +35,7 @@ const dashboard = (queues: QueueDto[]): DashboardDto => ({
     feesEarned: '1200.00',
     sellerPayouts: '156800.00',
     receiptsStored: 7,
-    participants: { farmer: 11, buyer: 21 },
+    participants: { seller: 11, buyer: 21 },
   },
   trends: {
     months,
@@ -62,17 +62,11 @@ describe('dashboard', () => {
           oldest: [
             {
               id: '4',
-              title: 'Offer #4 on listing #2',
+              title: 'Bank details of Mizan Khatun',
               detail: null,
               person: { id: 'b1', name: 'Mizan Khatun' },
               since: '2026-10-26T04:00:00.000Z',
-              params: {
-                id: 4,
-                listing: 2,
-                quantity: '200',
-                produce: 'TOMATO',
-                unitPrice: '41.00',
-              },
+              params: { change: false },
             },
           ],
         }),
@@ -100,17 +94,17 @@ describe('dashboard', () => {
       'section',
     )!;
     // Worded by the app (catalog names once loaded; codes stand in here).
-    const offer = within(waiting).getByRole('link', {
-      name: /^Offer #4: 200 TOMATO at ৳\s?41$/,
+    const bank = within(waiting).getByRole('link', {
+      name: 'New bank details',
     });
-    expect(offer.getAttribute('href')).toBe('/marketplace/deals/4');
+    expect(bank.getAttribute('href')).toBe('/people/b1');
     expect(within(waiting).getByText('1 Overdue')).toBeTruthy();
     expect(within(waiting).getByText(/^due /)).toBeTruthy();
     expect(
       within(waiting)
         .getAllByRole('link', { name: /Open the List/ })[0]!
         .getAttribute('href'),
-    ).toBe('/marketplace/deals?tab=pending');
+    ).toBe('/people/bank-details');
     expect(
       within(waiting).getByRole('link', { name: /Open the List \(2 more\)/ }),
     ).toBeTruthy();
@@ -148,16 +142,16 @@ describe('dashboard', () => {
 });
 
 describe('links only where the role may go', () => {
-  const user = (role: 'admin' | 'accounts' | 'operations') =>
+  const user = (role: 'admin' | 'accounts' | 'auditor') =>
     ({ role, status: 'verified' }) as never;
 
   it('follows the menu: section, then its pages', () => {
     expect(mayOpen(user('admin'), '/people/abc')).toBe(true);
     expect(mayOpen(user('accounts'), '/people/abc')).toBe(false);
     expect(mayOpen(user('accounts'), '/marketplace/payouts')).toBe(true);
-    expect(mayOpen(user('operations'), '/marketplace/payouts')).toBe(false);
-    expect(mayOpen(user('operations'), '/warehouse/receipts/0x1')).toBe(true);
-    expect(mayOpen(user('operations'), '/marketplace/deals/4')).toBe(true);
+    expect(mayOpen(user('admin'), '/marketplace/payment-accounts')).toBe(false);
+    expect(mayOpen(user('auditor'), '/warehouse/receipts/0x1')).toBe(true);
+    expect(mayOpen(user('auditor'), '/marketplace/deals/4')).toBe(true);
   });
 });
 

@@ -17,6 +17,7 @@ import {
   waitForDemoAccounts,
 } from './support/chain-app';
 import { market } from './support/market';
+import { type Person, registerPerson } from './support/people';
 
 const RUN = randomBytes(4).toString('hex').toUpperCase();
 
@@ -38,9 +39,10 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
   const user: Record<string, User> = {};
   const phones: Record<string, string> = {};
   let sellerListing: number;
-  let farmerListing: number;
+  let receiptListing: number;
   let sellerDeal: number;
-  let farmerDeal: number;
+  let receiptDeal: number;
+  let depositor: Person;
   let photoId: string;
 
   const as = (token: string) => ({
@@ -53,11 +55,11 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
   });
 
   /** Nothing in a reply may name this person or carry their id or number. */
-  function saysNothingOf(body: unknown, who: User): void {
+  function saysNothingOf(body: unknown, who: { id: string }): void {
     const text = JSON.stringify(body);
     expect(text).not.toContain(who.id);
     expect(text).not.toContain(phones[who.id]);
-    expect(text).not.toMatch(/Demo (Buyer|Seller|Farmer)/);
+    expect(text).not.toMatch(/Demo (Buyer|Seller)|Depositing Seller/);
   }
 
   const paidDeal = async (listing: number, ref: string): Promise<number> => {
@@ -65,7 +67,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       .post(`/listings/${listing}/offers`, { quantity: 10, unitPrice: '20' })
       .expect(201);
     const id = made.body.data.id as number;
-    await as(listing === sellerListing ? t.seller : t.admin)
+    await as(listing === sellerListing ? t.seller : depositor.token)
       .post(`/offers/${id}/approve`)
       .expect(200);
     await as(t.accounts)
@@ -82,9 +84,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
     for (const r of [
       Role.ADMIN,
       Role.ACCOUNTS,
-      Role.OPERATIONS,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
+      Role.AUDITOR,
       Role.WAREHOUSE,
       Role.BUYER,
       Role.SELLER,
@@ -95,7 +95,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
         .findOneByOrFail({ role: r, isDemo: true });
     }
 
-    for (const r of [Role.BUYER, Role.SELLER, Role.FARMER]) {
+    for (const r of [Role.BUYER, Role.SELLER]) {
       const person = await as(t.admin)
         .get(`/participants/${user[r].id}`)
         .expect(200);
@@ -103,10 +103,18 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       expect(phones[user[r].id]).toMatch(/^\+8801\d{9}$/);
     }
 
-    // A farmer's maize in store, listed by their field officer.
+    // A seller's maize in store, listed by that seller.
+    depositor = await registerPerson(
+      http,
+      as,
+      t.admin,
+      'seller',
+      'Depositing Seller',
+    );
+    phones[depositor.id] = depositor.phone;
     const m = market(
       as,
-      { t, farmerId: user.farmer.id, operatorId: user.warehouse.id },
+      { t, sellerId: depositor.id, operatorId: user.warehouse.id },
       async (offset = 0) =>
         bdDate(
           new Date(
@@ -115,7 +123,11 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
           ),
         ),
     );
-    farmerListing = await m.listing(await m.receipt({ quantity: 1000 }), '20');
+    receiptListing = await m.listing(
+      await m.receipt({ quantity: 1000 }),
+      '20',
+      depositor.token,
+    );
 
     // An outside seller's own produce.
     photoId = (
@@ -140,7 +152,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
     await as(t.admin).post(`/listings/${sellerListing}/approve`).expect(200);
 
     sellerDeal = await paidDeal(sellerListing, 'SELLER');
-    farmerDeal = await paidDeal(farmerListing, 'FARMER');
+    receiptDeal = await paidDeal(receiptListing, 'RECEIPT');
   });
 
   afterAll(async () => {
@@ -148,33 +160,25 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
   });
 
   describe('a buyer', () => {
-    it('sees listings with no seller or farmer', async () => {
+    it('sees listings with no seller', async () => {
       const list = await as(t.buyer).get('/listings?limit=100').expect(200);
       saysNothingOf(list.body, user.seller);
-      saysNothingOf(list.body, user.farmer);
+      saysNothingOf(list.body, depositor);
       const one = await as(t.buyer)
         .get(`/listings/${sellerListing}`)
         .expect(200);
-      expect(one.body.data.seller).toEqual({
-        kind: 'seller',
-        id: null,
-        name: null,
-      });
+      expect(one.body.data.seller).toEqual({ id: null, name: null });
       const stored = await as(t.buyer)
-        .get(`/listings/${farmerListing}`)
+        .get(`/listings/${receiptListing}`)
         .expect(200);
-      expect(stored.body.data.seller).toEqual({
-        kind: 'farmer',
-        id: null,
-        name: null,
-      });
-      saysNothingOf(stored.body, user.farmer);
+      expect(stored.body.data.seller).toEqual({ id: null, name: null });
+      saysNothingOf(stored.body, depositor);
     });
 
     it('sees no seller on a deal, even paid and delivered', async () => {
       for (const [id, who] of [
         [sellerDeal, user.seller],
-        [farmerDeal, user.farmer],
+        [receiptDeal, depositor],
       ] as const) {
         const deal = await as(t.buyer).get(`/offers/${id}`).expect(200);
         expect(deal.body.data.status).toBe('paid');
@@ -184,7 +188,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       }
       const mine = await as(t.buyer).get('/offers?limit=100').expect(200);
       expect(JSON.stringify(mine.body)).not.toContain(user.seller.id);
-      expect(JSON.stringify(mine.body)).not.toContain(user.farmer.id);
+      expect(JSON.stringify(mine.body)).not.toContain(depositor.id);
     });
 
     it('cannot find a seller by name, number or NID', async () => {
@@ -217,7 +221,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
 
     it('cannot open a participant, which names them', async () => {
       await as(t.buyer).get(`/participants/${user.seller.id}`).expect(403);
-      await as(t.buyer).get(`/participants/${user.farmer.id}`).expect(403);
+      await as(t.buyer).get(`/participants/${depositor.id}`).expect(403);
     });
   });
 
@@ -226,7 +230,6 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       const deal = await as(t.seller).get(`/offers/${sellerDeal}`).expect(200);
       expect(deal.body.data.buyer).toEqual({ id: null, name: null });
       expect(deal.body.data.seller).toEqual({
-        kind: 'seller',
         id: user.seller.id,
         name: 'Demo Seller',
       });
@@ -264,15 +267,17 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
     });
   });
 
-  describe('a farmer', () => {
-    it('sees no buyer on the deal for their produce', async () => {
-      const deal = await as(t.farmer).get(`/offers/${farmerDeal}`).expect(200);
+  describe('a seller with stored produce', () => {
+    it('sees no buyer on the deal for their receipt', async () => {
+      const deal = await as(depositor.token)
+        .get(`/offers/${receiptDeal}`)
+        .expect(200);
       expect(deal.body.data.buyer).toEqual({ id: null, name: null });
-      expect(deal.body.data.seller.id).toBe(user.farmer.id);
+      expect(deal.body.data.seller.id).toBe(depositor.id);
     });
 
-    it('sees no outside seller on another’s listing', async () => {
-      const other = await as(t.farmer)
+    it('sees no other seller on another’s listing', async () => {
+      const other = await as(depositor.token)
         .get(`/listings/${sellerListing}`)
         .expect(200);
       expect(other.body.data.seller.name).toBeNull();
@@ -281,7 +286,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
 
   describe('WeGro’s side', () => {
     it('knows both sides, to arrange the handover', async () => {
-      for (const token of [t.admin, t.accounts, t.operations]) {
+      for (const token of [t.admin, t.accounts, t.auditor]) {
         const deal = await as(token).get(`/offers/${sellerDeal}`).expect(200);
         expect(deal.body.data.buyer.id).toBe(user.buyer.id);
         expect(deal.body.data.seller.id).toBe(user.seller.id);
@@ -292,23 +297,6 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       expect(found.body.data.map((o: { id: number }) => o.id)).toContain(
         sellerDeal,
       );
-    });
-
-    it('a farmer’s officer knows the buyer and their own farmer', async () => {
-      const deal = await as(t.field_officer)
-        .get(`/offers/${farmerDeal}`)
-        .expect(200);
-      expect(deal.body.data.buyer.id).toBe(user.buyer.id);
-      expect(deal.body.data.seller.id).toBe(user.farmer.id);
-      const listing = await as(t.field_officer)
-        .get(`/listings/${farmerListing}`)
-        .expect(200);
-      expect(listing.body.data.seller.id).toBe(user.farmer.id);
-      // An outside seller is no officer's own.
-      const other = await as(t.field_officer)
-        .get(`/listings/${sellerListing}`)
-        .expect(200);
-      expect(other.body.data.seller.name).toBeNull();
     });
 
     it('admins are told to arrange a handover only with no warehouse between', async () => {
@@ -324,8 +312,8 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
         .filter((n) => n.kind === 'deal.arrange-handover')
         .map((n) => n.subject.id);
       expect(asked).toContain(String(sellerDeal));
-      // The site's operator hands over a farmer's stored produce.
-      expect(asked).not.toContain(String(farmerDeal));
+      // The site's operator hands over a seller's stored produce.
+      expect(asked).not.toContain(String(receiptDeal));
     });
   });
 

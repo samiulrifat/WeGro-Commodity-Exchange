@@ -58,12 +58,12 @@ Business areas in `src/features/`: account, people, sign-up, bank-details, catal
 
 ## Roles and pages
 
-[src/app/navigation.ts](src/app/navigation.ts) is the one map of who sees what: each of the 14 roles' menu in order (the first entry is where the role lands), and each section's pages. Roles the exchange has no work for yet (investor, supplier, bank, insurer: [TODO item 12](../TODO.md)) see only the produce list. The same map guards every page, and the backend checks every request again.
+[src/app/navigation.ts](src/app/navigation.ts) is the one map of who sees what: each of the 8 roles' menu in order (the first entry is where the role lands), and each section's pages. The same map guards every page, and the backend checks every request again.
 
 - A route names its area and, inside a section, its page: `staticData: { area: 'marketplace', page: '/marketplace/payments' }`. A role without them sees "not available for your role", and the page's data is never requested.
 - A record page below a list (`/marketplace/deals/:offerId`) needs only the section. `mayOpen(user, path)` answers the same question for links, so a link appears only where the reader may follow it.
 - Desktop: a sidebar where a section with several pages opens as a dropdown. Phone: a top bar, a bottom bar (four places and More) and the section's pages as tabs under the title.
-- The super admin has every office power (admin, Operations, Accounts, auditor) but does not act as people outside the office; `actsAs(role, 'accounts')` is how code asks.
+- The super admin has every office power (admin, Accounts, auditor) but does not act as people outside the office; `actsAs(role, 'accounts')` is how code asks.
 
 Adding a page: a file under `src/routes/_app/…` with its `staticData`, the page component in its feature folder, an entry in `navigation.ts` if it belongs in a menu, its words in `en.ts` and `bn.ts`, and a page test. The router regenerates `routeTree.gen.ts` on `npm run dev` or `build`.
 
@@ -134,8 +134,8 @@ What keeps it fast, and should be kept:
 
 | File | What it checks |
 |---|---|
-| `onboard.spec.ts` | A field officer registers a farmer; an admin verifies them |
-| `market.spec.ts` | A buyer offers on a farmer's receipt listing; an admin approves; Accounts confirms the payment. Then a buyer pays by bank deposit and sends proof; Accounts accepts it |
+| `onboard.spec.ts` | An admin registers a seller and verifies them |
+| `market.spec.ts` | A buyer offers on the demo seller's receipt listing (set up through the API); the seller approves; Accounts confirms the payment. Then a buyer pays by bank deposit and sends proof; Accounts accepts it |
 | `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali: no English sentence or English dictionary string shows, nothing scrolls sideways |
 | `speed.spec.ts` | Run by `npm run e2e:speed` only (above) |
@@ -152,7 +152,7 @@ Notes:
 - Each run adds its own records (offers, payment references and people tagged with the run), so the tests can run again on the same data.
 - Demo accounts remember their language; the tests set the one they expect at each sign-in.
 - A failure leaves a screenshot, the page as text and a trace in `e2e-results/`; the HTML report is in `e2e-report/` (`npx playwright show-report e2e-report`). Both are ignored by git and by the dev server's reload.
-- Run part: `npx playwright test e2e/market.spec.ts --project=phone`, or `-g "farmer"`.
+- Run part: `npx playwright test e2e/market.spec.ts --project=phone`, or `-g "seller"`.
 
 ### Coverage
 

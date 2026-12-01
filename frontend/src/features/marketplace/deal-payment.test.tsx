@@ -52,7 +52,7 @@ const offer = (over: Partial<OfferDto> = {}): OfferDto => ({
   handlerDelivery: null,
   discrepancy: false,
   deliveredAt: null,
-  seller: { kind: 'seller', id: 's1', name: 'Rahim Traders' },
+  seller: { id: 's1', name: 'Rahim Traders' },
   external: true,
   buyerFee: '75.00',
   sellerFee: '75.00',

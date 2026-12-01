@@ -9,10 +9,12 @@ import { useParticipantsListQuery } from '@/api/generated/participants';
 import {
   type CreateSiteDto,
   type SiteDto,
+  useWarehouseAddInspectorMutation,
   useWarehouseAssignOperatorMutation,
   useWarehouseCloseSiteMutation,
   useWarehouseCreateSiteMutation,
   useWarehouseListSitesQuery,
+  useWarehouseRemoveInspectorMutation,
   useWarehouseReopenSiteMutation,
   useWarehouseUpdateSiteMutation,
 } from '@/api/generated/warehouse';
@@ -67,13 +69,20 @@ export function SitesPage({ search }: { search: SiteListSearch }) {
     void navigate({ to: '/warehouse/sites', search: { ...search, ...patch } });
   const state = search.state ?? 'all';
   const operator = role === 'warehouse';
+  const inspector = role === 'inspector';
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={operator ? t('nav.sub.mySite') : t('nav.sub.sites')}
+        title={
+          operator
+            ? t('nav.sub.mySite')
+            : inspector
+              ? t('nav.sub.mySites')
+              : t('nav.sub.sites')
+        }
         description={t(
-          `warehouse.sitesIntro.${admin ? 'admin' : operator ? 'operator' : 'other'}`,
+          `warehouse.sitesIntro.${admin ? 'admin' : operator ? 'operator' : inspector ? 'inspector' : 'other'}`,
         )}
         actions={
           admin && (
@@ -131,7 +140,9 @@ export function SitesPage({ search }: { search: SiteListSearch }) {
               ? t('warehouse.noSiteMatch')
               : operator
                 ? t('warehouse.noOwnSite')
-                : t('warehouse.noSites')
+                : inspector
+                  ? t('warehouse.noInspectedSites')
+                  : t('warehouse.noSites')
           }
           description={search.q ? t('search.noMatchHint') : undefined}
         />
@@ -166,10 +177,11 @@ function SiteCard({
   const { t } = useTranslation();
   const fmt = useFormat();
   const [move, setMove] = useState<SiteMove | null>(null);
-  const [adding, setAdding] = useState(false);
-  const [removing, setRemoving] = useState<{ id: string; name: string } | null>(
-    null,
-  );
+  const [adding, setAdding] = useState<SiteStaff | null>(null);
+  const [removing, setRemoving] = useState<{
+    kind: SiteStaff;
+    person: Named;
+  } | null>(null);
   return (
     <article className="grid gap-3 rounded-2xl border bg-card p-4 shadow-xs">
       <div className="flex flex-wrap items-center gap-2">
@@ -203,44 +215,52 @@ function SiteCard({
           {t('warehouse.closedSince', { at: fmt.date(s.closedAt) })}
         </p>
       )}
-      <div className="grid gap-1.5">
-        <p className="text-sm font-medium">{t('warehouse.operators')}</p>
-        {s.operators.length === 0 ? (
-          <p className="text-sm text-muted-foreground">
-            {t('warehouse.noOperators')}
-          </p>
-        ) : (
-          <ul className="grid gap-1">
-            {s.operators.map((o) => (
-              <li
-                key={o.id}
-                className="flex items-center justify-between gap-2 text-sm"
-              >
-                <span>{o.name}</span>
-                {admin && (
-                  <Button
-                    variant="ghost"
-                    size="sm"
-                    onClick={() => setRemoving(o)}
-                  >
-                    <UserMinus /> {t('warehouse.removeOperator')}
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
-        )}
-      </div>
+      {SITE_STAFF.map((kind) => (
+        <div key={kind} className="grid gap-1.5">
+          <p className="text-sm font-medium">{t(WORDS[kind].list)}</p>
+          {staffOf(s, kind).length === 0 ? (
+            <p className="text-sm text-muted-foreground">
+              {t(WORDS[kind].none)}
+            </p>
+          ) : (
+            <ul className="grid gap-1">
+              {staffOf(s, kind).map((o) => (
+                <li
+                  key={o.id}
+                  className="flex items-center justify-between gap-2 text-sm"
+                >
+                  <span>{o.name}</span>
+                  {admin && (
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => setRemoving({ kind, person: o })}
+                    >
+                      <UserMinus /> {t(WORDS[kind].remove)}
+                    </Button>
+                  )}
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      ))}
       {admin && s.status === 'registered' && (
         <div className="flex flex-wrap gap-2 pt-1">
           <Button variant="outline" size="sm" onClick={onEdit}>
             <Pencil /> {t('warehouse.editSite')}
           </Button>
-          {!s.closed && (
-            <Button variant="outline" size="sm" onClick={() => setAdding(true)}>
-              <UserPlus /> {t('warehouse.addOperator')}
-            </Button>
-          )}
+          {!s.closed &&
+            SITE_STAFF.map((kind) => (
+              <Button
+                key={kind}
+                variant="outline"
+                size="sm"
+                onClick={() => setAdding(kind)}
+              >
+                <UserPlus /> {t(WORDS[kind].add)}
+              </Button>
+            ))}
           <Button
             variant={s.closed ? 'outline' : 'ghost'}
             size="sm"
@@ -254,12 +274,17 @@ function SiteCard({
         <SiteMoveDialog site={s} move={move} onClose={() => setMove(null)} />
       )}
       {adding && (
-        <AddOperatorDialog site={s} onClose={() => setAdding(false)} />
+        <AddStaffDialog
+          kind={adding}
+          site={s}
+          onClose={() => setAdding(null)}
+        />
       )}
       {removing && (
-        <RemoveOperatorDialog
+        <RemoveStaffDialog
+          kind={removing.kind}
           site={s}
-          operator={removing}
+          person={removing.person}
           onClose={() => setRemoving(null)}
         />
       )}
@@ -532,35 +557,84 @@ function SiteMoveDialog({
   );
 }
 
-/** Puts a verified warehouse operator at this site (moving them from any other). */
-function AddOperatorDialog({
+type Named = { id: string; name: string };
+
+/** Who works at a site: its operators, and the quality inspectors who cover it. */
+type SiteStaff = 'operator' | 'inspector';
+const SITE_STAFF: readonly SiteStaff[] = ['operator', 'inspector'];
+const staffOf = (s: SiteDto, kind: SiteStaff): Named[] =>
+  kind === 'operator' ? s.operators : s.inspectors;
+
+/** The words for each, and who may be chosen. */
+const WORDS = {
+  operator: {
+    role: 'warehouse',
+    list: 'warehouse.operators',
+    none: 'warehouse.noOperators',
+    add: 'warehouse.addOperator',
+    addTo: 'warehouse.addOperatorTo',
+    addText: 'warehouse.addOperatorText',
+    noChoices: 'warehouse.noOperatorChoices',
+    added: 'warehouse.operatorAdded',
+    remove: 'warehouse.removeOperator',
+    removeTitle: 'warehouse.removeOperatorTitle',
+    removeText: 'warehouse.removeOperatorText',
+    removed: 'warehouse.operatorRemoved',
+  },
+  inspector: {
+    role: 'inspector',
+    list: 'warehouse.inspectors',
+    none: 'warehouse.noInspectors',
+    add: 'warehouse.addInspector',
+    addTo: 'warehouse.addInspectorTo',
+    addText: 'warehouse.addInspectorText',
+    noChoices: 'warehouse.noInspectorChoices',
+    added: 'warehouse.inspectorAdded',
+    remove: 'warehouse.removeInspector',
+    removeTitle: 'warehouse.removeInspectorTitle',
+    removeText: 'warehouse.removeInspectorText',
+    removed: 'warehouse.inspectorRemoved',
+  },
+} as const;
+
+/**
+ * Puts a verified person at this site: an operator (moving them from any
+ * other site), or an inspector (who may cover others too).
+ */
+function AddStaffDialog({
+  kind,
   site: s,
   onClose,
 }: {
+  kind: SiteStaff;
   site: SiteDto;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const words = WORDS[kind];
   const [q, setQ] = useState<string | undefined>();
   const people = useParticipantsListQuery({
-    role: 'warehouse',
+    role: words.role,
     status: 'verified',
     q,
     limit: 50,
   });
   const [assign, assigning] = useWarehouseAssignOperatorMutation();
+  const [addInspector, adding] = useWarehouseAddInspectorMutation();
   const [error, setError] = useState<ApiError | null>(null);
-  const here = new Set(s.operators.map((o) => o.id));
+  const here = new Set(staffOf(s, kind).map((o) => o.id));
   const choices = (people.data?.data ?? []).filter((p) => !here.has(p.id));
+  const busy = assigning.isLoading || adding.isLoading;
 
   async function pick(id: string, name: string) {
     setError(null);
     try {
-      await assign({
-        operatorId: id,
-        assignOperatorDto: { siteId: s.id },
-      }).unwrap();
-      toast.success(t('warehouse.operatorAdded', { name, site: s.name }));
+      await (
+        kind === 'operator'
+          ? assign({ operatorId: id, assignOperatorDto: { siteId: s.id } })
+          : addInspector({ id: s.id, inspectorId: id })
+      ).unwrap();
+      toast.success(t(words.added, { name, site: s.name }));
       onClose();
     } catch (e) {
       setError(toApiError(e as never));
@@ -571,12 +645,8 @@ function AddOperatorDialog({
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>
-            {t('warehouse.addOperatorTo', { site: s.name })}
-          </DialogTitle>
-          <DialogDescription>
-            {t('warehouse.addOperatorText')}
-          </DialogDescription>
+          <DialogTitle>{t(words.addTo, { site: s.name })}</DialogTitle>
+          <DialogDescription>{t(words.addText)}</DialogDescription>
         </DialogHeader>
         <SearchBox
           value={q}
@@ -585,9 +655,7 @@ function AddOperatorDialog({
         />
         {people.isLoading && <LoadingState />}
         {people.data && choices.length === 0 && (
-          <p className="text-sm text-muted-foreground">
-            {t('warehouse.noOperatorChoices')}
-          </p>
+          <p className="text-sm text-muted-foreground">{t(words.noChoices)}</p>
         )}
         <ul className="grid max-h-72 gap-1.5 overflow-y-auto">
           {choices.map((p) => (
@@ -595,7 +663,7 @@ function AddOperatorDialog({
               <Button
                 variant="outline"
                 className="w-full justify-start"
-                disabled={assigning.isLoading}
+                disabled={busy}
                 onClick={() => void pick(p.id, p.fullName)}
               >
                 <UserPlus /> {p.fullName}
@@ -609,26 +677,35 @@ function AddOperatorDialog({
   );
 }
 
-function RemoveOperatorDialog({
+function RemoveStaffDialog({
+  kind,
   site: s,
-  operator,
+  person,
   onClose,
 }: {
+  kind: SiteStaff;
   site: SiteDto;
-  operator: { id: string; name: string };
+  person: Named;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const words = WORDS[kind];
   const [assign, assigning] = useWarehouseAssignOperatorMutation();
+  const [removeInspector, removing] = useWarehouseRemoveInspectorMutation();
   const [error, setError] = useState<ApiError | null>(null);
+  const busy = assigning.isLoading || removing.isLoading;
   async function go() {
     setError(null);
     try {
-      await assign({
-        operatorId: operator.id,
-        assignOperatorDto: { siteId: null },
-      }).unwrap();
-      toast.success(t('warehouse.operatorRemoved', { name: operator.name }));
+      await (
+        kind === 'operator'
+          ? assign({
+              operatorId: person.id,
+              assignOperatorDto: { siteId: null },
+            })
+          : removeInspector({ id: s.id, inspectorId: person.id })
+      ).unwrap();
+      toast.success(t(words.removed, { name: person.name }));
       onClose();
     } catch (e) {
       setError(toApiError(e as never));
@@ -639,14 +716,9 @@ function RemoveOperatorDialog({
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
           <DialogTitle>
-            {t('warehouse.removeOperatorTitle', {
-              name: operator.name,
-              site: s.name,
-            })}
+            {t(words.removeTitle, { name: person.name, site: s.name })}
           </DialogTitle>
-          <DialogDescription>
-            {t('warehouse.removeOperatorText')}
-          </DialogDescription>
+          <DialogDescription>{t(words.removeText)}</DialogDescription>
         </DialogHeader>
         <FormError error={error} />
         <DialogFooter>
@@ -655,12 +727,10 @@ function RemoveOperatorDialog({
           </Button>
           <Button
             variant="destructive"
-            disabled={assigning.isLoading}
+            disabled={busy}
             onClick={() => void go()}
           >
-            {assigning.isLoading
-              ? t('people.actions.working')
-              : t('warehouse.removeOperator')}
+            {busy ? t('people.actions.working') : t(words.remove)}
           </Button>
         </DialogFooter>
       </DialogContent>

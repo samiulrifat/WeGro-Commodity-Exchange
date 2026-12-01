@@ -32,6 +32,9 @@ export enum NotificationKind {
   RECEIPT_COLLECTED = 'receipt.collected',
   /** To a warehouse operator placed at a site. */
   SITE_ASSIGNED = 'site.assigned',
+  /** To a quality inspector given a site to cover, or taken off one. */
+  SITE_INSPECTION_ASSIGNED = 'site.inspection-assigned',
+  SITE_INSPECTION_ENDED = 'site.inspection-ended',
   OFFER_MADE = 'offer.made',
   OFFER_APPROVED = 'offer.approved',
   OFFER_REJECTED = 'offer.rejected',

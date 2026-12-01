@@ -83,7 +83,7 @@ describe('catalog helpers', () => {
 
 describe('catalog pages', () => {
   it('shows a reader only entries in use, without editing', async () => {
-    await signedInAs('farmer');
+    await signedInAs('seller');
     const sent = fakeServer(({ url }) =>
       url.pathname === '/api/catalog' ? { body: catalog() } : undefined,
     );
@@ -96,7 +96,7 @@ describe('catalog pages', () => {
   });
 
   it('lets an editor add a crop, its code suggested from the name', async () => {
-    await signedInAs('operations');
+    await signedInAs('admin');
     const sent = fakeServer(({ method, url }) =>
       url.pathname === '/api/catalog'
         ? { body: catalog() }
@@ -121,7 +121,7 @@ describe('catalog pages', () => {
   });
 
   it('opens an entry with what it means', async () => {
-    await signedInAs('investor');
+    await signedInAs('buyer');
     fakeServer(({ url }) =>
       url.pathname === '/api/catalog' ? { body: catalog() } : undefined,
     );
@@ -133,7 +133,7 @@ describe('catalog pages', () => {
   });
 
   it('does not show a reader a retired entry', async () => {
-    await signedInAs('investor');
+    await signedInAs('buyer');
     fakeServer(({ url }) =>
       url.pathname === '/api/catalog' ? { body: catalog() } : undefined,
     );

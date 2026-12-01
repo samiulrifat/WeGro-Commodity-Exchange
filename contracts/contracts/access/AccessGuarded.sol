@@ -27,8 +27,8 @@ abstract contract AccessGuarded {
     }
 
     /// @dev The role itself, or the super admin for an office role: the super
-    /// admin holds every office power (admin, operations, accounts, auditor),
-    /// never the roles of people outside the office.
+    /// admin holds every office power (admin, accounts, auditor), never the
+    /// roles of people outside the office or the quality inspector's.
     function _hasRole(bytes32 role) internal view returns (bool) {
         if (registry.hasRole(role, msg.sender)) return true;
         return Roles.isOffice(role) && _isSuperAdmin();

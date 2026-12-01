@@ -54,7 +54,6 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Marketplace | বাজার | |
 | Fee | ফি | |
 | Warehouse, receipt | গুদাম, রসিদ | |
-| Field officer | মাঠ কর্মকর্তা | |
 | Accounts (the team) | হিসাব বিভাগ | |
 | Auditor | নিরীক্ষক | |
 | Ledger | লেজার | The blockchain record |

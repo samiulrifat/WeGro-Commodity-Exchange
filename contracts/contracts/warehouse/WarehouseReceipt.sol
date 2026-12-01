@@ -43,6 +43,9 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 siteId => bool) public siteClosed;
     /// @notice Warehouse site an operator works at, or zero.
     mapping(bytes32 operatorId => bytes32 siteId) public siteOf;
+    /// @notice Whether a quality inspector is assigned to a site. An inspector
+    /// may cover several sites, and a site may have several inspectors.
+    mapping(bytes32 siteId => mapping(bytes32 inspectorId => bool)) public inspects;
     mapping(bytes32 receiptId => Receipt) private _receipts;
     mapping(bytes32 receiptId => uint256) public splitCount;
 
@@ -50,6 +53,7 @@ contract WarehouseReceipt is AccessGuarded {
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteClosedSet(bytes32 indexed siteId, bool closed);
     event OperatorAssigned(bytes32 indexed operatorId, bytes32 indexed siteId);
+    event InspectorAssigned(bytes32 indexed inspectorId, bytes32 indexed siteId, bool assigned);
     event LinkedContractSet(address indexed account, bool allowed);
     event ReceiptIssued(
         bytes32 indexed receiptId,
@@ -72,6 +76,8 @@ contract WarehouseReceipt is AccessGuarded {
     error SiteNotFound(bytes32 siteId);
     error SiteIsClosed(bytes32 siteId);
     error NotAWarehouseOperator(bytes32 participantId);
+    error NotAnInspector(bytes32 participantId);
+    error InspectorUnchanged(bytes32 inspectorId, bytes32 siteId);
     error NotSiteOperator(address account);
     error ReceiptExists(bytes32 receiptId);
     error ReceiptNotFound(bytes32 receiptId);
@@ -100,7 +106,6 @@ contract WarehouseReceipt is AccessGuarded {
         emit SiteRegistered(siteId, detailsHash);
     }
 
-    /// @notice Assign a warehouse operator to a site; zero removes them.
     /// @notice New details for a site (its address, capacity...): their fingerprint.
     function updateSite(bytes32 siteId, bytes32 detailsHash) external onlyRole(Roles.ADMIN) {
         if (detailsHash == bytes32(0)) revert ZeroValue();
@@ -116,12 +121,26 @@ contract WarehouseReceipt is AccessGuarded {
         emit SiteClosedSet(siteId, closed);
     }
 
+    /// @notice Assign a warehouse operator to a site; zero removes them.
     function assignOperator(bytes32 operatorId, bytes32 siteId) external onlyRole(Roles.ADMIN) {
         if (!registry.isVerifiedAs(operatorId, Roles.WAREHOUSE)) revert NotAWarehouseOperator(operatorId);
         if (siteId != bytes32(0) && siteDetails[siteId] == bytes32(0)) revert SiteNotFound(siteId);
         if (siteClosed[siteId]) revert SiteIsClosed(siteId);
         siteOf[operatorId] = siteId;
         emit OperatorAssigned(operatorId, siteId);
+    }
+
+    /// @notice Assign a verified quality inspector to an open site, or take
+    /// them off it (`assigned` false; allowed for anyone, closed site or not).
+    function setInspector(bytes32 inspectorId, bytes32 siteId, bool assigned) external onlyRole(Roles.ADMIN) {
+        if (siteDetails[siteId] == bytes32(0)) revert SiteNotFound(siteId);
+        if (assigned) {
+            if (!registry.isVerifiedAs(inspectorId, Roles.INSPECTOR)) revert NotAnInspector(inspectorId);
+            if (siteClosed[siteId]) revert SiteIsClosed(siteId);
+        }
+        if (inspects[siteId][inspectorId] == assigned) revert InspectorUnchanged(inspectorId, siteId);
+        inspects[siteId][inspectorId] = assigned;
+        emit InspectorAssigned(inspectorId, siteId, assigned);
     }
 
     // --- Issuing ---

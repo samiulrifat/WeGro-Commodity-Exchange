@@ -102,7 +102,8 @@ function random(seed: number) {
 
 /**
  * The sample world: staff, sellers who deposit crop, buyers, two sellers of
- * their own produce and an operator for each of two warehouses; and one
+ * their own produce, an operator for each of two warehouses and a quality
+ * inspector covering both; and one
  * deposit per depositing seller, cycling through the stories. `scale`
  * multiplies depositors, buyers and deposits (1 = showcase, 5 = large).
  */
@@ -145,6 +146,8 @@ export function buildDataset(scale: number): Dataset {
   for (let i = 0; i < 3 * scale; i++) person('buyer');
   const outsideSellers = [person('seller'), person('seller')];
   for (const role of ['warehouse', 'warehouse']) person(role);
+  // Last, so everyone before keeps the same made-up details.
+  person('inspector');
 
   // One deposit per depositing seller, the stories in turn, alternating warehouses.
   const deposits = depositors.map((sellerId, i): DatasetDeposit => {

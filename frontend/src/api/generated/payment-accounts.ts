@@ -93,7 +93,7 @@ export type UpdatePaymentAccountDto = {
   accountName?: string;
   accountNumber?: string;
   sortOrder?: number;
-  /** false retires it: investors no longer see it */
+  /** false retires it: buyers no longer see it */
   active?: boolean;
 };
 export const {

@@ -2,6 +2,7 @@ import { useTranslation } from 'react-i18next';
 import { useCatalogGetQuery } from '@/api/generated/catalog';
 import type { QueueItemDto } from '@/api/generated/dashboard';
 import { useFormat } from '@/i18n/use-format';
+import { useDistrictName } from '@/i18n/use-names';
 import type { QueueKey } from './queues';
 
 type Params = QueueItemDto['params'];
@@ -21,6 +22,8 @@ export function useItemText() {
   const fmt = useFormat();
   const catalog = useCatalogGetQuery({}).data?.data;
   const bengali = i18n.resolvedLanguage === 'bn';
+  const district = useDistrictName();
+  const districtName = (code: string) => district({ code, name: code });
 
   const unitOf = (code: string) =>
     ((u) => (u ? (bengali ? u.symbolBn : u.symbol) : ''))(
@@ -41,13 +44,18 @@ export function useItemText() {
       case 'participants.pending': {
         const role = str(p, 'role');
         return t('dashboard.item.registration', {
-          role: t(`roles.${role}` as 'roles.farmer', { defaultValue: role }),
+          role: t(`roles.${role}` as 'roles.seller', { defaultValue: role }),
         });
       }
       case 'bank-accounts.pending':
         return p.change
           ? t('dashboard.item.bankChange')
           : t('dashboard.item.bankNew');
+      case 'sites.no-inspector':
+        return t('dashboard.item.siteNoInspector', {
+          site: str(p, 'site'),
+          district: districtName(str(p, 'district')),
+        });
       case 'listings.pending': {
         const c = produce(str(p, 'produce'));
         const price = fmt.taka(str(p, 'unitPrice'));
@@ -63,16 +71,6 @@ export function useItemText() {
           id: str(p, 'id'),
           amount: fmt.taka(str(p, 'amount')),
         });
-      case 'offers.pending': {
-        const c = produce(str(p, 'produce'));
-        const price = fmt.taka(str(p, 'unitPrice'));
-        return t('dashboard.item.offer', {
-          id: str(p, 'id'),
-          quantity: amount(str(p, 'quantity'), c.unit),
-          produce: c.name,
-          price: c.unit ? `${price}/${c.unit}` : price,
-        });
-      }
       case 'deals.awaiting-payment': {
         const c = produce(str(p, 'produce'));
         return t('dashboard.item.dealUnpaid', {

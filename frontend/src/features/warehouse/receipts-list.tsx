@@ -156,12 +156,12 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
 const introKey = (user: Parameters<typeof holdsRole>[0]) =>
   user.role === 'warehouse'
     ? 'operator'
-    : user.role === 'farmer'
-      ? 'farmer'
-      : holdsRole(user, 'buyer')
-        ? 'buyer'
-        : user.role === 'field_officer'
-          ? 'officer'
+    : user.role === 'inspector'
+      ? 'inspector'
+      : holdsRole(user, 'seller')
+        ? 'seller'
+        : holdsRole(user, 'buyer')
+          ? 'buyer'
           : 'office';
 
 /** One receipt: what is held, how much, whose, where and until when. */

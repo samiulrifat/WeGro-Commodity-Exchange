@@ -56,7 +56,7 @@ export const addTaka = (a: string, b: string) =>
   toTaka(toPoisha(a) + toPoisha(b));
 
 /**
- * Who sells, the farmer or the outside seller: named only for those the API
+ * Who sells: named only for those the API
  * tells, as buyers and sellers never learn who the other is.
  */
 export const sellerName = (l: Pick<ListingDto, 'seller'>, t: TFunction) =>
@@ -82,13 +82,11 @@ export const sellsThis = (l: Pick<ListingDto, 'seller'>, user: Viewer) =>
 const OFFICE: ReadonlySet<Role> = new Set<Role>([
   'super_admin',
   'admin',
-  'operations',
   'accounts',
   'auditor',
 ]);
 export const findsBuyers = (role: Role) => OFFICE.has(role);
-export const findsSellers = (role: Role) =>
-  OFFICE.has(role) || role === 'field_officer';
+export const findsSellers = (role: Role) => OFFICE.has(role);
 export const findsOnDeals = (role: Role) =>
   findsSellers(role) || role === 'warehouse';
 

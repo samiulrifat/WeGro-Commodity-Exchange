@@ -46,20 +46,17 @@ type Step = 'role' | 'details' | 'check' | 'done';
 type Registrable = RegisterParticipantDto['role'];
 
 /**
- * Registering someone (a field officer: a farmer, who is then theirs), in
- * steps: the role, their details, then the ID check and the duplicate checks
- * run on the server without saving, to confirm before it goes on the ledger.
- * The temporary password is shown once and texted to them.
+ * Registering someone, in steps: the role, their details, then the ID check
+ * and the duplicate checks run on the server without saving, to confirm
+ * before it goes on the ledger. The temporary password is shown once and
+ * texted to them.
  */
 export function RegisterPerson() {
   const { t } = useTranslation();
   const viewer = useAppSelector((s) => s.session.user!.role);
   const roles = registrableRoles(viewer) as readonly Registrable[];
-  const single = roles.length === 1;
-  const [step, setStep] = useState<Step>(single ? 'details' : 'role');
-  const [role, setRole] = useState<Registrable | null>(
-    single ? roles[0]! : null,
-  );
+  const [step, setStep] = useState<Step>('role');
+  const [role, setRole] = useState<Registrable | null>(null);
   const [person, setPerson] = useState<PersonDraft>(EMPTY_PERSON);
   const [language, setLanguage] = useState<Language>('bn');
   const [tried, setTried] = useState(false);
@@ -118,8 +115,8 @@ export function RegisterPerson() {
     setProblems({});
     setTried(false);
     setError(null);
-    if (!single) setRole(null);
-    setStep(single ? 'details' : 'role');
+    setRole(null);
+    setStep('role');
   }
 
   const blocked =
@@ -130,11 +127,7 @@ export function RegisterPerson() {
   return (
     <div className="grid max-w-4xl gap-6">
       <PageHeader
-        title={
-          viewer === 'field_officer'
-            ? t('nav.sub.registerFarmer')
-            : t('people.register')
-        }
+        title={t('people.register')}
         description={step === 'role' ? t('people.new.intro') : undefined}
       />
 
@@ -229,17 +222,13 @@ export function RegisterPerson() {
               </Field>
               <FormError error={error} />
               <div className="flex flex-wrap-reverse items-center justify-between gap-3 border-t pt-5">
-                {single ? (
-                  <span />
-                ) : (
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    onClick={() => setStep('role')}
-                  >
-                    <ArrowLeft /> {t('signUp.back')}
-                  </Button>
-                )}
+                <Button
+                  type="button"
+                  variant="ghost"
+                  onClick={() => setStep('role')}
+                >
+                  <ArrowLeft /> {t('signUp.back')}
+                </Button>
                 <Button
                   type="submit"
                   className="min-w-32"
@@ -304,9 +293,7 @@ export function RegisterPerson() {
               <AlertDescription>
                 {done.participant.chainState === 'submitted'
                   ? t('people.new.ledgerPending')
-                  : viewer === 'field_officer'
-                    ? t('people.new.nextOfficer')
-                    : t('people.new.next')}
+                  : t('people.new.next')}
               </AlertDescription>
             </Alert>
             <div className="grid gap-2">

@@ -48,7 +48,7 @@ describe('bank details', () => {
   });
 
   it('picks bank, then district, then branch, and sends its routing number', async () => {
-    await signedInAs('investor');
+    await signedInAs('seller');
     const sent = fakeServer(({ url }) => {
       switch (url.pathname) {
         case '/api/me/bank-account':

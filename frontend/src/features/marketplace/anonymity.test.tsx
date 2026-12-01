@@ -23,7 +23,7 @@ const MAIZE = {
   unitBn: 'কেজি',
 };
 const meta = { page: 1, limit: 12, total: 1, totalPages: 1 };
-const hiddenSeller = { kind: 'seller' as const, id: null, name: null };
+const hiddenSeller = { id: null, name: null };
 
 const offer = (over: Partial<OfferDto> = {}): OfferDto => ({
   id: 12,
@@ -118,7 +118,7 @@ describe('who buys and who sells', () => {
     await deal(
       'seller',
       offer({
-        seller: { kind: 'seller', id: 's1', name: 'Rahim Traders' },
+        seller: { id: 's1', name: 'Rahim Traders' },
       }),
     );
     expect(await screen.findByText('Verified Buyer')).toBeTruthy();
@@ -145,7 +145,7 @@ describe('who buys and who sells', () => {
       'admin',
       offer({
         buyer: { id: 'b1', name: 'Nadia Foods' },
-        seller: { kind: 'seller', id: 's1', name: 'Rahim Traders' },
+        seller: { id: 's1', name: 'Rahim Traders' },
       }),
     );
     expect(
@@ -178,7 +178,7 @@ describe('who buys and who sells', () => {
     expect(screen.getByPlaceholderText('Offer number or produce')).toBeTruthy();
   });
 
-  it.each(['admin', 'field_officer', 'warehouse'] as const)(
+  it.each(['admin', 'accounts', 'warehouse'] as const)(
     'lets a %s search deals by person',
     async (role) => {
       await signedInAs(role);

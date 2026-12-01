@@ -2,7 +2,7 @@ import { id } from 'ethers';
 
 /**
  * The exchange's roles. `super_admin` is the platform operator (key index 0,
- * the contracts' DEFAULT_ADMIN_ROLE); the other six are AccessRegistry roles.
+ * the contracts' DEFAULT_ADMIN_ROLE); the other seven are AccessRegistry roles.
  */
 export enum Role {
   SUPER_ADMIN = 'super_admin',
@@ -13,6 +13,12 @@ export enum Role {
   BUYER = 'buyer',
   /** Deposits crop for receipts and sells them, or lists produce of their own. */
   SELLER = 'seller',
+  /**
+   * Quality inspector: staff the super admin registers, assigned by admins to
+   * warehouse sites, who confirm what the operators record there. Last, so
+   * the demo accounts' numbers and NIDs made before it stay the same.
+   */
+  INSPECTOR = 'inspector',
 }
 
 export type ParticipantRole = Exclude<Role, Role.SUPER_ADMIN>;
@@ -26,13 +32,15 @@ export const STAFF_ROLES: ReadonlySet<Role> = new Set([
   Role.ADMIN,
   Role.ACCOUNTS,
   Role.AUDITOR,
+  Role.INSPECTOR,
 ]);
 
 export const isStaffRole = (role: Role) => STAFF_ROLES.has(role);
 
 /**
  * Office roles: the super admin holds every one of their powers (adding,
- * editing, removing, approving), never those of people outside the office.
+ * editing, removing, approving), never those of people outside the office
+ * or the quality inspector's (a check needs a second person).
  */
 export const OFFICE_ROLES: ReadonlySet<Role> = new Set([
   Role.ADMIN,
@@ -67,6 +75,7 @@ export const CHAIN_ROLE: Readonly<Record<ParticipantRole, string>> = {
   [Role.WAREHOUSE]: id('WAREHOUSE_ROLE'),
   [Role.BUYER]: id('BUYER_ROLE'),
   [Role.SELLER]: id('SELLER_ROLE'),
+  [Role.INSPECTOR]: id('INSPECTOR_ROLE'),
 };
 
 /** On-chain role id -> role, for decoding events in O(1). */

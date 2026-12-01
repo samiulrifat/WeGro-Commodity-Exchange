@@ -12,18 +12,13 @@ export interface PeopleSearch {
 }
 
 const ROLES = new Set<string>([
-  'farmer',
-  'investor',
+  'seller',
   'buyer',
-  'supplier',
-  'bank',
   'warehouse',
-  'insurer',
   'admin',
   'accounts',
-  'operations',
-  'field_officer',
   'auditor',
+  'inspector',
 ]);
 const STATUSES = new Set<string>(['pending', 'verified', 'rejected']);
 const DISTRICT_SET = new Set<string>(DISTRICTS);

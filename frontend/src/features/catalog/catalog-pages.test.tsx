@@ -168,7 +168,7 @@ describe('a catalog list', () => {
     cleanup();
 
     await show(
-      'operations',
+      'admin',
       <UnitsPage search={{ q: 'litre' }} />,
       '/catalog/units',
     );
@@ -180,7 +180,7 @@ describe('a catalog list', () => {
 
   it('opens an entry from its row or its name', async () => {
     const { router } = await show(
-      'farmer',
+      'seller',
       <UnitsPage search={{}} />,
       '/catalog/units',
     );
@@ -197,7 +197,7 @@ describe('a catalog list', () => {
   it('tries again after an error', async () => {
     let calls = 0;
     await show(
-      'farmer',
+      'seller',
       <UnitsPage search={{}} />,
       '/catalog/units',
       undefined,
@@ -257,7 +257,7 @@ describe('a catalog entry', () => {
   it('says why it cannot be loaded, and tries again', async () => {
     let calls = 0;
     await show(
-      'farmer',
+      'seller',
       <UnitPage code="KG" />,
       '/catalog/units/KG',
       undefined,
@@ -277,7 +277,7 @@ describe('a catalog entry', () => {
 
   it('shows a crop with what its category means', async () => {
     await show(
-      'farmer',
+      'seller',
       <ProducePage code="TOMATO" />,
       '/catalog/produce/TOMATO',
     );
@@ -288,7 +288,7 @@ describe('a catalog entry', () => {
   });
 
   it('reads in Bengali, the English name below', async () => {
-    await signedInAs('farmer');
+    await signedInAs('seller');
     await applyLanguage('bn');
     fakeServer(() => ({ body: catalog }));
     await renderPage(<ProducePage code="TOMATO" />, '/catalog/produce/TOMATO');

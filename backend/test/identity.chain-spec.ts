@@ -104,8 +104,8 @@ describe('Identity (node + database)', () => {
   // Shared cast, built up in order.
   let superToken: string;
   let admin: { id: string; phone: string; token: string };
-  let officer: { id: string; phone: string; token: string };
-  let farmer: { id: string; phone: string; temp: string; nid: string };
+  let clerk: { id: string; phone: string; token: string };
+  let seller: { id: string; phone: string; temp: string; nid: string };
 
   beforeAll(async () => {
     chain = await startChainApp({ DEMO_MODE: 'false', SMS_PROVIDER: 'memory' });
@@ -235,9 +235,7 @@ describe('Identity (node + database)', () => {
     });
 
     it('does not let an unverified admin act', async () => {
-      const res = await register(admin.token, person(Role.INVESTOR)).expect(
-        403,
-      );
+      const res = await register(admin.token, person(Role.BUYER)).expect(403);
       expect(res.body.message).toBe('Your account is not verified');
     });
 
@@ -252,12 +250,12 @@ describe('Identity (node + database)', () => {
       await verify(superToken, admin.id).expect(409);
     });
 
-    it('registers and verifies a field officer', async () => {
-      const body = person(Role.FIELD_OFFICER);
+    it('registers and verifies an Accounts clerk', async () => {
+      const body = person(Role.ACCOUNTS);
       const res = await register(superToken, body).expect(201);
       const id = res.body.data.participant.id;
       await verify(superToken, id).expect(200);
-      officer = {
+      clerk = {
         id,
         phone: body.phone,
         token: await activate(body.phone, res.body.data.temporaryPassword),
@@ -267,7 +265,7 @@ describe('Identity (node + database)', () => {
 
   describe('temporary passwords', () => {
     it('allows only change-password, me and logout until changed', async () => {
-      const body = person(Role.INVESTOR);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const { token } = await login(
         body.phone,
@@ -286,14 +284,14 @@ describe('Identity (node + database)', () => {
         .auth(token, { type: 'bearer' })
         .expect(200);
       expect(me.body.data).toMatchObject({
-        role: 'investor',
+        role: 'buyer',
         mustChangePassword: true,
         language: null,
       });
     });
 
     it('saves the language, even before the password is changed, and signs in with it', async () => {
-      const body = person(Role.FARMER);
+      const body = person(Role.SELLER);
       const res = await register(admin.token, body).expect(201);
       const password = res.body.data.temporaryPassword as string;
       const { token } = await login(body.phone, password);
@@ -359,18 +357,17 @@ describe('Identity (node + database)', () => {
   });
 
   describe('the practice ID check', () => {
-    it('lets a field officer register a farmer, who is assigned to them on-chain', async () => {
-      // Old 17-digit NID issued in Dhaka (26), farmer lives in Bogura: flagged.
+    it('lets an admin register a seller, flagging what the ID check questions', async () => {
+      // Old 17-digit NID issued in Dhaka (26), seller lives in Bogura: flagged.
       const nid = `1988${'26'}${String(randomInt(1e10, 1e11))}`;
-      const body = person(Role.FARMER, { nid });
-      const res = await register(officer.token, body).expect(201);
+      const body = person(Role.SELLER, { nid });
+      const res = await register(admin.token, body).expect(201);
       const p = res.body.data.participant;
       expect(p.idCheckOutcome).toBe('flagged');
-      expect(p.fieldOfficerId).toBe(officer.id);
       expect(p.idCheck.checks).toContainEqual(
         expect.objectContaining({ code: 'NID_DISTRICT', result: 'warn' }),
       );
-      farmer = {
+      seller = {
         id: p.id,
         phone: body.phone,
         temp: res.body.data.temporaryPassword,
@@ -381,7 +378,7 @@ describe('Identity (node + database)', () => {
     it('refuses the same NID again, even in its 13-digit form', async () => {
       const res = await register(
         admin.token,
-        person(Role.INVESTOR, { nid: farmer.nid.slice(4) }),
+        person(Role.BUYER, { nid: seller.nid.slice(4) }),
       ).expect(409);
       expect(res.body.code).toBe('NID_ALREADY_REGISTERED');
     });
@@ -389,7 +386,7 @@ describe('Identity (node + database)', () => {
     it('refuses a phone number already in use, however it is written', async () => {
       const res = await register(
         admin.token,
-        person(Role.INVESTOR, { phone: `+88 ${farmer.phone}` }),
+        person(Role.BUYER, { phone: `+88 ${seller.phone}` }),
       ).expect(409);
       expect(res.body.code).toBe('PHONE_ALREADY_REGISTERED');
     });
@@ -397,7 +394,7 @@ describe('Identity (node + database)', () => {
     it('lists every failed rule, without echoing the details', async () => {
       const res = await register(
         admin.token,
-        person(Role.INVESTOR, {
+        person(Role.BUYER, {
           nid: '19991012345678901',
           dateOfBirth: '2015-01-01',
         }),
@@ -412,46 +409,46 @@ describe('Identity (node + database)', () => {
 
     it('rejects unknown fields and bad roles', async () => {
       await register(admin.token, {
-        ...person(Role.INVESTOR),
+        ...person(Role.BUYER),
         isAdmin: true,
       } as never).expect(400);
       await register(admin.token, person('super_admin' as Role)).expect(400);
     });
 
     it('makes the admin acknowledge flags before verifying', async () => {
-      const res = await verify(admin.token, farmer.id).expect(422);
+      const res = await verify(admin.token, seller.id).expect(422);
       expect(res.body.code).toBe('ID_CHECK_FLAGS_NOT_ACKNOWLEDGED');
-      await verify(admin.token, farmer.id, true).expect(200);
+      await verify(admin.token, seller.id, true).expect(200);
     });
   });
 
   describe('integrity', () => {
     it('matches the stored details against the ledger fingerprint', async () => {
       const res = await http
-        .get(`/api/participants/${farmer.id}/integrity`)
+        .get(`/api/participants/${seller.id}/integrity`)
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       expect(res.body.data).toMatchObject({ matches: true, mismatches: [] });
       expect(res.body.data.computedHash).toBe(res.body.data.ledger.detailsHash);
       // Syncing a person the ledger already agrees with changes nothing.
       const synced = await http
-        .post(`/api/participants/${farmer.id}/sync`)
+        .post(`/api/participants/${seller.id}/sync`)
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       expect(synced.body.data).toMatchObject({
-        id: farmer.id,
+        id: seller.id,
         chainState: 'confirmed',
       });
     });
 
     it('detects tampered details and refuses to verify them', async () => {
-      const body = person(Role.SUPPLIER);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const id = res.body.data.participant.id;
       // Swap in another person's (validly encrypted) address.
       await db.query(
         `UPDATE personal_details SET address_enc = (SELECT address_enc FROM personal_details WHERE user_id = $2) WHERE user_id = $1`,
-        [id, farmer.id],
+        [id, seller.id],
       );
       const report = await http
         .get(`/api/participants/${id}/integrity`)
@@ -480,7 +477,7 @@ describe('Identity (node + database)', () => {
 
     it('masks personal details for the auditor', async () => {
       const res = await http
-        .get(`/api/participants/${farmer.id}`)
+        .get(`/api/participants/${seller.id}`)
         .auth(auditorToken, { type: 'bearer' })
         .expect(200);
       expect(res.body.data).toMatchObject({
@@ -491,24 +488,10 @@ describe('Identity (node + database)', () => {
       expect(res.body.data.nid).toMatch(/^•+\d{4}$/);
       expect(res.body.data.phone).toMatch(/•/);
       await http
-        .post(`/api/participants/${farmer.id}/verify`)
+        .post(`/api/participants/${seller.id}/verify`)
         .auth(auditorToken, { type: 'bearer' })
         .send({})
         .expect(403);
-    });
-
-    it('shows a field officer only their own people', async () => {
-      const list = await http
-        .get('/api/participants')
-        .auth(officer.token, { type: 'bearer' })
-        .expect(200);
-      expect(list.body.data.map((p: { id: string }) => p.id)).toEqual([
-        farmer.id,
-      ]);
-      await http
-        .get(`/api/participants/${admin.id}`)
-        .auth(officer.token, { type: 'bearer' })
-        .expect(404);
     });
 
     it('filters by ledger state and district, and keeps management lists to admins', async () => {
@@ -520,35 +503,26 @@ describe('Identity (node + database)', () => {
             .expect(200)
         ).body.data.map((p: { id: string }) => p.id) as string[];
       expect(await ids('chainState=confirmed&district=BOGURA')).toContain(
-        farmer.id,
+        seller.id,
       );
-      expect(await ids('district=RANGPUR')).not.toContain(farmer.id);
-      expect(await ids('chainState=submitted')).not.toContain(farmer.id);
+      expect(await ids('district=RANGPUR')).not.toContain(seller.id);
+      expect(await ids('chainState=submitted')).not.toContain(seller.id);
       // The auditor reads people but manages nobody.
       expect(await ids('manageable=true', auditorToken)).toEqual([]);
-    });
-
-    it('will not assign a farmer to the officer they already have', async () => {
-      const res = await http
-        .put(`/api/participants/${farmer.id}/field-officer`)
-        .auth(admin.token, { type: 'bearer' })
-        .send({ officerId: officer.id })
-        .expect(409);
-      expect(res.body.code).toBe('ALREADY_ASSIGNED');
     });
 
     it('finds people by exact phone or NID without decrypting the table', async () => {
       const byPhone = await http
         .get(
-          `/api/participants?phone=${encodeURIComponent(`+88${farmer.phone}`)}`,
+          `/api/participants?phone=${encodeURIComponent(`+88${seller.phone}`)}`,
         )
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       expect(byPhone.body.data.map((p: { id: string }) => p.id)).toEqual([
-        farmer.id,
+        seller.id,
       ]);
       const byNid = await http
-        .get(`/api/participants?nid=${farmer.nid.slice(4)}`)
+        .get(`/api/participants?nid=${seller.nid.slice(4)}`)
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       expect(byNid.body.meta.total).toBe(1);
@@ -557,7 +531,7 @@ describe('Identity (node + database)', () => {
 
   describe('sessions', () => {
     it('rotates refresh tokens and ends the session when an old one is replayed', async () => {
-      const first = await login(farmer.phone, farmer.temp);
+      const first = await login(seller.phone, seller.temp);
       const rotated = await http
         .post('/api/auth/refresh')
         .set('Cookie', first.cookie)
@@ -592,8 +566,8 @@ describe('Identity (node + database)', () => {
         .set('Cookie', 'theme=dark; lang=bn')
         .expect(401);
 
-      const password = `${officer.phone}-real-pass`;
-      const here = await login(officer.phone, password);
+      const password = `${clerk.phone}-real-pass`;
+      const here = await login(clerk.phone, password);
       const out = await http
         .post('/api/auth/logout')
         .set('Cookie', here.cookie)
@@ -604,8 +578,8 @@ describe('Identity (node + database)', () => {
         .set('Cookie', here.cookie)
         .expect(401);
 
-      const phone = await login(officer.phone, password);
-      const laptop = await login(officer.phone, password);
+      const phone = await login(clerk.phone, password);
+      const laptop = await login(clerk.phone, password);
       await http
         .post('/api/auth/logout-all')
         .auth(phone.token, { type: 'bearer' })
@@ -619,19 +593,19 @@ describe('Identity (node + database)', () => {
         .auth(laptop.token, { type: 'bearer' })
         .expect(401);
       // Signed in again for the tests after this one.
-      officer.token = (await login(officer.phone, password)).token;
+      clerk.token = (await login(clerk.phone, password)).token;
     });
 
     it('locks an account after repeated wrong passwords', async () => {
       for (let i = 0; i < 5; i++) {
         await http
           .post('/api/auth/login')
-          .send({ phone: officer.phone, password: 'definitely-wrong' })
+          .send({ phone: clerk.phone, password: 'definitely-wrong' })
           .expect(401);
       }
       const locked = await http
         .post('/api/auth/login')
-        .send({ phone: officer.phone, password: `${officer.phone}-real-pass` })
+        .send({ phone: clerk.phone, password: `${clerk.phone}-real-pass` })
         .expect(429);
       expect(locked.body.message).toMatch(/Try again in 1 minute/);
       expect(locked.body).toMatchObject({
@@ -641,12 +615,12 @@ describe('Identity (node + database)', () => {
       });
       await db.query(
         'UPDATE users SET locked_until = NULL, failed_login_count = 0 WHERE id = $1',
-        [officer.id],
+        [clerk.id],
       );
     });
 
     it('counts wrong current passwords on change-password towards the lockout', async () => {
-      const body = person(Role.BANK);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const token = await activate(body.phone, res.body.data.temporaryPassword);
       for (let i = 0; i < 5; i++) {
@@ -674,17 +648,17 @@ describe('Identity (node + database)', () => {
     });
 
     it('lets an admin reset a forgotten password, ending old sessions', async () => {
-      const before = await login(farmer.phone, farmer.temp);
+      const before = await login(seller.phone, seller.temp);
       const res = await http
-        .post(`/api/participants/${farmer.id}/reset-password`)
+        .post(`/api/participants/${seller.id}/reset-password`)
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       await http
         .get('/api/auth/me')
         .auth(before.token, { type: 'bearer' })
         .expect(401);
-      farmer.temp = res.body.data.temporaryPassword;
-      expect((await login(farmer.phone, farmer.temp)).mustChange).toBe(true);
+      seller.temp = res.body.data.temporaryPassword;
+      expect((await login(seller.phone, seller.temp)).mustChange).toBe(true);
     });
   });
 
@@ -693,50 +667,32 @@ describe('Identity (node + database)', () => {
       const access = contracts.get('AccessRegistry');
       const before = await db
         .getRepository(User)
-        .findOneByOrFail({ id: farmer.id });
+        .findOneByOrFail({ id: seller.id });
       const res = await http
-        .post(`/api/participants/${farmer.id}/replace-key`)
+        .post(`/api/participants/${seller.id}/replace-key`)
         .auth(admin.token, { type: 'bearer' })
         .expect(200);
       const after = await db
         .getRepository(User)
-        .findOneByOrFail({ id: farmer.id });
+        .findOneByOrFail({ id: seller.id });
 
       expect(res.body.data.account).not.toBe(before.account);
       expect(after.keyIndex).not.toBe(before.keyIndex);
       expect(after.pendingKeyIndex).toBeNull();
       expect(keys.addressOf(after.keyIndex)).toBe(after.account);
       await expect(access.participantOf(after.account)).resolves.toBe(
-        uuidToBytes32(farmer.id),
+        uuidToBytes32(seller.id),
       );
       await expect(
-        access.hasRole(CHAIN_ROLE[Role.FARMER], before.account),
+        access.hasRole(CHAIN_ROLE[Role.SELLER], before.account),
       ).resolves.toBe(false);
       await expect(
-        access.hasRole(CHAIN_ROLE[Role.FARMER], after.account),
+        access.hasRole(CHAIN_ROLE[Role.SELLER], after.account),
       ).resolves.toBe(true);
     });
 
-    it('reassigns a farmer to another verified field officer', async () => {
-      const body = person(Role.FIELD_OFFICER);
-      const res = await register(superToken, body).expect(201);
-      const second = res.body.data.participant.id;
-      await http
-        .put(`/api/participants/${farmer.id}/field-officer`)
-        .auth(admin.token, { type: 'bearer' })
-        .send({ officerId: second })
-        .expect(400); // not verified yet
-      await verify(superToken, second).expect(200);
-      const moved = await http
-        .put(`/api/participants/${farmer.id}/field-officer`)
-        .auth(admin.token, { type: 'bearer' })
-        .send({ officerId: second })
-        .expect(200);
-      expect(moved.body.data.fieldOfficerId).toBe(second);
-    });
-
     it('turns down a registration with a reason, and refuses that for someone verified', async () => {
-      const body = person(Role.INSURER);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const id = res.body.data.participant.id;
       const rejected = await http
@@ -756,7 +712,7 @@ describe('Identity (node + database)', () => {
         .expect(403);
       expect(refused.body.code).toBe('ACCOUNT_REJECTED');
 
-      const other = person(Role.INSURER);
+      const other = person(Role.BUYER);
       const made = await register(admin.token, other).expect(201);
       await verify(admin.token, made.body.data.participant.id).expect(200);
       const notThat = await http
@@ -768,7 +724,7 @@ describe('Identity (node + database)', () => {
     });
 
     it('revokes a verified person’s access with why, signs them out, and restores it', async () => {
-      const body = person(Role.INSURER);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const id = res.body.data.participant.id;
       await verify(admin.token, id).expect(200);
@@ -810,72 +766,50 @@ describe('Identity (node + database)', () => {
       await login(body.phone, res.body.data.temporaryPassword);
     });
 
-    it('moves a leaving field officer’s farmers to another, then revokes, ledger and all', async () => {
-      const access = contracts.get('AccessRegistry');
+    it('shows what a leaving admin left open, then revokes, ledger and all', async () => {
       const make = async (role: Role, token: string) => {
-        const res = await register(token, person(role)).expect(201);
+        const body = person(role);
+        const res = await register(token, body).expect(201);
         const id: string = res.body.data.participant.id;
         await verify(token, id).expect(200);
-        return id;
+        return {
+          id,
+          token: await activate(body.phone, res.body.data.temporaryPassword),
+        };
       };
-      const leaving = await make(Role.FIELD_OFFICER, superToken);
-      const next = await make(Role.FIELD_OFFICER, superToken);
-      const farmers: string[] = [];
-      for (let i = 0; i < 2; i++) {
-        const f = await make(Role.FARMER, admin.token);
-        await http
-          .put(`/api/participants/${f}/field-officer`)
-          .auth(admin.token, { type: 'bearer' })
-          .send({ officerId: leaving })
-          .expect(200);
-        farmers.push(f);
-      }
+      const leaving = await make(Role.ADMIN, superToken);
+      const payee = await make(Role.SELLER, admin.token);
+      await http
+        .put(`/api/participants/${payee.id}/bank-account`)
+        .auth(leaving.token, { type: 'bearer' })
+        .send({
+          holderName: 'Test seller',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          routingNumber: '200100405',
+        })
+        .expect(200);
 
       const work = await http
-        .get(`/api/participants/${leaving}/open-work`)
+        .get(`/api/participants/${leaving.id}/open-work`)
         .auth(superToken, { type: 'bearer' })
         .expect(200);
       expect(work.body.data).toEqual({
-        items: [{ kind: 'farmers_assigned', count: 2 }],
-        farmersToMove: 2,
+        items: [{ kind: 'bank_details_entered', count: 1 }],
       });
-      const blocked = await http
-        .post(`/api/participants/${leaving}/revoke`)
+      await http
+        .post(`/api/participants/${leaving.id}/revoke`)
         .auth(superToken, { type: 'bearer' })
         .send({ reason: 'resigned' })
-        .expect(422);
-      expect(blocked.body).toMatchObject({
-        code: 'FIELD_OFFICER_HAS_FARMERS',
-        details: { count: 2 },
-      });
-      await expect(access.farmerCountOf(uuidToBytes32(leaving))).resolves.toBe(
-        2n,
-      );
-
-      await http
-        .post(`/api/participants/${leaving}/revoke`)
-        .auth(superToken, { type: 'bearer' })
-        .send({ reason: 'resigned', replacementOfficerId: next })
         .expect(200);
-      for (const f of farmers) {
-        await expect(access.fieldOfficerOf(uuidToBytes32(f))).resolves.toBe(
-          uuidToBytes32(next),
-        );
-        const row = await db.getRepository(User).findOneByOrFail({ id: f });
-        expect(row.fieldOfficerId).toBe(next);
-      }
-      await expect(access.farmerCountOf(uuidToBytes32(leaving))).resolves.toBe(
-        0n,
-      );
-      await expect(access.isVerified(uuidToBytes32(leaving))).resolves.toBe(
-        false,
-      );
+      await expect(
+        contracts.get('AccessRegistry').isVerified(uuidToBytes32(leaving.id)),
+      ).resolves.toBe(false);
     });
 
     it('lets only the super admin manage staff', async () => {
-      await verify(admin.token, officer.id).expect(403);
+      await verify(admin.token, clerk.id).expect(403);
       await http
-        .post(`/api/participants/${officer.id}/reject`)
+        .post(`/api/participants/${clerk.id}/reject`)
         .auth(admin.token, { type: 'bearer' })
         .send({ reason: 'no' })
         .expect(400); // too short, checked first
@@ -915,7 +849,7 @@ describe('Identity (node + database)', () => {
 
     beforeAll(async () => {
       outbox = (chain.app.get(SmsSender) as MemorySmsSender).outbox;
-      const body = person(Role.INVESTOR);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const token = await activate(body.phone, res.body.data.temporaryPassword);
       who = { phone: body.phone, password: `${body.phone}-real-pass`, token };
@@ -1016,7 +950,7 @@ describe('Identity (node + database)', () => {
       expect(done.body.data).toMatchObject({
         tokenType: 'Bearer',
         mustChangePassword: false,
-        user: { role: 'investor' },
+        user: { role: 'buyer' },
       });
       expect(refreshCookie(done)).toMatch(/^wegro_rt=/);
       await http
@@ -1109,7 +1043,7 @@ describe('Identity (node + database)', () => {
 
     beforeAll(async () => {
       outbox = (chain.app.get(SmsSender) as MemorySmsSender).outbox;
-      const body = person(Role.INVESTOR);
+      const body = person(Role.BUYER);
       const res = await register(admin.token, body).expect(201);
       const token = await activate(body.phone, res.body.data.temporaryPassword);
       me = {
@@ -1239,7 +1173,7 @@ describe('Identity (node + database)', () => {
         (c: { participant: { id: string } }) => c.participant.id === me.id,
       );
       expect(row).toMatchObject({
-        role: 'investor',
+        role: 'buyer',
         changedFields: ['phone', 'address'],
       });
       // Staff changes are the super admin's; this one is not on their list.
@@ -1361,7 +1295,7 @@ describe('Identity (node + database)', () => {
 
     it('refuses an NID someone else already has', async () => {
       const res = await as(me.token)
-        .post('/me/details/change', details({ nid: farmer.nid }))
+        .post('/me/details/change', details({ nid: seller.nid }))
         .expect(409);
       expect(res.body.code).toBe('NID_ALREADY_REGISTERED');
     });
@@ -1426,15 +1360,8 @@ describe('Identity (node + database)', () => {
         http.delete(`/api${path}`).auth(token, { type: 'bearer' }),
     });
 
-    it('lets field officers register farmers only', async () => {
-      for (const role of [Role.INVESTOR, Role.SUPPLIER, Role.BUYER]) {
-        const res = await register(officer.token, person(role)).expect(403);
-        expect(res.body.code).toBe('FIELD_OFFICER_FARMERS_ONLY');
-      }
-    });
-
     it('checks a registration without saving it, worded by reason', async () => {
-      const body = person(Role.INVESTOR, {
+      const body = person(Role.BUYER, {
         nid: `1988${'26'}${String(randomInt(1e10, 1e11))}`,
       });
       const res = await as(admin.token)
@@ -1466,9 +1393,9 @@ describe('Identity (node + database)', () => {
       // Taken details and failed rules, all at once.
       const taken = await as(admin.token)
         .post('/participants/check', {
-          ...person(Role.FARMER),
+          ...person(Role.SELLER),
           phone: admin.phone,
-          nid: farmer.nid,
+          nid: seller.nid,
           dateOfBirth: '2015-01-01',
         })
         .expect(200);
@@ -1486,8 +1413,8 @@ describe('Identity (node + database)', () => {
           expect.objectContaining({ reason: 'AGE_UNDER', params: { min: 18 } }),
         ]),
       );
-      // A field officer may check farmers only, as they register.
-      await as(officer.token)
+      // Only those who register people may check them.
+      await as(clerk.token)
         .post('/participants/check', person(Role.BUYER))
         .expect(403);
     });
@@ -1558,7 +1485,7 @@ describe('Identity (node + database)', () => {
     });
 
     it('finds details-change requests by whose they are', async () => {
-      const body = person(Role.INVESTOR, { fullName: 'Kohinoor Begum' });
+      const body = person(Role.BUYER, { fullName: 'Kohinoor Begum' });
       const res = await register(admin.token, body).expect(201);
       const token = await activate(body.phone, res.body.data.temporaryPassword);
       const { role: _role, ...details } = body;
@@ -1581,21 +1508,20 @@ describe('Identity (node + database)', () => {
       expect(await list('nobody-by-this-name')).toEqual([]);
     });
 
-    it('names the registrar and the field officer on the detail', async () => {
+    it('names the registrar on the detail', async () => {
       const res = await as(admin.token)
-        .get(`/participants/${farmer.id}`)
+        .get(`/participants/${seller.id}`)
         .expect(200);
       expect(res.body.data).toMatchObject({
         selfRegistered: false,
-        registeredBy: { id: officer.id, name: 'Test field officer' },
-        // Reassigned to another officer earlier on.
-        fieldOfficer: { id: expect.any(String), name: 'Test field officer' },
+        // The admin renamed themselves earlier on: their name as it is now.
+        registeredBy: { id: admin.id, name: 'Test Admin Renamed' },
         email: null,
       });
     });
 
     describe('signing up', () => {
-      const me = person(Role.INVESTOR);
+      const me = person(Role.BUYER);
       const password = 'my-own-password-1';
       let id: string;
       let token: string;
@@ -1618,14 +1544,14 @@ describe('Identity (node + database)', () => {
         const base = { ...details, password };
         await http
           .post('/api/auth/sign-up')
-          .send({ ...base, roles: ['farmer'], phoneCode: '123456' })
+          .send({ ...base, roles: ['investor'], phoneCode: '123456' })
           .expect(400);
         const code = codeIn(smsTo(me.phone));
         const wrong = await http
           .post('/api/auth/sign-up')
           .send({
             ...base,
-            roles: ['investor'],
+            roles: ['buyer'],
             phoneCode: code === '000000' ? '111111' : '000000',
           })
           .expect(422);
@@ -1635,7 +1561,7 @@ describe('Identity (node + database)', () => {
         });
         const failed = await http
           .post('/api/auth/sign-up')
-          .send({ ...base, roles: ['investor'], phoneCode: code, address: 'x' })
+          .send({ ...base, roles: ['buyer'], phoneCode: code, address: 'x' })
           .expect(422);
         expect(failed.body.code).toBe('ID_CHECK_FAILED');
       });
@@ -1646,7 +1572,7 @@ describe('Identity (node + database)', () => {
           .post('/api/auth/sign-up')
           .send({
             ...details,
-            roles: ['investor'],
+            roles: ['buyer'],
             password,
             language: 'bn',
             phoneCode: codeIn(smsTo(me.phone)),
@@ -1655,14 +1581,14 @@ describe('Identity (node + database)', () => {
         expect(res.headers['set-cookie'][0]).toMatch(/^wegro_rt=/);
         expect(res.body.data).toMatchObject({
           mustChangePassword: false,
-          user: { role: 'investor', status: 'verified', language: 'bn' },
+          user: { role: 'buyer', status: 'verified', language: 'bn' },
         });
         id = res.body.data.user.id;
         token = res.body.data.accessToken;
         await expect(
           contracts
             .get('AccessRegistry')
-            .isVerifiedAs(uuidToBytes32(id), CHAIN_ROLE[Role.INVESTOR]),
+            .isVerifiedAs(uuidToBytes32(id), CHAIN_ROLE[Role.BUYER]),
         ).resolves.toBe(true);
         const detail = await as(admin.token)
           .get(`/participants/${id}`)
@@ -1682,19 +1608,19 @@ describe('Identity (node + database)', () => {
       });
 
       it('lets an outside seller sign up the same way', async () => {
-        const seller = person(Role.SELLER);
+        const outside = person(Role.SELLER);
         await http
           .post('/api/auth/sign-up/code')
-          .send({ phone: seller.phone, language: 'en' })
+          .send({ phone: outside.phone, language: 'en' })
           .expect(200);
-        const { role: _role, ...details } = seller;
+        const { role: _role, ...details } = outside;
         const res = await http
           .post('/api/auth/sign-up')
           .send({
             ...details,
             roles: ['seller'],
             password,
-            phoneCode: codeIn(smsTo(seller.phone)),
+            phoneCode: codeIn(smsTo(outside.phone)),
           })
           .expect(201);
         expect(res.body.data.user).toMatchObject({
@@ -1717,7 +1643,7 @@ describe('Identity (node + database)', () => {
 
       it('confirms an email address by code, which then signs in', async () => {
         const outbox = (chain.app.get(EmailSender) as MemoryEmailSender).outbox;
-        const address = `Investor.${phoneSeq}@Example.com`;
+        const address = `Buyer.${phoneSeq}@Example.com`;
         await as(token)
           .post('/auth/me/email/code', { email: 'nope' })
           .expect(400);
@@ -1785,7 +1711,6 @@ describe('Identity (node + database)', () => {
               chainState: true,
               account: true,
               keyIndex: true,
-              fieldOfficerId: true,
             },
           })
         ).map((u) => ({
@@ -1794,7 +1719,6 @@ describe('Identity (node + database)', () => {
           chainState: u.chainState,
           account: u.account,
           keyIndex: u.keyIndex,
-          fieldOfficerId: u.fieldOfficerId,
         }));
       const before = await snapshot();
 
@@ -1811,9 +1735,9 @@ describe('Identity (node + database)', () => {
 
     it('agrees with the contracts on every role id', async () => {
       const access = contracts.get('AccessRegistry');
-      await expect(access.FARMER_ROLE()).resolves.toBe(CHAIN_ROLE[Role.FARMER]);
-      await expect(access.OPERATIONS_ROLE()).resolves.toBe(
-        CHAIN_ROLE[Role.OPERATIONS],
+      await expect(access.SELLER_ROLE()).resolves.toBe(CHAIN_ROLE[Role.SELLER]);
+      await expect(access.WAREHOUSE_ROLE()).resolves.toBe(
+        CHAIN_ROLE[Role.WAREHOUSE],
       );
       await expect(access.AUDITOR_ROLE()).resolves.toBe(
         CHAIN_ROLE[Role.AUDITOR],

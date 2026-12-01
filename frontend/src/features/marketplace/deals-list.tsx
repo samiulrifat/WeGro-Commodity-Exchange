@@ -214,13 +214,9 @@ const sideOf = (
 const introKey = (user: Parameters<typeof holdsRole>[0]) =>
   holdsRole(user, 'seller')
     ? 'seller'
-    : user.role === 'farmer'
-      ? 'farmer'
-      : user.role === 'field_officer'
-        ? 'officer'
-        : user.role === 'warehouse'
-          ? 'operator'
-          : 'office';
+    : user.role === 'warehouse'
+      ? 'operator'
+      : 'office';
 
 /** One offer or deal: produce, quantity at price, buyer and seller, what it costs. */
 export function DealCard({ offer: o }: { offer: OfferDto }) {

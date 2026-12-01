@@ -27,4 +27,6 @@ export enum OpenWorkKind {
   OFFERS_OPEN = 'offers_open',
   /** The warehouse site they (an operator) run. */
   SITE_ASSIGNED = 'site_assigned',
+  /** Warehouse sites they (a quality inspector) cover. */
+  SITES_INSPECTED = 'sites_inspected',
 }

@@ -4,7 +4,6 @@ import {
   KeyRound,
   RefreshCw,
   ShieldCheck,
-  UserCog,
   UserX,
 } from 'lucide-react';
 import { type FormEvent, type ReactNode, useState } from 'react';
@@ -13,7 +12,6 @@ import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
 import {
   type ParticipantDetailDto,
-  useParticipantsAssignFieldOfficerMutation,
   useParticipantsRejectMutation,
   useParticipantsReplaceKeyMutation,
   useParticipantsResetPasswordMutation,
@@ -21,7 +19,6 @@ import {
   useParticipantsVerifyMutation,
 } from '@/api/generated/participants';
 import { FormError } from '@/app/auth/form-error';
-import type { Role } from '@/app/navigation';
 import { Button } from '@/components/ui/button';
 import { Checkbox } from '@/components/ui/checkbox';
 import {
@@ -41,30 +38,21 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { errorText } from '@/i18n/text';
-import { actsAs } from '@/app/navigation';
 import { IdCheckList } from './id-check';
 import type { IdCheck } from './person';
-import { OfficerPicker } from './officer-picker';
 import { RevokeAccessDialog } from './revoke-access';
 import { TemporaryPassword } from './temporary-password';
 
 type Person = ParticipantDetailDto;
-type Open =
-  'verify' | 'reject' | 'revoke' | 'reset' | 'replace-key' | 'assign' | null;
+type Open = 'verify' | 'reject' | 'revoke' | 'reset' | 'replace-key' | null;
 
 /**
  * What the reader may do to this person (they manage them): verify or
  * reject a registration, revoke a verified person's access or restore it,
- * and under More: assign a field officer (farmers), reset the password,
- * replace the key, bring the record in line with the ledger.
+ * and under More: reset the password, replace the key, bring the record in
+ * line with the ledger.
  */
-export function PersonActions({
-  person,
-  viewer,
-}: {
-  person: Person;
-  viewer: Role;
-}) {
+export function PersonActions({ person }: { person: Person }) {
   const { t, i18n } = useTranslation();
   const [open, setOpen] = useState<Open>(null);
   const [sync, syncing] = useParticipantsSyncMutation();
@@ -108,11 +96,6 @@ export function PersonActions({
           <Ellipsis /> {t('people.actions.more')}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="end" className="min-w-56">
-          {person.role === 'farmer' && actsAs(viewer, 'admin') && (
-            <DropdownMenuItem onClick={() => setOpen('assign')}>
-              <UserCog /> {t('people.actions.assign')}
-            </DropdownMenuItem>
-          )}
           <DropdownMenuItem onClick={() => setOpen('reset')}>
             <KeyRound /> {t('people.actions.reset')}
           </DropdownMenuItem>
@@ -143,13 +126,6 @@ export function PersonActions({
         open={open === 'replace-key'}
         onClose={close}
       />
-      {person.role === 'farmer' && (
-        <AssignDialog
-          person={person}
-          open={open === 'assign'}
-          onClose={close}
-        />
-      )}
     </>
   );
 }
@@ -486,70 +462,6 @@ function ReplaceKeyDialog({
           {replacing.isLoading
             ? t('people.actions.working')
             : t('people.actions.replaceKey')}
-        </Button>
-      </DialogFooter>
-    </ActionDialog>
-  );
-}
-
-function AssignDialog({
-  person,
-  open,
-  onClose,
-}: {
-  person: Person;
-  open: boolean;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const [assign, assigning] = useParticipantsAssignFieldOfficerMutation();
-  const [officerId, setOfficerId] = useState<string | null>(null);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  async function go() {
-    setError(null);
-    try {
-      await assign({
-        id: person.id,
-        // The button is disabled until an officer is chosen.
-        assignFieldOfficerDto: { officerId: officerId! },
-      }).unwrap();
-      toast.success(t('people.actions.assigned'));
-      onClose();
-    } catch (e) {
-      setError(toApiError(e as never));
-    }
-  }
-
-  return (
-    <ActionDialog
-      open={open}
-      onClose={onClose}
-      title={t('people.actions.assignTitle', { name: person.fullName })}
-      description={
-        person.fieldOfficer
-          ? t('people.actions.assignNow', { name: person.fieldOfficer.name })
-          : t('people.actions.assignNone')
-      }
-    >
-      <OfficerPicker
-        open={open}
-        exclude={person.fieldOfficer ? [person.fieldOfficer.id] : []}
-        value={officerId}
-        onChange={setOfficerId}
-      />
-      <FormError error={error} />
-      <DialogFooter>
-        <Button variant="ghost" onClick={onClose}>
-          {t('people.actions.cancel')}
-        </Button>
-        <Button
-          disabled={!officerId || assigning.isLoading}
-          onClick={() => void go()}
-        >
-          {assigning.isLoading
-            ? t('people.actions.working')
-            : t('people.actions.assign')}
         </Button>
       </DialogFooter>
     </ActionDialog>

@@ -1,6 +1,6 @@
 /**
- * Someone who signs up as more than one of investor, buyer and seller holds
- * every one of them, their permissions merged, on the ledger as in the API;
+ * Someone who signs up as both buyer and seller holds
+ * each of them, their permissions merged, on the ledger as in the API;
  * and being on both sides of the marketplace must not undo its rules: nobody
  * deals with themselves, and the other side of each deal stays unknown.
  */
@@ -50,8 +50,8 @@ describe('Signing up with several roles (node + database)', () => {
   const demo: Record<string, User> = {};
   /** Buyer and seller, ticked the other way round. */
   const both = { id: '', token: '', phone: '' };
-  /** All three. */
-  const all = { id: '', token: '', phone: '' };
+  /** A buyer only. */
+  const one = { id: '', token: '', phone: '', user: {} as object };
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -150,10 +150,7 @@ describe('Signing up with several roles (node + database)', () => {
       Role.ADMIN,
       Role.BUYER,
       Role.SELLER,
-      Role.INVESTOR,
       Role.ACCOUNTS,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
       Role.WAREHOUSE,
     ]) {
       t[r] = await demoToken(http, r);
@@ -171,7 +168,7 @@ describe('Signing up with several roles (node + database)', () => {
     it.each([
       ['nothing chosen', []],
       ['the same role twice', ['buyer', 'buyer']],
-      ['a role nobody may choose', ['farmer']],
+      ['a role nobody may choose', ['investor']],
       ['an allowed role beside one nobody may choose', ['buyer', 'admin']],
       ['an unknown role', ['buyer', 'trader']],
       ['a single word in place of a list', 'buyer'],
@@ -192,7 +189,7 @@ describe('Signing up with several roles (node + database)', () => {
     });
 
     it('keeps one role as just that', async () => {
-      const one = await signUp(['buyer']);
+      Object.assign(one, await signUp(['buyer']));
       expect(one.user).toMatchObject({ role: 'buyer', extraRoles: [] });
     });
 
@@ -204,49 +201,34 @@ describe('Signing up with several roles (node + database)', () => {
         extraRoles: ['seller'],
         status: 'verified',
       });
-      const b = await signUp(['seller', 'investor', 'buyer']);
-      Object.assign(all, b);
-      expect(b.user).toMatchObject({
-        role: 'investor',
-        extraRoles: ['buyer', 'seller'],
-      });
 
       const registry = contracts.get('AccessRegistry');
-      for (const role of [Role.INVESTOR, Role.BUYER, Role.SELLER] as const) {
+      for (const role of [Role.BUYER, Role.SELLER] as const) {
         await expect(
-          registry.isVerifiedAs(uuidToBytes32(all.id), CHAIN_ROLE[role]),
+          registry.isVerifiedAs(uuidToBytes32(both.id), CHAIN_ROLE[role]),
         ).resolves.toBe(true);
       }
-      await expect(
-        registry.isVerifiedAs(
-          uuidToBytes32(both.id),
-          CHAIN_ROLE[Role.INVESTOR],
-        ),
-      ).resolves.toBe(false);
 
-      // The office sees them all, and their record agrees with the ledger.
+      // The office sees them both, and their record agrees with the ledger.
       const detail = await as(t.admin)
-        .get(`/participants/${all.id}`)
+        .get(`/participants/${both.id}`)
         .expect(200);
       expect(detail.body.data).toMatchObject({
-        role: 'investor',
-        extraRoles: ['buyer', 'seller'],
+        role: 'buyer',
+        extraRoles: ['seller'],
         selfRegistered: true,
         chainState: 'confirmed',
       });
       const integrity = await as(t.admin)
-        .get(`/participants/${all.id}/integrity`)
+        .get(`/participants/${both.id}/integrity`)
         .expect(200);
       expect(integrity.body.data.matches).toBe(true);
-      expect(integrity.body.data.ledger.extraRoles).toEqual([
-        'buyer',
-        'seller',
-      ]);
+      expect(integrity.body.data.ledger.extraRoles).toEqual(['seller']);
 
       // Counted once under each role they hold.
       const figures = (await as(t.admin).get('/dashboard').expect(200)).body
         .data.figures.participants as Record<string, number>;
-      for (const role of ['investor', 'buyer', 'seller']) {
+      for (const role of ['buyer', 'seller']) {
         const [{ n }] = await chain.app.get(DataSource).query<[{ n: string }]>(
           `SELECT COUNT(*) AS n FROM users
             WHERE status = 'verified' AND (role = $1 OR $1 = ANY(extra_roles))`,
@@ -263,10 +245,10 @@ describe('Signing up with several roles (node + database)', () => {
     });
 
     it('stays in their session and comes back on signing in', async () => {
-      const me = await as(all.token).get('/auth/me').expect(200);
+      const me = await as(both.token).get('/auth/me').expect(200);
       expect(me.body.data).toMatchObject({
-        role: 'investor',
-        extraRoles: ['buyer', 'seller'],
+        role: 'buyer',
+        extraRoles: ['seller'],
       });
       const signedIn = await http
         .post('/api/auth/login')
@@ -288,26 +270,25 @@ describe('Signing up with several roles (node + database)', () => {
         return (res.body.data as Array<{ id: string }>).map((p) => p.id);
       };
       const name = NAME;
-      expect(await found('investor', name)).toContain(all.id);
-      expect(await found('seller', name)).toContain(all.id);
+      expect(await found('buyer', name)).toContain(both.id);
       expect(await found('seller', name)).toContain(both.id);
-      expect(await found('investor', name)).not.toContain(both.id);
-      expect(await found('farmer', name)).not.toContain(all.id);
+      expect(await found('seller', name)).not.toContain(one.id);
+      expect(await found('warehouse', name)).not.toContain(both.id);
     });
   });
 
   describe('permissions merged', () => {
     it('opens to someone all that each of their roles may', async () => {
-      await as(all.token).get('/offers').expect(200);
-      await as(all.token).get('/me/bank-account').expect(200);
-      await listing(all.token);
+      await as(both.token).get('/offers').expect(200);
+      await as(both.token).get('/me/bank-account').expect(200);
+      await listing(both.token);
     });
 
     it('gives nothing they did not choose', async () => {
       // Nobody gets an office power by holding several.
-      await as(all.token).post('/warehouse-sites', {}).expect(403);
-      await as(all.token).get('/deal-proofs').expect(403);
-      await as(all.token).get('/participants').expect(403);
+      await as(both.token).post('/warehouse-sites', {}).expect(403);
+      await as(both.token).get('/deal-proofs').expect(403);
+      await as(both.token).get('/participants').expect(403);
     });
 
     it('changes nothing for someone with one role', async () => {
@@ -327,7 +308,6 @@ describe('Signing up with several roles (node + database)', () => {
         .expect(403);
       await as(t.buyer).get('/me/bank-account').expect(403);
       await as(t.seller).get('/deal-proofs').expect(403);
-      await as(t.investor).get('/offers').expect(403);
     });
 
     it('lets a buyer who also sells keep bank details, as a seller', async () => {
@@ -513,14 +493,14 @@ describe('Signing up with several roles (node + database)', () => {
     });
   });
 
-  describe('a farmer’s receipt, seen by someone of several roles', () => {
-    let farmerListing: number;
+  describe('another seller’s receipt, seen by someone of several roles', () => {
+    let receiptListing: number;
     let receiptId: string;
 
     beforeAll(async () => {
       const m = market(
         as,
-        { t, farmerId: demo.farmer.id, operatorId: demo.warehouse.id },
+        { t, sellerId: demo.seller.id, operatorId: demo.warehouse.id },
         async (offset = 0) =>
           bdDate(
             new Date(
@@ -530,21 +510,17 @@ describe('Signing up with several roles (node + database)', () => {
           ),
       );
       receiptId = await m.receipt({ quantity: 1000 });
-      farmerListing = await m.listing(receiptId, '20');
+      receiptListing = await m.listing(receiptId, '20');
     });
 
-    it('cannot tell which farmer a listing comes from', async () => {
-      const seen = await as(all.token)
-        .get(`/listings/${farmerListing}`)
+    it('cannot tell which seller a listing comes from', async () => {
+      const seen = await as(both.token)
+        .get(`/listings/${receiptListing}`)
         .expect(200);
-      expect(seen.body.data.seller).toMatchObject({
-        kind: 'farmer',
-        id: null,
-        name: null,
-      });
-      // Nor open the farmer's receipt, or find it among their own.
-      await as(all.token).get(`/warehouse-receipts/${receiptId}`).expect(404);
-      const receipts = await as(all.token)
+      expect(seen.body.data.seller).toEqual({ id: null, name: null });
+      // Nor open the seller's receipt, or find it among their own.
+      await as(both.token).get(`/warehouse-receipts/${receiptId}`).expect(404);
+      const receipts = await as(both.token)
         .get('/warehouse-receipts')
         .expect(200);
       expect(receipts.body.data.map((r: { id: string }) => r.id)).not.toContain(
@@ -552,19 +528,19 @@ describe('Signing up with several roles (node + database)', () => {
       );
       // The office can.
       const office = await as(t.admin)
-        .get(`/listings/${farmerListing}`)
+        .get(`/listings/${receiptListing}`)
         .expect(200);
-      expect(office.body.data.seller.id).toBe(demo.farmer.id);
+      expect(office.body.data.seller.id).toBe(demo.seller.id);
     });
   });
 
   describe('leaving', () => {
     it('loses every role when access is revoked, and regains them all', async () => {
-      const leaver = await signUp(['investor', 'buyer', 'seller']);
+      const leaver = await signUp(['buyer', 'seller']);
       const account = (
         await as(t.admin).get(`/participants/${leaver.id}`).expect(200)
       ).body.data.account as string;
-      const roles = [Role.INVESTOR, Role.BUYER, Role.SELLER] as const;
+      const roles = [Role.BUYER, Role.SELLER] as const;
       for (const r of roles)
         await expect(holds(account, r)).resolves.toBe(true);
 

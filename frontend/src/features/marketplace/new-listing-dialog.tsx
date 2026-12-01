@@ -274,9 +274,8 @@ export function SellerListingDialog({
 }
 
 /**
- * A farmer's field officer lists the farmer's warehouse receipt for sale:
- * the whole of it, at an asking price per unit. Live at once; WeGro's
- * admins decide the offers.
+ * A seller lists their own warehouse receipt for sale: the whole of it, at
+ * an asking price per unit. Live at once; the seller decides the offers.
  */
 export function NewListingDialog({ onClose }: { onClose: () => void }) {
   const unitWord = useUnit();
@@ -294,11 +293,11 @@ export function NewListingDialog({ onClose }: { onClose: () => void }) {
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
 
-  // The officer's own farmers' receipts, still valid.
+  // The seller's own stored receipts, still valid (not parts they bought).
   const held = useMemo(
     () =>
       (receipts.data?.data ?? []).filter(
-        (r) => r.owner.kind === 'farmer' && !r.expired,
+        (r) => r.owner.kind === 'seller' && !r.expired,
       ),
     [receipts.data],
   );
@@ -339,7 +338,7 @@ export function NewListingDialog({ onClose }: { onClose: () => void }) {
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>{t('market.newListing')}</DialogTitle>
+          <DialogTitle>{t('market.listReceipt')}</DialogTitle>
           <DialogDescription>{t('market.newListingText')}</DialogDescription>
         </DialogHeader>
         <form

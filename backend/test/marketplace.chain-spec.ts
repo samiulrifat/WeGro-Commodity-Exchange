@@ -1,5 +1,5 @@
 /** The marketplace end to end, against the local chain and a throwaway schema. */
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomBytes } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../src/blockchain/chain-clock';
@@ -17,6 +17,7 @@ import {
   waitForDemoAccounts,
 } from './support/chain-app';
 import { travel as chainTravel } from './support/chain-time';
+import { type Person, registerPerson } from './support/people';
 
 const RUN = randomBytes(4).toString('hex').toUpperCase();
 
@@ -37,7 +38,8 @@ describe('Marketplace (node + database)', () => {
   let db: DataSource;
   const t: Record<string, string> = {};
   const user: Record<string, User> = {};
-  let secondBuyer: { id: string; token: string };
+  let secondBuyer: Person;
+  let depositor: Person;
   let receiptId: string;
   let receiptListing: number;
   let deal: number;
@@ -68,10 +70,8 @@ describe('Marketplace (node + database)', () => {
     for (const r of [
       Role.ADMIN,
       Role.ACCOUNTS,
-      Role.INVESTOR,
+      Role.AUDITOR,
       Role.WAREHOUSE,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
       Role.BUYER,
       Role.SELLER,
       Role.SUPER_ADMIN,
@@ -82,40 +82,23 @@ describe('Marketplace (node + database)', () => {
         .findOneByOrFail({ role: r, isDemo: true });
     }
 
-    // A second buyer.
-    const phone = `0193${String(randomInt(1e6, 1e7))}`;
-    const reg = await as(t.admin)
-      .post('/participants', {
-        role: 'buyer',
-        fullName: 'Second Buyer',
-        phone,
-        nid: `${randomInt(2, 9)}${randomInt(1e8, 1e9)}`,
-        dateOfBirth: '1984-04-04',
-        district: 'DHAKA',
-        address: 'Made-up trading address, Dhaka',
-      })
-      .expect(201);
-    await as(t.admin)
-      .post(`/participants/${reg.body.data.participant.id}/verify`)
-      .expect(200);
-    const temp = reg.body.data.temporaryPassword;
-    const login = await http
-      .post('/api/auth/login')
-      .send({ phone, password: temp })
-      .expect(200);
-    secondBuyer = {
-      id: reg.body.data.participant.id,
-      token: (
-        await as(login.body.data.accessToken)
-          .post('/auth/change-password', {
-            currentPassword: temp,
-            newPassword: `${phone}-pw-ok`,
-          })
-          .expect(200)
-      ).body.data.accessToken,
-    };
+    // A second buyer, and the seller whose crop the warehouse takes in.
+    secondBuyer = await registerPerson(
+      http,
+      as,
+      t.admin,
+      'buyer',
+      'Second Buyer',
+    );
+    depositor = await registerPerson(
+      http,
+      as,
+      t.admin,
+      'seller',
+      'Depositing Seller',
+    );
 
-    // A site with the demo operator, and a receipt for the farmer's maize.
+    // A site with the demo operator, and a receipt for the seller's maize.
     const site = await as(t.admin)
       .post('/warehouse-sites', {
         name: `Market Hub ${RUN}`,
@@ -132,7 +115,7 @@ describe('Marketplace (node + database)', () => {
     receiptId = (
       await as(t.warehouse)
         .post('/warehouse-receipts', {
-          farmerId: user.farmer.id,
+          sellerId: depositor.id,
           produceCode: 'MAIZE',
           quantity: 5000,
           intakeDate: await day(),
@@ -147,11 +130,14 @@ describe('Marketplace (node + database)', () => {
   });
 
   describe('listings', () => {
-    it("lets the farmer's officer list the farmer's receipt, locking it", async () => {
+    it('lets the seller list their own receipt, locking it', async () => {
       await as(t.admin)
         .post('/listings/receipt', { receiptId, askingUnitPrice: '30' })
         .expect(403);
-      const res = await as(t.field_officer)
+      await as(t.seller)
+        .post('/listings/receipt', { receiptId, askingUnitPrice: '30' })
+        .expect(403);
+      const res = await as(depositor.token)
         .post('/listings/receipt', { receiptId, askingUnitPrice: '30.00' })
         .expect(201);
       receiptListing = res.body.data.id;
@@ -159,7 +145,7 @@ describe('Marketplace (node + database)', () => {
         status: 'open',
         source: 'warehouse',
         receiptId,
-        seller: { kind: 'farmer', id: user.farmer.id, name: 'Demo Farmer' },
+        seller: { id: depositor.id, name: 'Depositing Seller' },
         produce: { code: 'MAIZE', unit: 'kg' },
         district: { code: 'BOGURA', name: 'Bogura' },
         quantity: 5000,
@@ -173,7 +159,7 @@ describe('Marketplace (node + database)', () => {
     });
 
     it('shows open listings to every signed-in user, filtered', async () => {
-      const res = await as(t.investor)
+      const res = await as(t.auditor)
         .get('/listings?produceCode=MAIZE&districtCode=BOGURA')
         .expect(200);
       expect(res.body.data.map((l: { id: number }) => l.id)).toContain(
@@ -182,11 +168,11 @@ describe('Marketplace (node + database)', () => {
       await http.get('/api/listings').expect(401);
     });
 
-    it("lets the farmer's officer take an unsold receipt off sale, returning it", async () => {
+    it('lets the seller take an unsold receipt off sale, returning it', async () => {
       const spare = (
         await as(t.warehouse)
           .post('/warehouse-receipts', {
-            farmerId: user.farmer.id,
+            sellerId: depositor.id,
             produceCode: 'MAIZE',
             quantity: 1000,
             intakeDate: await day(),
@@ -195,7 +181,7 @@ describe('Marketplace (node + database)', () => {
           .expect(201)
       ).body.data.id;
       const listed = (
-        await as(t.field_officer)
+        await as(depositor.token)
           .post('/listings/receipt', {
             receiptId: spare,
             askingUnitPrice: '30',
@@ -207,7 +193,7 @@ describe('Marketplace (node + database)', () => {
         .post(`/listings/${listed}/cancel`)
         .expect(403);
       expect(other.body.code).toBe('LISTING_CANCEL_NOT_ALLOWED');
-      const done = await as(t.field_officer)
+      const done = await as(depositor.token)
         .post(`/listings/${listed}/cancel`)
         .expect(200);
       expect(done.body.data.status).toBe('cancelled');
@@ -215,7 +201,7 @@ describe('Marketplace (node + database)', () => {
         .get(`/warehouse-receipts/${spare}`)
         .expect(200);
       expect(back.body.data.status).toBe('issued');
-      await as(t.field_officer).post(`/listings/${listed}/cancel`).expect(409);
+      await as(depositor.token).post(`/listings/${listed}/cancel`).expect(409);
     });
   });
 
@@ -267,8 +253,15 @@ describe('Marketplace (node + database)', () => {
       expect(withdrawn.body.data.status).toBe('withdrawn');
     });
 
-    it('holds the quantity once an admin approves, with a payment deadline', async () => {
-      const res = await as(t.admin).post(`/offers/${deal}/approve`).expect(200);
+    it('holds the quantity once the seller approves, with a payment deadline', async () => {
+      const refused = await as(t.admin)
+        .post(`/offers/${deal}/approve`)
+        .expect(403);
+      expect(refused.body.code).toBe('OFFER_DECIDE_NOT_ALLOWED');
+      await as(t.seller).post(`/offers/${deal}/approve`).expect(403);
+      const res = await as(depositor.token)
+        .post(`/offers/${deal}/approve`)
+        .expect(200);
       expect(res.body.data.status).toBe('approved');
       // Exactly the ledger's deadline: approval time plus the 7-day dealTtl.
       const trade = chain.app.get(ContractsRegistry).get('TradeLedger');
@@ -282,33 +275,28 @@ describe('Marketplace (node + database)', () => {
       ).body.data;
       expect(listing).toMatchObject({ available: 3000, unpaidDeals: 1 });
 
-      const over = await as(t.admin)
+      const over = await as(depositor.token)
         .post(`/offers/${rival}/approve`)
         .expect(409);
       expect(over.body).toMatchObject({
         code: 'EXCEEDS_AVAILABLE',
         details: { available: 3000 },
       });
-      await as(t.admin).post(`/offers/${rival}/reject`).expect(200);
-      await as(t.admin).post(`/offers/${rival}/reject`).expect(409);
+      await as(depositor.token).post(`/offers/${rival}/reject`).expect(200);
+      await as(depositor.token).post(`/offers/${rival}/reject`).expect(409);
     });
 
     it('shows each party only the offers that concern them', async () => {
-      await as(secondBuyer.token).get(`/offers/${deal}`).expect(404);
-      for (const token of [
-        t.buyer,
-        t.field_officer,
-        t.farmer,
-        t.warehouse,
-        t.admin,
-      ]) {
+      for (const token of [secondBuyer.token, t.seller]) {
+        await as(token).get(`/offers/${deal}`).expect(404);
+      }
+      for (const token of [t.buyer, depositor.token, t.warehouse, t.admin]) {
         await as(token).get(`/offers/${deal}`).expect(200);
       }
-      await as(t.investor).get(`/offers/${deal}`).expect(403);
     });
 
     it('will not cancel a listing with unpaid deals', async () => {
-      const res = await as(t.field_officer)
+      const res = await as(depositor.token)
         .post(`/listings/${receiptListing}/cancel`)
         .expect(409);
       expect(res.body).toMatchObject({
@@ -377,7 +365,7 @@ describe('Marketplace (node + database)', () => {
       await as(t.buyer)
         .post(`/offers/${deal}/delivery`, { quantity: 2000 })
         .expect(409);
-      await as(t.field_officer)
+      await as(depositor.token)
         .post(`/offers/${deal}/delivery`, { quantity: 2000 })
         .expect(403);
 
@@ -427,7 +415,7 @@ describe('Marketplace (node + database)', () => {
           })
           .expect(201)
       ).body.data.id;
-      await as(t.admin).post(`/offers/${o}/approve`).expect(200);
+      await as(depositor.token).post(`/offers/${o}/approve`).expect(200);
       const res = await as(t.accounts)
         .post(`/offers/${o}/payment`, { paymentReference: `BKASH ${RUN}` })
         .expect(409);
@@ -446,7 +434,7 @@ describe('Marketplace (node + database)', () => {
           })
           .expect(201)
       ).body.data.id;
-      await as(t.admin).post(`/offers/${o}/approve`).expect(200);
+      await as(depositor.token).post(`/offers/${o}/approve`).expect(200);
       const job = chain.app.get(DealExpiryJob);
       await expect(job.run()).resolves.toBe(0);
 
@@ -506,8 +494,8 @@ describe('Marketplace (node + database)', () => {
       expect(seen.body.data.map((r: { id: number }) => r.id)).toContain(
         requestId,
       );
-      await as(t.field_officer).get('/buyer-requests').expect(200);
-      await as(t.investor).get('/buyer-requests').expect(403);
+      await as(depositor.token).get('/buyer-requests').expect(200);
+      await as(t.warehouse).get('/buyer-requests').expect(403);
       // The buyer's highest price does not decide: under the asking price, it still shows.
       const cheap = await as(t.buyer)
         .post('/buyer-requests', {
@@ -601,7 +589,7 @@ describe('Marketplace (node + database)', () => {
       expect(res.body.data).toMatchObject({
         status: 'pending',
         source: 'seller',
-        seller: { kind: 'seller', id: user.seller.id, name: 'Demo Seller' },
+        seller: { id: user.seller.id, name: 'Demo Seller' },
         district: { code: 'MUNSHIGANJ', name: 'Munshiganj' },
         description: 'Diamond variety, sorted and bagged',
       });
@@ -771,7 +759,7 @@ describe('Marketplace (node + database)', () => {
       expect(approved.body.data).toMatchObject({
         status: 'approved',
         external: true,
-        seller: { kind: 'seller', id: user.seller.id },
+        seller: { id: user.seller.id },
         amount: '25000.00',
         buyerFee: '75.00',
         sellerFee: '75.00',
@@ -818,14 +806,14 @@ describe('Marketplace (node + database)', () => {
       ]);
     });
 
-    it("charges both sides on a farmer's receipt, and pays the farmer after delivery", async () => {
+    it("charges both sides on a seller's receipt, and pays the seller after delivery", async () => {
       // 2,000 kg at Tk 31 = Tk 62,000: Tk 250 a side.
       const sold = (await as(t.accounts).get(`/offers/${deal}`).expect(200))
         .body.data;
       expect(sold).toMatchObject({
         status: 'delivered',
         external: false,
-        seller: { kind: 'farmer', id: user.farmer.id },
+        seller: { id: depositor.id },
         buyerFee: '250.00',
         sellerFee: '250.00',
         sellerReceives: '61750.00',
@@ -835,7 +823,7 @@ describe('Marketplace (node + database)', () => {
       ).toContain(deal);
       const paid = await as(t.accounts)
         .post(`/offers/${deal}/seller-payout`, {
-          paymentReference: `FARMER-PAYOUT-${RUN}`,
+          paymentReference: `RECEIPT-PAYOUT-${RUN}`,
         })
         .expect(200);
       expect(paid.body.data.status).toBe('seller_paid');

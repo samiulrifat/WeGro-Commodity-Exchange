@@ -37,25 +37,20 @@ import { useDistrictOptions } from './use-district-options';
 
 const PAGE_SIZE = 20;
 const ROLES: ReadonlyArray<NonNullable<PeopleSearch['role']>> = [
-  'farmer',
-  'investor',
+  'seller',
   'buyer',
-  'supplier',
-  'bank',
   'warehouse',
-  'insurer',
   'admin',
   'accounts',
-  'operations',
-  'field_officer',
   'auditor',
+  'inspector',
 ];
 const STATUSES = ['pending', 'verified', 'rejected'] as const;
 
 /**
- * People the reader may see, newest first: everyone for admins and the
- * auditor, a field officer's own farmers. Names are encrypted, so search is
- * by a full number or NID. `pending` fixes the list to those waiting.
+ * People the reader may see, newest first: everyone, for admins and the
+ * auditor. Names are encrypted, so search is by a full number or NID.
+ * `pending` fixes the list to those waiting.
  */
 export function PeopleList({
   search,
@@ -67,7 +62,6 @@ export function PeopleList({
   const { t } = useTranslation();
   const navigate = useNavigate();
   const me = useAppSelector((s) => s.session.user!);
-  const officer = me.role === 'field_officer';
   const page = search.page ?? 1;
   const query = useParticipantsListQuery({
     page,
@@ -87,11 +81,7 @@ export function PeopleList({
       search: { ...search, ...patch, page: undefined },
     });
 
-  const title = pending
-    ? t('nav.sub.pendingPeople')
-    : officer
-      ? t('nav.sub.myFarmers')
-      : t('nav.people');
+  const title = pending ? t('nav.sub.pendingPeople') : t('nav.people');
   const canRegister = me.role !== 'auditor';
   const filtered = Boolean(
     search.q || search.role || search.status || search.district,
@@ -107,18 +97,13 @@ export function PeopleList({
           canRegister && (
             <Link to="/people/new" className={buttonVariants()}>
               <UserPlus />
-              {officer ? t('nav.sub.registerFarmer') : t('people.register')}
+              {t('people.register')}
             </Link>
           )
         }
       />
 
-      <Filters
-        search={search}
-        pending={pending}
-        roles={officer ? [] : ROLES}
-        onChange={set}
-      />
+      <Filters search={search} pending={pending} roles={ROLES} onChange={set} />
 
       {query.isLoading && <LoadingState />}
       {query.error && (

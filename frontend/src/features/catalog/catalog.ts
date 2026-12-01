@@ -2,11 +2,7 @@ import type { Role } from '@/app/navigation';
 import { latinDigits } from '@/lib/format';
 
 /** Who adds, changes and retires entries; everyone else reads. */
-const EDITORS: ReadonlySet<Role> = new Set<Role>([
-  'super_admin',
-  'admin',
-  'operations',
-]);
+const EDITORS: ReadonlySet<Role> = new Set<Role>(['super_admin', 'admin']);
 export const canEditCatalog = (role: Role) => EDITORS.has(role);
 
 /** As the ledger takes a code (the server's CODE_PATTERN). */

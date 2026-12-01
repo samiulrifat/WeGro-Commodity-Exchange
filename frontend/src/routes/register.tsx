@@ -3,7 +3,7 @@ import { landingFor } from '@/app/navigation';
 import { ensureSession, SessionUnknownError } from '@/app/session';
 import { SignUpPage } from '@/features/sign-up/sign-up-page';
 
-/** Investors and buyers signing up themselves; signed-in people go home. */
+/** Buyers and sellers signing up themselves; signed-in people go home. */
 export const Route = createFileRoute('/register')({
   beforeLoad: async ({ context: { store } }) => {
     try {

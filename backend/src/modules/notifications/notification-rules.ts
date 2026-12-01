@@ -221,6 +221,27 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         subject: { type: 'site', id: site },
       });
     },
+    InspectorAssigned: async (e, _m, x) => {
+      const site = uuid(e.args.siteId);
+      const s = await x.one<{ name: string }>(
+        'SELECT name FROM warehouse_sites WHERE id = $1',
+        [site],
+      );
+      const name = s?.name ?? 'a warehouse site';
+      const assigned = Boolean(e.args.assigned);
+      await x.send([uuid(e.args.inspectorId)], {
+        category: OUTCOME,
+        kind: assigned
+          ? NotificationKind.SITE_INSPECTION_ASSIGNED
+          : NotificationKind.SITE_INSPECTION_ENDED,
+        title: assigned
+          ? `You now inspect at ${name}`
+          : `You no longer inspect at ${name}`,
+        params: { site: s?.name ?? null },
+        // Off a site, they can no longer open it.
+        subject: assigned && site ? { type: 'site', id: site } : null,
+      });
+    },
   },
 
   TradeLedger: {

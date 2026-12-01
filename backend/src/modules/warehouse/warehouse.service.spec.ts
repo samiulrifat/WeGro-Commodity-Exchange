@@ -38,6 +38,7 @@ import {
 const NOW = new Date('2026-10-14T06:00:00Z');
 const SELLER_ID = randomUUID();
 const SITE = randomUUID();
+const INSPECTOR = randomUUID();
 const RECEIPT = '0x' + 'ab'.repeat(32);
 
 describe('WarehouseService', () => {
@@ -53,6 +54,12 @@ describe('WarehouseService', () => {
       operatorUser?: object | null;
       sellerUser?: object | null;
       ownerSearch?: { sql: string; params: object } | null;
+      /** The site is closed. */
+      siteClosed?: boolean;
+      /** The inspector already covers the site. */
+      inspecting?: boolean;
+      /** Sites the inspector covers (and the sites' inspectors). */
+      inspectorSites?: string[];
     } = {},
   ) => {
     const stored: WarehouseReceipt[] = [];
@@ -116,6 +123,7 @@ describe('WarehouseService', () => {
                 name: 'Hub',
                 districtCode: 'BOGURA',
                 status: 'registered',
+                closed: opts.siteClosed ?? false,
               }
             : null,
         ),
@@ -132,11 +140,24 @@ describe('WarehouseService', () => {
       ),
       find: jest.fn(() => Promise.resolve([])),
     });
+    const inspectors = fakeRepo({
+      existsBy: jest.fn(() => Promise.resolve(opts.inspecting ?? false)),
+      find: jest.fn(() =>
+        Promise.resolve(
+          (opts.inspectorSites ?? []).map((siteId) => ({
+            inspectorId: INSPECTOR,
+            siteId,
+            assigned: true,
+          })),
+        ),
+      ),
+    });
     const chain = fakeTx();
     const service = new WarehouseService(
       config({ PUBLIC_APP_URL: 'https://app.example' }),
       sites as never,
       operators as never,
+      inspectors as never,
       receipts as never,
       rechecksRepo as never,
       fakeRepo({
@@ -218,6 +239,105 @@ describe('WarehouseService', () => {
         } as never),
       ).rejects.toThrow();
       expect(refused.sites.delete).toHaveBeenCalledTimes(1);
+    });
+
+    const inspectorUser = {
+      id: INSPECTOR,
+      role: Role.INSPECTOR,
+      status: ParticipantStatus.VERIFIED,
+      chainState: ChainState.CONFIRMED,
+    };
+
+    it('puts only a verified inspector on an open site', async () => {
+      const notOne = await build({ operatorUser: { role: Role.WAREHOUSE } })
+        .service.setInspector(admin, SITE, INSPECTOR, true)
+        .catch((e: UnprocessableEntityException) => e);
+      expect(notOne).toBeInstanceOf(UnprocessableEntityException);
+      expect(
+        (notOne as UnprocessableEntityException).getResponse(),
+      ).toMatchObject({ code: 'INSPECTOR_INVALID' });
+      await expect(
+        build({ operatorUser: null }).service.setInspector(
+          admin,
+          SITE,
+          INSPECTOR,
+          true,
+        ),
+      ).rejects.toThrow(UnprocessableEntityException);
+      await expect(
+        build({
+          operatorUser: { ...inspectorUser, chainState: ChainState.SUBMITTED },
+        }).service.setInspector(admin, SITE, INSPECTOR, true),
+      ).rejects.toThrow(UnprocessableEntityException);
+      await expect(
+        build({
+          operatorUser: {
+            ...inspectorUser,
+            status: ParticipantStatus.PENDING,
+          },
+        }).service.setInspector(admin, SITE, INSPECTOR, true),
+      ).rejects.toThrow(UnprocessableEntityException);
+      await expect(
+        build({ operatorUser: inspectorUser }).service.setInspector(
+          admin,
+          randomUUID(),
+          INSPECTOR,
+          true,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        build({
+          operatorUser: inspectorUser,
+          siteClosed: true,
+        }).service.setInspector(admin, SITE, INSPECTOR, true),
+      ).rejects.toThrow(ConflictException);
+
+      const { service, chain } = build({
+        operatorUser: inspectorUser,
+        inspectorSites: [SITE],
+      });
+      const site = await service.setInspector(admin, SITE, INSPECTOR, true);
+      expect(chain.sent[0].args).toEqual([
+        uuidToBytes32(INSPECTOR),
+        uuidToBytes32(SITE),
+        true,
+      ]);
+      expect(site.inspectors).toEqual([{ id: INSPECTOR, name: 'Rahim Mia' }]);
+    });
+
+    it('takes an inspector off a site, closed or not, and changes nothing twice', async () => {
+      const off = build({ inspecting: true, siteClosed: true });
+      await off.service.setInspector(admin, SITE, INSPECTOR, false);
+      expect(off.chain.sent[0].args).toEqual([
+        uuidToBytes32(INSPECTOR),
+        uuidToBytes32(SITE),
+        false,
+      ]);
+      for (const [inspecting, assigned] of [
+        [true, true],
+        [false, false],
+      ]) {
+        const same = build({ inspecting, operatorUser: inspectorUser });
+        await same.service.setInspector(admin, SITE, INSPECTOR, assigned);
+        expect(same.chain.sent).toEqual([]);
+      }
+    });
+
+    it('shows an inspector only the sites they cover, and the receipts there', async () => {
+      const inspector = actor(Role.INSPECTOR, { id: INSPECTOR });
+      const theirs = build({ inspectorSites: [SITE] });
+      await expect(theirs.service.site(inspector, SITE)).resolves.toMatchObject(
+        { id: SITE },
+      );
+      await theirs.service.list(inspector, { skip: 0, limit: 20 } as never);
+      expect(theirs.built[0].wheres()).toContain('r.site_id IN (:...sites)');
+      await expect(build().service.site(inspector, SITE)).rejects.toThrow(
+        NotFoundException,
+      );
+      // An operator, the one site they run.
+      await expect(build().service.site(operator, SITE)).resolves.toMatchObject(
+        { id: SITE },
+      );
     });
 
     it('assigns only a verified operator, to a registered site or none', async () => {

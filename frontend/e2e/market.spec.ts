@@ -1,34 +1,27 @@
-import { expect, go, RUN, signInAs, signOut, test } from './support';
-
-interface Listing {
-  id: number;
-  source: 'warehouse' | 'seller';
-  status: string;
-  available: number;
-}
+import {
+  demoSellerListing,
+  expect,
+  go,
+  RUN,
+  signInAs,
+  signOut,
+  test,
+} from './support';
 
 /**
- * The marketplace's main story: a buyer offers on a farmer's receipt
- * listing, an admin approves the offer, Accounts confirms the buyer's
+ * The marketplace's main story: a buyer offers on a seller's receipt
+ * listing, the seller approves the offer, Accounts confirms the buyer's
  * payment and the deal waits for delivery.
  */
-test('a buyer offers, WeGro approves and Accounts confirms payment', async ({
+test('a buyer offers, the seller approves and Accounts confirms payment', async ({
   page,
   errors,
 }) => {
   void errors;
   // A buyer lands on the listings: their first load may already be the one.
-  const listed = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === '/api/listings' && r.ok(),
-  );
+  const listing = await demoSellerListing(page);
   await signInAs(page, 'buyer');
-  await go(page, '/marketplace');
-  const { data } = (await (await listed).json()) as { data: Listing[] };
-  const listing = data.find(
-    (l) => l.source !== 'seller' && l.status === 'open' && l.available >= 2,
-  );
-  test.skip(!listing, 'No open receipt listing in the sample data');
-  await go(page, `/marketplace/listings/${listing!.id}`);
+  await go(page, `/marketplace/listings/${listing}`);
   await page.getByRole('button', { name: 'Make an Offer' }).click();
   const form = page.getByRole('dialog');
   await form.locator('#offer-quantity').fill('1');
@@ -45,7 +38,7 @@ test('a buyer offers, WeGro approves and Accounts confirms payment', async ({
   ).toBeVisible();
   await signOut(page);
 
-  await signInAs(page, 'admin');
+  await signInAs(page, 'seller');
   await go(page, `/marketplace/deals/${offer}`);
   await page.getByRole('button', { name: 'Approve Offer' }).click();
   await page
@@ -66,7 +59,7 @@ test('a buyer offers, WeGro approves and Accounts confirms payment', async ({
 });
 
 /**
- * The buyer's side of paying: once WeGro approves the offer, the buyer
+ * The buyer's side of paying: once the seller approves the offer, the buyer
  * transfers the money and sends proof, naming the bank branch paid from
  * (its routing number filled in from the bank list). Accounts accepts it
  * with the statement reference, and the deal is paid.
@@ -76,17 +69,9 @@ test('a buyer pays WeGro by bank deposit, sends proof and Accounts accepts it', 
   errors,
 }) => {
   void errors;
-  const listed = page.waitForResponse(
-    (r) => new URL(r.url()).pathname === '/api/listings' && r.ok(),
-  );
+  const listing = await demoSellerListing(page);
   await signInAs(page, 'buyer');
-  await go(page, '/marketplace');
-  const { data } = (await (await listed).json()) as { data: Listing[] };
-  const listing = data.find(
-    (l) => l.source !== 'seller' && l.status === 'open' && l.available >= 2,
-  );
-  test.skip(!listing, 'No open receipt listing in the sample data');
-  await go(page, `/marketplace/listings/${listing!.id}`);
+  await go(page, `/marketplace/listings/${listing}`);
   await page.getByRole('button', { name: 'Make an Offer' }).click();
   const form = page.getByRole('dialog');
   await form.locator('#offer-quantity').fill('1');
@@ -100,7 +85,7 @@ test('a buyer pays WeGro by bank deposit, sends proof and Accounts accepts it', 
     .id;
   await signOut(page);
 
-  await signInAs(page, 'admin');
+  await signInAs(page, 'seller');
   await go(page, `/marketplace/deals/${offer}`);
   await page.getByRole('button', { name: 'Approve Offer' }).click();
   await page

@@ -43,8 +43,8 @@ interface Queue {
 const ALL_QUEUES = [
   'participants.pending',
   'bank-accounts.pending',
+  'sites.no-inspector',
   'listings.pending',
-  'offers.pending',
   'deal-proofs.pending',
   'deals.awaiting-payment',
   'deliveries.discrepancy',
@@ -59,10 +59,11 @@ describe('Dashboard (node + database)', () => {
   const user: Record<string, User> = {};
   let newcomer: string;
   let pendingListing: number;
-  let pendingOffer: number;
   let deal: number;
   let delivered: number;
   let short: number;
+  let siteId: string;
+  let storeName: string;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -94,12 +95,8 @@ describe('Dashboard (node + database)', () => {
     for (const r of [
       Role.SUPER_ADMIN,
       Role.ADMIN,
-      Role.OPERATIONS,
       Role.ACCOUNTS,
       Role.AUDITOR,
-      Role.INVESTOR,
-      Role.FARMER,
-      Role.FIELD_OFFICER,
       Role.BUYER,
       Role.SELLER,
       Role.WAREHOUSE,
@@ -152,14 +149,15 @@ describe('Dashboard (node + database)', () => {
         .expect(201)
     ).body.data.id;
 
-    // A farmer's maize in store: a pending offer and an unpaid deal.
+    // The seller's maize in store: an unpaid deal.
     const m = market(
       as,
-      { t, farmerId: user.farmer.id, operatorId: user.warehouse.id },
+      { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
       day,
     );
+    siteId = await m.siteId();
+    storeName = `Test Store ${m.run}`;
     const listing = await m.listing(await m.receipt({ quantity: 3000 }), '42');
-    pendingOffer = await m.offer(listing, 100, '40');
     deal = await m.deal(listing, 200, '41');
 
     // Another receipt: one deal delivered in full, one delivered short.
@@ -196,6 +194,17 @@ describe('Dashboard (node + database)', () => {
       person: { id: user.seller.id, name: 'Demo Seller' },
       params: { change: false },
     });
+    // The site the deals go through has no inspector yet.
+    expect(queue(d, 'sites.no-inspector')).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          id: siteId,
+          person: null,
+          params: { site: storeName, district: 'BOGURA' },
+        },
+      ],
+    });
     expect(queue(d, 'listings.pending')).toMatchObject({
       count: 1,
       oldest: [
@@ -203,22 +212,6 @@ describe('Dashboard (node + database)', () => {
           id: String(pendingListing),
           person: { id: user.seller.id },
           params: { produce: 'TOMATO', quantity: '500', unitPrice: '25.00' },
-        },
-      ],
-    });
-    expect(queue(d, 'offers.pending')).toMatchObject({
-      count: 1,
-      oldest: [
-        {
-          id: String(pendingOffer),
-          person: { id: user.buyer.id },
-          // Money in taka, quantities as text: worded by the app in any language.
-          params: {
-            id: pendingOffer,
-            produce: 'MAIZE',
-            quantity: '100',
-            unitPrice: '40.00',
-          },
         },
       ],
     });
@@ -236,13 +229,13 @@ describe('Dashboard (node + database)', () => {
         },
       ],
     });
-    // The farmer is paid the deal less the Tk 20 seller fee.
+    // The seller is paid the deal less the Tk 20 seller fee.
     expect(queue(d, 'payouts.due')).toMatchObject({
       count: 1,
       oldest: [
         {
           id: String(delivered),
-          person: { id: user.farmer.id, name: 'Demo Farmer' },
+          person: { id: user.seller.id, name: 'Demo Seller' },
           params: { amount: '2980.00' },
         },
       ],
@@ -261,17 +254,9 @@ describe('Dashboard (node + database)', () => {
       'deals.awaiting-payment',
       'payouts.due',
     ]);
-    expect(await keys(t.operations)).toEqual([]);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);
-    for (const token of [
-      t.farmer,
-      t.investor,
-      t.field_officer,
-      t.buyer,
-      t.seller,
-      t.warehouse,
-    ]) {
+    for (const token of [t.buyer, t.seller, t.warehouse]) {
       await as(token).get('/dashboard').expect(403);
     }
   });
@@ -285,7 +270,7 @@ describe('Dashboard (node + database)', () => {
       sellerPayouts: '0.00',
       receiptsStored: 3,
     });
-    expect(d.figures.participants.farmer).toBeGreaterThan(0);
+    expect(d.figures.participants.seller).toBeGreaterThan(0);
     expect(d.trends.months).toHaveLength(12);
     expect(d.trends.months[11]).toBe((await day()).slice(0, 7));
     expect(d.trends.salesDelivered[11]).toBe('3000.00');

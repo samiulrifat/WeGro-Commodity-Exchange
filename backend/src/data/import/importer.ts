@@ -564,7 +564,6 @@ export class Importer {
       order: { createdAt: 'ASC' },
     });
   }
-
 }
 
 function toActor(u: User): AuthUser {

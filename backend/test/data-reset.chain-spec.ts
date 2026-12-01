@@ -83,7 +83,7 @@ describe('Local reset (node + database)', () => {
         'id,role,full_name,phone,nid,date_of_birth,district,address',
         `R1,admin,Reset Admin,${phone()},${nid()},1980-01-01,DHAKA,Road 1 Dhaka`,
         `R2,accounts,Reset Accounts,${phone()},${nid()},1981-01-01,DHAKA,Road 2 Dhaka`,
-        `R3,investor,Reset Investor,${phone()},${nid()},1990-01-01,DHAKA,Road 3 Dhaka`,
+        `R3,buyer,Reset Buyer,${phone()},${nid()},1990-01-01,DHAKA,Road 3 Dhaka`,
       ].join('\n'),
     );
   });
@@ -121,7 +121,7 @@ describe('Local reset (node + database)', () => {
       'super_admin',
       'admin',
       'accounts',
-      'investor',
+      'buyer',
     ]);
     // The ledger was kept, so keys carry on past the old ones.
     expect(people[0].key_index).toBe(0);
@@ -134,7 +134,7 @@ describe('Local reset (node + database)', () => {
     );
     expect(statSync(join(folder, credentials)).mode & 0o777).toBe(0o600);
     expect(readFileSync(join(folder, credentials), 'utf8')).toContain(
-      'Reset Investor',
+      'Reset Buyer',
     );
   }, 120_000);
 });

@@ -21,6 +21,8 @@ contract WarehouseReceiptTest is Test {
     address sabbir = makeAddr("sabbir"); // buyer
     address mitu = makeAddr("mitu"); // buyer
     address trade = makeAddr("tradeLedger"); // stands in for TradeLedger
+    address nasrin = makeAddr("nasrin"); // quality inspector
+    address shapla = makeAddr("shapla"); // quality inspector, not yet verified
 
     bytes32 constant RAHIM = keccak256("SELLER-0001");
     bytes32 constant KARIM = keccak256("SELLER-0002");
@@ -30,6 +32,8 @@ contract WarehouseReceiptTest is Test {
     bytes32 constant FLOATING = keccak256("WAREHOUSE-0004");
     bytes32 constant SABBIR = keccak256("BUYER-0001");
     bytes32 constant MITU = keccak256("BUYER-0002");
+    bytes32 constant NASRIN = keccak256("INSPECTOR-0001");
+    bytes32 constant SHAPLA = keccak256("INSPECTOR-0002");
 
     bytes32 constant BOGURA = "WH-BOGURA-01";
     bytes32 constant DHAKA = "WH-DHAKA-02";
@@ -48,6 +52,8 @@ contract WarehouseReceiptTest is Test {
 
         vm.startPrank(superAdmin);
         _person(keccak256("STAFF-ADMIN"), ADMIN, admin);
+        _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
+        registry.registerParticipant(SHAPLA, registry.INSPECTOR_ROLE(), shapla, keccak256("shapla"));
         receipts.setLinkedContract(trade, true);
         vm.stopPrank();
 
@@ -120,6 +126,68 @@ contract WarehouseReceiptTest is Test {
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, habib, ADMIN));
         receipts.registerSite("WH-NEW", keccak256("x"));
+    }
+
+    // --- quality inspectors ---------------------------------------------------------
+
+    function test_AdminAssignsAnInspectorToSeveralSites() public {
+        vm.startPrank(admin);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.InspectorAssigned(NASRIN, BOGURA, true);
+        receipts.setInspector(NASRIN, BOGURA, true);
+        receipts.setInspector(NASRIN, DHAKA, true);
+        vm.stopPrank();
+        assertTrue(receipts.inspects(BOGURA, NASRIN));
+        assertTrue(receipts.inspects(DHAKA, NASRIN));
+
+        // The super admin holds the admin's power to assign them.
+        vm.prank(superAdmin);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.InspectorAssigned(NASRIN, DHAKA, false);
+        receipts.setInspector(NASRIN, DHAKA, false);
+        assertFalse(receipts.inspects(DHAKA, NASRIN));
+        assertTrue(receipts.inspects(BOGURA, NASRIN));
+    }
+
+    function test_InspectorAssignmentGuards() public {
+        vm.startPrank(admin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteNotFound.selector, bytes32("WH-NONE")));
+        receipts.setInspector(NASRIN, "WH-NONE", true);
+        // Only a verified inspector: not an operator, not one still pending.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAnInspector.selector, HABIB));
+        receipts.setInspector(HABIB, BOGURA, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAnInspector.selector, SHAPLA));
+        receipts.setInspector(SHAPLA, BOGURA, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InspectorUnchanged.selector, NASRIN, BOGURA));
+        receipts.setInspector(NASRIN, BOGURA, false);
+
+        receipts.setInspector(NASRIN, BOGURA, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InspectorUnchanged.selector, NASRIN, BOGURA));
+        receipts.setInspector(NASRIN, BOGURA, true);
+        vm.stopPrank();
+    }
+
+    /// A closed site takes no new inspector, but one can still leave it.
+    function test_InspectorAssignmentOnClosedSites() public {
+        vm.startPrank(admin);
+        receipts.setInspector(NASRIN, BOGURA, true);
+        receipts.setSiteClosed(BOGURA, true);
+        receipts.setSiteClosed(DHAKA, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, DHAKA));
+        receipts.setInspector(NASRIN, DHAKA, true);
+        receipts.setInspector(NASRIN, BOGURA, false);
+        vm.stopPrank();
+        assertFalse(receipts.inspects(BOGURA, NASRIN));
+    }
+
+    function test_OnlyAdminsAssignInspectors() public {
+        // Not an operator, nor the inspector themselves.
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, habib, ADMIN));
+        receipts.setInspector(NASRIN, BOGURA, true);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, nasrin, ADMIN));
+        receipts.setInspector(NASRIN, BOGURA, true);
     }
 
     function test_AdminUpdatesSiteDetails() public {

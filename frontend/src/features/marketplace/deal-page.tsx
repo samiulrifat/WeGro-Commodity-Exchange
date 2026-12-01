@@ -18,7 +18,7 @@ import {
   useTradeWithdrawMutation,
 } from '@/api/generated/marketplace';
 import { FormError } from '@/app/auth/form-error';
-import { actsAs, holdsRole, type Role } from '@/app/navigation';
+import { actsAs, holdsRole } from '@/app/navigation';
 import { ErrorState, LoadingState } from '@/components/states';
 import { StepIcon } from '@/components/step-icon';
 import { Alert, AlertDescription } from '@/components/ui/alert';
@@ -82,12 +82,6 @@ type Move =
   | 'deliver'
   | 'payout';
 type Simple = 'withdraw' | 'approve' | 'reject' | 'cancelDeal';
-
-/** Who hands the goods over: the site's operator, the farmer's officer or the outside seller. */
-const HANDLERS: ReadonlySet<Role> = new Set<Role>([
-  'warehouse',
-  'field_officer',
-]);
 
 /**
  * One offer and, once approved, the deal: what it costs each side, where
@@ -475,8 +469,10 @@ function Moves({ offer: o }: { offer: OfferDto }) {
   const selling = sellsThis(o, user);
   const [open, setOpen] = useState<Move | null>(null);
   const [submitProof] = useDealProofsSubmitMutation();
-  // Offers on WeGro's listings are WeGro's to decide; an outside seller decides their own.
-  const decider = o.external ? selling : actsAs(role, 'admin');
+  // The seller decides offers on their own listing, a receipt or their own produce.
+  const decider = selling;
+  // Who hands the goods over: the site's operator for a receipt, else the seller.
+  const handler = o.external ? selling : role === 'warehouse';
   const moves: Move[] = [];
   if (o.status === 'pending') {
     if (buying) moves.push('withdraw');
@@ -494,8 +490,7 @@ function Moves({ offer: o }: { offer: OfferDto }) {
   }
   if (o.status === 'paid') {
     if (buying && !o.buyerDelivery) moves.push('deliver');
-    if ((HANDLERS.has(role) || selling) && !o.handlerDelivery)
-      moves.push('deliver');
+    if (handler && !o.handlerDelivery) moves.push('deliver');
   }
   if (o.status === 'delivered' && actsAs(role, 'accounts'))
     moves.push('payout');

@@ -16,16 +16,10 @@ import { WaitingSection } from './waiting-section';
 
 /** Roles the figures by role are listed in: the people WeGro works with first. */
 const PEOPLE_ORDER = [
-  'farmer',
-  'investor',
-  'buyer',
   'seller',
-  'supplier',
+  'buyer',
   'warehouse',
-  'insurer',
-  'bank',
-  'field_officer',
-  'operations',
+  'inspector',
   'accounts',
   'admin',
   'auditor',

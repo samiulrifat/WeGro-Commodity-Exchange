@@ -29,9 +29,7 @@ function AccountPage() {
   const { t } = useTranslation();
   const user = useAppSelector((s) => s.session.user);
   const role = user?.role;
-  const payee =
-    !!user &&
-    (['farmer', 'investor', 'seller'] as const).some((r) => holdsRole(user, r));
+  const payee = !!user && holdsRole(user, 'seller');
   return (
     <div className="grid gap-6">
       <PageHeader title={t('account.title')} />

@@ -34,7 +34,7 @@ connectSession({
   },
 });
 
-// Refetch on returning to the tab and on reconnecting (field officers' phones).
+// Refetch on returning to the tab and on reconnecting (phones on weak signal).
 setupListeners(store.dispatch);
 
 export type RootState = ReturnType<typeof store.getState>;

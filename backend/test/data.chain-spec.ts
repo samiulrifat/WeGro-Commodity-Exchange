@@ -48,11 +48,11 @@ describe('Data tools (node + database)', () => {
   });
 
   describe('import', () => {
-    // The imported investor's: later rows that repeat them are refused.
+    // The imported buyer's: later rows that repeat them are refused.
     const taken = { phone: phone(), nid: nid() };
     const people = (rows: string[][]) =>
       [
-        'id,role,full_name,phone,nid,date_of_birth,district,address,field_officer_id,acknowledge_flags',
+        'id,role,full_name,phone,nid,date_of_birth,district,address,acknowledge_flags',
         // Quoted throughout: addresses carry commas.
         ...rows.map((r) => r.map((c) => `"${c}"`).join(',')),
       ].join('\n');
@@ -71,23 +71,21 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 1, Dhaka',
             '',
-            '',
           ],
           [
             'P2',
-            'farmer',
+            'seller',
             'Bad Phone',
             '12345',
             dupNid,
             '1985-02-02',
             'BOGURA',
             'Village 2, Bogura',
-            'NOBODY',
             '',
           ],
           [
             'P3',
-            'investor',
+            'buyer',
             'Twin',
             phone(),
             dupNid,
@@ -95,18 +93,16 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 3, Dhaka',
             '',
-            '',
           ],
           [
             'P1',
-            'investor',
+            'buyer',
             'Again',
             phone(),
             nid(),
             '1990-03-03',
             'DHAKA',
             'Road 4, Dhaka',
-            '',
             '',
           ],
         ]),
@@ -118,9 +114,6 @@ describe('Data tools (node + database)', () => {
       expect(text).toEqual(
         expect.arrayContaining([
           expect.stringMatching(/^people\.csv:3 ID check PHONE_FORMAT/),
-          expect.stringMatching(
-            /^people\.csv:3 field_officer_id "NOBODY" is not in people\.csv/,
-          ),
           expect.stringMatching(/^people\.csv:4 same NID as person P2/),
           expect.stringMatching(/^people\.csv:5 id also on line 2/),
           expect.stringMatching(
@@ -138,7 +131,7 @@ describe('Data tools (node + database)', () => {
     it('names the rest of what can be wrong, file by file', async () => {
       const broken = mkdtempSync(join(tmpdir(), 'wegro-import-broken-'));
       const person = (cells: string) => {
-        const [id, role, name, district, officer, flags] = cells.split('|');
+        const [id, role, name, district, flags] = cells.split('|');
         return [
           id,
           role,
@@ -148,20 +141,19 @@ describe('Data tools (node + database)', () => {
           '1985-02-02',
           district,
           `Road 9, ${district}`,
-          officer ?? '',
           flags ?? '',
         ];
       };
       const files: Record<string, string> = {
         'people.csv': people([
-          person('Q1|investor|Rokeya Begum|DHAKA'),
-          person('Q2|farmer|Karim Mia|BOGURA'),
+          person('Q1|buyer|Rokeya Begum|DHAKA'),
+          person('Q2|seller|Karim Mia|BOGURA'),
           person('Q3|super_admin|Second Boss|DHAKA'),
-          person('Q4|investor|Shirin Akter|DHAKA|Q2'),
-          person('Q5|farmer|Rahim Uddin|BOGURA|Q1'),
-          person('Q6|investor|Nasrin Akter|DHAKA||maybe'),
-          person('Q7|investor|Jamal Hossain|DHAKA||yes'),
-          person('Q8|investor|Rina Das|DHAKA||no'),
+          person('Q4|buyer|Shirin Akter|DHAKA'),
+          person('Q5|seller|Rahim Uddin|BOGURA'),
+          person('Q6|buyer|Nasrin Akter|DHAKA|maybe'),
+          person('Q7|buyer|Jamal Hossain|DHAKA|yes'),
+          person('Q8|buyer|Rina Das|DHAKA|no'),
         ]),
         // Unreadable: a quote that never closes.
         'units.csv':
@@ -181,8 +173,6 @@ describe('Data tools (node + database)', () => {
           'produce-types.csv:2 unit_code "BASKET" is not in the catalog or units.csv',
           'units.csv:2 a quoted cell never ends',
           'people.csv:4 the super admin is created by the reset or user:super-admin, not imported',
-          'people.csv:5 only farmers have a field officer',
-          'people.csv:6 field_officer_id "Q1" is a investor, not a field_officer',
           'produce-types.csv:1 unknown column(s): colour',
           expect.stringMatching(/^people\.csv:7 .*acknowledgeFlags/),
           expect.stringMatching(/^produce-types\.csv:3 empty: name/),
@@ -214,7 +204,6 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 1, Dhaka',
             '',
-            '',
           ],
           [
             'P2',
@@ -226,42 +215,38 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 2, Dhaka',
             '',
-            '',
           ],
           [
             'P3',
-            'field_officer',
-            'Imported Officer',
+            'warehouse',
+            'Imported Operator',
             phone(),
             nid(),
             '1982-01-01',
             'BOGURA',
             'Road 3, Bogura',
             '',
-            '',
           ],
           [
             'P4',
-            'farmer',
-            'Imported Farmer',
+            'seller',
+            'Imported Seller',
             phone(),
             nid(),
             '1975-04-04',
             'BOGURA',
             'Village 4, Bogura',
-            'P3',
             '',
           ],
           [
             'P5',
-            'investor',
-            'Imported Investor',
+            'buyer',
+            'Imported Buyer',
             taken.phone,
             taken.nid,
             '1988-05-05',
             'DHAKA',
             'Road 5, Dhaka',
-            '',
             '',
           ],
         ]),
@@ -282,16 +267,12 @@ describe('Data tools (node + database)', () => {
         'P5',
       ]);
 
-      const [farmer] = await db.query(
-        `SELECT u.id, u.status, u.field_officer_id, o.internal_id AS officer
+      const [seller] = await db.query(
+        `SELECT u.role, u.status
            FROM import_records r JOIN users u ON u.id::text = r.internal_id
-           JOIN import_records o ON o.kind = 'person' AND o.external_id = 'P3'
           WHERE r.kind = 'person' AND r.external_id = 'P4'`,
       );
-      expect(farmer).toMatchObject({
-        status: 'verified',
-        field_officer_id: farmer.officer,
-      });
+      expect(seller).toEqual({ role: 'seller', status: 'verified' });
       const [jute] = await db.query(
         `SELECT p.code, p.unit_code, u.symbol_bn FROM produce_types p
            JOIN units u ON u.code = p.unit_code WHERE p.code = 'JUTE'`,
@@ -320,7 +301,7 @@ describe('Data tools (node + database)', () => {
         'people.csv': people([
           [
             'R1',
-            'investor',
+            'buyer',
             'Same Details',
             taken.phone,
             taken.nid,
@@ -328,11 +309,10 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 6, Dhaka',
             '',
-            '',
           ],
           [
             'R2',
-            'investor',
+            'buyer',
             'Old Card',
             phone(),
             // 13 digits from no known district: flagged, not refused.
@@ -340,7 +320,6 @@ describe('Data tools (node + database)', () => {
             '1979-03-03',
             'DHAKA',
             'Road 7, Dhaka',
-            '',
             '',
           ],
           [
@@ -352,7 +331,6 @@ describe('Data tools (node + database)', () => {
             '1983-03-03',
             'DHAKA',
             'Road 8, Dhaka',
-            '',
             '',
           ],
         ]),
@@ -431,18 +409,16 @@ describe('Data tools (node + database)', () => {
             'DHAKA',
             'Road 10, Dhaka',
             '',
-            '',
           ],
           [
             'S2',
-            'investor',
-            'Waiting Investor',
+            'buyer',
+            'Waiting Buyer',
             phone(),
             nid(),
             '1990-09-09',
             'DHAKA',
             'Road 11, Dhaka',
-            '',
             '',
           ],
         ]),
@@ -511,7 +487,7 @@ describe('Data tools (node + database)', () => {
           )
         ).map((r: { status: string; n: number }) => [r.status, r.n]),
       );
-      // Two waiting for a decision (an admin's, an outside seller's), one
+      // Two waiting for a seller's decision (on a receipt, on own produce), one
       // waiting for payment, one paid, one paid out.
       expect(offers).toEqual({
         pending: 2,

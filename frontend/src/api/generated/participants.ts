@@ -98,17 +98,6 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Participants'],
       }),
-      participantsAssignFieldOfficer: build.mutation<
-        ParticipantsAssignFieldOfficerApiResponse,
-        ParticipantsAssignFieldOfficerApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/participants/${queryArg.id}/field-officer`,
-          method: 'PUT',
-          body: queryArg.assignFieldOfficerDto,
-        }),
-        invalidatesTags: ['Participants'],
-      }),
       participantsReplaceKey: build.mutation<
         ParticipantsReplaceKeyApiResponse,
         ParticipantsReplaceKeyApiArg
@@ -246,19 +235,13 @@ export type ParticipantsListApiArg = {
   page?: number;
   limit?: number;
   role?:
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   status?: 'pending' | 'verified' | 'rejected';
   chainState?: 'submitted' | 'confirmed';
   district?: District;
@@ -312,13 +295,6 @@ export type ParticipantsRevokeApiResponse =
 export type ParticipantsRevokeApiArg = {
   id: string;
   revokeAccessDto: RevokeAccessDto;
-};
-export type ParticipantsAssignFieldOfficerApiResponse = /** status 200  */ {
-  data: ParticipantDetailDto;
-};
-export type ParticipantsAssignFieldOfficerApiArg = {
-  id: string;
-  assignFieldOfficerDto: AssignFieldOfficerDto;
 };
 export type ParticipantsReplaceKeyApiResponse = /** status 200  */ {
   data: ParticipantDetailDto;
@@ -462,42 +438,29 @@ export type ParticipantDetailDto = {
   id: string;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
+    | 'warehouse'
+    | 'buyer'
     | 'seller'
+    | 'inspector'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
   fullName: string;
   phone: string;
   district?: string | null;
-  fieldOfficerId?: string | null;
   idCheckOutcome?: ('passed' | 'flagged') | null;
   /** Rejected after being verified (left, dismissed...), rather than turned down at registration */
   accessRevoked: boolean;
@@ -513,10 +476,8 @@ export type ParticipantDetailDto = {
   statusChangedAt?: string | null;
   registeredById?: string | null;
   registeredBy?: PersonNameDto | null;
-  /** Signed up themselves (an investor or buyer), rather than registered by staff */
+  /** Signed up themselves (a buyer or seller), rather than registered by staff */
   selfRegistered: boolean;
-  /** A farmer’s field officer */
-  fieldOfficer?: PersonNameDto | null;
   /** Their confirmed email address (masked for auditors) */
   email?: string | null;
   registrationTx?: string | null;
@@ -599,19 +560,13 @@ export type District =
 export type Language = 'en' | 'bn';
 export type RegisterParticipantDto = {
   role:
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   fullName: string;
   phone: string;
   /** 10-digit smart card NID, or the old 13- or 17-digit NID */
@@ -627,42 +582,29 @@ export type ParticipantSummaryDto = {
   id: string;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
+    | 'warehouse'
+    | 'buyer'
     | 'seller'
+    | 'inspector'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
   fullName: string;
   phone: string;
   district?: string | null;
-  fieldOfficerId?: string | null;
   idCheckOutcome?: ('passed' | 'flagged') | null;
   /** Rejected after being verified (left, dismissed...), rather than turned down at registration */
   accessRevoked: boolean;
@@ -693,11 +635,11 @@ export type RejectParticipantDto = {
   reason: string;
 };
 export type OpenWorkKind =
-  | 'farmers_assigned'
   | 'bank_details_entered'
   | 'receipts_held'
   | 'offers_open'
-  | 'site_assigned';
+  | 'site_assigned'
+  | 'sites_inspected';
 export type OpenWorkItemDto = {
   kind: OpenWorkKind;
   count: number;
@@ -705,18 +647,11 @@ export type OpenWorkItemDto = {
 export type OpenWorkDto = {
   /** What they still have open; empty when nothing is */
   items: OpenWorkItemDto[];
-  /** A field officer’s farmers, who must move to another officer in the same step */
-  farmersToMove: number;
 };
 export type RevokeAccessDto = {
   reason: RevocationReason;
   /** Required when the reason is other. Kept off-chain */
   note?: string;
-  /** A field officer who still looks after farmers: the verified field officer they all move to */
-  replacementOfficerId?: string;
-};
-export type AssignFieldOfficerDto = {
-  officerId: string;
 };
 export type TemporaryPasswordDto = {
   /** Shown once, and sent to them by SMS. All existing sessions of the person were ended. */
@@ -729,36 +664,24 @@ export type LedgerParticipantDto = {
   role?:
     | (
         | 'super_admin'
-        | 'investor'
-        | 'farmer'
-        | 'field_officer'
         | 'admin'
         | 'accounts'
-        | 'operations'
-        | 'warehouse'
-        | 'bank'
-        | 'supplier'
-        | 'buyer'
-        | 'insurer'
         | 'auditor'
+        | 'warehouse'
+        | 'buyer'
         | 'seller'
+        | 'inspector'
       )
     | null;
   extraRoles: (
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
+    | 'warehouse'
+    | 'buyer'
     | 'seller'
+    | 'inspector'
   )[];
   account?: string | null;
   detailsHash?: string | null;
@@ -829,19 +752,13 @@ export type DetailChangeSummaryDto = {
   participant: PersonNameDto;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */
@@ -854,19 +771,13 @@ export type DetailChangeReviewDto = {
   participant: PersonNameDto;
   role:
     | 'super_admin'
-    | 'investor'
-    | 'farmer'
-    | 'field_officer'
     | 'admin'
     | 'accounts'
-    | 'operations'
-    | 'warehouse'
-    | 'bank'
-    | 'supplier'
-    | 'buyer'
-    | 'insurer'
     | 'auditor'
-    | 'seller';
+    | 'warehouse'
+    | 'buyer'
+    | 'seller'
+    | 'inspector';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */
@@ -898,7 +809,6 @@ export const {
   useParticipantsOpenWorkQuery,
   useLazyParticipantsOpenWorkQuery,
   useParticipantsRevokeMutation,
-  useParticipantsAssignFieldOfficerMutation,
   useParticipantsReplaceKeyMutation,
   useParticipantsResetPasswordMutation,
   useParticipantsSyncMutation,

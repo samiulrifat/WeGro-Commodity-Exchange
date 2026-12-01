@@ -9,30 +9,19 @@ export function canManage(viewer: Role, person: Role): boolean {
   return isStaff(person) ? viewer === 'super_admin' : actsAs(viewer, 'admin');
 }
 
-/** Which roles a viewer registers (field officers: farmers only). */
+/** Which roles a viewer registers: staff by the super admin, the rest by admins. */
 export function registrableRoles(viewer: Role): readonly Role[] {
   switch (viewer) {
     case 'super_admin':
       return [
         'admin',
         'accounts',
-        'operations',
-        'field_officer',
         'auditor',
+        'inspector',
         ...registrableRoles('admin'),
       ];
     case 'admin':
-      return [
-        'farmer',
-        'investor',
-        'buyer',
-        'supplier',
-        'bank',
-        'warehouse',
-        'insurer',
-      ];
-    case 'field_officer':
-      return ['farmer'];
+      return ['seller', 'buyer', 'warehouse'];
     default:
       return [];
   }

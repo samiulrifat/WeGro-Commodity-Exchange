@@ -8,7 +8,7 @@ import {
 import type { User } from '../users/entities/user.entity';
 import { DemoAccountsService } from './demo-accounts.service';
 
-const STAFF = [Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
+const STAFF = [Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR, Role.INSPECTOR];
 const OTHERS = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
 
 /** Users in memory; registering adds a pending one, verifying verifies it. */

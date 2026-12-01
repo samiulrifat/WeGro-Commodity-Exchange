@@ -164,8 +164,7 @@ describe('TradeService', () => {
       details as never,
       offers as never,
       deliveriesRepo as never,
-      fakeRepo({
-      }) as never,
+      fakeRepo({}) as never,
       fakeRepo({
         findOneBy: jest.fn(() => Promise.resolve(receipt)),
         findOne: jest.fn(() => Promise.resolve(receipt)),
@@ -221,7 +220,11 @@ describe('TradeService', () => {
         method: 'listReceipt',
         args: [RECEIPT, 2500n],
       });
-      for (const who of [admin, otherSeller, actor(Role.BUYER, { id: SELLER })]) {
+      for (const who of [
+        admin,
+        otherSeller,
+        actor(Role.BUYER, { id: SELLER }),
+      ]) {
         await expect(
           build().service.listReceipt(who, {
             receiptId: RECEIPT,
@@ -259,9 +262,9 @@ describe('TradeService', () => {
         code: 'DEALS_PENDING',
         details: { unpaidDeals: 2 },
       });
-      await expect(build().service.cancelListing(otherSeller, 3)).rejects.toThrow(
-        ForbiddenException,
-      );
+      await expect(
+        build().service.cancelListing(otherSeller, 3),
+      ).rejects.toThrow(ForbiddenException);
     });
   });
 

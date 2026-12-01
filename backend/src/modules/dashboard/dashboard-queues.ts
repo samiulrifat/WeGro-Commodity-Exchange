@@ -71,6 +71,10 @@ export function queuesFor(role: Role): QueueDef[] {
   );
 }
 
+/** An open, registered site that no inspector covers. */
+const NO_INSPECTOR = `s.status = 'registered' AND NOT s.closed AND NOT EXISTS (
+  SELECT 1 FROM warehouse_inspectors i WHERE i.site_id = s.id AND i.assigned)`;
+
 const QUEUES: QueueDef[] = [
   {
     key: 'bank-accounts.pending',
@@ -85,6 +89,18 @@ const QUEUES: QueueDef[] = [
                    NULL AS detail, b.user_id AS person_id, b.created_at AS since,
                    json_build_object('change', EXISTS (SELECT 1 FROM bank_accounts v WHERE v.user_id = b.user_id AND v.status = 'verified')) AS params
               FROM bank_accounts b WHERE b.status = 'pending' ORDER BY b.created_at LIMIT 5`,
+  },
+  {
+    // No receipt can be confirmed there until one is.
+    key: 'sites.no-inspector',
+    title: 'Open warehouse sites without a quality inspector',
+    actionBy: 'admin',
+    roles: ADMIN,
+    count: `SELECT COUNT(*) AS n FROM warehouse_sites s WHERE ${NO_INSPECTOR}`,
+    items: `SELECT s.id::text AS id, s.name AS title, s.district_code AS detail,
+                   NULL::uuid AS person_id, s.created_at AS since,
+                   json_build_object('site', s.name, 'district', s.district_code) AS params
+              FROM warehouse_sites s WHERE ${NO_INSPECTOR} ORDER BY s.created_at LIMIT 5`,
   },
   {
     key: 'listings.pending',

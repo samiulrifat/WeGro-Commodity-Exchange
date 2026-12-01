@@ -81,7 +81,7 @@ describe('my details', () => {
   it('shows them, and sends a change for approval', async () => {
     const { ok } = await toasts();
     const { sent } = await details(
-      'investor',
+      'buyer',
       () => ({ body: { data: mine() } }),
       (s) =>
         s.url.pathname === '/api/me/details/change'
@@ -222,7 +222,7 @@ describe('my details', () => {
     const { ok, failed } = await toasts();
     let refuse = true;
     const { sent } = await details(
-      'investor',
+      'buyer',
       () => ({
         body: {
           data: mine({
@@ -273,7 +273,7 @@ describe('my details', () => {
   });
 
   it('says how the last change ended', async () => {
-    await details('investor', () => ({
+    await details('buyer', () => ({
       body: {
         data: mine({
           change: {
@@ -292,7 +292,7 @@ describe('my details', () => {
     expect(screen.getByText('Reason: Blurry NID')).toBeTruthy();
     cleanup();
 
-    await details('investor', () => ({
+    await details('buyer', () => ({
       body: {
         data: mine({
           change: {
@@ -310,7 +310,7 @@ describe('my details', () => {
     expect(screen.queryByText(/Reason:/)).toBeNull();
     cleanup();
 
-    await details('investor', () => ({
+    await details('buyer', () => ({
       body: {
         data: mine({
           change: {
@@ -328,7 +328,7 @@ describe('my details', () => {
     cleanup();
 
     // Withdrawn: nothing to say about it.
-    await details('investor', () => ({
+    await details('buyer', () => ({
       body: {
         data: mine({
           change: {
@@ -347,7 +347,7 @@ describe('my details', () => {
 
   it('says why they cannot be loaded, and tries again', async () => {
     let calls = 0;
-    await details('investor', () =>
+    await details('buyer', () =>
       ++calls > 1 ? { body: { data: mine() } } : failure(500, 'X'),
     );
     await userEvent.click(
@@ -362,11 +362,11 @@ describe('the email address', () => {
     email: string | null,
     write: (s: Sent) => Reply | undefined = () => ({ body: { data: {} } }),
   ) =>
-    show('investor', <EmailCard />, (s) =>
+    show('buyer', <EmailCard />, (s) =>
       s.method === 'GET' && s.url.pathname === '/api/auth/me'
         ? {
             body: {
-              data: { id: 'me', role: 'investor', fullName: 'R', email },
+              data: { id: 'me', role: 'buyer', fullName: 'R', email },
             },
           }
         : write(s),
@@ -448,7 +448,7 @@ describe('security', () => {
   it('changes the password, staying signed in here', async () => {
     const { ok } = await toasts();
     let refuse = true;
-    const { sent } = await show('investor', <PasswordCard />, (s) =>
+    const { sent } = await show('buyer', <PasswordCard />, (s) =>
       s.url.pathname === '/api/auth/change-password'
         ? refuse
           ? failure(401, 'BAD_CREDENTIALS')
@@ -461,7 +461,7 @@ describe('security', () => {
                   mustChangePassword: false,
                   user: {
                     id: 'me',
-                    role: 'investor',
+                    role: 'buyer',
                     status: 'verified',
                     language: 'en',
                   },
@@ -532,9 +532,9 @@ describe('security', () => {
     expect(ok).toHaveBeenCalledTimes(1);
     cleanup();
 
-    await show('investor', <LedgerAccountCard />, (s) =>
+    await show('buyer', <LedgerAccountCard />, (s) =>
       s.url.pathname === '/api/auth/me'
-        ? { body: { data: { id: 'me', role: 'investor', fullName: 'I' } } }
+        ? { body: { data: { id: 'me', role: 'buyer', fullName: 'I' } } }
         : undefined,
     );
     await new Promise((r) => setTimeout(r, 50));
@@ -545,7 +545,7 @@ describe('security', () => {
     const { failed } = await toasts();
     let refuse = true;
     const { router, sent } = await show(
-      'investor',
+      'buyer',
       <SignOutEverywhereCard />,
       (s) =>
         s.url.pathname === '/api/auth/logout-all'

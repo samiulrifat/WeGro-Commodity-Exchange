@@ -38,7 +38,7 @@ function Harness({ request, email }: { request: Request; email?: boolean }) {
 }
 
 async function box(request: Request, email?: boolean) {
-  await signedInAs('investor');
+  await signedInAs('seller');
   await renderPage(<Harness request={request} email={email} />, '/account');
 }
 

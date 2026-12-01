@@ -14,12 +14,14 @@ import {
   startChainApp,
   waitForDemoAccounts,
 } from './support/chain-app';
+import { registerPerson } from './support/people';
 
 describe('Payments (node + database)', () => {
   let chain: ChainApp;
   let http: ReturnType<typeof request>;
   const t: Record<string, string> = {};
   const user: Record<string, User> = {};
+  let secondSeller: string;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -50,13 +52,16 @@ describe('Payments (node + database)', () => {
       Role.AUDITOR,
       Role.BUYER,
       Role.SELLER,
-      Role.FARMER,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db
         .getRepository(User)
         .findOneByOrFail({ role: r, isDemo: true });
     }
+    // A seller with no bank details yet, for an admin to enter them.
+    secondSeller = (
+      await registerPerson(http, as, t.admin, 'seller', 'Second Seller')
+    ).id;
   });
 
   afterAll(async () => {
@@ -153,23 +158,22 @@ describe('Payments (node + database)', () => {
     });
 
     it('need a second person when an admin enters them', async () => {
-      const farmer = user.farmer.id;
       await as(t.admin)
-        .put(`/participants/${farmer}/bank-account`, bank('99887766554'))
+        .put(`/participants/${secondSeller}/bank-account`, bank('99887766554'))
         .expect(200);
       const same = await as(t.admin)
-        .post(`/participants/${farmer}/bank-account/verify`)
+        .post(`/participants/${secondSeller}/bank-account/verify`)
         .expect(403);
       expect(same.body.code).toBe('SAME_PERSON');
       await as(t.super_admin)
-        .post(`/participants/${farmer}/bank-account/verify`)
+        .post(`/participants/${secondSeller}/bank-account/verify`)
         .expect(200);
       // A later change can be turned down, keeping the verified account.
       await as(t.admin)
-        .put(`/participants/${farmer}/bank-account`, bank('55443322110'))
+        .put(`/participants/${secondSeller}/bank-account`, bank('55443322110'))
         .expect(200);
       const turnedDown = await as(t.super_admin)
-        .post(`/participants/${farmer}/bank-account/reject`, {
+        .post(`/participants/${secondSeller}/bank-account/reject`, {
           reason: 'Account holder name does not match',
         })
         .expect(200);

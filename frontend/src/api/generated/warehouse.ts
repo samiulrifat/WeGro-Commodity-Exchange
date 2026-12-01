@@ -78,6 +78,26 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Warehouse'],
       }),
+      warehouseAddInspector: build.mutation<
+        WarehouseAddInspectorApiResponse,
+        WarehouseAddInspectorApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-sites/${queryArg.id}/inspectors/${queryArg.inspectorId}`,
+          method: 'PUT',
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
+      warehouseRemoveInspector: build.mutation<
+        WarehouseRemoveInspectorApiResponse,
+        WarehouseRemoveInspectorApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-sites/${queryArg.id}/inspectors/${queryArg.inspectorId}`,
+          method: 'DELETE',
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
       warehouseIssue: build.mutation<
         WarehouseIssueApiResponse,
         WarehouseIssueApiArg
@@ -200,8 +220,24 @@ export type WarehouseAssignOperatorApiArg = {
   operatorId: string;
   assignOperatorDto: AssignOperatorDto;
 };
+export type WarehouseAddInspectorApiResponse =
+  /** status 200 A verified quality inspector covers this open site too; nothing changes if they already do */ {
+    data: SiteDto;
+  };
+export type WarehouseAddInspectorApiArg = {
+  id: string;
+  inspectorId: string;
+};
+export type WarehouseRemoveInspectorApiResponse =
+  /** status 200 The inspector no longer covers this site, open or closed */ {
+    data: SiteDto;
+  };
+export type WarehouseRemoveInspectorApiArg = {
+  id: string;
+  inspectorId: string;
+};
 export type WarehouseIssueApiResponse =
-  /** status 201 Issued to the farmer who deposited the goods */ {
+  /** status 201 Issued to the seller who deposited the goods */ {
     data: ReceiptDetailDto;
   };
 export type WarehouseIssueApiArg = {
@@ -223,11 +259,11 @@ export type WarehouseListApiArg = {
   q?: string;
 };
 export type WarehouseDepositorApiResponse =
-  /** status 200 The verified farmer with exactly this phone number */ {
+  /** status 200 The verified seller with exactly this phone number */ {
     data: PersonRefDto;
   };
 export type WarehouseDepositorApiArg = {
-  /** The farmer's phone number, as they give it */
+  /** The seller's phone number, as they give it */
   phone: string;
 };
 export type WarehouseFindOneApiResponse = /** status 200  */ {
@@ -268,6 +304,8 @@ export type SiteDto = {
   closed: boolean;
   closedAt?: string | null;
   operators: NamedDto[];
+  /** Quality inspectors assigned to it */
+  inspectors: NamedDto[];
 };
 export type District =
   | 'BARGUNA'
@@ -355,8 +393,8 @@ export type AssignOperatorDto = {
   siteId: string | null;
 };
 export type OwnerDto = {
-  /** The depositing farmer, or a buyer of a part */
-  kind: 'farmer' | 'buyer';
+  /** The depositing seller, or a buyer of a part */
+  kind: 'seller' | 'buyer';
   id: string;
   name: string;
 };
@@ -413,8 +451,8 @@ export type IssueReceiptDto = {
   moisturePercent?: string | number;
   storageBay?: string;
   notes?: string;
-  /** The verified farmer who deposited the goods */
-  farmerId: string;
+  /** The verified seller who deposited the goods */
+  sellerId: string;
   /** Catalog produce; perishables are not stored */
   produceCode: string;
   /** Whole units of the produce (its catalog unit) */
@@ -477,6 +515,8 @@ export const {
   useWarehouseCloseSiteMutation,
   useWarehouseReopenSiteMutation,
   useWarehouseAssignOperatorMutation,
+  useWarehouseAddInspectorMutation,
+  useWarehouseRemoveInspectorMutation,
   useWarehouseIssueMutation,
   useWarehouseListQuery,
   useLazyWarehouseListQuery,

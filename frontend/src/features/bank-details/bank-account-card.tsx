@@ -30,7 +30,7 @@ import { BankDetailsForm } from './bank-details-form';
 import { AccountLines } from './account-lines';
 import { DecideBankDetails } from './decide';
 
-/** A farmer's or investor's own bank details, on My account. */
+/** A seller's own bank details, on My account. */
 export function MyBankAccountCard() {
   const query = useBankAccountsMineQuery();
   const [submit] = useBankAccountsSubmitMineMutation();

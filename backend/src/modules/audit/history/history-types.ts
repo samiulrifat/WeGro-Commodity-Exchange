@@ -21,9 +21,7 @@ export interface HistoryType {
 export const HISTORY_TYPES = {
   participant: {
     kind: 'uuid',
-    sources: [
-      { contract: 'AccessRegistry', keys: ['participantId'] },
-    ],
+    sources: [{ contract: 'AccessRegistry', keys: ['participantId'] }],
   },
   'warehouse-site': {
     kind: 'uuid',
