@@ -10,7 +10,12 @@ const injectedRtkApi = api
         PaymentAccountsInUseApiResponse,
         PaymentAccountsInUseApiArg
       >({
-        query: () => ({ url: `/api/payment-accounts` }),
+        query: (queryArg) => ({
+          url: `/api/payment-accounts`,
+          params: {
+            for: queryArg['for'],
+          },
+        }),
         providesTags: ['Payment accounts'],
       }),
       paymentAccountsCreate: build.mutation<
@@ -49,7 +54,10 @@ export { injectedRtkApi as paymentAccountsApi };
 export type PaymentAccountsInUseApiResponse = /** status 200 Those in use */ {
   data: PaymentAccountDto[];
 };
-export type PaymentAccountsInUseApiArg = void;
+export type PaymentAccountsInUseApiArg = {
+  /** Only those holding traders’ balances (pay-ins), or only those for deal payments */
+  for?: 'balances' | 'deals';
+};
 export type PaymentAccountsCreateApiResponse = /** status 201  */ {
   data: PaymentAccountDto;
 };
@@ -77,6 +85,8 @@ export type PaymentAccountDto = {
   accountNumber: string;
   active: boolean;
   sortOrder: number;
+  /** Holds traders’ balances (pay-ins); otherwise deal payments */
+  holdsBalances: boolean;
   updatedAt: string;
 };
 export type CreatePaymentAccountDto = {
@@ -86,6 +96,8 @@ export type CreatePaymentAccountDto = {
   /** 6 to 20 digits */
   accountNumber: string;
   sortOrder?: number;
+  /** Holds traders’ balances: pay-ins come here, and it is reconciled with the cash ledger */
+  holdsBalances?: boolean;
 };
 export type UpdatePaymentAccountDto = {
   /** Another branch, by routing number */
@@ -93,6 +105,8 @@ export type UpdatePaymentAccountDto = {
   accountName?: string;
   accountNumber?: string;
   sortOrder?: number;
+  /** Holds traders’ balances */
+  holdsBalances?: boolean;
   /** false retires it: buyers no longer see it */
   active?: boolean;
 };

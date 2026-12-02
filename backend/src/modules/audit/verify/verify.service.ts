@@ -31,6 +31,7 @@ import {
   intakeFingerprint,
   siteFingerprint,
 } from '../../warehouse/warehouse.service';
+import { PayIn } from '../../cash/entities/pay-in.entity';
 
 /** A record checked against the ledger. */
 export interface Verification {
@@ -63,6 +64,9 @@ const OFFER_STATUS = [
 /** WarehouseReceipt.IntakeStatus; a confirmed intake is checked as its receipt. */
 const INTAKE_STATUS = ['none', 'pending', 'issued', 'rejected'];
 
+/** CashLedger.DepositStatus, as pay-ins name them. */
+const DEPOSIT_STATUS = ['none', 'recorded', 'approved', 'rejected'];
+
 const RECEIPT_STATUS = [
   'none',
   'issued',
@@ -80,6 +84,7 @@ export const VERIFY_TYPES = [
   'offer',
   'buyer-request',
   'product',
+  'pay-in',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -121,6 +126,8 @@ export class VerifyService {
         return this.request(num(id));
       case 'product':
         return this.product(code(id));
+      case 'pay-in':
+        return this.payIn(uuid(id));
     }
   }
 
@@ -284,6 +291,21 @@ export class VerifyService {
         );
       }
     }
+    return m.done();
+  }
+
+  // --- Cash ---
+
+  /** A pay-in recorded on the ledger: whose, how much, its reference, where it stands. */
+  private async payIn(id: string): Promise<Verification> {
+    const p = await this.row(PayIn, { id });
+    const c = await this.c('CashLedger').getDeposit(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    m.check('participantId', uuidToBytes32(p.participantId), c.participantId);
+    m.check('amount', p.creditedAmount ?? 0n, c.amount);
+    m.check('refHash', p.statementRefHash ?? ZERO_BYTES32, c.refHash);
+    m.check('status', p.status, DEPOSIT_STATUS[Number(c.status)]);
     return m.done();
   }
 

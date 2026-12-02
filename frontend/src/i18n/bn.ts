@@ -224,6 +224,13 @@ export const bn: Translation = {
         'যাচাইয়ের জন্য কোনো নতুন ব্যাংকের তথ্য অপেক্ষায় নেই।',
       PAYMENT_ACCOUNT_NOT_FOUND: 'এই পরিশোধ অ্যাকাউন্ট পাওয়া যায়নি।',
       PAYMENT_ACCOUNT_EXISTS: 'এই অ্যাকাউন্ট আগেই তালিকায় আছে।',
+      NOT_A_BALANCE_ACCOUNT:
+        'এক্সচেঞ্জের ব্যালেন্স অ্যাকাউন্টগুলোর একটিতে টাকা দিন।',
+      SAME_ACCOUNTS_PERSON:
+        'একজন হিসাব কর্মী যা লিখেছেন, তা অন্য একজন অনুমোদন করেন।',
+      NOT_A_TRADER: 'কেবল যাচাইকৃত ক্রেতা বা বিক্রেতার টাকা এখানে রাখা যায়।',
+      PAY_IN_NOT_FOUND: 'এই টাকা জমাটি খুঁজে পাওয়া যায়নি।',
+      PAY_IN_WRONG_STATUS: 'এই টাকা জমাটি {{status, word}}।',
       PROOF_ALREADY_DECIDED: 'এই প্রমাণ আগেই {{status, word}}।',
       PROOF_AMOUNT_INVALID:
         'অঙ্ক শূন্যের বেশি এবং সর্বোচ্চ {{remaining, taka}} হতে হবে, যা পরিশোধ বাকি।',
@@ -435,6 +442,22 @@ export const bn: Translation = {
       refunded: {
         title:
           'চুক্তি #{{offerId}}-এর জন্য পাঠানো {{amount, taka}} ফেরত দেওয়া হয়েছে',
+      },
+    },
+    'pay-in': {
+      submitted: {
+        title:
+          '{{amount, taka}}-এর একটি টাকা জমা ব্যাংক বিবরণীর সঙ্গে মেলানোর অপেক্ষায়',
+      },
+      recorded: {
+        title: '{{amount, taka}}-এর একটি টাকা জমা আপনার অনুমোদনের অপেক্ষায়',
+      },
+      approved: {
+        title: 'আপনার ব্যালেন্সে {{amount, taka}} যোগ হয়েছে',
+      },
+      rejected: {
+        title: 'আপনার টাকা জমা গ্রহণ করা হয়নি',
+        body: '{{reason}}',
       },
     },
     participant: {
@@ -1140,6 +1163,12 @@ export const bn: Translation = {
     formText: 'ব্যাংক তালিকা থেকে শাখা বেছে নিন; রাউটিং নম্বর সঙ্গে চলে আসে।',
     orderHint: 'ছোট সংখ্যা আগে দেখানো হয়।',
     activeHint: 'বন্ধ করলে ক্রেতারা আর দেখবেন না।',
+    holdsBalances: 'ব্যবসায়ীদের ব্যালেন্স রাখে',
+    holdsBalancesHint:
+      'ব্যবসায়ীরা নিজেদের ব্যালেন্সে টাকা যোগ করতে এই অ্যাকাউন্টে টাকা দেন, এবং এটি ক্যাশ লেজারের সঙ্গে মেলানো হয়। চুক্তির পরিশোধের জন্য এটি বন্ধ রাখুন।',
+    use: 'ব্যবহার',
+    forBalances: 'ব্যবসায়ীদের ব্যালেন্স (টাকা জমা)',
+    forDeals: 'চুক্তির পরিশোধ',
     saved: 'পরিশোধ অ্যাকাউন্ট সংরক্ষিত।',
   },
   catalog: {
@@ -2080,6 +2109,7 @@ export const bn: Translation = {
       offer: 'প্রস্তাব বা চুক্তি',
       'buyer-request': 'ক্রেতার অনুরোধ',
       product: 'মানক পণ্য',
+      'pay-in': 'টাকা জমা',
     },
     verify: {
       title: 'লেজার যাচাই',
@@ -2126,6 +2156,9 @@ export const bn: Translation = {
       priceLimitBps: 'দৈনিক মূল্যসীমা',
       lotSize: 'লটের পরিমাণ',
       active: 'কেনাবেচা চলছে বা থামানো',
+      participantId: 'ব্যবসায়ী',
+      amount: 'পরিমাণ',
+      refHash: 'ব্যাংক রেফারেন্স',
       productId: 'মানক পণ্য',
     },
     event: {
@@ -2150,6 +2183,16 @@ export const bn: Translation = {
       IntakeConfirmed: 'পরিদর্শক গ্রহণ নিশ্চিত করেছেন',
       IntakeRejected: 'পরিদর্শক গ্রহণ বাতিল করেছেন',
       ProductRegistrySet: 'পণ্য রেজিস্ট্রি যুক্ত',
+      DepositRecorded: 'টাকা জমা লেখা হয়েছে, দ্বিতীয় হিসাব কর্মীর অপেক্ষায়',
+      DepositApproved: 'টাকা জমা অনুমোদিত: ব্যালেন্সে যোগ হয়েছে',
+      DepositRejected: 'টাকা জমা বাতিল',
+      WithdrawalRequested: 'টাকা তোলার অনুরোধ: পরিমাণ আটকানো হয়েছে',
+      WithdrawalCancelled: 'ব্যবসায়ী টাকা তোলা বাতিল করেছেন',
+      WithdrawalRefused: 'হিসাব বিভাগ টাকা তোলা নাকচ করেছে',
+      PayoutRecorded:
+        'টাকা পরিশোধ লেখা হয়েছে, দ্বিতীয় হিসাব কর্মীর অপেক্ষায়',
+      PayoutReturned: 'পরিশোধ আবার করার জন্য ফেরত পাঠানো হয়েছে',
+      PayoutConfirmed: 'পরিশোধ নিশ্চিত: টাকা ব্যালেন্স থেকে চলে গেছে',
       ReceiptIssued: 'গুদাম রসিদ ইস্যু',
       ReceiptTransferred: 'রসিদ হস্তান্তর',
       ExpiryExtended: 'পুনঃপরীক্ষার পর সংরক্ষণ বাড়ানো হয়েছে',

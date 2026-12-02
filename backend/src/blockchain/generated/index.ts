@@ -7,3 +7,5 @@ export type { TradeLedger } from './trade/TradeLedger.js';
 export { TradeLedger__factory } from './factories/trade/TradeLedger__factory.js';
 export type { ProductRegistry } from './catalog/ProductRegistry.js';
 export { ProductRegistry__factory } from './factories/catalog/ProductRegistry__factory.js';
+export type { CashLedger } from './cash/CashLedger.js';
+export { CashLedger__factory } from './factories/cash/CashLedger__factory.js';

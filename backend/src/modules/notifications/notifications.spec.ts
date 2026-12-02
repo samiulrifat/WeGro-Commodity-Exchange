@@ -1,5 +1,6 @@
 import {
   AccessRegistry__factory,
+  CashLedger__factory,
   TradeLedger__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
@@ -12,6 +13,7 @@ const ABIS: Record<string, readonly { type: string; name?: string }[]> = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
   TradeLedger: TradeLedger__factory.abi,
+  CashLedger: CashLedger__factory.abi,
 };
 
 describe('notification rules', () => {

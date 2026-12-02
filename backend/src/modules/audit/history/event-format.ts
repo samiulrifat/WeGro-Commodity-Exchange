@@ -38,6 +38,16 @@ const TITLES: Readonly<Record<string, string>> = {
   // ProductRegistry
   ProductRegistered: 'Product registered',
   ProductTermsSet: 'Product terms set',
+  // CashLedger
+  DepositRecorded: 'Pay-in recorded, awaiting a second Accounts person',
+  DepositApproved: 'Pay-in approved: balance credited',
+  DepositRejected: 'Pay-in rejected',
+  WithdrawalRequested: 'Withdrawal asked for: amount locked',
+  WithdrawalCancelled: 'Withdrawal cancelled by the trader',
+  WithdrawalRefused: 'Withdrawal refused by Accounts',
+  PayoutRecorded: 'Payout recorded, awaiting a second Accounts person',
+  PayoutReturned: 'Payout sent back to be paid again',
+  PayoutConfirmed: 'Payout confirmed: money left the balance',
   // TradeLedger
   ListingCreated: 'Listed for sale',
   ExternalListingCreated: 'Listed by an outside seller',

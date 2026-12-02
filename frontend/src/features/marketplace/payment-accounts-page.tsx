@@ -124,6 +124,12 @@ export function PaymentAccountsPage({ search }: { search: MarketSearch }) {
               <dd className="font-medium">{a.accountName}</dd>
               <dt className="sr-only">{t('bank.account')}</dt>
               <dd className="font-mono tracking-wide">{a.accountNumber}</dd>
+              <dt className="sr-only">{t('paymentAccounts.use')}</dt>
+              <dd className="text-sm text-muted-foreground">
+                {a.holdsBalances
+                  ? t('paymentAccounts.forBalances')
+                  : t('paymentAccounts.forDeals')}
+              </dd>
             </dl>
             <div>
               <Button variant="outline" size="sm" onClick={() => setEditing(a)}>
@@ -186,6 +192,7 @@ function AccountForm({
   const [number, setNumber] = useState(account?.accountNumber ?? '');
   const [order, setOrder] = useState(String(account?.sortOrder ?? 0));
   const [active, setActive] = useState(account?.active ?? true);
+  const [balances, setBalances] = useState(account?.holdsBalances ?? false);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -209,6 +216,7 @@ function AccountForm({
       accountName: name.trim(),
       accountNumber: accountDigits(number),
       sortOrder: Math.min(1000, Math.max(0, Number(order) || 0)),
+      holdsBalances: balances,
     };
     try {
       if (account) {
@@ -277,6 +285,13 @@ function AccountForm({
             maxLength={4}
             onChange={setOrder}
             hint={t('paymentAccounts.orderHint')}
+          />
+          <CheckField
+            id="payment-account-balances"
+            label={t('paymentAccounts.holdsBalances')}
+            hint={t('paymentAccounts.holdsBalancesHint')}
+            checked={balances}
+            onChange={setBalances}
           />
           {account && (
             <CheckField

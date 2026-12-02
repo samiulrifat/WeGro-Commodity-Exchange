@@ -28,10 +28,19 @@ export class PaymentAccountsService {
     private readonly bankList: BankListService,
   ) {}
 
-  /** In use, in the order buyers see them; or every one, retired too. */
-  async list(includeRetired = false): Promise<PaymentAccountDto[]> {
+  /**
+   * In use, in the order payers see them (only those for balances or for
+   * deals, when asked); or every one, retired too.
+   */
+  async list(
+    includeRetired = false,
+    use?: 'balances' | 'deals',
+  ): Promise<PaymentAccountDto[]> {
     const rows = await this.accounts.find({
-      where: includeRetired ? {} : { active: true },
+      where: {
+        ...(includeRetired ? {} : { active: true }),
+        ...(use ? { holdsBalances: use === 'balances' } : {}),
+      },
       order: { active: 'DESC', sortOrder: 'ASC', bankName: 'ASC' },
     });
     return rows.map(view);
@@ -48,6 +57,7 @@ export class PaymentAccountsService {
         accountName: dto.accountName,
         accountNumber: dto.accountNumber,
         sortOrder: dto.sortOrder ?? 0,
+        holdsBalances: dto.holdsBalances ?? false,
         active: true,
         createdById: actor.id,
         updatedById: actor.id,
@@ -75,6 +85,7 @@ export class PaymentAccountsService {
     if (dto.accountNumber !== undefined) row.accountNumber = dto.accountNumber;
     if (dto.sortOrder !== undefined) row.sortOrder = dto.sortOrder;
     if (dto.active !== undefined) row.active = dto.active;
+    if (dto.holdsBalances !== undefined) row.holdsBalances = dto.holdsBalances;
     row.updatedById = actor.id;
     return view(await this.saveOnce(row));
   }
@@ -125,5 +136,6 @@ const view = (r: PaymentAccount): PaymentAccountDto => ({
   accountNumber: r.accountNumber,
   active: r.active,
   sortOrder: r.sortOrder,
+  holdsBalances: r.holdsBalances,
   updatedAt: r.updatedAt,
 });

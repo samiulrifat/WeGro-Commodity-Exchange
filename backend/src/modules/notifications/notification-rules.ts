@@ -377,6 +377,47 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
     },
   },
 
+  CashLedger: {
+    DepositRecorded: async (e, _m, x) => {
+      const recorder = uuid(e.args.recordedBy);
+      await x.send(await x.role([Role.ACCOUNTS], [recorder]), {
+        category: ACTION,
+        kind: NotificationKind.PAY_IN_RECORDED,
+        title: `A pay-in of ৳${taka(e.args.amount)} awaits your approval`,
+        params: { amount: taka(e.args.amount) },
+        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
+      });
+    },
+    DepositApproved: async (e, _m, x) => {
+      await x.send([uuid(e.args.participantId)], {
+        category: OUTCOME,
+        kind: NotificationKind.PAY_IN_APPROVED,
+        title: `৳${taka(e.args.amount)} was added to your balance`,
+        params: { amount: taka(e.args.amount) },
+        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
+      });
+    },
+    DepositRejected: async (e, _m, x) => {
+      const p = await x.one<{
+        amount: string;
+        rejection_reason: string | null;
+      }>('SELECT amount, rejection_reason FROM pay_ins WHERE id = $1', [
+        uuid(e.args.depositId),
+      ]);
+      await x.send([uuid(e.args.participantId)], {
+        category: OUTCOME,
+        kind: NotificationKind.PAY_IN_REJECTED,
+        title: 'Your pay-in was not accepted',
+        body: p?.rejection_reason ?? undefined,
+        params: {
+          amount: p ? taka(p.amount) : null,
+          reason: p?.rejection_reason ?? null,
+        },
+        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
+      });
+    },
+  },
+
   TradeLedger: {
     ExternalListingCreated: async (e, _m, x) => {
       await x.send(await x.role([Role.ADMIN]), {

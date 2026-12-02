@@ -53,6 +53,7 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
     'status IS NOT NULL',
   ),
   product: keyset('products', 'code', 'text', `chain_state = 'registered'`),
+  'pay-in': keyset('pay_ins', 'id', 'uuid', `recorded_by_id IS NOT NULL`),
 };
 
 /**

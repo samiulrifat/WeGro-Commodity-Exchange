@@ -233,6 +233,12 @@ export const en = {
       NO_DETAILS_WAITING: 'No new bank details are waiting to be checked.',
       PAYMENT_ACCOUNT_NOT_FOUND: 'This payment account was not found.',
       PAYMENT_ACCOUNT_EXISTS: 'This account is already listed.',
+      NOT_A_BALANCE_ACCOUNT: 'Pay into one of the exchange’s balance accounts.',
+      SAME_ACCOUNTS_PERSON:
+        'A second Accounts person approves what one recorded.',
+      NOT_A_TRADER: 'Only a verified buyer or seller holds money here.',
+      PAY_IN_NOT_FOUND: 'This pay-in could not be found.',
+      PAY_IN_WRONG_STATUS: 'This pay-in is {{status, word}}.',
       PROOF_ALREADY_DECIDED: 'This proof is already {{status, word}}.',
       PROOF_AMOUNT_INVALID:
         'The amount must be above zero and at most {{remaining, taka}}, what is left to pay.',
@@ -430,6 +436,22 @@ export const en = {
       },
       refunded: {
         title: '{{amount, taka}} sent for deal #{{offerId}} was refunded',
+      },
+    },
+    'pay-in': {
+      submitted: {
+        title:
+          'A pay-in of {{amount, taka}} waits to be checked against the bank statement',
+      },
+      recorded: {
+        title: 'A pay-in of {{amount, taka}} awaits your approval',
+      },
+      approved: {
+        title: '{{amount, taka}} was added to your balance',
+      },
+      rejected: {
+        title: 'Your pay-in was not accepted',
+        body: '{{reason}}',
       },
     },
     participant: {
@@ -1153,6 +1175,12 @@ export const en = {
       'Pick the branch from the bank list; its routing number comes with it.',
     orderHint: 'Lower numbers are shown first.',
     activeHint: 'Turned off, buyers no longer see it.',
+    holdsBalances: 'Holds Traders’ Balances',
+    holdsBalancesHint:
+      'Traders pay into this account to add to their balance, and it is reconciled with the cash ledger. Leave it off for deal payments.',
+    use: 'Used For',
+    forBalances: 'Traders’ balances (pay-ins)',
+    forDeals: 'Deal payments',
     saved: 'Payment account saved.',
   },
   catalog: {
@@ -2100,6 +2128,7 @@ export const en = {
       offer: 'Offer or Deal',
       'buyer-request': 'Buyer Request',
       product: 'Product',
+      'pay-in': 'Pay-In',
     },
     verify: {
       title: 'Ledger Check',
@@ -2146,6 +2175,9 @@ export const en = {
       priceLimitBps: 'Daily price limit',
       lotSize: 'Lot size',
       active: 'Trading or paused',
+      participantId: 'Trader',
+      amount: 'Amount',
+      refHash: 'Bank reference',
       productId: 'Product',
     },
     event: {
@@ -2170,6 +2202,15 @@ export const en = {
       IntakeConfirmed: 'Intake Confirmed by the Inspector',
       IntakeRejected: 'Intake Rejected by the Inspector',
       ProductRegistrySet: 'Product Registry Linked',
+      DepositRecorded: 'Pay-In Recorded, Awaiting a Second Accounts Person',
+      DepositApproved: 'Pay-In Approved: Balance Credited',
+      DepositRejected: 'Pay-In Rejected',
+      WithdrawalRequested: 'Withdrawal Asked For: Amount Locked',
+      WithdrawalCancelled: 'Withdrawal Cancelled by the Trader',
+      WithdrawalRefused: 'Withdrawal Refused by Accounts',
+      PayoutRecorded: 'Payout Recorded, Awaiting a Second Accounts Person',
+      PayoutReturned: 'Payout Sent Back to Be Paid Again',
+      PayoutConfirmed: 'Payout Confirmed: Money Left the Balance',
       ReceiptIssued: 'Warehouse Receipt Issued',
       ReceiptTransferred: 'Receipt Transferred',
       ExpiryExtended: 'Storage Extended After Re-Check',

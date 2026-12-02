@@ -33,4 +33,26 @@ describe('PaymentAccountsService', () => {
   it('passes any other failure on unchanged', async () => {
     await expect(create(new Error('disk full'))).rejects.toThrow('disk full');
   });
+
+  it('marks an account as holding traders’ balances, or not', async () => {
+    const row = {
+      id: 'pa1',
+      routingNumber: '200100405',
+      holdsBalances: false,
+      active: true,
+    };
+    const service = new PaymentAccountsService(
+      fakeRepo({
+        findOneBy: jest.fn(() => Promise.resolve(row)),
+        save: jest.fn((r: object) => Promise.resolve(r)),
+      }) as never,
+      { find: () => Promise.resolve(branch) } as never,
+    );
+    await expect(
+      service.update(actor(Role.ACCOUNTS), 'pa1', { holdsBalances: true }),
+    ).resolves.toMatchObject({ holdsBalances: true });
+    await expect(
+      service.update(actor(Role.ACCOUNTS), 'pa1', {}),
+    ).resolves.toMatchObject({ holdsBalances: true });
+  });
 });

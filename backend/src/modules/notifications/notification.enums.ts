@@ -50,6 +50,14 @@ export enum NotificationKind {
   /** To a quality inspector given a site to cover, or taken off one. */
   SITE_INSPECTION_ASSIGNED = 'site.inspection-assigned',
   SITE_INSPECTION_ENDED = 'site.inspection-ended',
+  /** To Accounts: a pay-in to check against the bank statement. */
+  PAY_IN_SUBMITTED = 'pay-in.submitted',
+  /** To Accounts other than who recorded it: a pay-in to approve. */
+  PAY_IN_RECORDED = 'pay-in.recorded',
+  /** To the trader: their balance went up. */
+  PAY_IN_APPROVED = 'pay-in.approved',
+  /** To the trader, with the reason. */
+  PAY_IN_REJECTED = 'pay-in.rejected',
   OFFER_MADE = 'offer.made',
   OFFER_APPROVED = 'offer.approved',
   OFFER_REJECTED = 'offer.rejected',

@@ -11,6 +11,7 @@ export const HISTORY_TYPES = [
   'offer',
   'buyer-request',
   'product',
+  'pay-in',
 ] as const satisfies readonly HistoryType[];
 
 const KNOWN = new Set<string>(HISTORY_TYPES);

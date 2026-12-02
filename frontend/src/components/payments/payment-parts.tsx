@@ -60,11 +60,20 @@ export function Banner({
   );
 }
 
-/** WeGro's accounts with copy buttons, and the exact amount to send. */
-export function PayTo({ amount }: { amount: string }) {
+/**
+ * WeGro's accounts with copy buttons, and the exact amount to send: those
+ * for deal payments, or those holding traders' balances (pay-ins).
+ */
+export function PayTo({
+  amount,
+  use = 'deals',
+}: {
+  amount: string;
+  use?: 'deals' | 'balances';
+}) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const accounts = usePaymentAccountsInUseQuery().data?.data ?? [];
+  const accounts = usePaymentAccountsInUseQuery({ for: use }).data?.data ?? [];
   return (
     <Card className="overflow-hidden p-0">
       <div className="flex items-center gap-2 bg-ink px-5 py-4 text-white">

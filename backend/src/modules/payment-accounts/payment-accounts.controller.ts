@@ -7,6 +7,7 @@ import {
   ParseUUIDPipe,
   Patch,
   Post,
+  Query,
 } from '@nestjs/common';
 import {
   ApiBearerAuth,
@@ -20,6 +21,7 @@ import { Role } from '../users/roles';
 import {
   CreatePaymentAccountDto,
   PaymentAccountDto,
+  PaymentAccountsQueryDto,
   UpdatePaymentAccountDto,
 } from './dto/payment-account.dto';
 import { PaymentAccountsService } from './payment-accounts.service';
@@ -36,8 +38,8 @@ export class PaymentAccountsController {
 
   @Get()
   @ApiOkResponse({ type: [PaymentAccountDto], description: 'Those in use' })
-  inUse(): Promise<PaymentAccountDto[]> {
-    return this.accounts.list();
+  inUse(@Query() query: PaymentAccountsQueryDto): Promise<PaymentAccountDto[]> {
+    return this.accounts.list(false, query.for);
   }
 
   @Get('all')

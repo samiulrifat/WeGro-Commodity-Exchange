@@ -133,6 +133,10 @@ describe('the payment accounts page', () => {
     await userEvent.clear(order);
     await userEvent.type(order, '5000');
     expect(within(dialog).queryByRole('switch', { name: /In Use/ })).toBeNull();
+    // Traders pay into this one: it holds their balances.
+    await userEvent.click(
+      within(dialog).getByRole('switch', { name: /Holds Traders’ Balances/ }),
+    );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
     const posted = sent.find((s) => s.method === 'POST')!;
@@ -142,6 +146,7 @@ describe('the payment accounts page', () => {
       accountName: 'WeGro Farm Fund',
       accountNumber: '1122334455',
       sortOrder: 1000, // at most 1000
+      holdsBalances: true,
     });
   });
 
@@ -168,6 +173,7 @@ describe('the payment accounts page', () => {
       accountName: 'WeGro Collections',
       accountNumber: '0123456789',
       sortOrder: 1,
+      holdsBalances: false,
       active: false,
     });
   });

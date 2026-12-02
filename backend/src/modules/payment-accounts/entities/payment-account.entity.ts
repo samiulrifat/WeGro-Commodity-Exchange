@@ -37,6 +37,13 @@ export class PaymentAccount extends BaseEntity {
   @Column({ type: 'smallint', default: 0 })
   sortOrder: number;
 
+  /**
+   * Holds traders' balances: pay-ins go only here, and only these are
+   * reconciled against the cash ledger. Deal payments go to the others.
+   */
+  @Column({ type: 'boolean', default: false })
+  holdsBalances: boolean;
+
   @Column({ type: 'uuid' })
   createdById: string;
 

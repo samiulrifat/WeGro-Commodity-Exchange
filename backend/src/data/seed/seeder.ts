@@ -8,6 +8,9 @@ import { ChainClock } from '../../blockchain/chain-clock';
 import { bdDate } from '../../common/time/bd-dates';
 import type { AuthUser } from '../../modules/auth/auth-user';
 import { BankAccountsService } from '../../modules/bank-accounts/bank-accounts.service';
+import { CashService } from '../../modules/cash/cash.service';
+import { PaymentAccountsService } from '../../modules/payment-accounts/payment-accounts.service';
+import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums';
 import { PhotosService } from '../../modules/photos/photos.service';
 import { RequestsService } from '../../modules/trade/requests.service';
 import { TradeService } from '../../modules/trade/trade.service';
@@ -177,6 +180,9 @@ export class Seeder {
     // 4. Outside sellers and a buyer's request.
     await this.outsideSellers(data);
     await this.buyerRequest(data);
+
+    // 5. The exchange's bank accounts, and money paid in.
+    await this.cash(data);
     await records.insert({
       ...MARKER,
       internalId: String(data.deposits.length),
@@ -480,6 +486,76 @@ export class Seeder {
   // --- Helpers -------------------------------------------------------------------
 
   /** A tiny JPEG (structure only), unique per call, uploaded by `by`. */
+  /**
+   * Two of the exchange's accounts, one for deal payments and one holding
+   * traders' balances, and three pay-ins: one approved by a second Accounts
+   * person (the first buyer has a balance), one recorded and waiting for
+   * that second person, and one just sent.
+   */
+  private async cash(data: Dataset) {
+    const [recorder, approver] = await Promise.all(
+      data.people.accounts.slice(0, 2).map((id) => this.as(id)),
+    );
+    const accounts = this.get(PaymentAccountsService);
+    const account = (holdsBalances: boolean, accountNumber: string) =>
+      accounts.create(recorder!, {
+        routingNumber: '200100405',
+        accountName: holdsBalances
+          ? 'WEGRO EXCHANGE TRADERS ACCOUNT'
+          : 'WEGRO TECHNOLOGIES LTD',
+        accountNumber,
+        holdsBalances,
+      });
+    await account(
+      false,
+      `10421120${this.tag.slice(0, 8).replace(/\D/g, '7').padEnd(8, '7')}`,
+    );
+    const balances = await account(
+      true,
+      `20421120${this.tag.slice(0, 8).replace(/\D/g, '3').padEnd(8, '3')}`,
+    );
+    const cash = this.get(CashService);
+    const today = await this.today();
+    const [b1, b2] = data.people.buyer;
+    const pay = async (who: string, amount: string) =>
+      (
+        await cash.submit(
+          await this.as(who),
+          {
+            paymentAccountId: balances.id,
+            amount,
+            transferredOn: today,
+            method: PaymentMethod.CASH,
+            reference: this.ref('SLIP'),
+          },
+          [this.slip(`pay-in-${who}`)],
+        )
+      ).id;
+    const approved = await pay(b1!, '50000');
+    await cash.record(recorder!, approved, {
+      statementReference: this.ref('STMT'),
+      amount: '50000',
+    });
+    await cash.approve(approver!, approved);
+    const recorded = await pay(b2!, '20000');
+    await cash.record(recorder!, recorded, {
+      statementReference: this.ref('STMT'),
+      amount: '20000',
+    });
+    await pay(b1!, '15000');
+  }
+
+  /** A paying-in slip, as a phone photo. */
+  private slip(label: string): Buffer {
+    return Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
+      Buffer.from('JFIF\0', 'latin1'),
+      Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
+      Buffer.from(`sample-${label}-${++this.photoCount}`, 'latin1'),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+  }
+
   private async photo(by: AuthUser, label: string): Promise<string> {
     const data = Buffer.concat([
       Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),

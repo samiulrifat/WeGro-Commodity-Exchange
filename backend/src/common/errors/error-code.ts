@@ -179,8 +179,12 @@ export enum ErrorCode {
   NID_ALREADY_REGISTERED = 'NID_ALREADY_REGISTERED',
   /** Notification not found */
   NOTIFICATION_NOT_FOUND = 'NOTIFICATION_NOT_FOUND',
+  /** Pay into one of the exchange’s balance accounts */
+  NOT_A_BALANCE_ACCOUNT = 'NOT_A_BALANCE_ACCOUNT',
   /** Only sellers receive payouts */
   NOT_A_PAYEE = 'NOT_A_PAYEE',
+  /** Only a verified buyer or seller holds money here */
+  NOT_A_TRADER = 'NOT_A_TRADER',
   /** Not found */
   NOT_FOUND = 'NOT_FOUND',
   /** Only an operator of the issuing site can do this */
@@ -228,6 +232,10 @@ export enum ErrorCode {
   PAYMENT_REF_ALREADY_USED = 'PAYMENT_REF_ALREADY_USED',
   /** A payment reference must be 1-128 characters */
   PAYMENT_REF_INVALID = 'PAYMENT_REF_INVALID',
+  /** Pay-in not found */
+  PAY_IN_NOT_FOUND = 'PAY_IN_NOT_FOUND',
+  /** This pay-in is {status} */
+  PAY_IN_WRONG_STATUS = 'PAY_IN_WRONG_STATUS',
   /** This phone number is already registered */
   PHONE_ALREADY_REGISTERED = 'PHONE_ALREADY_REGISTERED',
   /** Enter a Bangladeshi mobile number */
@@ -322,6 +330,8 @@ export enum ErrorCode {
   REVOCATION_NOTE_REQUIRED = 'REVOCATION_NOTE_REQUIRED',
   /** Your role cannot do this */
   ROLE_NOT_ALLOWED = 'ROLE_NOT_ALLOWED',
+  /** A second Accounts person approves what one recorded */
+  SAME_ACCOUNTS_PERSON = 'SAME_ACCOUNTS_PERSON',
   /** Details must be verified by someone other than who entered them */
   SAME_PERSON = 'SAME_PERSON',
   /** No verified seller matches: receipts go only to verified sellers */

@@ -2,6 +2,7 @@ import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Transform } from 'class-transformer';
 import {
   IsBoolean,
+  IsIn,
   IsInt,
   IsOptional,
   IsString,
@@ -50,6 +51,15 @@ export class CreatePaymentAccountDto {
   @Min(0)
   @Max(1000)
   sortOrder?: number;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'Holds traders’ balances: pay-ins come here, and it is reconciled with the cash ledger',
+  })
+  @IsOptional()
+  @IsBoolean()
+  holdsBalances?: boolean;
 }
 
 /** Omitted fields stay as they are. */
@@ -80,6 +90,11 @@ export class UpdatePaymentAccountDto {
   @Min(0)
   @Max(1000)
   sortOrder?: number;
+
+  @ApiPropertyOptional({ description: 'Holds traders’ balances' })
+  @IsOptional()
+  @IsBoolean()
+  holdsBalances?: boolean;
 
   @ApiPropertyOptional({
     description: 'false retires it: buyers no longer see it',
@@ -117,6 +132,22 @@ export class PaymentAccountDto {
   @ApiProperty()
   sortOrder: number;
 
+  @ApiProperty({
+    description: 'Holds traders’ balances (pay-ins); otherwise deal payments',
+  })
+  holdsBalances: boolean;
+
   @ApiProperty()
   updatedAt: Date;
+}
+
+export class PaymentAccountsQueryDto {
+  @ApiPropertyOptional({
+    enum: ['balances', 'deals'],
+    description:
+      'Only those holding traders’ balances (pay-ins), or only those for deal payments',
+  })
+  @IsOptional()
+  @IsIn(['balances', 'deals'])
+  for?: 'balances' | 'deals';
 }
