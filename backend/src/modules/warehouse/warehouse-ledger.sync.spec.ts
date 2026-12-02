@@ -21,14 +21,14 @@ describe('WarehouseLedgerSync', () => {
     });
     await new WarehouseLedgerSync({ on: jest.fn() } as never).apply(
       {
-        eventName: 'ReceiptIssued',
+        eventName: 'IntakeRecorded',
         args: {
           receiptId: id,
           detailsHash: `0x${'22'.repeat(32)}`,
           owner: uuidToBytes32(randomUUID()),
           quantity: 500n,
           expiresAt: 1_800_000_000n,
-          issuedBy: uuidToBytes32(randomUUID()),
+          recordedBy: uuidToBytes32(randomUUID()),
         },
         blockNumber: 1,
         logIndex: 0,

@@ -5,10 +5,12 @@ import {Test} from "forge-std/Test.sol";
 import {AccessRegistry} from "../contracts/access/AccessRegistry.sol";
 import {AccessGuarded} from "../contracts/access/AccessGuarded.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
+import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
 
 contract WarehouseReceiptTest is Test {
     AccessRegistry registry;
     WarehouseReceipt receipts;
+    ProductRegistry products;
 
     address superAdmin = makeAddr("superAdmin");
     address admin = makeAddr("tania");
@@ -39,6 +41,8 @@ contract WarehouseReceiptTest is Test {
     bytes32 constant DHAKA = "WH-DHAKA-02";
     bytes32 constant R1 = "RCPT-0001";
     bytes32 constant R2 = "RCPT-0002";
+    bytes32 constant MAIZE_BOG = "MAIZE-BOG";
+    bytes32 constant MAIZE_DHK = "MAIZE-DHK";
 
     bytes32 ADMIN;
     bytes32 WAREHOUSE;
@@ -47,6 +51,7 @@ contract WarehouseReceiptTest is Test {
         vm.warp(1_780_000_000);
         registry = new AccessRegistry(superAdmin);
         receipts = new WarehouseReceipt(registry);
+        products = new ProductRegistry(registry, receipts);
         ADMIN = registry.ADMIN_ROLE();
         WAREHOUSE = registry.WAREHOUSE_ROLE();
 
@@ -55,6 +60,7 @@ contract WarehouseReceiptTest is Test {
         _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
         registry.registerParticipant(SHAPLA, registry.INSPECTOR_ROLE(), shapla, keccak256("shapla"));
         receipts.setLinkedContract(trade, true);
+        receipts.setProductRegistry(products);
         vm.stopPrank();
 
         vm.startPrank(admin);
@@ -72,6 +78,11 @@ contract WarehouseReceiptTest is Test {
         receipts.assignOperator(HABIB, BOGURA);
         receipts.assignOperator(RAFIQ, BOGURA);
         receipts.assignOperator(DALIA, DHAKA);
+        receipts.setInspector(NASRIN, BOGURA, true);
+        ProductRegistry.Terms memory terms =
+            ProductRegistry.Terms({lotSize: 1_000, priceUnitSize: 1, tick: 10, priceLimitBps: 1_000, active: true});
+        products.registerProduct(MAIZE_BOG, "MAIZE", BOGURA, terms, keccak256("maize bogura"));
+        products.registerProduct(MAIZE_DHK, "MAIZE", DHAKA, terms, keccak256("maize dhaka"));
         vm.stopPrank();
     }
 
@@ -82,10 +93,27 @@ contract WarehouseReceiptTest is Test {
         registry.verifyParticipant(id);
     }
 
-    /// Habib stores 5,000 kg of maize for 6 months.
-    function _issue(bytes32 id) internal {
+    /// Habib records 5,000 kg of Rahim's maize for 6 months; it waits for an inspector.
+    function _record(bytes32 id) internal {
         vm.prank(habib);
-        receipts.issueReceipt(id, RAHIM, "MAIZE", 5_000, uint64(block.timestamp + 180 days), keccak256("intake"));
+        receipts.recordIntake(id, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 180 days), keccak256("intake"));
+    }
+
+    /// ...and Nasrin, the site's inspector, confirms it: the receipt is issued.
+    function _issue(bytes32 id) internal {
+        _record(id);
+        vm.prank(nasrin);
+        receipts.confirmIntake(id);
+    }
+
+    /// Setup puts Nasrin at Bogura; assignment tests start from no site.
+    function _unassignNasrin() internal {
+        vm.prank(admin);
+        receipts.setInspector(NASRIN, BOGURA, false);
+    }
+
+    function _intakeStatus(bytes32 id) internal view returns (uint8) {
+        return uint8(receipts.getIntake(id).status);
     }
 
     function _status(bytes32 id) internal view returns (uint8) {
@@ -131,6 +159,7 @@ contract WarehouseReceiptTest is Test {
     // --- quality inspectors ---------------------------------------------------------
 
     function test_AdminAssignsAnInspectorToSeveralSites() public {
+        _unassignNasrin();
         vm.startPrank(admin);
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.InspectorAssigned(NASRIN, BOGURA, true);
@@ -150,6 +179,7 @@ contract WarehouseReceiptTest is Test {
     }
 
     function test_InspectorAssignmentGuards() public {
+        _unassignNasrin();
         vm.startPrank(admin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteNotFound.selector, bytes32("WH-NONE")));
         receipts.setInspector(NASRIN, "WH-NONE", true);
@@ -169,6 +199,7 @@ contract WarehouseReceiptTest is Test {
 
     /// A closed site takes no new inspector, but one can still leave it.
     function test_InspectorAssignmentOnClosedSites() public {
+        _unassignNasrin();
         vm.startPrank(admin);
         receipts.setInspector(NASRIN, BOGURA, true);
         receipts.setSiteClosed(BOGURA, true);
@@ -220,14 +251,16 @@ contract WarehouseReceiptTest is Test {
         uint64 expiry = uint64(block.timestamp + 180 days);
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
-        receipts.issueReceipt(R2, RAHIM, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(R2, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
         vm.prank(admin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
         receipts.assignOperator(FLOATING, BOGURA);
 
         // What it already holds is still looked after there.
         vm.prank(rafiq);
-        receipts.extendExpiry(R1, uint64(block.timestamp + 365 days), keccak256("recheck"));
+        receipts.recordRecheck(R1, uint64(block.timestamp + 365 days), keccak256("recheck"));
+        vm.prank(nasrin);
+        receipts.confirmRecheck(R1);
         vm.prank(habib);
         receipts.markCollected(R1);
         assertEq(uint8(receipts.getReceipt(R1).status), uint8(WarehouseReceipt.Status.Collected));
@@ -258,55 +291,130 @@ contract WarehouseReceiptTest is Test {
         assertFalse(receipts.isLinkedContract(trade));
     }
 
+    function test_ProductRegistryIsLinkedOnceBySuperAdmin() public {
+        bytes32 superRole = registry.DEFAULT_ADMIN_ROLE();
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, superRole));
+        receipts.setProductRegistry(products);
+
+        vm.startPrank(superAdmin);
+        vm.expectRevert(WarehouseReceipt.ProductRegistryAlreadySet.selector);
+        receipts.setProductRegistry(products);
+
+        WarehouseReceipt fresh = new WarehouseReceipt(registry);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        fresh.setProductRegistry(ProductRegistry(address(0)));
+        vm.stopPrank();
+
+        // Until it is linked, nothing can be taken in.
+        vm.prank(admin);
+        fresh.registerSite(BOGURA, keccak256("bogura"));
+        vm.prank(admin);
+        fresh.assignOperator(HABIB, BOGURA);
+        vm.prank(habib);
+        vm.expectRevert(WarehouseReceipt.ProductRegistryNotSet.selector);
+        fresh.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+
+        vm.expectEmit(address(fresh));
+        emit WarehouseReceipt.ProductRegistrySet(address(products));
+        vm.prank(superAdmin);
+        fresh.setProductRegistry(products);
+        assertEq(address(fresh.products()), address(products));
+    }
+
     // --- issuing -------------------------------------------------------------------
 
-    function test_IssueReceiptToSeller() public {
+    function test_OperatorRecordsAndInspectorConfirms() public {
         uint64 expiry = uint64(block.timestamp + 180 days);
         vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.IntakeRecorded(R1, BOGURA, RAHIM, MAIZE_BOG, 5_000, expiry, keccak256("intake"), HABIB);
+        _record(R1);
+
+        // Recorded, but nothing is issued yet.
+        WarehouseReceipt.Intake memory i = receipts.getIntake(R1);
+        assertEq(i.siteId, BOGURA);
+        assertEq(i.owner, RAHIM);
+        assertEq(i.productId, MAIZE_BOG);
+        assertEq(i.quantity, 5_000);
+        assertEq(i.expiresAt, expiry);
+        assertEq(i.recordedBy, HABIB);
+        assertEq(i.decidedBy, bytes32(0));
+        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Pending));
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.None));
+
+        vm.warp(block.timestamp + 1 days);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.IntakeConfirmed(R1, NASRIN);
+        vm.expectEmit(address(receipts));
         emit WarehouseReceipt.ReceiptIssued(R1, BOGURA, RAHIM, "MAIZE", 5_000, expiry, keccak256("intake"), HABIB);
-        _issue(R1);
+        vm.prank(nasrin);
+        receipts.confirmIntake(R1);
 
         WarehouseReceipt.Receipt memory r = receipts.getReceipt(R1);
         assertEq(r.owner, RAHIM);
         assertEq(r.siteId, BOGURA);
         assertEq(r.quantity, 5_000);
         assertEq(r.produceCode, bytes32("MAIZE"));
+        assertEq(r.productId, MAIZE_BOG);
         assertEq(r.parentId, bytes32(0));
         assertEq(r.issuedAt, block.timestamp);
         assertEq(uint8(r.status), uint8(WarehouseReceipt.Status.Issued));
         assertEq(receipts.ownerOf(R1), RAHIM);
+        assertEq(receipts.getIntake(R1).decidedBy, NASRIN);
+        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Confirmed));
     }
 
-    function test_IssueGuards() public {
+    function test_RecordGuards() public {
         uint64 expiry = uint64(block.timestamp + 180 days);
         vm.startPrank(habib);
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueReceipt(bytes32(0), RAHIM, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(bytes32(0), RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueReceipt(R1, RAHIM, bytes32(0), 1, expiry, keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, bytes32(0), 100, expiry, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 0, expiry, keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 0, expiry, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 1, expiry, bytes32(0));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, bytes32(0));
+        // Only whole 100 kg units are stored.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 150, expiry, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, block.timestamp));
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 1, uint64(block.timestamp), keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp), keccak256("x"));
+        // A product that does not exist, or is kept at another warehouse.
+        vm.expectRevert(abi.encodeWithSelector(ProductRegistry.ProductNotFound.selector, bytes32("NOPE")));
+        receipts.recordIntake(R1, RAHIM, "NOPE", 100, expiry, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ProductNotAtSite.selector, MAIZE_DHK, BOGURA));
+        receipts.recordIntake(R1, RAHIM, MAIZE_DHK, 100, expiry, keccak256("x"));
         vm.stopPrank();
 
-        _issue(R1);
+        // An id is used once: pending, issued or rejected alike.
+        _record(R1);
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        vm.prank(nasrin);
+        receipts.confirmIntake(R1);
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
     }
 
-    function test_OnlySiteOperatorsIssue() public {
+    function test_OnlySiteOperatorsRecord() public {
         uint64 expiry = uint64(block.timestamp + 180 days);
         vm.prank(floating);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, floating));
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
 
         vm.prank(rahim);
         vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, rahim, WAREHOUSE));
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+
+        // An inspector cannot record, so one person never does both.
+        bytes32 inspector = registry.INSPECTOR_ROLE();
+        assertTrue(inspector != WAREHOUSE);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, nasrin, WAREHOUSE));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
     }
 
     function test_ReceiptGoesOnlyToAVerifiedSeller() public {
@@ -320,14 +428,127 @@ contract WarehouseReceiptTest is Test {
         for (uint256 i = 0; i < notSellers.length; i++) {
             vm.prank(habib);
             vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, notSellers[i]));
-            receipts.issueReceipt(R1, notSellers[i], "MAIZE", 1, expiry, keccak256("x"));
+            receipts.recordIntake(R1, notSellers[i], MAIZE_BOG, 100, expiry, keccak256("x"));
         }
 
         vm.prank(admin);
         registry.verifyParticipant(nadia);
         vm.prank(habib);
-        receipts.issueReceipt(R1, nadia, "MAIZE", 1, expiry, keccak256("x"));
+        receipts.recordIntake(R1, nadia, MAIZE_BOG, 100, expiry, keccak256("x"));
+        vm.prank(nasrin);
+        receipts.confirmIntake(R1);
         assertEq(receipts.ownerOf(R1), nadia);
+    }
+
+    function test_OnlyAnInspectorOfTheSiteDecides() public {
+        _record(R1);
+        // The operator who recorded it, another operator, an inspector not yet
+        // verified, and a seller: none of them.
+        address[4] memory others = [habib, rafiq, shapla, rahim];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.startPrank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
+            receipts.confirmIntake(R1);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
+            receipts.rejectIntake(R1, keccak256("wet"));
+            vm.stopPrank();
+        }
+
+        // An inspector of another site cannot either.
+        vm.startPrank(admin);
+        receipts.setInspector(NASRIN, BOGURA, false);
+        receipts.setInspector(NASRIN, DHAKA, true);
+        vm.stopPrank();
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, nasrin));
+        receipts.confirmIntake(R1);
+
+        vm.prank(admin);
+        receipts.setInspector(NASRIN, BOGURA, true);
+        vm.prank(nasrin);
+        receipts.confirmIntake(R1);
+    }
+
+    function test_InspectorRejectsAnIntake() public {
+        _record(R1);
+        vm.prank(nasrin);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.rejectIntake(R1, bytes32(0));
+
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.IntakeRejected(R1, NASRIN, keccak256("too wet"));
+        vm.prank(nasrin);
+        receipts.rejectIntake(R1, keccak256("too wet"));
+        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Rejected));
+        assertEq(receipts.getIntake(R1).decidedBy, NASRIN);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.None));
+
+        // Final: neither confirmed nor rejected again, and its id stays used.
+        vm.startPrank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
+        receipts.confirmIntake(R1);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
+        receipts.rejectIntake(R1, keccak256("again"));
+        vm.stopPrank();
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+    }
+
+    function test_DecidingNeedsAPendingIntake() public {
+        vm.startPrank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
+        receipts.confirmIntake(R1);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
+        receipts.rejectIntake(R1, keccak256("x"));
+        vm.stopPrank();
+
+        _issue(R1);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
+        receipts.confirmIntake(R1);
+    }
+
+    function test_ConfirmingChecksAgainAtThatMoment() public {
+        // The site closed while the intake waited.
+        _record(R1);
+        vm.prank(admin);
+        receipts.setSiteClosed(BOGURA, true);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
+        receipts.confirmIntake(R1);
+        vm.prank(admin);
+        receipts.setSiteClosed(BOGURA, false);
+
+        // The seller lost access while it waited.
+        vm.prank(admin);
+        registry.rejectParticipant(RAHIM);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, RAHIM));
+        receipts.confirmIntake(R1);
+        vm.prank(admin);
+        registry.verifyParticipant(RAHIM);
+
+        // The storage term ran out while it waited.
+        uint64 expiry = uint64(block.timestamp + 180 days);
+        vm.warp(expiry);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, expiry));
+        receipts.confirmIntake(R1);
+
+        // A rejection still closes it.
+        vm.prank(nasrin);
+        receipts.rejectIntake(R1, keccak256("term ran out"));
+        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Rejected));
+    }
+
+    function test_PausedProductsAreStillTakenIn() public {
+        ProductRegistry.Terms memory paused =
+            ProductRegistry.Terms({lotSize: 1_000, priceUnitSize: 1, tick: 10, priceLimitBps: 1_000, active: false});
+        vm.prank(admin);
+        products.setTerms(MAIZE_BOG, paused, keccak256("paused"));
+        _issue(R1);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
     }
 
     function test_IsOwnerSide() public view {
@@ -356,14 +577,26 @@ contract WarehouseReceiptTest is Test {
         assertEq(_status(R1), uint8(WarehouseReceipt.Status.Collected));
     }
 
-    function test_SiteExtendsExpiryAfterRecheck() public {
+    function test_OperatorRechecksAndInspectorExtends() public {
         _issue(R1);
+        uint64 first = receipts.getReceipt(R1).expiresAt;
         uint64 later = uint64(block.timestamp + 365 days);
         vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.ExpiryExtended(R1, later, keccak256("recheck"), RAFIQ);
+        emit WarehouseReceipt.RecheckRecorded(R1, later, keccak256("recheck"), RAFIQ);
         vm.prank(rafiq); // a colleague at the same site
-        receipts.extendExpiry(R1, later, keccak256("recheck"));
+        receipts.recordRecheck(R1, later, keccak256("recheck"));
+        // Waiting: the term is as it was.
+        assertEq(receipts.getReceipt(R1).expiresAt, first);
+        WarehouseReceipt.Recheck memory c = receipts.getRecheck(R1);
+        assertEq(c.newExpiresAt, later);
+        assertEq(c.recordedBy, RAFIQ);
+
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ExpiryExtended(R1, later, keccak256("recheck"), NASRIN);
+        vm.prank(nasrin);
+        receipts.confirmRecheck(R1);
         assertEq(receipts.getReceipt(R1).expiresAt, later);
+        assertEq(receipts.getRecheck(R1).recordedBy, bytes32(0));
 
         vm.warp(block.timestamp + 200 days); // past the original expiry
         vm.prank(trade); // still sellable
@@ -371,26 +604,108 @@ contract WarehouseReceiptTest is Test {
         assertEq(_status(R1), uint8(WarehouseReceipt.Status.Listed));
     }
 
-    function test_ExtendExpiryGuards() public {
+    function test_AnExpiredReceiptCannotTradeUntilRecheckedAndExtended() public {
+        _issue(R1);
+        uint64 first = receipts.getReceipt(R1).expiresAt;
+        vm.warp(first);
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.setListed(R1, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.transferPart(R1, 100, SABBIR);
+        vm.stopPrank();
+        vm.prank(habib);
+        receipts.recordRecheck(R1, first + 90 days, keccak256("dry, sound"));
+        vm.prank(nasrin);
+        receipts.confirmRecheck(R1);
+        vm.prank(trade);
+        receipts.transferPart(R1, 100, SABBIR);
+    }
+
+    function test_InspectorRejectsARecheck() public {
+        _issue(R1);
+        uint64 first = receipts.getReceipt(R1).expiresAt;
+        vm.prank(habib);
+        receipts.recordRecheck(R1, first + 90 days, keccak256("x"));
+        // One at a time.
+        vm.prank(rafiq);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.RecheckPending.selector, R1));
+        receipts.recordRecheck(R1, first + 60 days, keccak256("y"));
+
+        vm.prank(nasrin);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.rejectRecheck(R1, bytes32(0));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.RecheckRejected(R1, NASRIN, keccak256("weevils"));
+        vm.prank(nasrin);
+        receipts.rejectRecheck(R1, keccak256("weevils"));
+        assertEq(receipts.getReceipt(R1).expiresAt, first);
+
+        // Nothing waits now; another may be recorded.
+        vm.startPrank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NoRecheckPending.selector, R1));
+        receipts.confirmRecheck(R1);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NoRecheckPending.selector, R1));
+        receipts.rejectRecheck(R1, keccak256("x"));
+        vm.stopPrank();
+        vm.prank(rafiq);
+        receipts.recordRecheck(R1, first + 60 days, keccak256("y"));
+    }
+
+    function test_RecheckGuards() public {
         _issue(R1);
         uint64 current = receipts.getReceipt(R1).expiresAt;
 
         vm.prank(dalia); // other site
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, dalia));
-        receipts.extendExpiry(R1, current + 1, keccak256("x"));
+        receipts.recordRecheck(R1, current + 1, keccak256("x"));
 
         vm.startPrank(habib);
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.extendExpiry(R1, current + 1, bytes32(0));
+        receipts.recordRecheck(R1, current + 1, bytes32(0));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, current));
-        receipts.extendExpiry(R1, current, keccak256("x"));
+        receipts.recordRecheck(R1, current, keccak256("x"));
         vm.warp(current + 10);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, current + 5));
-        receipts.extendExpiry(R1, current + 5, keccak256("x")); // already in the past
-        receipts.markCollected(R1);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
-        receipts.extendExpiry(R1, current + 1 days, keccak256("x"));
+        receipts.recordRecheck(R1, current + 5, keccak256("x")); // already in the past
         vm.stopPrank();
+
+        // Only an inspector of the site confirms or rejects.
+        vm.prank(habib);
+        receipts.recordRecheck(R1, current + 30 days, keccak256("x"));
+        address[3] memory others = [habib, shapla, rahim];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.startPrank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
+            receipts.confirmRecheck(R1);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
+            receipts.rejectRecheck(R1, keccak256("x"));
+            vm.stopPrank();
+        }
+
+        // Checked again when confirmed: the day has since passed, or the crop has left.
+        vm.warp(current + 30 days);
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, current + 30 days));
+        receipts.confirmRecheck(R1);
+        vm.prank(nasrin);
+        receipts.rejectRecheck(R1, keccak256("too late"));
+        vm.prank(habib);
+        receipts.recordRecheck(R1, current + 90 days, keccak256("x"));
+        vm.prank(habib);
+        receipts.markCollected(R1);
+        vm.prank(nasrin);
+        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
+        receipts.confirmRecheck(R1);
+        vm.prank(habib);
+        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
+        receipts.recordRecheck(R1, current + 1 days + 100 days, keccak256("x"));
+    }
+
+    function test_NoRecheckOfAnUnknownReceipt() public {
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R1));
+        receipts.confirmRecheck(R1);
     }
 
     // --- listing and sale (TradeLedger hooks) -------------------------------------------------
@@ -431,6 +746,7 @@ contract WarehouseReceiptTest is Test {
         assertEq(c.owner, SABBIR);
         assertEq(c.quantity, 2_000);
         assertEq(c.parentId, R1);
+        assertEq(c.productId, MAIZE_BOG);
         assertEq(c.siteId, BOGURA);
         assertEq(uint8(c.status), uint8(WarehouseReceipt.Status.Sold));
         assertEq(c.produceCode, bytes32("MAIZE"));
@@ -461,7 +777,7 @@ contract WarehouseReceiptTest is Test {
         receipts.setListed(R1, true);
         vm.prank(habib); // or to extend
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.SoldOut));
-        receipts.extendExpiry(R1, uint64(block.timestamp + 400 days), keccak256("x"));
+        receipts.recordRecheck(R1, uint64(block.timestamp + 400 days), keccak256("x"));
     }
 
     function test_SoldPartIsCollectedThroughTrade() public {
@@ -518,7 +834,7 @@ contract WarehouseReceiptTest is Test {
         vm.expectRevert(notFound);
         receipts.markCollected(R1);
         vm.expectRevert(notFound);
-        receipts.extendExpiry(R1, uint64(block.timestamp + 1 days), keccak256("x"));
+        receipts.recordRecheck(R1, uint64(block.timestamp + 1 days), keccak256("x"));
         vm.stopPrank();
         assertEq(receipts.ownerOf(R1), bytes32(0));
     }
@@ -561,6 +877,98 @@ contract WarehouseReceiptTest is Test {
     }
 
     // --- collection --------------------------------------------------------------------------
+
+    // --- holders ---------------------------------------------------------------
+
+    function test_PartGoesToItsNewHolderAsAReceiptOfItsOwn() public {
+        _issue(R1); // 5,000 kg, Rahim's
+        vm.warp(block.timestamp + 1 days);
+        bytes32 expectedChild = keccak256(abi.encode(R1, uint256(1)));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.PartTransferred(R1, expectedChild, SABBIR, 1_200);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReceiptTransferred(expectedChild, RAHIM, SABBIR, trade);
+        vm.prank(trade);
+        bytes32 child = receipts.transferPart(R1, 1_200, SABBIR);
+        assertEq(child, expectedChild);
+
+        WarehouseReceipt.Receipt memory c = receipts.getReceipt(child);
+        WarehouseReceipt.Receipt memory p = receipts.getReceipt(R1);
+        assertEq(c.owner, SABBIR);
+        assertEq(c.quantity, 1_200);
+        assertEq(c.parentId, R1);
+        assertEq(c.productId, MAIZE_BOG);
+        assertEq(c.siteId, BOGURA);
+        assertEq(c.detailsHash, p.detailsHash);
+        assertEq(c.expiresAt, p.expiresAt);
+        assertEq(c.issuedAt, block.timestamp);
+        // An ordinary receipt: issued, not "sold" for delivery.
+        assertEq(uint8(c.status), uint8(WarehouseReceipt.Status.Issued));
+        assertEq(p.quantity, 3_800);
+        assertEq(uint8(p.status), uint8(WarehouseReceipt.Status.Issued));
+
+        // Its holder's to trade again, to a seller too, or to collect.
+        vm.prank(trade);
+        bytes32 again = receipts.transferPart(child, 200, KARIM);
+        assertEq(receipts.ownerOf(again), KARIM);
+        assertEq(receipts.getReceipt(child).quantity, 1_000);
+        vm.prank(habib);
+        receipts.markCollected(child);
+        assertEq(_status(child), uint8(WarehouseReceipt.Status.Collected));
+    }
+
+    function test_AllOfItLeavesTheReceiptSoldOut() public {
+        _issue(R1);
+        vm.prank(trade);
+        bytes32 child = receipts.transferPart(R1, 5_000, MITU);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.SoldOut));
+        assertEq(receipts.getReceipt(R1).quantity, 0);
+        assertEq(receipts.getReceipt(child).quantity, 5_000);
+    }
+
+    function test_TransferGuards() public {
+        _issue(R1);
+        // Only a linked contract.
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, rahim));
+        receipts.transferPart(R1, 100, SABBIR);
+
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
+        receipts.transferPart(R2, 100, SABBIR);
+        // Whole units, at least one, no more than it holds.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 5_000));
+        receipts.transferPart(R1, 0, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 5_100, 5_000));
+        receipts.transferPart(R1, 5_100, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.transferPart(R1, 150, SABBIR);
+        // A trader other than its holder: not itself, staff, nobody, or someone unverified.
+        bytes32 nadia = keccak256("SELLER-0003");
+        vm.stopPrank();
+        bytes32 sellerRole = registry.SELLER_ROLE();
+        vm.prank(admin);
+        registry.registerParticipant(nadia, sellerRole, makeAddr("nadia"), keccak256("nadia"));
+        bytes32[5] memory wrong = [RAHIM, HABIB, NASRIN, bytes32(0), nadia];
+        for (uint256 i = 0; i < wrong.length; i++) {
+            vm.prank(trade);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidRecipient.selector, wrong[i]));
+            receipts.transferPart(R1, 100, wrong[i]);
+        }
+
+        // Not while listed, not once expired.
+        vm.prank(trade);
+        receipts.setListed(R1, true);
+        vm.prank(trade);
+        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Listed));
+        receipts.transferPart(R1, 100, SABBIR);
+        vm.prank(trade);
+        receipts.setListed(R1, false);
+        vm.warp(receipts.getReceipt(R1).expiresAt);
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.transferPart(R1, 100, SABBIR);
+    }
 
     function test_CollectionIsFinal() public {
         _issue(R1);

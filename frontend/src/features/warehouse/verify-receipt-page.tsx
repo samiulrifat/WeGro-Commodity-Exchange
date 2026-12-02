@@ -70,6 +70,13 @@ export function VerifyReceiptPage({ id }: { id: string }) {
           )}
           {v.genuine && (
             <dl className="divide-y text-sm">
+              {v.product && (
+                <Row label={t('warehouse.product')}>
+                  {i18n.resolvedLanguage === 'bn'
+                    ? v.product.nameBn
+                    : v.product.name}
+                </Row>
+              )}
               {produce && <Row label={t('warehouse.produce')}>{produce}</Row>}
               {v.quantity != null && v.produce && (
                 <Row label={t('warehouse.held')}>

@@ -133,6 +133,8 @@ describe('HistoryService', () => {
     expect(query.mock.calls[4][1]).toEqual([
       JSON.stringify({ productId: codeToBytes32('MAIZE-BOG').toLowerCase() }),
       'ProductRegistry',
+      JSON.stringify({ productId: codeToBytes32('MAIZE-BOG').toLowerCase() }),
+      'WarehouseReceipt',
     ]);
     await expect(
       service.history('product', 'not a code', {

@@ -26,9 +26,24 @@ export enum NotificationKind {
   PARTICIPANT_REJECTED = 'participant.rejected',
   /** A verified person's role was taken away (they left, were dismissed...). */
   PARTICIPANT_ACCESS_REVOKED = 'participant.access-revoked',
+  /** To the site's inspectors (to check it) and the depositor (it waits). */
+  INTAKE_AWAITING_INSPECTION = 'intake.awaiting-inspection',
+  INTAKE_RECORDED = 'intake.recorded',
+  /** To the operator who recorded it. */
+  INTAKE_CONFIRMED = 'intake.confirmed',
+  /** To the operator who recorded it and the depositor. */
+  INTAKE_REJECTED = 'intake.rejected',
   RECEIPT_ISSUED = 'receipt.issued',
+  /** To the new holder of part of a receipt. */
+  RECEIPT_RECEIVED = 'receipt.received',
   RECEIPT_EXPIRING = 'receipt.expiring',
   RECEIPT_EXTENDED = 'receipt.extended',
+  /** To the site's inspectors: a re-check to confirm. */
+  RECHECK_AWAITING_INSPECTION = 'recheck.awaiting-inspection',
+  /** To the operator who recorded it. */
+  RECHECK_CONFIRMED = 'recheck.confirmed',
+  /** To the operator who recorded it and the receipt's holder. */
+  RECHECK_REJECTED = 'recheck.rejected',
   RECEIPT_COLLECTED = 'receipt.collected',
   /** To a warehouse operator placed at a site. */
   SITE_ASSIGNED = 'site.assigned',

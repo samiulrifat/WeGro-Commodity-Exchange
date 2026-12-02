@@ -328,9 +328,8 @@ describe('defining a product', () => {
     ]) {
       expect(within(dialog).getByText(text)).toBeTruthy();
     }
-    expect(within(dialog).getAllByText('Enter a whole number.')).toHaveLength(
-      1,
-    );
+    // The lot is fixed at 1 tonne: nothing to fill in for it.
+    expect(within(dialog).queryAllByText('Enter a whole number.')).toEqual([]);
     expect(writes(sent)).toEqual([]);
 
     await user.type(
@@ -375,10 +374,10 @@ describe('defining a product', () => {
     await user.click(within(dialog).getByRole('combobox', { name: 'Measure' }));
     await user.click(await screen.findByRole('option', { name: 'Moisture' }));
     await user.type(within(dialog).getByLabelText('At Most'), '১৪');
-    await user.type(
-      within(dialog).getByLabelText('Lot Size (Kilogram)'),
-      '1000',
-    );
+    // Every lot is a warehouse lot of 1 tonne.
+    expect(
+      within(dialog).getByText('1,000 kg: one warehouse lot'),
+    ).toBeTruthy();
     await user.type(within(dialog).getByLabelText('Tick'), '0.10');
     await user.type(
       within(dialog).getByLabelText('Daily Price Limit (%)'),
@@ -409,7 +408,6 @@ describe('defining a product', () => {
       varietyBn: 'ব্রি-২৮',
       siteId: SITE,
       qualityLimits: [{ measure: 'MOISTURE', max: '14' }],
-      lotSize: 1000,
       priceUnitCode: 'KG',
       priceUnitSize: 1,
       tick: '0.10',
@@ -519,9 +517,9 @@ describe('a product’s page', () => {
       ),
     ).toBeTruthy();
     expect(within(dialog).getByText('Paddy · BRRI-28')).toBeTruthy();
-    const lot = within(dialog).getByLabelText('Lot Size (Kilogram)');
-    await userEvent.clear(lot);
-    await userEvent.type(lot, '2000');
+    const tick = within(dialog).getByLabelText('Tick');
+    await userEvent.clear(tick);
+    await userEvent.type(tick, '0.25');
     const size = within(dialog).getByLabelText('Price Unit Size (Kilogram)');
     await userEvent.clear(size);
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
@@ -537,10 +535,9 @@ describe('a product’s page', () => {
     expect(patch.body).toEqual({
       name: 'Paddy BRRI-28, Bogura',
       nameBn: 'ধান ব্রি-২৮, বগুড়া',
-      lotSize: 2000,
       priceUnitCode: 'KG',
       priceUnitSize: 1,
-      tick: '0.10',
+      tick: '0.25',
       priceLimitPercent: '10.00',
       sortOrder: 3,
     });

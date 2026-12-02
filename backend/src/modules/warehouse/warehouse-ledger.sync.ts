@@ -1,9 +1,10 @@
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
-import { IsNull, Not, type EntityManager } from 'typeorm';
+import { In, IsNull, Not, type EntityManager } from 'typeorm';
 import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
 import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.registry';
 import { bytes32ToUuidOrNull, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { bdLastDay } from '../../common/time/bd-dates';
+import { LotUnit, UNIT_KG } from './entities/lot-unit.entity';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
@@ -16,11 +17,17 @@ const EVENTS = [
   'SiteClosedSet',
   'OperatorAssigned',
   'InspectorAssigned',
+  'IntakeRecorded',
+  'IntakeConfirmed',
+  'IntakeRejected',
   'ReceiptIssued',
   'ReceiptTransferred',
   'ExpiryExtended',
+  'RecheckRecorded',
+  'RecheckRejected',
   'ReceiptListed',
   'ReceiptSplit',
+  'PartTransferred',
   'ReceiptCollected',
 ] as const;
 
@@ -43,15 +50,20 @@ export class WarehouseLedgerSync implements OnModuleInit {
     }
     this.handlers.onReset(async (m) => {
       await m.delete(WarehouseReceipt, { parentId: Not(IsNull()) });
+      // The lot register is rebuilt in ledger order: each intake takes its
+      // units again as it is replayed, then splits, rejections and
+      // collections move or free them, as they did the first time.
+      await m.query('DELETE FROM "lot_units"');
       await m.query(
         `UPDATE "warehouse_receipts"
             SET "status" = 'submitted', "quantity" = "original_quantity",
-                "collected_at" = NULL, "chain_event_block" = -1, "chain_event_log" = -1`,
+                "collected_at" = NULL, "decided_by_id" = NULL, "decided_at" = NULL,
+                "chain_event_block" = -1, "chain_event_log" = -1`,
       );
       await m
         .createQueryBuilder()
         .update(ReceiptRecheck)
-        .set({ status: 'submitted' })
+        .set({ status: 'submitted', decidedById: null, decidedAt: null })
         .execute();
       await m
         .createQueryBuilder()
@@ -148,10 +160,10 @@ export class WarehouseLedgerSync implements OnModuleInit {
         return;
       }
 
-      case 'ReceiptIssued': {
+      case 'IntakeRecorded': {
         const row = await m.findOne(WarehouseReceipt, {
           where: { id: String(a.receiptId) },
-          select: { id: true, detailsHash: true },
+          select: { id: true, detailsHash: true, status: true },
         });
         if (!row) return;
         if (row.detailsHash !== a.detailsHash) {
@@ -159,6 +171,40 @@ export class WarehouseLedgerSync implements OnModuleInit {
             `Ledger intake fingerprint of receipt ${row.id} differs from the database`,
           );
         }
+        // Its units, as placed at intake: already there when recorded here,
+        // taken again when the ledger is replayed from the start. Only
+        // the first time: a later pass must not undo moves since.
+        if (row.status === ReceiptStatus.SUBMITTED)
+          await m.query(
+            `INSERT INTO "lot_units" ("site_id", "lot", "unit", "receipt_id", "product_code")
+           SELECT r."site_id", (p->>'lot')::int, u::int, r."id", r."product_code"
+             FROM "warehouse_receipts" r,
+                  jsonb_array_elements(r."placements") p,
+                  jsonb_array_elements_text(p->'units') u
+            WHERE r."id" = $1
+           ON CONFLICT DO NOTHING`,
+            [row.id],
+          );
+        return this.patch(m, event, { status: ReceiptStatus.PENDING });
+      }
+
+      case 'IntakeConfirmed':
+        // ReceiptIssued, in the same transaction, makes it issued.
+        return this.patch(m, event, {
+          decidedById: bytes32ToUuidOrNull(a.inspectorId),
+          decidedAt: when,
+        });
+
+      case 'IntakeRejected':
+        // Its units in the lots are free again.
+        await m.delete(LotUnit, { receiptId: String(a.receiptId) });
+        return this.patch(m, event, {
+          status: ReceiptStatus.REJECTED,
+          decidedById: bytes32ToUuidOrNull(a.inspectorId),
+          decidedAt: when,
+        });
+
+      case 'ReceiptIssued': {
         return this.patch(m, event, {
           status: ReceiptStatus.ISSUED,
           ...owner(a.owner),
@@ -173,11 +219,39 @@ export class WarehouseLedgerSync implements OnModuleInit {
         // Sent with each split: the buyer's receipt, already theirs.
         return this.patch(m, event, owner(a.to));
 
-      case 'ExpiryExtended':
+      case 'RecheckRecorded':
         await m.update(
           ReceiptRecheck,
           { recheckHash: String(a.recheckHash), status: 'submitted' },
-          { status: 'recorded' },
+          { status: 'pending' },
+        );
+        return;
+
+      case 'RecheckRejected':
+        // The one waiting for the receipt: the ledger keeps one at a time.
+        await m.update(
+          ReceiptRecheck,
+          { receiptId: String(a.receiptId), status: 'pending' },
+          {
+            status: 'rejected',
+            decidedById: bytes32ToUuidOrNull(a.inspectorId),
+            decidedAt: when,
+          },
+        );
+        return;
+
+      case 'ExpiryExtended':
+        await m.update(
+          ReceiptRecheck,
+          {
+            recheckHash: String(a.recheckHash),
+            status: In(['submitted', 'pending']),
+          },
+          {
+            status: 'recorded',
+            decidedById: bytes32ToUuidOrNull(a.extendedBy),
+            decidedAt: when,
+          },
         );
         return this.patch(m, event, {
           expiresOn: bdLastDay(Number(a.newExpiresAt)),
@@ -188,59 +262,90 @@ export class WarehouseLedgerSync implements OnModuleInit {
           status: a.listed ? ReceiptStatus.LISTED : ReceiptStatus.ISSUED,
         });
 
-      case 'ReceiptSplit': {
-        const buyer = bytes32ToUuidOrNull(a.buyerId);
-        if (!buyer) return;
-        const quantity = Number(a.quantity);
-        const inserted: unknown[] = await m.query(
-          `INSERT INTO "warehouse_receipts" (
-             "id", "site_id", "owner_id",
-             "produce_code", "quantity", "original_quantity", "status", "parent_id",
-             "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
-             "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
-           SELECT $2, p."site_id", $3,
-                  p."produce_code", $4, $4, 'sold', p."id",
-                  NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
-                  p."expires_on", p."issued_by_id", $5, $6, $7
-             FROM "warehouse_receipts" p
-            WHERE p."id" = $1 AND EXISTS (SELECT 1 FROM "users" WHERE "id" = $3)
-           ON CONFLICT ("id") DO NOTHING
-           RETURNING "id"`,
-          [
-            String(a.parentId),
-            String(a.childId),
-            buyer,
-            quantity,
-            when,
-            event.blockNumber,
-            event.logIndex,
-          ],
-        );
-        if (inserted.length === 1) {
-          // Once, with the buyer's receipt. The parent also records this
-          // event's position (only ever moving forward), so an older event
-          // replayed later, such as its listing, cannot undo the sale.
-          await m.query(
-            `UPDATE "warehouse_receipts"
-                SET "quantity" = "quantity" - $2,
-                    "status" = CASE WHEN "quantity" - $2 = 0 THEN 'sold_out' ELSE "status" END,
-                    "chain_event_block" = CASE WHEN ("chain_event_block", "chain_event_log") < ($3, $4)
-                                               THEN $3 ELSE "chain_event_block" END,
-                    "chain_event_log" = CASE WHEN ("chain_event_block", "chain_event_log") < ($3, $4)
-                                             THEN $4 ELSE "chain_event_log" END
-              WHERE "id" = $1`,
-            [String(a.parentId), quantity, event.blockNumber, event.logIndex],
-          );
-        }
-        return;
-      }
+      case 'ReceiptSplit':
+        // Today's Marketplace: the buyer's part, sold for delivery.
+        return this.split(m, event, a.buyerId, ReceiptStatus.SOLD);
+
+      case 'PartTransferred':
+        // A receipt of its own for its new holder, to trade again or collect.
+        return this.split(m, event, a.to, ReceiptStatus.ISSUED);
 
       case 'ReceiptCollected':
+        // The crop has left: its units are free.
+        await m.delete(LotUnit, { receiptId: String(a.receiptId) });
         return this.patch(m, event, {
           status: ReceiptStatus.COLLECTED,
           collectedAt: when,
         });
     }
+  }
+
+  /**
+   * A part split off a receipt for `holder`: the new receipt (copying its
+   * parent's intake record), the parent's quantity, and the units in the lot
+   * register that now hold the new receipt's crop (the parent's last ones).
+   * Done once, when the new receipt is made (its id is unique).
+   */
+  private async split(
+    m: EntityManager,
+    event: ChainEvent,
+    holderArg: unknown,
+    status: ReceiptStatus,
+  ): Promise<void> {
+    const a = event.args;
+    const holder = bytes32ToUuidOrNull(holderArg);
+    if (!holder) return;
+    const quantity = Number(a.quantity);
+    const when = event.blockTime ?? new Date();
+    const inserted: unknown[] = await m.query(
+      `INSERT INTO "warehouse_receipts" (
+         "id", "site_id", "owner_id",
+         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "parent_id",
+         "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
+         "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
+       SELECT $2, p."site_id", $3,
+              p."produce_code", p."product_code", p."readings", $4, $4, $8, p."id",
+              NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
+              p."expires_on", p."issued_by_id", $5, $6, $7
+         FROM "warehouse_receipts" p
+        WHERE p."id" = $1 AND EXISTS (SELECT 1 FROM "users" WHERE "id" = $3)
+       ON CONFLICT ("id") DO NOTHING
+       RETURNING "id"`,
+      [
+        String(a.parentId),
+        String(a.childId),
+        holder,
+        quantity,
+        when,
+        event.blockNumber,
+        event.logIndex,
+        status,
+      ],
+    );
+    if (inserted.length !== 1) return;
+    // The parent also records this event's position (only ever moving
+    // forward), so an older event replayed later, such as its listing,
+    // cannot undo the split.
+    await m.query(
+      `UPDATE "warehouse_receipts"
+          SET "quantity" = "quantity" - $2,
+              "status" = CASE WHEN "quantity" - $2 = 0 THEN 'sold_out' ELSE "status" END,
+              "chain_event_block" = CASE WHEN ("chain_event_block", "chain_event_log") < ($3, $4)
+                                         THEN $3 ELSE "chain_event_block" END,
+              "chain_event_log" = CASE WHEN ("chain_event_block", "chain_event_log") < ($3, $4)
+                                       THEN $4 ELSE "chain_event_log" END
+        WHERE "id" = $1`,
+      [String(a.parentId), quantity, event.blockNumber, event.logIndex],
+    );
+    // Whole units only: today's Marketplace may sell part of one, which
+    // stays with the parent until that marketplace is replaced.
+    await m.query(
+      `UPDATE "lot_units" SET "receipt_id" = $2
+        WHERE ("site_id", "lot", "unit") IN (
+          SELECT "site_id", "lot", "unit" FROM "lot_units" WHERE "receipt_id" = $1
+           ORDER BY "lot" DESC, "unit" DESC LIMIT $3)`,
+      [String(a.parentId), String(a.childId), Math.floor(quantity / UNIT_KG)],
+    );
   }
 
   /** One guarded primary-key update: never overwrites a newer ledger event. */

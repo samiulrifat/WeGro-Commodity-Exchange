@@ -1,7 +1,9 @@
 /**
  * Builds marketplace records through the API for the chain suites, the way
- * people would: a warehouse site with the demo operator, a seller's crop
- * taken in, the receipt listed by that seller, offers and deals.
+ * people would: a warehouse site with the demo operator and inspector, a
+ * standard product there, a seller's crop recorded by the operator and
+ * confirmed by the inspector, the receipt listed by that seller, offers and
+ * deals.
  */
 import { randomBytes } from 'node:crypto';
 import type request from 'supertest';
@@ -29,9 +31,10 @@ export function market(
   const { t } = people;
   const run = randomBytes(4).toString('hex').toUpperCase();
   let site: string | null = null;
+  const products = new Map<string, string>();
   let refs = 0;
 
-  /** A site the demo operator runs, opened on first use. */
+  /** A site the demo operator runs and the demo inspector covers, opened on first use. */
   const siteId = async (): Promise<string> => {
     if (site) return site;
     site = (
@@ -41,33 +44,66 @@ export function market(
           districtCode: 'BOGURA',
           address: 'Shibganj Road',
           storageType: 'warehouse',
+          // Room for every suite's deposits.
+          lotCount: 1000,
         })
         .expect(201)
     ).body.data.id as string;
     await as(t.admin)
       .put(`/warehouse-operators/${people.operatorId}`, { siteId: site })
       .expect(200);
+    const inspector = (await as(t.inspector).get('/auth/me').expect(200)).body
+      .data.id as string;
+    await as(t.admin)
+      .put(`/warehouse-sites/${site}/inspectors/${inspector}`, {})
+      .expect(200);
     return site;
+  };
+
+  /** A standard product of this crop at the site (moisture at most 14%), made on first use. */
+  const product = async (produceCode: string): Promise<string> => {
+    const known = products.get(produceCode);
+    if (known) return known;
+    const code = `${produceCode}-${run}`;
+    await as(t.admin)
+      .post('/products', {
+        code,
+        name: `${produceCode} ${run}`,
+        nameBn: `${produceCode} ${run}`,
+        produceCode,
+        qualityLimits: [{ measure: 'MOISTURE', max: '14.0' }],
+        lotSize: 1000,
+        priceUnitCode: 'KG',
+        priceUnitSize: 1,
+        tick: '0.10',
+        priceLimitPercent: '10',
+        siteId: await siteId(),
+      })
+      .expect(201);
+    products.set(produceCode, code);
+    return code;
   };
 
   /** The seller's crop taken in at the site; returns the receipt id. */
   const receipt = async (
     over: { produceCode?: string; quantity?: number; sellerId?: string } = {},
   ): Promise<string> => {
-    await siteId();
-    return (
+    const productCode = await product(over.produceCode ?? 'MAIZE');
+    const id = (
       await as(t.warehouse)
         .post('/warehouse-receipts', {
           sellerId: over.sellerId ?? people.sellerId,
-          produceCode: over.produceCode ?? 'MAIZE',
+          productCode,
+          readings: [{ measure: 'MOISTURE', value: '13.5' }],
           quantity: over.quantity ?? 5000,
           bagCount: 100,
-          moisturePercent: '13.5',
           intakeDate: await day(),
           expiresOn: await day(180),
         })
         .expect(201)
     ).body.data.id as string;
+    await as(t.inspector).post(`/warehouse-receipts/${id}/confirm`).expect(200);
+    return id;
   };
 
   /** The receipt listed by the seller who owns it; returns the listing id. */
@@ -120,5 +156,5 @@ export function market(
       .expect(200);
   };
 
-  return { siteId, receipt, listing, offer, deal, pay, run };
+  return { siteId, product, receipt, listing, offer, deal, pay, run };
 }

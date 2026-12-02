@@ -61,7 +61,7 @@ class TermsFieldsDto {
 
   @ApiPropertyOptional({
     example: 1000,
-    description: 'Crop units in one lot; orders are in whole lots',
+    description: 'Always 1,000 kg: one warehouse lot',
   })
   @IsOptional()
   @IsInt()
@@ -159,11 +159,15 @@ export class CreateProductDto {
   @Type(() => QualityLimitDto)
   qualityLimits: QualityLimitDto[];
 
-  @ApiProperty({ example: 1000 })
+  @ApiPropertyOptional({
+    example: 1000,
+    description: 'Always 1,000 kg: one warehouse lot (the default)',
+  })
+  @IsOptional()
   @IsInt()
   @Min(1)
   @Max(MAX_QTY)
-  lotSize: number;
+  lotSize?: number;
 
   @ApiProperty({ example: 'KG' })
   @Matches(CODE_PATTERN)

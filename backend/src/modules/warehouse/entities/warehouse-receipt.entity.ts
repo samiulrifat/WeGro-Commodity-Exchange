@@ -7,13 +7,28 @@ import {
   PrimaryColumn,
 } from 'typeorm';
 import { numericBigintTransformer } from '../../../database/transformers';
+import type { QualityMeasure } from '../../products/product.enums';
 import { ReceiptStatus } from '../warehouse.enums';
 
+/** One quality measure as found at intake, in canonical text. */
+export interface QualityReading {
+  measure: QualityMeasure;
+  value: string;
+}
+
+/** Where the crop went at intake: a lot of the site's register and its units used. */
+export interface LotPlacement {
+  lot: number;
+  units: number[];
+}
+
 /**
- * A warehouse receipt, keyed by its ledger id. Receipts a site issues to the
- * depositing seller carry the intake record (fingerprinted as detailsHash); receipts split off to
- * buyers by a sale (parentId set) copy their parent's. Status, owner,
- * quantity and expiry mirror the ledger.
+ * A warehouse receipt, keyed by its ledger id, from the intake on. An
+ * operator records the intake of a standard product (readings against its
+ * quality limits, the lots it went into: fingerprinted as detailsHash); an
+ * inspector of the site confirms it, which issues the receipt, or rejects it.
+ * Receipts split off to buyers by a sale (parentId set) copy their parent's
+ * record. Status, owner, quantity and expiry mirror the ledger.
  */
 @Entity('warehouse_receipts')
 @Index('ix_warehouse_receipts_site_status', ['siteId', 'status'])
@@ -21,7 +36,7 @@ import { ReceiptStatus } from '../warehouse.enums';
 @Index('ix_warehouse_receipts_parent', ['parentId'])
 @Check(
   'ck_warehouse_receipts_status',
-  `"status" IN ('submitted', 'issued', 'listed', 'sold', 'collected', 'sold_out')`,
+  `"status" IN ('submitted', 'pending', 'rejected', 'issued', 'listed', 'sold', 'collected', 'sold_out')`,
 )
 @Check(
   'ck_warehouse_receipts_quantity',
@@ -43,6 +58,18 @@ export class WarehouseReceipt {
 
   @Column({ type: 'varchar', length: 31 })
   produceCode: string;
+
+  /** The standard product taken in; null only on receipts from before products. */
+  @Column({ type: 'varchar', length: 31, nullable: true })
+  productCode: string | null;
+
+  /** A reading for each of the product's quality limits, in their order. */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  readings: QualityReading[];
+
+  /** The lots the crop was put in at intake, as recorded then. */
+  @Column({ type: 'jsonb', default: () => `'[]'` })
+  placements: LotPlacement[];
 
   /** Still held under this receipt (whole units of the produce). */
   @Column({ type: 'bigint', transformer: numericBigintTransformer })
@@ -90,6 +117,17 @@ export class WarehouseReceipt {
 
   @Column({ type: 'timestamptz', nullable: true })
   collectedAt: Date | null;
+
+  /** The inspector who confirmed or rejected the intake, and when. */
+  @Column({ type: 'uuid', nullable: true })
+  decidedById: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  decidedAt: Date | null;
+
+  /** Why the inspector rejected it; its fingerprint is on the ledger. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  rejectionReason: string | null;
 
   @Column({
     type: 'bigint',

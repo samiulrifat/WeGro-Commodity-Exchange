@@ -24,6 +24,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   AccessControlUnauthorizedAccount: HttpStatus.FORBIDDEN,
   MissingRole: HttpStatus.FORBIDDEN,
   NotAuthorized: HttpStatus.FORBIDDEN,
+  NotSiteInspector: HttpStatus.FORBIDDEN,
   NotSiteOperator: HttpStatus.FORBIDDEN,
   RoleManagedByRegistry: HttpStatus.FORBIDDEN,
 
@@ -44,14 +45,18 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   DealOnHold: HttpStatus.CONFLICT,
   DealsPending: HttpStatus.CONFLICT,
   InspectorUnchanged: HttpStatus.CONFLICT,
+  IntakeNotPending: HttpStatus.CONFLICT,
   ListingClosed: HttpStatus.CONFLICT,
   NotPendingListing: HttpStatus.CONFLICT,
   ParticipantAlreadyRegistered: HttpStatus.CONFLICT,
   PaymentOverdue: HttpStatus.CONFLICT,
   PaymentRefAlreadyUsed: HttpStatus.CONFLICT,
   ProductExists: HttpStatus.CONFLICT,
+  ProductRegistryAlreadySet: HttpStatus.CONFLICT,
   ReceiptExists: HttpStatus.CONFLICT,
   ReceiptExpired: HttpStatus.CONFLICT,
+  RecheckPending: HttpStatus.CONFLICT,
+  NoRecheckPending: HttpStatus.CONFLICT,
   RequestClosed: HttpStatus.CONFLICT,
   SiteExists: HttpStatus.CONFLICT,
   SiteIsClosed: HttpStatus.CONFLICT,
@@ -69,6 +74,8 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotAWarehouseOperator: HttpStatus.UNPROCESSABLE_ENTITY,
   NotAnInspector: HttpStatus.UNPROCESSABLE_ENTITY,
   NotSelfRegistrable: HttpStatus.UNPROCESSABLE_ENTITY,
+  NotWholeUnits: HttpStatus.UNPROCESSABLE_ENTITY,
+  ProductNotAtSite: HttpStatus.UNPROCESSABLE_ENTITY,
   NoRoles: HttpStatus.UNPROCESSABLE_ENTITY,
   DuplicateRole: HttpStatus.UNPROCESSABLE_ENTITY,
 
@@ -84,6 +91,8 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   // Constructor-only: can only mean a broken deployment.
   ZeroDependency: HttpStatus.INTERNAL_SERVER_ERROR,
   ZeroRegistry: HttpStatus.INTERNAL_SERVER_ERROR,
+  // Deployment step missed: receipts cannot be issued until it is done.
+  ProductRegistryNotSet: HttpStatus.INTERNAL_SERVER_ERROR,
 };
 
 /** Every code a ledger refusal can carry: the contracts' errors and Solidity's own. */

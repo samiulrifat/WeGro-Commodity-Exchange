@@ -152,6 +152,7 @@ describe('Signing up with several roles (node + database)', () => {
       Role.SELLER,
       Role.ACCOUNTS,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
     ]) {
       t[r] = await demoToken(http, r);
       demo[r] = await db

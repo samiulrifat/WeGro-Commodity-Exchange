@@ -1,7 +1,10 @@
 import { ProduceRefDto } from '../../../common/dto/refs.dto';
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Transform } from 'class-transformer';
+import { Transform, Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  IsArray,
+  IsDefined,
   IsDateString,
   IsEnum,
   IsIn,
@@ -14,10 +17,12 @@ import {
   MaxLength,
   Min,
   MinLength,
+  ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { DISTRICT_CODES } from '../../../common/reference/bd-districts';
 import { CODE_PATTERN } from '../../catalog/catalog.enums';
+import { QualityMeasure } from '../../products/product.enums';
 import { ReceiptStatus, StorageType } from '../warehouse.enums';
 
 const Text = () =>
@@ -56,16 +61,15 @@ export class CreateSiteDto {
   @IsEnum(StorageType)
   storageType: StorageType;
 
-  @ApiPropertyOptional({
-    example: 500000,
-    description: 'Capacity in kg',
-    type: Number,
+  @ApiProperty({
+    example: 30,
+    description:
+      'Its size: lots of 1 tonne, each of 10 units of 100 kg. The capacity in kg is worked out from it.',
   })
-  @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(1_000_000_000_000)
-  capacityKg?: number | null;
+  @Max(100_000)
+  lotCount: number;
 }
 
 /** Only what changes; the ledger gets the new fingerprint. */
@@ -97,15 +101,15 @@ export class UpdateSiteDto {
   storageType?: StorageType;
 
   @ApiPropertyOptional({
-    description: 'Capacity in kg; null removes it',
-    type: Number,
-    nullable: true,
+    example: 30,
+    description:
+      'Lots of 1 tonne; never fewer than the highest lot holding crop',
   })
   @IsOptional()
   @IsInt()
   @Min(1)
-  @Max(1_000_000_000_000)
-  capacityKg?: number | null;
+  @Max(100_000)
+  lotCount?: number;
 }
 
 export class ListSitesQueryDto {
@@ -155,6 +159,21 @@ class IntakeFieldsDto {
   notes?: string | null;
 }
 
+/** One quality measure as found at intake. */
+export class QualityReadingDto {
+  @ApiProperty({ enum: QualityMeasure, enumName: 'QualityMeasure' })
+  @IsEnum(QualityMeasure)
+  measure: QualityMeasure;
+
+  @ApiProperty({
+    example: '13.5',
+    description: 'In the measure’s unit (% or ppb)',
+    oneOf: [{ type: 'string' }, { type: 'number' }],
+  })
+  @IsDefined()
+  value: string | number;
+}
+
 export class IssueReceiptDto extends IntakeFieldsDto {
   @ApiProperty({
     format: 'uuid',
@@ -164,15 +183,33 @@ export class IssueReceiptDto extends IntakeFieldsDto {
   sellerId: string;
 
   @ApiProperty({
-    example: 'MAIZE',
-    description: 'Catalog produce; perishables are not stored',
+    example: 'MAIZE-BOG',
+    description: 'The standard product taken in, kept at your site',
   })
   @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
-  produceCode: string;
+  productCode: string;
 
   @ApiProperty({
-    example: 5000,
-    description: 'Whole units of the produce (its catalog unit)',
+    type: [QualityReadingDto],
+    description: 'One reading for each of the product’s quality limits',
+  })
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => QualityReadingDto)
+  readings: QualityReadingDto[];
+
+  @ApiPropertyOptional({
+    example: 'MAIZE',
+    description: 'The product’s crop; when given, it must be that crop',
+  })
+  @IsOptional()
+  @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
+  produceCode?: string;
+
+  @ApiProperty({
+    example: 5300,
+    description: 'Kilograms, a multiple of 100 (one warehouse unit)',
   })
   @IsInt()
   @Min(1)
@@ -202,6 +239,18 @@ export class RecheckDto extends IntakeFieldsDto {
   })
   @IsDateString({ strict: true })
   newExpiresOn: string;
+
+  @ApiPropertyOptional({
+    type: [QualityReadingDto],
+    description:
+      'One reading for each of the product’s quality limits; the crop must still meet them',
+  })
+  @IsOptional()
+  @IsArray()
+  @ArrayMaxSize(10)
+  @ValidateNested({ each: true })
+  @Type(() => QualityReadingDto)
+  readings?: QualityReadingDto[];
 }
 
 export class ListReceiptsQueryDto extends PaginationQueryDto {
@@ -214,6 +263,14 @@ export class ListReceiptsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ReceiptStatus)
   status?: ReceiptStatus;
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description: 'Only receipts with a re-check waiting for an inspector',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  recheckPending?: 'true';
   @ApiPropertyOptional({
     example: '2026-11-05',
     description:
@@ -262,8 +319,18 @@ export class SiteDto {
   @ApiProperty({ enum: StorageType })
   storageType: StorageType;
 
-  @ApiPropertyOptional({ nullable: true, type: Number })
+  @ApiPropertyOptional({
+    nullable: true,
+    type: Number,
+    description: 'Lots × 1,000 kg',
+  })
   capacityKg: number | null;
+
+  @ApiProperty({ description: 'Lots of 1 tonne (10 units of 100 kg each)' })
+  lotCount: number;
+
+  @ApiProperty({ description: 'Units of 100 kg holding crop now' })
+  unitsUsed: number;
 
   @ApiProperty({ enum: ['submitted', 'registered'] })
   status: 'submitted' | 'registered';
@@ -298,7 +365,87 @@ export class OwnerDto {
   name: string;
 }
 
+export class ReadingViewDto {
+  @ApiProperty({ enum: QualityMeasure, enumName: 'QualityMeasure' })
+  measure: QualityMeasure;
+
+  @ApiProperty({ example: '13.5' })
+  value: string;
+}
+
+export class PlacementDto {
+  @ApiProperty({ example: 6, description: 'Lot number at the site' })
+  lot: number;
+
+  @ApiProperty({
+    type: [Number],
+    example: [1, 2, 3],
+    description: 'Its units (1-10, 100 kg each) taken at intake',
+  })
+  units: number[];
+}
+
+class LotUnitDto {
+  @ApiProperty({ example: 4, description: '1-10' })
+  unit: number;
+
+  @ApiProperty({ description: 'The receipt this unit’s crop is held on' })
+  receiptId: string;
+
+  @ApiProperty({ type: () => ProductRefDto })
+  product: { code: string; name: string; nameBn: string };
+
+  @ApiProperty({ type: NamedDto, description: 'Its holder' })
+  owner: { id: string; name: string };
+
+  @ApiProperty({
+    description: 'Its receipt is an intake still waiting for an inspector',
+  })
+  pending: boolean;
+}
+
+export class LotDto {
+  @ApiProperty({ example: 6 })
+  lot: number;
+
+  @ApiProperty({
+    type: [LotUnitDto],
+    description: 'Its filled units (100 kg each); the rest of its 10 are free',
+  })
+  units: LotUnitDto[];
+}
+
+export class ProductRefDto {
+  @ApiProperty({ example: 'MAIZE-BOG' })
+  code: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  nameBn: string;
+}
+
 export class IntakeDto {
+  @ApiProperty({ type: [ReadingViewDto] })
+  readings: ReadingViewDto[];
+
+  @ApiProperty({ type: [PlacementDto] })
+  placements: PlacementDto[];
+
+  @ApiPropertyOptional({
+    type: NamedDto,
+    nullable: true,
+    description: 'The inspector who confirmed or rejected it',
+  })
+  decidedBy: { id: string; name: string } | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  decidedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  rejectionReason: string | null;
+
   @ApiPropertyOptional({ nullable: true, type: Number })
   bagCount: number | null;
 
@@ -334,8 +481,28 @@ export class RecheckViewDto {
   @ApiPropertyOptional({ nullable: true, type: String })
   notes: string | null;
 
-  @ApiProperty({ enum: ['submitted', 'recorded'] })
-  status: 'submitted' | 'recorded';
+  @ApiProperty({ type: [ReadingViewDto] })
+  readings: ReadingViewDto[];
+
+  @ApiProperty({
+    enum: ['submitted', 'pending', 'recorded', 'rejected'],
+    description:
+      'Sent; waiting for an inspector; confirmed (the term was extended); rejected',
+  })
+  status: 'submitted' | 'pending' | 'recorded' | 'rejected';
+
+  @ApiPropertyOptional({
+    type: NamedDto,
+    nullable: true,
+    description: 'The inspector who confirmed or rejected it',
+  })
+  decidedBy: { id: string; name: string } | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  decidedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  rejectionReason: string | null;
 }
 
 export class ReceiptDto {
@@ -353,6 +520,13 @@ export class ReceiptDto {
 
   @ApiProperty({ type: ProduceRefDto })
   produce: { code: string; name: string; unit: string; unitBn: string };
+
+  @ApiPropertyOptional({
+    type: ProductRefDto,
+    nullable: true,
+    description: 'The standard product; null on receipts from before products',
+  })
+  product: { code: string; name: string; nameBn: string } | null;
 
   @ApiProperty({ description: 'Still held under this receipt' })
   quantity: number;
@@ -373,8 +547,20 @@ export class ReceiptDto {
   @ApiProperty({ type: IntakeDto })
   intake: IntakeDto;
 
+  @ApiProperty({
+    type: [PlacementDto],
+    description:
+      'The lot units holding its crop now (a part sold moves its units to the new receipt)',
+  })
+  heldIn: PlacementDto[];
+
   @ApiProperty({ example: '2027-04-12' })
   expiresOn: string;
+
+  @ApiProperty({
+    description: 'A re-check waits for an inspector to extend the term',
+  })
+  recheckPending: boolean;
 
   @ApiProperty({ description: 'Past the last valid day, by the ledger clock' })
   expired: boolean;
@@ -425,6 +611,13 @@ export class ReceiptVerificationDto {
     unitBn: string;
   } | null;
 
+  @ApiPropertyOptional({
+    type: ProductRefDto,
+    nullable: true,
+    description: 'The standard product (its quality and warehouse)',
+  })
+  product: { code: string; name: string; nameBn: string } | null;
+
   @ApiPropertyOptional({ nullable: true, type: Number })
   quantity: number | null;
 
@@ -445,6 +638,35 @@ export class ReceiptVerificationDto {
 
   @ApiProperty({ description: 'A part sold off a larger receipt' })
   partOfLargerReceipt: boolean;
+}
+
+export class ListLotsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    description:
+      'Whole words of a holder’s name, a mobile number or NID, a receipt number, or words of a product’s name or its code',
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(100)
+  q?: string;
+
+  @ApiPropertyOptional({ example: 'MAIZE-BOG' })
+  @IsOptional()
+  @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
+  productCode?: string;
+}
+
+export class RejectIntakeDto {
+  @ApiProperty({
+    example: 'Moisture 16.2% on re-sampling, above the 14% limit',
+    minLength: 3,
+    maxLength: 500,
+  })
+  @Text()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason: string;
 }
 
 export class DepositorQueryDto {

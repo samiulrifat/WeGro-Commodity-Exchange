@@ -43,6 +43,7 @@ import {
   QualityMeasure,
   ProductStatus,
 } from './product.enums';
+import { LOT_KG } from '../warehouse/entities/lot-unit.entity';
 
 /** The terms the ledger enforces, as a product row holds them. */
 type TermsFields = Pick<
@@ -150,6 +151,14 @@ export class ProductsService {
         code: ErrorCode.NOT_STORABLE,
       });
     }
+    // Warehouses store crop in units of 100 kg.
+    if (crop.unitCode !== 'KG') {
+      throw new UnprocessableEntityException({
+        message: 'Standard products are only for crops counted in kg',
+        code: ErrorCode.CROP_NOT_IN_KG,
+        details: { unit: crop.unitCode },
+      });
+    }
     const site = await this.sites.findOneBy({ id: dto.siteId });
     if (!site || site.status !== 'registered') {
       throw new NotFoundException({
@@ -165,7 +174,17 @@ export class ProductsService {
     }
     const problems: Problem[] = [];
     const qualityLimits = this.limits(dto.qualityLimits, problems);
-    const terms = this.terms(dto, crop.unitCode, problems);
+    const terms = this.terms(
+      {
+        lotSize: dto.lotSize ?? LOT_KG,
+        priceUnitCode: dto.priceUnitCode,
+        priceUnitSize: dto.priceUnitSize,
+        tick: dto.tick,
+        priceLimitPercent: dto.priceLimitPercent,
+      },
+      crop.unitCode,
+      problems,
+    );
     if (problems.length > 0) throw invalid(problems);
 
     const row = this.products.create({
@@ -386,7 +405,13 @@ export class ProductsService {
       labelBn: 'দৈনিক মূল্যসীমা',
     });
     if (typeof limit !== 'string') problems.push(limit.problem);
-    if (dto.lotSize % dto.priceUnitSize !== 0) {
+    if (dto.lotSize !== LOT_KG) {
+      problems.push(
+        problem(ErrorCode.LOT_SIZE_FIXED, `Every lot is ${LOT_KG} kg`, {
+          lotSize: LOT_KG,
+        }),
+      );
+    } else if (dto.lotSize % dto.priceUnitSize !== 0) {
       problems.push(
         problem(
           ErrorCode.LOT_NOT_WHOLE_PRICE_UNITS,

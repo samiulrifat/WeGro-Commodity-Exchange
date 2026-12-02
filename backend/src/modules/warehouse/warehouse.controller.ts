@@ -35,9 +35,12 @@ import {
   CreateSiteDto,
   DepositorQueryDto,
   IssueReceiptDto,
+  ListLotsQueryDto,
   ListReceiptsQueryDto,
+  LotDto,
   ListSitesQueryDto,
   RecheckDto,
+  RejectIntakeDto,
   ReceiptDetailDto,
   ReceiptDto,
   ReceiptVerificationDto,
@@ -106,6 +109,21 @@ export class WarehouseController {
     @Query() query: ListSitesQueryDto,
   ): Promise<SiteDto[]> {
     return this.warehouse.listSites(actor, query);
+  }
+
+  @Get('warehouse-sites/:id/lots')
+  @ApiPaged()
+  @Roles(...STAFF, ...SITE_STAFF)
+  @ApiOkResponse({
+    type: [LotDto],
+    description: 'The site’s lot register, lot by lot',
+  })
+  lots(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+    @Query() query: ListLotsQueryDto,
+  ): Promise<Paginated<LotDto>> {
+    return this.warehouse.lots(actor, id, query);
   }
 
   @Get('warehouse-sites/:id')
@@ -205,7 +223,8 @@ export class WarehouseController {
   @Roles(Role.WAREHOUSE)
   @ApiCreatedResponse({
     type: ReceiptDetailDto,
-    description: 'Issued to the seller who deposited the goods',
+    description:
+      'An intake recorded on the ledger, waiting for an inspector of the site; the receipt is issued to the depositing seller when one confirms it',
   })
   issue(
     @CurrentUser() actor: AuthUser,
@@ -248,12 +267,42 @@ export class WarehouseController {
     return this.warehouse.findOne(actor, id);
   }
 
+  @Post('warehouse-receipts/:id/confirm')
+  @Roles(Role.INSPECTOR)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ReceiptDetailDto,
+    description: 'An inspector of the site confirmed the intake: issued',
+  })
+  confirm(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', receiptId) id: string,
+  ): Promise<ReceiptDetailDto> {
+    return this.warehouse.confirm(actor, id);
+  }
+
+  @Post('warehouse-receipts/:id/reject')
+  @Roles(Role.INSPECTOR)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ReceiptDetailDto,
+    description: 'An inspector of the site rejected the intake. Final.',
+  })
+  reject(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', receiptId) id: string,
+    @Body() dto: RejectIntakeDto,
+  ): Promise<ReceiptDetailDto> {
+    return this.warehouse.reject(actor, id, dto.reason);
+  }
+
   @Post('warehouse-receipts/:id/extend')
   @Roles(Role.WAREHOUSE)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: ReceiptDetailDto,
-    description: 'After a quality re-check at the issuing site',
+    description:
+      'A quality re-check at the issuing site, waiting for an inspector of the site to extend the term',
   })
   extend(
     @CurrentUser() actor: AuthUser,
@@ -261,6 +310,36 @@ export class WarehouseController {
     @Body() dto: RecheckDto,
   ): Promise<ReceiptDetailDto> {
     return this.warehouse.extend(actor, id, dto);
+  }
+
+  @Post('warehouse-receipts/:id/recheck/confirm')
+  @Roles(Role.INSPECTOR)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ReceiptDetailDto,
+    description: 'An inspector of the site confirmed the re-check: extended',
+  })
+  confirmRecheck(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', receiptId) id: string,
+  ): Promise<ReceiptDetailDto> {
+    return this.warehouse.confirmRecheck(actor, id);
+  }
+
+  @Post('warehouse-receipts/:id/recheck/reject')
+  @Roles(Role.INSPECTOR)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ReceiptDetailDto,
+    description:
+      'An inspector of the site rejected the re-check; the term stays',
+  })
+  rejectRecheck(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', receiptId) id: string,
+    @Body() dto: RejectIntakeDto,
+  ): Promise<ReceiptDetailDto> {
+    return this.warehouse.rejectRecheck(actor, id, dto.reason);
   }
 
   @Post('warehouse-receipts/:id/collect')

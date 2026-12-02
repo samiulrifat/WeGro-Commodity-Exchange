@@ -100,6 +100,7 @@ describe('Dashboard (node + database)', () => {
       Role.BUYER,
       Role.SELLER,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db
@@ -155,8 +156,20 @@ describe('Dashboard (node + database)', () => {
       { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
       day,
     );
-    siteId = await m.siteId();
-    storeName = `Test Store ${m.run}`;
+    await m.siteId();
+    // A second site, which no inspector covers yet.
+    storeName = `Uncovered Store ${m.run}`;
+    siteId = (
+      await as(t.admin)
+        .post('/warehouse-sites', {
+          name: storeName,
+          districtCode: 'BOGURA',
+          address: 'Station road',
+          storageType: 'warehouse',
+          lotCount: 30,
+        })
+        .expect(201)
+    ).body.data.id;
     const listing = await m.listing(await m.receipt({ quantity: 3000 }), '42');
     deal = await m.deal(listing, 200, '41');
 
@@ -194,7 +207,7 @@ describe('Dashboard (node + database)', () => {
       person: { id: user.seller.id, name: 'Demo Seller' },
       params: { change: false },
     });
-    // The site the deals go through has no inspector yet.
+    // The site no inspector covers (the deals' site has one).
     expect(queue(d, 'sites.no-inspector')).toMatchObject({
       count: 1,
       oldest: [

@@ -4,6 +4,8 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
 import { useCatalogGetQuery } from '@/api/generated/catalog';
+import type { QualityMeasure } from '@/api/generated/codes';
+import { useProductsListQuery } from '@/api/generated/products';
 import {
   type PersonRefDto,
   useLazyWarehouseDepositorQuery,
@@ -31,40 +33,52 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { todayBd } from '@/lib/format';
-import { dayAfter, moisture, wholeNumber } from './receipt-utils';
+import { useProductWords } from '@/features/products/use-product-words';
 import { useUnit } from '@/i18n/use-unit';
+import { ReadingFields } from './readings';
+import {
+  dayAfter,
+  meetsLimits,
+  readingsOf,
+  UNIT_KG,
+  wholeNumber,
+} from './receipt-utils';
 
 /** Default storage term offered: about six months. */
 const DEFAULT_TERM_DAYS = 180;
 const MAX_QUANTITY = 1_000_000_000_000;
 
 /**
- * An operator records goods coming in at their site and issues the
- * receipt to the seller who brought them, found by the phone number they
- * give at the counter. Only produce that can be stored (not fresh
- * produce) takes receipts.
+ * An operator records crop coming in at their site as one of the standard
+ * products kept there, for the seller who brought it (found by the phone
+ * number they give at the counter), with a reading for each of the
+ * product's quality limits. Crop over a limit is refused, or recorded as
+ * another product it meets. The receipt is issued once an inspector of the
+ * site confirms the intake.
  */
 export function IssueDialog({ onClose }: { onClose: () => void }) {
   const unitWord = useUnit();
-  const { t, i18n } = useTranslation();
+  const { t } = useTranslation();
   const navigate = useNavigate();
-  const bengali = i18n.resolvedLanguage === 'bn';
   // Fresh each time it opens: the site may have closed meanwhile.
   const sites = useWarehouseListSitesQuery(
     {},
     { refetchOnMountOrArgChange: true },
   );
   const catalog = useCatalogGetQuery({}).data?.data;
+  const words = useProductWords();
   const [lookUp, lookingUp] = useLazyWarehouseDepositorQuery();
   const [issue, issuing] = useWarehouseIssueMutation();
   const today = todayBd();
   const [phone, setPhone] = useState('');
   const [seller, setSeller] = useState<PersonRefDto | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [produceCode, setProduceCode] = useState<string | null>(null);
+  const [productCode, setProductCode] = useState<string | null>(null);
+  const [readings, setReadings] = useState<
+    Partial<Record<QualityMeasure, string>>
+  >({});
   const [quantity, setQuantity] = useState('');
   const [bags, setBags] = useState('');
-  const [moist, setMoist] = useState('');
   const [bay, setBay] = useState('');
   const [intakeDate, setIntakeDate] = useState(today);
   const [expiresOn, setExpiresOn] = useState(
@@ -75,29 +89,48 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<ApiError | null>(null);
 
   const site = sites.data?.data[0];
-  const storable = useMemo(
-    () =>
-      (catalog?.produceTypes ?? []).filter(
-        (p) => p.active && p.category !== 'perishable',
-      ),
-    [catalog],
-  );
-  const options = storable.map((p) => ({
+  const kept = useProductsListQuery(
+    { siteId: site?.id, limit: 100 },
+    { skip: !site },
+  ).data?.data;
+  const products = useMemo(() => kept ?? [], [kept]);
+  const options = products.map((p) => ({
     value: p.code,
-    label: bengali ? p.nameBn : p.name,
+    label:
+      p.status === 'paused'
+        ? `${words.name(p)} (${t('products.status.paused')})`
+        : words.name(p),
   }));
-  const produce = storable.find((p) => p.code === produceCode);
+  const product = products.find((p) => p.code === productCode);
+  const produce = catalog?.produceTypes.find(
+    (c) => c.code === product?.produceCode,
+  );
   const produceUnit = catalog?.units.find((u) => u.code === produce?.unitCode);
   const qty = wholeNumber(quantity);
   const bagCount = wholeNumber(bags);
-  const moistureValue = moisture(moist);
+  const limits = product?.qualityLimits ?? [];
+  const { read, over, ok: readingsOk, values } = readingsOf(limits, readings);
+  // Other products here the crop meets, for crop over this one's limits.
+  const fits = over.length
+    ? products.filter(
+        (p) =>
+          p.code !== product?.code &&
+          p.produceCode === product?.produceCode &&
+          p.qualityLimits.length > 0 &&
+          meetsLimits(p.qualityLimits, read),
+      )
+    : [];
   const missing = {
     seller: !seller,
-    produce: !produce,
+    produce: !product,
+    readings: !readingsOk,
     quantity:
-      qty === null || Number.isNaN(qty) || qty < 1 || qty > MAX_QUANTITY,
+      qty === null ||
+      Number.isNaN(qty) ||
+      qty < UNIT_KG ||
+      qty > MAX_QUANTITY ||
+      qty % UNIT_KG !== 0,
     bags: bagCount !== null && (Number.isNaN(bagCount) || bagCount < 1),
-    moisture: moistureValue === undefined,
     intakeDate: !intakeDate || intakeDate > today,
     expiresOn: !expiresOn || expiresOn <= today || expiresOn < intakeDate,
   };
@@ -123,17 +156,17 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
       const res = await issue({
         issueReceiptDto: {
           sellerId: seller!.id,
-          produceCode: produceCode!,
+          productCode: product!.code,
+          readings: values,
           quantity: qty!,
           intakeDate,
           expiresOn,
           ...(bagCount ? { bagCount } : {}),
-          ...(moistureValue ? { moisturePercent: moistureValue } : {}),
           ...(bay.trim() ? { storageBay: bay.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
       }).unwrap();
-      toast.success(t('warehouse.issued'));
+      toast.success(t('warehouse.recorded'));
       onClose();
       void navigate({
         to: '/warehouse/receipts/$receiptId',
@@ -211,22 +244,46 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
             )}
           </Field>
           <Field data-invalid={show('produce') || undefined}>
-            <FieldLabel htmlFor="receipt-produce">
-              {t('warehouse.produce')}
+            <FieldLabel htmlFor="receipt-product">
+              {t('warehouse.product')}
             </FieldLabel>
             <SearchSelect
-              id="receipt-produce"
+              id="receipt-product"
               options={options}
-              value={produceCode}
-              onValueChange={setProduceCode}
-              placeholder={t('warehouse.chooseProduce')}
-              emptyText={t('catalog.noMatch')}
+              value={productCode}
+              onValueChange={(code) => {
+                setProductCode(code);
+                setReadings({});
+              }}
+              placeholder={t('warehouse.chooseProduct')}
+              emptyText={t('warehouse.noProductsHere')}
               invalid={show('produce')}
             />
-            {show('produce') && (
-              <FieldError>{t('warehouse.required.produce')}</FieldError>
+            {show('produce') ? (
+              <FieldError>{t('warehouse.required.product')}</FieldError>
+            ) : (
+              <FieldDescription>{t('warehouse.productHint')}</FieldDescription>
             )}
           </Field>
+          <ReadingFields
+            idPrefix="reading"
+            limits={limits}
+            texts={readings}
+            onChange={setReadings}
+            tried={tried}
+          >
+            {over.length > 0 && (
+              <Alert>
+                <AlertDescription>
+                  {fits.length > 0
+                    ? t('warehouse.meetsOther', {
+                        products: fits.map((p) => words.name(p)).join(', '),
+                      })
+                    : t('warehouse.meetsNone')}
+                </AlertDescription>
+              </Alert>
+            )}
+          </ReadingFields>
           <div className="grid gap-5 sm:grid-cols-2">
             <Field data-invalid={show('quantity') || undefined}>
               <FieldLabel htmlFor="receipt-quantity">
@@ -240,8 +297,12 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
                 onChange={(e) => setQuantity(e.target.value)}
                 aria-invalid={show('quantity') || undefined}
               />
-              {show('quantity') && (
-                <FieldError>{t('warehouse.required.quantity')}</FieldError>
+              {show('quantity') ? (
+                <FieldError>{t('warehouse.required.wholeUnits')}</FieldError>
+              ) : (
+                <FieldDescription>
+                  {t('warehouse.quantityHint')}
+                </FieldDescription>
               )}
             </Field>
             <Field data-invalid={show('bags') || undefined}>
@@ -257,23 +318,6 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
               />
               {show('bags') ? (
                 <FieldError>{t('warehouse.required.bags')}</FieldError>
-              ) : (
-                <FieldDescription>{t('warehouse.optional')}</FieldDescription>
-              )}
-            </Field>
-            <Field data-invalid={show('moisture') || undefined}>
-              <FieldLabel htmlFor="receipt-moisture">
-                {t('warehouse.moisture')}
-              </FieldLabel>
-              <Input
-                id="receipt-moisture"
-                inputMode="decimal"
-                value={moist}
-                onChange={(e) => setMoist(e.target.value)}
-                aria-invalid={show('moisture') || undefined}
-              />
-              {show('moisture') ? (
-                <FieldError>{t('warehouse.required.moisture')}</FieldError>
               ) : (
                 <FieldDescription>{t('warehouse.optional')}</FieldDescription>
               )}
@@ -349,7 +393,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
             >
               {issuing.isLoading
                 ? t('people.actions.working')
-                : t('warehouse.issue')}
+                : t('warehouse.record')}
             </Button>
           </DialogFooter>
         </form>

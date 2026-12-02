@@ -22,6 +22,7 @@ export async function boot(env: Record<string, string>) {
     Role.AUDITOR,
     Role.BUYER,
     Role.WAREHOUSE,
+    Role.INSPECTOR,
     Role.SELLER,
   ]) {
     t[r] = await demoToken(http, r);

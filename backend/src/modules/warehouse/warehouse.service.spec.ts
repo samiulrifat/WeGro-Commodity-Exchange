@@ -30,7 +30,9 @@ import type { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { ReceiptStatus } from './warehouse.enums';
 import {
   intakeFingerprint,
+  placeInUnits,
   recheckFingerprint,
+  rejectionFingerprint,
   WarehouseService,
   receiptNumberRange,
 } from './warehouse.service';
@@ -40,6 +42,43 @@ const SELLER_ID = randomUUID();
 const SITE = randomUUID();
 const INSPECTOR = randomUUID();
 const RECEIPT = '0x' + 'ab'.repeat(32);
+
+/** Maize kept at the operator's site, in 1-tonne lots, with two limits. */
+const MAIZE_BOG = {
+  code: 'MAIZE-BOG',
+  produceCode: 'MAIZE',
+  siteId: SITE,
+  lotSize: 1000,
+  qualityLimits: [
+    { measure: 'MOISTURE', max: '14.0' },
+    { measure: 'AFLATOXIN', max: '20' },
+  ],
+};
+
+/** A transaction's manager for a site of `lotCount` lots with `taken` units filled. */
+function fakeManager(
+  lotCount = 30,
+  taken: Array<{ lot: number; unit: number }> = [],
+) {
+  const inserted: Array<[unknown, unknown]> = [];
+  const m = {
+    query: jest.fn((sql: string) =>
+      Promise.resolve(
+        sql.includes('FROM "warehouse_sites"')
+          ? [{ lot_count: lotCount }]
+          : sql.includes('FROM "lot_units"')
+            ? taken
+            : [],
+      ),
+    ),
+    create: jest.fn((_e: unknown, v: object) => ({ ...v })),
+    insert: jest.fn((e: unknown, v: unknown) => {
+      inserted.push([e, v]);
+      return Promise.resolve({});
+    }),
+  };
+  return { m, inserted };
+}
 
 describe('WarehouseService', () => {
   const operator = actor(Role.WAREHOUSE);
@@ -60,6 +99,16 @@ describe('WarehouseService', () => {
       inspecting?: boolean;
       /** Sites the inspector covers (and the sites' inspectors). */
       inspectorSites?: string[];
+      /** Products by code (MAIZE-BOG by default). */
+      products?: Record<string, object>;
+      /** The highest lot of the site holding crop. */
+      highestLot?: number;
+      /** A re-check of the receipt already waits. */
+      recheckWaiting?: boolean;
+      /** The re-check waiting on the ledger for an inspector. */
+      pendingRecheck?: object;
+      /** Rows of the lot register, by receipt. */
+      units?: Array<{ receipt_id: string; lot: number; unit: number }>;
     } = {},
   ) => {
     const stored: WarehouseReceipt[] = [];
@@ -104,6 +153,46 @@ describe('WarehouseService', () => {
         return built[built.length - 1].qb;
       }),
       find: jest.fn(() => Promise.resolve([])),
+      update: jest.fn(() => Promise.resolve({})),
+    });
+    const tx = fakeManager();
+    const siteManager = {
+      query: jest.fn((sql: string) =>
+        Promise.resolve(
+          sql.includes('MAX("lot")')
+            ? [{ highest: opts.highestLot ?? null }]
+            : [],
+        ),
+      ),
+    };
+    // The lot placement and the row go in one transaction.
+    receipts.manager = {
+      // The lot units now holding each receipt's crop.
+      query: jest.fn(() => Promise.resolve(opts.units ?? [])),
+      transaction: (fn: (m: unknown) => Promise<unknown>) =>
+        fn({
+          ...tx.m,
+          insert: jest.fn((e: unknown, v: unknown) =>
+            Array.isArray(v)
+              ? tx.m.insert(e, v)
+              : (stored.push(v as WarehouseReceipt), Promise.resolve({})),
+          ),
+        }),
+    } as never;
+    const products = opts.products ?? { 'MAIZE-BOG': MAIZE_BOG };
+    const productsRepo = fakeRepo({
+      findOneBy: jest.fn(({ code }: { code: string }) =>
+        Promise.resolve(products[code] ?? null),
+      ),
+      find: jest.fn(() =>
+        Promise.resolve(
+          Object.values(products).map((p) => ({
+            ...p,
+            name: 'Maize, Bogura',
+            nameBn: 'ভুট্টা, বগুড়া',
+          })),
+        ),
+      ),
     });
     const rechecks: ReceiptRecheck[] = [];
     const rechecksRepo = fakeRepo({
@@ -112,6 +201,9 @@ describe('WarehouseService', () => {
         (r: ReceiptRecheck) => (rechecks.push(r), Promise.resolve({})),
       ),
       delete: jest.fn(() => (rechecks.pop(), Promise.resolve({}))),
+      existsBy: jest.fn(() => Promise.resolve(opts.recheckWaiting ?? false)),
+      findOneBy: jest.fn(() => Promise.resolve(opts.pendingRecheck ?? null)),
+      update: jest.fn(() => Promise.resolve({})),
     });
     const sites = fakeRepo({
       create: jest.fn((s: object) => ({ ...s })),
@@ -123,6 +215,8 @@ describe('WarehouseService', () => {
                 name: 'Hub',
                 districtCode: 'BOGURA',
                 status: 'registered',
+                lotCount: 30,
+                capacityKg: 30_000,
                 closed: opts.siteClosed ?? false,
               }
             : null,
@@ -130,6 +224,7 @@ describe('WarehouseService', () => {
       ),
       find: jest.fn(() => Promise.resolve([])),
     });
+    sites.manager = siteManager as never;
     const operators = fakeRepo({
       findOne: jest.fn(() =>
         Promise.resolve(
@@ -184,6 +279,7 @@ describe('WarehouseService', () => {
             ),
         ),
       }) as never,
+      productsRepo as never,
       fakeCatalog({
         produceTypes: [
           { code: 'MAIZE', unitCode: 'KG', category: 'grain' },
@@ -212,7 +308,17 @@ describe('WarehouseService', () => {
       { condition: () => opts.ownerSearch ?? null } as never,
       { phoneIndex: (phone: string) => `phone:${phone}` } as never,
     );
-    return { service, stored, rechecks, chain, sites, built };
+    return {
+      service,
+      stored,
+      rechecks,
+      rechecksRepo,
+      chain,
+      sites,
+      built,
+      receipts,
+      tx,
+    };
   };
 
   describe('sites', () => {
@@ -225,6 +331,7 @@ describe('WarehouseService', () => {
           districtCode: 'BOGURA',
           address: 'x',
           storageType: 'dry',
+          lotCount: 10,
         } as never),
       ).rejects.toThrow(ConflictException);
       expect(dup.chain.sent).toEqual([]);
@@ -236,6 +343,7 @@ describe('WarehouseService', () => {
           districtCode: 'BOGURA',
           address: 'x',
           storageType: 'dry',
+          lotCount: 10,
         } as never),
       ).rejects.toThrow();
       expect(refused.sites.delete).toHaveBeenCalledTimes(1);
@@ -412,68 +520,141 @@ describe('WarehouseService', () => {
     });
   });
 
-  describe('issuing receipts', () => {
+  describe('recording intakes', () => {
     const dto = {
       sellerId: SELLER_ID,
-      produceCode: 'MAIZE',
-      quantity: 500,
+      productCode: 'MAIZE-BOG',
+      readings: [
+        { measure: 'AFLATOXIN', value: 8 },
+        { measure: 'MOISTURE', value: '13.50' },
+      ],
+      quantity: 1500,
       intakeDate: '2026-10-14',
       expiresOn: '2027-01-31',
-      bagCount: 10,
-      moisturePercent: '13.50',
+      bagCount: 30,
     };
 
-    it('issues to the seller at the operator’s own site, fingerprinting the intake', async () => {
-      const { service, stored, chain } = build();
+    it('records a product of the operator’s own site, with its readings and lots, for an inspector', async () => {
+      const { service, stored, chain, tx } = build();
       await service.issue(operator, dto as never);
       const r = stored[0];
       expect(r).toMatchObject({
         siteId: SITE,
         ownerId: SELLER_ID,
         produceCode: 'MAIZE',
-        moisturePercent: '13.5',
-        originalQuantity: 500,
+        productCode: 'MAIZE-BOG',
+        status: ReceiptStatus.SUBMITTED,
+        originalQuantity: 1500,
+        // In the product's order, canonical.
+        readings: [
+          { measure: 'MOISTURE', value: '13.5' },
+          { measure: 'AFLATOXIN', value: '8' },
+        ],
+        // An empty site: lot 1 whole, half of lot 2.
+        placements: [
+          { lot: 1, units: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+          { lot: 2, units: [1, 2, 3, 4, 5] },
+        ],
       });
       expect(r.id).toMatch(/^0x[0-9a-f]{64}$/);
       expect(r.detailsHash).toBe(intakeFingerprint(r));
+      const units = tx.inserted[0][1] as Array<{ lot: number; unit: number }>;
+      expect(units).toHaveLength(15);
+      expect(units[14]).toEqual({
+        siteId: SITE,
+        lot: 2,
+        unit: 5,
+        receiptId: r.id,
+        productCode: 'MAIZE-BOG',
+      });
       expect(chain.sent[0]).toMatchObject({
-        method: 'issueReceipt',
+        method: 'recordIntake',
         args: [
           r.id,
           uuidToBytes32(SELLER_ID),
-          codeToBytes32('MAIZE'),
-          500,
+          codeToBytes32('MAIZE-BOG'),
+          1500,
           bdDayEnd('2027-01-31'),
           r.detailsHash,
         ],
       });
     });
 
-    it('lists every problem with the dates and moisture together', async () => {
+    it('lists every problem with the dates, the crop and the readings together', async () => {
       const err = await build()
         .service.issue(operator, {
           ...dto,
+          produceCode: 'PADDY',
+          quantity: 1550,
           intakeDate: '2026-10-15',
           expiresOn: '2026-10-13',
           moisturePercent: '101',
+          readings: [
+            { measure: 'MOISTURE', value: '16.2' },
+            { measure: 'MOISTURE', value: '13' },
+            { measure: 'BROKEN_GRAINS', value: '2' },
+          ],
         } as never)
         .catch((e: UnprocessableEntityException) => e.getResponse());
       const problems = (err as { details: { problems: object[] } }).details
         .problems;
       expect(problems).toEqual([
+        expect.objectContaining({
+          code: 'PRODUCT_CROP_MISMATCH',
+          details: { product: 'MAIZE-BOG', produce: 'PADDY' },
+        }),
         expect.objectContaining({ code: 'INTAKE_IN_FUTURE' }),
         expect.objectContaining({ code: 'EXPIRY_IN_PAST' }),
         expect.objectContaining({ code: 'EXPIRES_BEFORE_INTAKE' }),
         expect.objectContaining({
+          code: 'QUANTITY_NOT_WHOLE_UNITS',
+          details: { unit: 100 },
+        }),
+        expect.objectContaining({
+          code: 'READING_OVER_LIMIT',
+          details: { measure: 'MOISTURE', value: '16.2', max: '14.0' },
+        }),
+        expect.objectContaining({
+          code: 'READING_REPEATED',
+          details: { measure: 'MOISTURE' },
+        }),
+        expect.objectContaining({
+          code: 'READING_NOT_LIMITED',
+          details: { product: 'MAIZE-BOG', measure: 'BROKEN_GRAINS' },
+        }),
+        expect.objectContaining({
+          code: 'READING_MISSING',
+          details: { measure: 'AFLATOXIN' },
+        }),
+        expect.objectContaining({
           code: 'MEASUREMENT_ABOVE_MAX',
-          details: {
-            key: 'moisturePercent',
-            label: 'Moisture',
-            labelBn: 'আর্দ্রতা',
-            max: 100,
-          },
+          details: expect.objectContaining({ key: 'moisturePercent' }),
         }),
       ]);
+    });
+
+    it('asks for a reading that is a number, and not for one it cannot read', async () => {
+      const err = await build()
+        .service.issue(operator, {
+          ...dto,
+          readings: [
+            { measure: 'MOISTURE', value: 'wet' },
+            { measure: 'AFLATOXIN', value: '8' },
+          ],
+        } as never)
+        .catch((e: UnprocessableEntityException) => e.getResponse());
+      expect(
+        (err as { details: { problems: Array<{ code: string }> } }).details
+          .problems,
+      ).toEqual([
+        expect.objectContaining({
+          details: expect.objectContaining({ key: 'readings.MOISTURE' }),
+        }),
+      ]);
+      // The crop given is the product's: fine.
+      const { service, stored } = build();
+      await service.issue(operator, { ...dto, produceCode: 'MAIZE' } as never);
+      expect(stored).toHaveLength(1);
     });
 
     it.each([
@@ -515,24 +696,182 @@ describe('WarehouseService', () => {
         {},
         'SELLER_NOT_FOUND',
       ],
-      ['fresh produce', {}, { produceCode: 'ONION' }, 'NOT_STORABLE'],
-      ['produce not in the catalog', {}, { produceCode: 'RICE' }, undefined],
+      [
+        'a product kept at another site',
+        { products: { 'MAIZE-BOG': { ...MAIZE_BOG, siteId: randomUUID() } } },
+        {},
+        'PRODUCT_NOT_AT_SITE',
+      ],
     ])('refuses %s', async (_l, opts, over, code) => {
       const err = await build(opts as never)
         .service.issue(operator, { ...dto, ...over } as never)
         .catch((e: UnprocessableEntityException) => e);
       expect(err).toBeInstanceOf(UnprocessableEntityException);
-      if (code)
-        expect(
-          (err as UnprocessableEntityException).getResponse(),
-        ).toMatchObject({ code });
+      expect((err as UnprocessableEntityException).getResponse()).toMatchObject(
+        { code },
+      );
     });
 
-    it('removes a receipt the ledger refuses', async () => {
+    it('answers 404 for a product that does not exist', async () => {
+      await expect(
+        build().service.issue(operator, {
+          ...dto,
+          productCode: 'NOPE',
+        } as never),
+      ).rejects.toThrow(NotFoundException);
+    });
+
+    it('removes an intake the ledger refuses, and with it its lot places', async () => {
       const { service, stored, chain } = build();
       chain.fail(revert('NotASeller'));
       await expect(service.issue(operator, dto as never)).rejects.toThrow();
       expect(stored).toEqual([]);
+    });
+
+    it('keeps the intake when the node itself fails', async () => {
+      const { service, stored, chain } = build();
+      chain.fail(new Error('node down'));
+      await expect(service.issue(operator, dto as never)).rejects.toThrow(
+        'node down',
+      );
+      expect(stored).toHaveLength(1);
+    });
+  });
+
+  describe('sizes in lots', () => {
+    it('works out the capacity from the lots, and keeps every lot holding crop', async () => {
+      const made = build();
+      // (The fake knows only SITE, so reading the new one back fails.)
+      await made.service
+        .createSite(admin, {
+          name: 'Hub',
+          districtCode: 'BOGURA',
+          address: 'Shibganj road',
+          storageType: 'warehouse',
+          lotCount: 12,
+        } as never)
+        .catch(() => undefined);
+      expect(made.sites.insert).toHaveBeenCalledWith(
+        expect.objectContaining({ lotCount: 12, capacityKg: 12_000 }),
+      );
+      // Fewer lots, but lot 20 holds crop.
+      await expect(
+        build({ highestLot: 20 }).service.updateSite(admin, SITE, {
+          lotCount: 19,
+        }),
+      ).rejects.toMatchObject({
+        response: { code: 'LOTS_IN_USE', details: { highest: 20 } },
+      });
+      // Down to the highest one in use, or with none in use, is fine.
+      const fewer = build({ highestLot: 20 });
+      await fewer.service.updateSite(admin, SITE, { lotCount: 20 });
+      expect(fewer.sites.update).toHaveBeenCalledWith(
+        { id: SITE },
+        expect.objectContaining({ lotCount: 20, capacityKg: 20_000 }),
+      );
+      const empty = build();
+      await empty.service.updateSite(admin, SITE, { lotCount: 5 });
+      expect(empty.sites.update).toHaveBeenCalledWith(
+        { id: SITE },
+        expect.objectContaining({ lotCount: 5 }),
+      );
+    });
+  });
+
+  describe('the lot register', () => {
+    it('shows the units holding a receipt now, lot by lot', async () => {
+      const at = (lot: number, unit: number) => ({
+        receipt_id: RECEIPT,
+        lot,
+        unit,
+      });
+      const { service } = build({
+        receipt: {},
+        units: [at(6, 9), at(6, 10), at(7, 1), at(7, 2)],
+      });
+      await expect(service.findOne(admin, RECEIPT)).resolves.toMatchObject({
+        heldIn: [
+          { lot: 6, units: [9, 10] },
+          { lot: 7, units: [1, 2] },
+        ],
+      });
+    });
+
+    it('fills free units of partly used lots first, then empty lots, each by number', async () => {
+      const { m } = fakeManager(5, [
+        // Lot 1 full; lot 3 has units 1-7; lot 4 has unit 2.
+        ...Array.from({ length: 10 }, (_, i) => ({ lot: 1, unit: i + 1 })),
+        ...Array.from({ length: 7 }, (_, i) => ({ lot: 3, unit: i + 1 })),
+        { lot: 4, unit: 2 },
+      ]);
+      await expect(placeInUnits(m as never, SITE, 15)).resolves.toEqual([
+        { lot: 3, units: [8, 9, 10] },
+        { lot: 4, units: [1, 3, 4, 5, 6, 7, 8, 9, 10] },
+        { lot: 2, units: [1, 2, 3] },
+      ]);
+      // One placement at a time per site.
+      expect(m.query.mock.calls[0][0]).toContain('FOR UPDATE');
+    });
+
+    it('refuses what does not fit, saying how much does', async () => {
+      const { m } = fakeManager(1, [{ lot: 1, unit: 4 }]);
+      await expect(placeInUnits(m as never, SITE, 10)).rejects.toMatchObject({
+        response: { code: 'WAREHOUSE_FULL', details: { freeKg: 900 } },
+      });
+      await expect(placeInUnits(m as never, SITE, 9)).resolves.toEqual([
+        { lot: 1, units: [1, 2, 3, 5, 6, 7, 8, 9, 10] },
+      ]);
+    });
+  });
+
+  describe('inspecting intakes', () => {
+    const inspector = actor(Role.INSPECTOR, { id: INSPECTOR });
+    const pending = { receipt: { status: ReceiptStatus.PENDING } };
+
+    it('lets an inspector of the site confirm a pending intake', async () => {
+      const { service, chain } = build({ ...pending, inspecting: true });
+      await service.confirm(inspector, RECEIPT);
+      expect(chain.sent[0]).toMatchObject({
+        method: 'confirmIntake',
+        args: [RECEIPT],
+      });
+    });
+
+    it('lets them reject it, keeping the reason and sending its fingerprint', async () => {
+      const { service, chain, receipts } = build({
+        ...pending,
+        inspecting: true,
+      });
+      await service.reject(inspector, RECEIPT, 'Moisture 16.2% on re-sampling');
+      expect(chain.sent[0]).toMatchObject({
+        method: 'rejectIntake',
+        args: [
+          RECEIPT,
+          rejectionFingerprint(RECEIPT, 'Moisture 16.2% on re-sampling'),
+        ],
+      });
+      expect(receipts.update).toHaveBeenCalledWith(
+        { id: RECEIPT },
+        { rejectionReason: 'Moisture 16.2% on re-sampling' },
+      );
+    });
+
+    it('refuses an inspector of another site, and an intake already decided', async () => {
+      await expect(
+        build(pending).service.confirm(inspector, RECEIPT),
+      ).rejects.toMatchObject({ response: { code: 'NOT_SITE_INSPECTOR' } });
+      await expect(
+        build({ receipt: {}, inspecting: true }).service.reject(
+          inspector,
+          RECEIPT,
+          'late',
+        ),
+      ).rejects.toMatchObject({
+        response: { code: 'INTAKE_NOT_PENDING', details: { status: 'issued' } },
+      });
+      await expect(
+        build({ inspecting: true }).service.confirm(inspector, RECEIPT),
+      ).rejects.toThrow(NotFoundException);
     });
   });
 
@@ -561,9 +900,86 @@ describe('WarehouseService', () => {
       } as never);
       expect(rechecks[0].recheckHash).toBe(recheckFingerprint(rechecks[0]));
       expect(chain.sent[0]).toMatchObject({
-        method: 'extendExpiry',
+        method: 'recordRecheck',
         args: [RECEIPT, bdDayEnd('2027-03-31'), rechecks[0].recheckHash],
       });
+    });
+
+    it('asks for a reading of each limit, within it, and one re-check at a time', async () => {
+      const of = { receipt: { productCode: 'MAIZE-BOG' } };
+      const dto = {
+        checkedOn: '2026-10-14',
+        newExpiresOn: '2027-03-31',
+        readings: [
+          { measure: 'MOISTURE', value: '15.2' },
+          { measure: 'AFLATOXIN', value: '8' },
+        ],
+      };
+      await expect(
+        build(of).service.extend(operator, RECEIPT, dto as never),
+      ).rejects.toMatchObject({
+        response: {
+          details: {
+            problems: [expect.objectContaining({ code: 'READING_OVER_LIMIT' })],
+          },
+        },
+      });
+      await expect(
+        build({ ...of, recheckWaiting: true }).service.extend(
+          operator,
+          RECEIPT,
+          {
+            ...dto,
+            readings: [dto.readings[1], { ...dto.readings[0], value: '13' }],
+          } as never,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'RECHECK_PENDING' } });
+      const ok = build(of);
+      await ok.service.extend(operator, RECEIPT, {
+        ...dto,
+        readings: [{ ...dto.readings[0], value: '13' }, dto.readings[1]],
+      } as never);
+      // In canonical form.
+      expect(ok.rechecks[0].readings).toEqual([
+        { measure: 'MOISTURE', value: '13.0' },
+        { measure: 'AFLATOXIN', value: '8' },
+      ]);
+    });
+
+    it('lets an inspector of the site confirm or reject the waiting re-check', async () => {
+      const inspector = actor(Role.INSPECTOR, { id: INSPECTOR });
+      const waiting = {
+        receipt: {},
+        inspecting: true,
+        pendingRecheck: { id: 'rc9', recheckHash: '0x' + '9'.repeat(64) },
+      };
+      const confirm = build(waiting);
+      await confirm.service.confirmRecheck(inspector, RECEIPT);
+      expect(confirm.chain.sent[0]).toMatchObject({
+        method: 'confirmRecheck',
+        args: [RECEIPT],
+      });
+      const reject = build(waiting);
+      await reject.service.rejectRecheck(inspector, RECEIPT, 'Weevils found');
+      expect(reject.chain.sent[0].method).toBe('rejectRecheck');
+      expect(reject.rechecksRepo.update).toHaveBeenCalledWith(
+        { id: 'rc9' },
+        { rejectionReason: 'Weevils found' },
+      );
+      // Only an inspector of the site, and only with one waiting.
+      await expect(
+        build({ ...waiting, inspecting: false }).service.confirmRecheck(
+          inspector,
+          RECEIPT,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'NOT_SITE_INSPECTOR' } });
+      await expect(
+        build({ receipt: {}, inspecting: true }).service.rejectRecheck(
+          inspector,
+          RECEIPT,
+          'x',
+        ),
+      ).rejects.toMatchObject({ response: { code: 'NO_RECHECK_PENDING' } });
     });
 
     it('collects only an issued receipt', async () => {

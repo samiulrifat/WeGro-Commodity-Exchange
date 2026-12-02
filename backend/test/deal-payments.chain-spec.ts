@@ -97,6 +97,7 @@ describe('Paying for deals (node + database)', () => {
           buyer,
           seller,
           warehouse,
+          inspector: await demoToken(http, Role.INSPECTOR),
         },
         sellerId,
         operatorId: operator.id,

@@ -204,8 +204,10 @@ function SiteCard({
       <p className="text-sm text-muted-foreground">
         {t(`warehouse.storageType.${s.storageType}`)} ·{' '}
         {districtName({ code: s.districtCode, name: s.districtName })}
-        {s.capacityKg != null &&
-          ` · ${t('warehouse.capacityOf', { kg: fmt.number(s.capacityKg) })}`}
+        {` · ${t('warehouse.lotsOf', {
+          count: s.lotCount,
+          free: fmt.number(s.lotCount * 10 - s.unitsUsed),
+        })}`}
       </p>
       <p translate="no" className="text-sm">
         {s.address}
@@ -301,6 +303,7 @@ function SiteForm({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
+  const fmt = useFormat();
   const catalog = useCatalogGetQuery({});
   const [create, creating] = useWarehouseCreateSiteMutation();
   const [update, updating] = useWarehouseUpdateSiteMutation();
@@ -312,9 +315,7 @@ function SiteForm({
   const [type, setType] = useState<CreateSiteDto['storageType']>(
     site?.storageType ?? 'warehouse',
   );
-  const [capacity, setCapacity] = useState(
-    site?.capacityKg != null ? String(site.capacityKg) : '',
-  );
+  const [lots, setLots] = useState(site ? String(site.lotCount) : '');
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
   const districts = useMemo(
@@ -325,12 +326,16 @@ function SiteForm({
       })),
     [catalog.data],
   );
-  const cap = wholeNumber(capacity);
+  const lotCount = wholeNumber(lots);
   const missing = {
     name: name.trim().length < 2,
     district: !district,
     address: address.trim().length < 5,
-    capacity: cap !== null && (Number.isNaN(cap) || cap < 1),
+    lots:
+      lotCount === null ||
+      Number.isNaN(lotCount) ||
+      lotCount < 1 ||
+      lotCount > 100_000,
   };
   const show = (k: keyof typeof missing) => tried && missing[k];
   const busy = creating.isLoading || updating.isLoading;
@@ -345,16 +350,11 @@ function SiteForm({
       districtCode: district!,
       address: address.trim(),
       storageType: type,
-      capacityKg: cap,
+      lotCount: lotCount!,
     };
     try {
       if (!site) {
-        await create({
-          createSiteDto: {
-            ...values,
-            capacityKg: cap ?? undefined,
-          } as CreateSiteDto,
-        }).unwrap();
+        await create({ createSiteDto: values as CreateSiteDto }).unwrap();
         toast.success(t('warehouse.siteAdded'));
       } else {
         const changed = Object.fromEntries(
@@ -462,21 +462,27 @@ function SiteForm({
               ))}
             </RadioGroup>
           </fieldset>
-          <Field data-invalid={show('capacity') || undefined}>
-            <FieldLabel htmlFor="site-capacity">
-              {t('warehouse.capacity')}
+          <Field data-invalid={show('lots') || undefined}>
+            <FieldLabel htmlFor="site-lots">
+              {t('warehouse.lotCount')}
             </FieldLabel>
             <Input
-              id="site-capacity"
+              id="site-lots"
               inputMode="numeric"
-              value={capacity}
-              onChange={(e) => setCapacity(e.target.value)}
-              aria-invalid={show('capacity') || undefined}
+              value={lots}
+              onChange={(e) => setLots(e.target.value)}
+              aria-invalid={show('lots') || undefined}
             />
-            {show('capacity') ? (
-              <FieldError>{t('warehouse.required.capacity')}</FieldError>
+            {show('lots') ? (
+              <FieldError>{t('warehouse.required.lots')}</FieldError>
             ) : (
-              <FieldDescription>{t('warehouse.optional')}</FieldDescription>
+              <FieldDescription>
+                {lotCount && !Number.isNaN(lotCount)
+                  ? t('warehouse.lotCountHint', {
+                      kg: fmt.number(lotCount * 1000),
+                    })
+                  : t('warehouse.lotCountText')}
+              </FieldDescription>
             )}
           </Field>
           <FormError error={error} />

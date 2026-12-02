@@ -10,6 +10,7 @@ import {
   recheckFingerprint,
   siteFingerprint,
 } from './warehouse.service';
+import { QualityMeasure } from '../products/product.enums';
 
 describe('Bangladesh calendar days', () => {
   it('maps a last valid day to the ledger instant and back', () => {
@@ -39,6 +40,9 @@ describe('warehouse fingerprints', () => {
     ownerId: '99999999-2222-4333-8444-555555555555',
     siteId: '11111111-2222-4333-8444-555555555555',
     produceCode: 'MAIZE',
+    productCode: 'MAIZE-BOG' as string | null,
+    readings: [{ measure: QualityMeasure.MOISTURE, value: '13.5' }],
+    placements: [{ lot: 1, units: [1, 2, 3, 4, 5] }],
     originalQuantity: 5000,
     bagCount: 100,
     moisturePercent: '13.5',
@@ -52,6 +56,9 @@ describe('warehouse fingerprints', () => {
     expect(intakeFingerprint({ ...intake })).toBe(h);
     for (const change of [
       { originalQuantity: 5001 },
+      { productCode: 'MAIZE-RNG' },
+      { readings: [{ measure: QualityMeasure.MOISTURE, value: '13.6' }] },
+      { placements: [{ lot: 2, units: [1, 2, 3, 4, 5] }] },
       { moisturePercent: '13.6' },
       { bagCount: null },
       { siteId: '11111111-2222-4333-8444-555555555556' },
@@ -65,6 +72,7 @@ describe('warehouse fingerprints', () => {
   it('keeps sites, intakes and re-checks in separate domains', () => {
     const recheck = recheckFingerprint({
       receiptId: intake.id,
+      readings: [],
       checkedOn: '2027-01-01',
       newExpiresOn: '2027-06-30',
       bagCount: 100,

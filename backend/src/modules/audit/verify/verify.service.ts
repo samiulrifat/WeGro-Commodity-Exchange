@@ -60,6 +60,9 @@ const OFFER_STATUS = [
   'expired',
   'seller_paid',
 ];
+/** WarehouseReceipt.IntakeStatus; a confirmed intake is checked as its receipt. */
+const INTAKE_STATUS = ['none', 'pending', 'issued', 'rejected'];
+
 const RECEIPT_STATUS = [
   'none',
   'issued',
@@ -166,7 +169,7 @@ export class VerifyService {
   private async receipt(id: string): Promise<Verification> {
     const r = await this.row(WarehouseReceipt, { id });
     const c = await this.c('WarehouseReceipt').getReceipt(id);
-    if (Number(c.status) === 0) return missing();
+    if (Number(c.status) === 0) return this.intake(r);
     const m = new Mismatches();
     // A part split off for a buyer carries its original receipt's intake record.
     let intake = r;
@@ -179,6 +182,29 @@ export class VerifyService {
     m.check('owner', uuidToBytes32(r.ownerId), c.owner);
     m.check('siteId', uuidToBytes32(r.siteId), c.siteId);
     m.check('parentId', r.parentId ?? ZERO_BYTES32, c.parentId);
+    m.check(
+      'productId',
+      r.productCode ? codeToBytes32(r.productCode) : ZERO_BYTES32,
+      c.productId,
+    );
+    return m.done();
+  }
+
+  /** An intake not (or never to be) issued: pending, or rejected. */
+  private async intake(r: WarehouseReceipt): Promise<Verification> {
+    const i = await this.c('WarehouseReceipt').getIntake(r.id);
+    if (Number(i.status) === 0) return missing();
+    const m = new Mismatches();
+    m.fingerprint(intakeFingerprint(r), r.detailsHash, i.detailsHash);
+    m.check('status', r.status, INTAKE_STATUS[Number(i.status)]);
+    m.check('quantity', BigInt(r.originalQuantity), i.quantity);
+    m.check('owner', uuidToBytes32(r.ownerId), i.owner);
+    m.check('siteId', uuidToBytes32(r.siteId), i.siteId);
+    m.check(
+      'productId',
+      r.productCode ? codeToBytes32(r.productCode) : ZERO_BYTES32,
+      i.productId,
+    );
     return m.done();
   }
 

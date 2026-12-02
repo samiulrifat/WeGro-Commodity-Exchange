@@ -30,12 +30,15 @@ import { holdsRole } from '@/app/navigation';
 const PAGE_SIZE = 12;
 const TABS: ReceiptTab[] = [
   'all',
+  'pending',
+  'recheck',
   'issued',
   'expiring',
   'listed',
   'sold',
   'collected',
   'sold_out',
+  'rejected',
 ];
 
 /**
@@ -57,9 +60,11 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
     q: search.q,
     ...(tab === 'expiring'
       ? { expiresBy: dayAfter(EXPIRING_DAYS) }
-      : tab !== 'all'
-        ? { status: tab }
-        : {}),
+      : tab === 'recheck'
+        ? { recheckPending: 'true' as const }
+        : tab !== 'all'
+          ? { status: tab }
+          : {}),
   };
   const query = useWarehouseListQuery(arg);
   const path = '/warehouse';
@@ -169,9 +174,10 @@ export function ReceiptCard({ receipt: r }: { receipt: ReceiptDto }) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
   const produce =
-    i18n.resolvedLanguage === 'bn' && r.produce.nameBn
-      ? r.produce.nameBn
-      : r.produce.name;
+    // The standard product when there is one; else the crop.
+    i18n.resolvedLanguage === 'bn'
+      ? (r.product?.nameBn ?? r.produce.nameBn ?? r.produce.name)
+      : (r.product?.name ?? r.produce.name);
   return (
     <article className="relative grid gap-3 rounded-2xl border bg-card p-4 shadow-xs transition-shadow hover:shadow-md">
       <div className="flex items-start justify-between gap-3">

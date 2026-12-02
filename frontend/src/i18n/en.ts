@@ -322,6 +322,27 @@ export const en = {
       QUALITY_LIMIT_REPEATED:
         'A quality measure is limited more than once: keep one.',
       PRODUCT_NOT_FOUND: 'This product could not be found.',
+      PRODUCT_NOT_AT_SITE: 'This product is not kept at your site.',
+      PRODUCT_CROP_MISMATCH: 'This product is not of the crop given.',
+      READING_MISSING: 'A reading of {{measure, measure}} is needed.',
+      READING_NOT_LIMITED:
+        'This product has no limit for {{measure, measure}}.',
+      READING_OVER_LIMIT:
+        '{{measure, measure}} is {{value, number}}, above this product’s limit of {{max, number}}.',
+      READING_REPEATED: '{{measure, measure}} is read more than once.',
+      INTAKE_NOT_PENDING: 'This intake has already been confirmed or rejected.',
+      NOT_SITE_INSPECTOR: 'You don’t inspect at the site of this receipt.',
+      RECHECK_PENDING:
+        'A re-check of this receipt already waits for an inspector.',
+      NO_RECHECK_PENDING: 'No re-check of this receipt waits for an inspector.',
+      WAREHOUSE_FULL:
+        'The warehouse has room for only {{freeKg, number}} kg more.',
+      QUANTITY_NOT_WHOLE_UNITS:
+        'The quantity must be a multiple of {{unit, number}} kg.',
+      LOTS_IN_USE:
+        'Lot {{highest, number}} still holds crop: the warehouse needs at least {{highest, number}} lots.',
+      LOT_SIZE_FIXED: 'Every lot is {{lotSize, number}} kg.',
+      CROP_NOT_IN_KG: 'Standard products are only for crops counted in kg.',
       PRICE_UNIT_KIND_MISMATCH:
         'Prices must be per a unit of the same kind as the crop’s.',
       LOT_NOT_WHOLE_PRICE_UNITS: 'A lot must be a whole number of price units.',
@@ -435,6 +456,11 @@ export const en = {
         title: 'Warehouse receipt issued',
         body: '{{quantity, number}} {{produce}} in storage',
       },
+      received: {
+        title:
+          'You now hold {{quantity, number}} kg of {{product}} on a warehouse receipt',
+        body: 'Trade it again or collect it from the warehouse',
+      },
       expiring: {
         title:
           'Storage of {{quantity, number}} {{produce}} ends on {{expiresOn, date}}',
@@ -442,6 +468,31 @@ export const en = {
       },
       extended: { title: 'Storage of your receipt was extended' },
       collected: { title: 'Goods on your receipt were collected' },
+    },
+    recheck: {
+      'awaiting-inspection': {
+        title: 'A re-check awaits your confirmation',
+        body: 'Confirm it to extend the storage term, or reject it with a reason',
+      },
+      confirmed: {
+        title: 'A re-check you recorded was confirmed',
+      },
+      rejected: {
+        title: 'A re-check was rejected: the storage term was not extended',
+      },
+    },
+    intake: {
+      'awaiting-inspection': {
+        title:
+          'An intake of {{quantity, number}} {{product}} awaits your inspection',
+        body: 'Confirm it to issue the receipt, or reject it with a reason',
+      },
+      recorded: {
+        title: 'Your deposit of {{quantity, number}} {{product}} was recorded',
+        body: 'A quality inspector checks it; the receipt is issued once confirmed',
+      },
+      confirmed: { title: 'An intake you recorded was confirmed' },
+      rejected: { title: 'An intake was rejected by the inspector' },
     },
     site: {
       assigned: { title: 'You were placed at {{site}}' },
@@ -553,6 +604,7 @@ export const en = {
     people: 'People',
     warehouse: 'Warehouse',
     receipts: 'Receipts',
+    myReceipts: 'My Receipts',
     marketplace: 'Marketplace',
     offers: 'My Offers',
     requests: 'Requests',
@@ -570,6 +622,7 @@ export const en = {
       products: 'Products',
       paymentAccounts: 'Payment Accounts',
       allReceipts: 'Receipts',
+      lotRegister: 'Lot Register',
       sites: 'Sites',
       mySite: 'My Site',
       mySites: 'My Sites',
@@ -1248,7 +1301,7 @@ export const en = {
       'The most a deposit may have of each. A different quality is a different product.',
     addLimit: 'Add Limit',
     removeLimit: 'Remove this limit',
-    lotHint: 'Orders are in whole lots.',
+    lotFixed: '1,000 kg: one warehouse lot',
     tickHint: 'The smallest step a price may move by, in taka.',
     priceUnitSizeHint:
       'How many of the crop’s units the price unit is: 1 for the crop’s own unit.',
@@ -1301,20 +1354,38 @@ export const en = {
   warehouse: {
     intro: {
       operator:
-        'Receipts your site has issued. Record new goods with Issue Receipt; re-check them before they expire.',
-      inspector: 'Receipts at the sites you inspect, and until when.',
+        'Intakes and receipts at your site. Record new crop with Record Intake; an inspector of the site confirms it before the receipt is issued. Re-check receipts before they expire.',
+      inspector:
+        'Intakes and receipts at the sites you inspect. Confirm each intake waiting for you, or reject it with a reason.',
       seller:
         'Your produce stored in warehouses, and until when. List a receipt on the marketplace when you want to sell.',
       buyer: 'Produce you bought that is still stored, or collected.',
       office:
         'Every warehouse receipt: what is stored, for whom, where and until when.',
     },
-    issue: 'Issue Receipt',
+    issue: 'Record Intake',
     issueText:
-      'Goods coming in at {{site}}. The receipt is issued to the seller who brought them and recorded on the ledger.',
+      'Crop coming in at {{site}}, recorded on the ledger. A quality inspector of the site confirms it; only then is the receipt issued to the seller who brought it.',
     noSite: 'You are not assigned to a site yet. Ask an admin.',
     siteClosedNoIntake: 'Your site is closed: it takes no new goods.',
     issued: 'Receipt issued. Print it for the seller.',
+    record: 'Record Intake',
+    recorded: 'Intake recorded. It waits for a quality inspector of the site.',
+    product: 'Product',
+    chooseProduct: 'Choose the product',
+    noProductsHere: 'No product is kept at your site.',
+    productHint:
+      'The standard product the crop is taken in as. Its quality limits are checked below.',
+    quantityHint: 'In multiples of 100 kg: one warehouse unit.',
+    readings: 'Quality Readings',
+    readingOver: 'Above this product’s limit of {{max}}.',
+    readingDecimal: 'Enter a number with at most one decimal place.',
+    readingWhole: 'Enter a whole number.',
+    readingNeeded: 'Enter the reading.',
+    meetsOther:
+      'This crop is over this product’s limits. It meets {{products}}: record it as that instead, or refuse it.',
+    meetsNone:
+      'This crop is over this product’s limits and meets no other product kept here: refuse it.',
     quantity: 'Quantity',
     bags: 'Bags',
     bagsCount_one: '{{count, number}} bag',
@@ -1339,26 +1410,33 @@ export const en = {
       siteName: 'Enter the site’s name.',
       district: 'Choose the district.',
       address: 'Enter the full address.',
-      capacity:
-        'Enter the capacity in kg as a whole number, or leave it empty.',
       seller: 'Find the seller by their mobile number.',
       produce: 'Choose the produce.',
+      product: 'Choose the product.',
+      reason: 'Say why, in at least 3 characters.',
+      wholeUnits: 'Enter a multiple of 100 kg, at least 100.',
+      lots: 'Enter the number of lots, a whole number from 1.',
     },
     tabs: 'Receipt Status',
     tab: {
       all: 'All',
+      pending: 'Awaiting Inspection',
+      recheck: 'Re-Checks to Confirm',
       issued: 'In Storage',
       expiring: 'Expiring Soon',
       listed: 'Listed for Sale',
       sold: 'Sold',
       collected: 'Collected',
       sold_out: 'Sold Out',
+      rejected: 'Rejected',
     },
     search: 'Owner’s Name, Mobile Number or NID, or Receipt Number',
     noMatch: 'No Receipt Matches Your Search',
     none: 'No Receipts Here',
     status: {
       submitted: 'Sending to Ledger',
+      pending: 'Awaiting Inspection',
+      rejected: 'Rejected',
       issued: 'In Storage',
       listed: 'Listed for Sale',
       sold: 'Sold',
@@ -1376,6 +1454,52 @@ export const en = {
     details: 'Receipt Details',
     held: 'Quantity Held',
     original: 'Quantity at Intake',
+    lots: 'Lots',
+    lotUnits: 'Lot {{lot}}, units {{units}}',
+    heldIn: 'Held In Now',
+    confirmedBy: 'Confirmed By',
+    rejectedBy: 'Rejected By',
+    awaitingInspection:
+      'Waiting for a quality inspector of the site to confirm this intake. No receipt is issued until then.',
+    rejectedOn: 'Rejected on {{date}}',
+    rejectReason: 'Reason',
+    rejectReasonHint:
+      'What you found, for example moisture 16.2% on re-sampling.',
+    decision: {
+      intake: {
+        title: 'Inspect Intake',
+        text: 'Check the crop against the readings recorded. Confirm to issue the receipt, or reject the intake with a reason.',
+        confirm: 'Confirm Intake',
+        reject: 'Reject Intake',
+        confirmed: 'Intake confirmed: the receipt is issued.',
+        rejected: 'Intake rejected.',
+        rejectTitle: 'Reject Intake {{number}}?',
+        rejectText:
+          'No receipt is issued. The seller and the operator see your reason; its fingerprint is kept on the ledger.',
+      },
+      recheck: {
+        title: 'Inspect Re-Check',
+        text: 'Check the crop against the re-check recorded. Confirm to extend the storage term, or reject the re-check with a reason.',
+        confirm: 'Confirm Re-Check',
+        reject: 'Reject Re-Check',
+        confirmed: 'Re-check confirmed: the storage term is extended.',
+        rejected: 'Re-check rejected: the term stays as it was.',
+        rejectTitle: 'Reject the Re-Check of {{number}}?',
+        rejectText:
+          'The storage term is not extended. The holder and the operator see your reason; its fingerprint is kept on the ledger.',
+      },
+    },
+    recheckStatus: {
+      submitted: 'Sending to Ledger',
+      pending: 'Awaiting Inspection',
+      rejected: 'Rejected',
+    },
+    recheckRecorded:
+      'Re-check recorded. It waits for a quality inspector of the site.',
+    recheckOver:
+      'This crop is over its product’s limits: the term cannot be extended. The holder should collect it.',
+    recheckConfirmedBy: 'Confirmed by {{name}}',
+    recheckRejectedBy: 'Rejected by {{name}}',
     issuedAt: 'Issued on Ledger',
     collectedAt: 'Collected',
     splitFrom: 'Split From',
@@ -1385,6 +1509,8 @@ export const en = {
     manage: 'Manage Receipt',
     manageText: {
       submitted: 'Waiting for the ledger.',
+      pending: 'Waiting for a quality inspector.',
+      rejected: 'Rejected by the inspector.',
       issued: 'The goods are in storage.',
       listed: 'Listed for sale in the marketplace.',
       sold: 'Sold; the goods leave through the buyer’s delivery.',
@@ -1397,7 +1523,6 @@ export const en = {
     checkedOn: 'Re-Check Date',
     newExpiresOn: 'New Valid Until',
     saveRecheck: 'Save Re-Check',
-    extended: 'Receipt extended until {{date}}.',
     move: {
       collect: 'Mark Collected',
     },
@@ -1455,7 +1580,8 @@ export const en = {
       warehouse: 'Warehouse',
       cold_storage: 'Cold Storage',
     },
-    capacityOf: '{{kg}} kg capacity',
+    lotsOf_one: '{{count, number}} lot of 1 tonne, {{free}} units free',
+    lotsOf_other: '{{count, number}} lots of 1 tonne, {{free}} units free',
     operators: 'Operators',
     noOperators: 'No operators yet.',
     addSite: 'Add Site',
@@ -1472,7 +1598,22 @@ export const en = {
     chooseDistrict: 'Choose a District',
     address: 'Address',
     storage: 'Storage Type',
-    capacity: 'Capacity (kg)',
+    lotCount: 'Lots (1 Tonne Each)',
+    lotCountHint: 'Holds {{kg}} kg: each lot is 10 units of 100 kg.',
+    lotCountText: 'Each lot holds 1 tonne, in 10 units of 100 kg.',
+    lotsIntro:
+      'Each lot holds 1 tonne in 10 units of 100 kg. See whose crop each unit holds, by receipt; a part sold moves its units to the buyer’s receipt.',
+    noLotSites: 'No Warehouse Site to Show',
+    lotsSummary:
+      '{{site}}: {{lots}} lots, {{used}} units in use, room for {{freeKg}} kg more.',
+    searchLots:
+      'Holder’s Name, Mobile Number or NID, Receipt Number, or Product',
+    anyProduct: 'Any Product',
+    noLotMatch: 'No Lot Holds What You Searched For',
+    lotN: 'Lot {{lot}}',
+    unitN: 'Unit {{unit}}',
+    unitsUsed: '{{used}} of {{of}} units in use',
+    freeUnit: 'Free',
     closeSite: 'Close Site',
     reopenSite: 'Reopen Site',
     siteMoveTitle: {
@@ -2005,6 +2146,7 @@ export const en = {
       priceLimitBps: 'Daily price limit',
       lotSize: 'Lot size',
       active: 'Trading or paused',
+      productId: 'Product',
     },
     event: {
       ParticipantRegistered: 'Registered',
@@ -2024,11 +2166,18 @@ export const en = {
       InspectorAssigned: 'Quality Inspector Assigned or Taken Off',
       ProductRegistered: 'Product Registered',
       ProductTermsSet: 'Product Terms Set',
+      IntakeRecorded: 'Intake Recorded, Awaiting Inspection',
+      IntakeConfirmed: 'Intake Confirmed by the Inspector',
+      IntakeRejected: 'Intake Rejected by the Inspector',
+      ProductRegistrySet: 'Product Registry Linked',
       ReceiptIssued: 'Warehouse Receipt Issued',
       ReceiptTransferred: 'Receipt Transferred',
       ExpiryExtended: 'Storage Extended After Re-Check',
+      RecheckRecorded: 'Re-Check Recorded, Awaiting Inspection',
+      RecheckRejected: 'Re-Check Rejected by the Inspector',
       ReceiptListed: 'Receipt Listing Changed',
       ReceiptSplit: 'Receipt Split for a Buyer',
+      PartTransferred: 'Part Moved to a New Holder',
       ReceiptCollected: 'Goods Collected',
       ListingCreated: 'Listed for Sale',
       ExternalListingCreated: 'Listed by an Outside Seller',

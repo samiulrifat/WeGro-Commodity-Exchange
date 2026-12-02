@@ -86,6 +86,7 @@ describe('Who buys and who sells stays unknown (node + database)', () => {
       Role.ACCOUNTS,
       Role.AUDITOR,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
       Role.BUYER,
       Role.SELLER,
     ]) {

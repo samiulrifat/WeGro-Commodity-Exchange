@@ -8,9 +8,13 @@ import { useApiFile } from '@/api/files';
 import {
   type ReceiptDetailDto,
   useWarehouseCollectMutation,
+  useWarehouseConfirmMutation,
+  useWarehouseConfirmRecheckMutation,
   useWarehouseExtendMutation,
   useWarehouseFindOneQuery,
   useWarehouseListSitesQuery,
+  useWarehouseRejectMutation,
+  useWarehouseRejectRecheckMutation,
 } from '@/api/generated/warehouse';
 import { FormError } from '@/app/auth/form-error';
 import { ErrorState, LoadingState } from '@/components/states';
@@ -49,10 +53,17 @@ import {
   expiringSoon,
   moisture,
   receiptNumber,
+  unitRanges,
   wholeNumber,
+  type ReadingTexts,
+  readingsOf,
 } from './receipt-utils';
 import { ReceiptStatus } from './status';
 import { HistoryButton } from '@/features/audit/history-button';
+import { useProductsOneQuery } from '@/api/generated/products';
+import { StatusPill } from '@/components/status-pill';
+import { MEASURE_UNIT } from '@/features/products/product-utils';
+import { ReadingFields } from './readings';
 
 type Move = 'collect';
 const RECHECKABLE = new Set(['issued', 'listed', 'sold']);
@@ -96,10 +107,12 @@ export function ReceiptPage({ id }: { id: string }) {
       <Header receipt={r} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="grid gap-6">
+          <IntakeState receipt={r} />
           <Details receipt={r} />
           <Rechecks receipt={r} />
         </div>
         <div className="grid gap-6">
+          <Inspection receipt={r} />
           <Moves receipt={r} />
           <ReceiptQr receipt={r} />
         </div>
@@ -111,8 +124,13 @@ export function ReceiptPage({ id }: { id: string }) {
 function Header({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const { t, i18n } = useTranslation();
   const fmt = useFormat();
-  const produce =
-    i18n.resolvedLanguage === 'bn' && r.produce.nameBn
+  const bengali = i18n.resolvedLanguage === 'bn';
+  // The standard product when there is one; else the crop.
+  const produce = r.product
+    ? bengali
+      ? r.product.nameBn
+      : r.product.name
+    : bengali && r.produce.nameBn
       ? r.produce.nameBn
       : r.produce.name;
   const left = daysLeft(r.expiresOn);
@@ -171,6 +189,48 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
           {r.originalQuantity !== r.quantity && (
             <Row label={t('warehouse.original')}>{q(r.originalQuantity)}</Row>
           )}
+          {r.intake.readings.map((reading) => (
+            <Row
+              key={reading.measure}
+              label={t(`products.measure.${reading.measure}`)}
+            >
+              {fmt.number(
+                reading.value,
+                MEASURE_UNIT[reading.measure].decimals,
+              )}
+              {MEASURE_UNIT[reading.measure].unit === '%'
+                ? '%'
+                : ` ${t('products.ppb')}`}
+            </Row>
+          ))}
+          {r.intake.placements.length > 0 && (
+            <Row label={t('warehouse.lots')}>
+              <span className="grid gap-0.5">
+                {r.intake.placements.map((p) => (
+                  <span key={p.lot}>
+                    {t('warehouse.lotUnits', {
+                      lot: fmt.number(p.lot),
+                      units: unitRanges(p.units, fmt.number),
+                    })}
+                  </span>
+                ))}
+              </span>
+            </Row>
+          )}
+          {r.heldIn.length > 0 && heldElsewhere(r) && (
+            <Row label={t('warehouse.heldIn')}>
+              <span className="grid gap-0.5">
+                {r.heldIn.map((p) => (
+                  <span key={p.lot}>
+                    {t('warehouse.lotUnits', {
+                      lot: fmt.number(p.lot),
+                      units: unitRanges(p.units, fmt.number),
+                    })}
+                  </span>
+                ))}
+              </span>
+            </Row>
+          )}
           {r.intake.bagCount != null && (
             <Row label={t('warehouse.bags')}>
               {fmt.number(r.intake.bagCount)}
@@ -188,6 +248,17 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
             {fmt.date(r.intake.intakeDate)}
           </Row>
           <Row label={t('warehouse.expiresOn')}>{fmt.date(r.expiresOn)}</Row>
+          {r.intake.decidedBy && (
+            <Row
+              label={
+                r.status === 'rejected'
+                  ? t('warehouse.rejectedBy')
+                  : t('warehouse.confirmedBy')
+              }
+            >
+              {r.intake.decidedBy.name}
+            </Row>
+          )}
           {r.issuedAt && (
             <Row label={t('warehouse.issuedAt')}>
               {fmt.dateTime(r.issuedAt)}
@@ -239,6 +310,207 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
   );
 }
 
+/** Whether its crop is now held in other units than the intake placed (a part was sold). */
+function heldElsewhere(r: ReceiptDetailDto): boolean {
+  const key = (p: ReceiptDetailDto['heldIn']) =>
+    p.map((x) => `${x.lot}:${x.units.join(',')}`).join(' ');
+  return key(r.heldIn) !== key(r.intake.placements);
+}
+
+/** Before it is a receipt: waiting for an inspector, or turned down by one. */
+function IntakeState({ receipt: r }: { receipt: ReceiptDetailDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  if (r.status === 'pending') {
+    return (
+      <Alert>
+        <AlertDescription>{t('warehouse.awaitingInspection')}</AlertDescription>
+      </Alert>
+    );
+  }
+  if (r.status !== 'rejected') return null;
+  return (
+    <Alert variant="destructive">
+      <AlertDescription className="grid gap-1">
+        <span className="font-semibold">
+          {r.intake.decidedAt
+            ? t('warehouse.rejectedOn', {
+                date: fmt.date(r.intake.decidedAt),
+              })
+            : t('warehouse.status.rejected')}
+        </span>
+        {r.intake.rejectionReason && (
+          <span translate="no" className="whitespace-pre-line">
+            {r.intake.rejectionReason}
+          </span>
+        )}
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+/** An inspector of the site confirms a pending intake, or rejects it with a reason. */
+function Inspection({ receipt: r }: { receipt: ReceiptDetailDto }) {
+  const { t } = useTranslation();
+  const role = useAppSelector((s) => s.session.user!.role);
+  // An intake, or a re-check, waiting for an inspector.
+  const kind: Decision | null =
+    r.status === 'pending' ? 'intake' : r.recheckPending ? 'recheck' : null;
+  const mine = useWarehouseListSitesQuery(
+    {},
+    { skip: role !== 'inspector' || !kind },
+  ).data?.data;
+  const [confirm, confirming] = useWarehouseConfirmMutation();
+  const [confirmRecheck, confirmingRecheck] =
+    useWarehouseConfirmRecheckMutation();
+  const [rejecting, setRejecting] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  if (!kind || !mine?.some((s) => s.id === r.site.id)) return null;
+  const decision: Decision = kind;
+  const busy = confirming.isLoading || confirmingRecheck.isLoading;
+
+  async function go() {
+    setError(null);
+    try {
+      await (decision === 'intake' ? confirm : confirmRecheck)({
+        id: r.id,
+      }).unwrap();
+      toast.success(t(`warehouse.decision.${decision}.confirmed`));
+    } catch (e) {
+      setError(toApiError(e as never));
+    }
+  }
+
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">
+          {t(`warehouse.decision.${decision}.title`)}
+        </CardTitle>
+        <CardDescription>
+          {t(`warehouse.decision.${decision}.text`)}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        <FormError error={error} />
+        <Button disabled={busy} onClick={() => void go()}>
+          {busy
+            ? t('people.actions.working')
+            : t(`warehouse.decision.${decision}.confirm`)}
+        </Button>
+        <Button variant="outline" onClick={() => setRejecting(true)}>
+          {t(`warehouse.decision.${decision}.reject`)}
+        </Button>
+      </CardContent>
+      {rejecting && (
+        <RejectDialog
+          receipt={r}
+          kind={decision}
+          onClose={() => setRejecting(false)}
+        />
+      )}
+    </Card>
+  );
+}
+
+type Decision = 'intake' | 'recheck';
+
+function RejectDialog({
+  receipt: r,
+  kind,
+  onClose,
+}: {
+  receipt: ReceiptDetailDto;
+  kind: Decision;
+  onClose: () => void;
+}) {
+  const { t } = useTranslation();
+  const [rejectIntake, rejectingIntake] = useWarehouseRejectMutation();
+  const [rejectRecheck, rejectingRecheck] = useWarehouseRejectRecheckMutation();
+  const rejecting = {
+    isLoading: rejectingIntake.isLoading || rejectingRecheck.isLoading,
+  };
+  const reject = kind === 'intake' ? rejectIntake : rejectRecheck;
+  const [reason, setReason] = useState('');
+  const [tried, setTried] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const short = reason.trim().length < 3;
+
+  async function submit(e: FormEvent) {
+    e.preventDefault();
+    setTried(true);
+    if (short) return;
+    setError(null);
+    try {
+      await reject({
+        id: r.id,
+        rejectIntakeDto: { reason: reason.trim() },
+      }).unwrap();
+      toast.success(t(`warehouse.decision.${kind}.rejected`));
+      onClose();
+    } catch (err) {
+      setError(toApiError(err as never));
+    }
+  }
+
+  return (
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
+      <DialogContent className="sm:max-w-md">
+        <DialogHeader>
+          <DialogTitle>
+            {t(`warehouse.decision.${kind}.rejectTitle`, {
+              number: receiptNumber(r.id),
+            })}
+          </DialogTitle>
+          <DialogDescription>
+            {t(`warehouse.decision.${kind}.rejectText`)}
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          noValidate
+          onSubmit={(e) => void submit(e)}
+          className="grid gap-4"
+        >
+          <Field data-invalid={(tried && short) || undefined}>
+            <FieldLabel htmlFor="reject-reason">
+              {t('warehouse.rejectReason')}
+            </FieldLabel>
+            <Textarea
+              id="reject-reason"
+              maxLength={500}
+              value={reason}
+              onChange={(e) => setReason(e.target.value)}
+              aria-invalid={(tried && short) || undefined}
+            />
+            {tried && short ? (
+              <FieldError>{t('warehouse.required.reason')}</FieldError>
+            ) : (
+              <FieldDescription>
+                {t('warehouse.rejectReasonHint')}
+              </FieldDescription>
+            )}
+          </Field>
+          <FormError error={error} />
+          <DialogFooter>
+            <Button type="button" variant="ghost" onClick={onClose}>
+              {t('catalog.cancel')}
+            </Button>
+            <Button
+              type="submit"
+              variant="destructive"
+              disabled={rejecting.isLoading}
+            >
+              {rejecting.isLoading
+                ? t('people.actions.working')
+                : t(`warehouse.decision.${kind}.reject`)}
+            </Button>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -256,14 +528,33 @@ function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
                 aria-hidden
                 className="absolute top-1.5 -left-[1.6rem] size-2.5 rounded-full bg-brand"
               />
-              <p className="font-medium">
+              <p className="flex flex-wrap items-center gap-2 font-medium">
                 {t('warehouse.recheckOn', {
                   date: fmt.date(c.checkedOn),
                   until: fmt.date(c.newExpiresOn),
                 })}
+                {c.status !== 'recorded' && (
+                  <StatusPill
+                    tone={c.status === 'rejected' ? 'danger' : 'warning'}
+                    appearance="soft"
+                  >
+                    {t(`warehouse.recheckStatus.${c.status}`)}
+                  </StatusPill>
+                )}
               </p>
               <p className="text-sm text-muted-foreground">
                 {[
+                  ...c.readings.map(
+                    (x) =>
+                      `${t(`products.measure.${x.measure}`)}: ${fmt.number(
+                        x.value,
+                        MEASURE_UNIT[x.measure].decimals,
+                      )}${
+                        MEASURE_UNIT[x.measure].unit === '%'
+                          ? '%'
+                          : ` ${t('products.ppb')}`
+                      }`,
+                  ),
                   c.bagCount != null &&
                     t('warehouse.bagsCount', { count: c.bagCount }),
                   c.moisturePercent &&
@@ -276,6 +567,21 @@ function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
               {c.notes && (
                 <p translate="no" className="text-sm whitespace-pre-line">
                   {c.notes}
+                </p>
+              )}
+              {c.decidedBy && (
+                <p className="text-sm text-muted-foreground">
+                  {t(
+                    c.status === 'rejected'
+                      ? 'warehouse.recheckRejectedBy'
+                      : 'warehouse.recheckConfirmedBy',
+                    { name: c.decidedBy.name },
+                  )}
+                </p>
+              )}
+              {c.rejectionReason && (
+                <p translate="no" className="text-sm whitespace-pre-line">
+                  {c.rejectionReason}
                 </p>
               )}
             </li>
@@ -399,6 +705,14 @@ function RecheckDialog({
   const { t } = useTranslation();
   const fmt = useFormat();
   const [extend, extending] = useWarehouseExtendMutation();
+  // A product's receipt is re-checked against its quality limits.
+  const product = useProductsOneQuery(
+    { code: r.product?.code ?? '' },
+    { skip: !r.product },
+  ).data?.data;
+  const limits = product?.qualityLimits ?? [];
+  const [readings, setReadings] = useState<ReadingTexts>({});
+  const checked = readingsOf(limits, readings);
   const today = todayBd();
   const later = r.expiresOn > today ? r.expiresOn : today;
   const [checkedOn, setCheckedOn] = useState(today);
@@ -419,6 +733,7 @@ function RecheckDialog({
       !newExpiresOn || newExpiresOn <= r.expiresOn || newExpiresOn <= today,
     bags: bagCount !== null && (Number.isNaN(bagCount) || bagCount < 1),
     moisture: moistureValue === undefined,
+    readings: !checked.ok,
   };
   const show = (k: keyof typeof missing) => tried && missing[k];
 
@@ -433,13 +748,14 @@ function RecheckDialog({
         recheckDto: {
           checkedOn,
           newExpiresOn,
+          ...(limits.length > 0 ? { readings: checked.values } : {}),
           ...(bagCount ? { bagCount } : {}),
           ...(moistureValue ? { moisturePercent: moistureValue } : {}),
           ...(bay.trim() ? { storageBay: bay.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
       }).unwrap();
-      toast.success(t('warehouse.extended', { date: fmt.date(newExpiresOn) }));
+      toast.success(t('warehouse.recheckRecorded'));
       onClose();
     } catch (err) {
       setError(toApiError(err as never));
@@ -514,24 +830,42 @@ function RecheckDialog({
                 <FieldDescription>{t('warehouse.optional')}</FieldDescription>
               )}
             </Field>
-            <Field data-invalid={show('moisture') || undefined}>
-              <FieldLabel htmlFor="recheck-moisture">
-                {t('warehouse.moisture')}
-              </FieldLabel>
-              <Input
-                id="recheck-moisture"
-                inputMode="decimal"
-                value={moist}
-                onChange={(e) => setMoist(e.target.value)}
-                aria-invalid={show('moisture') || undefined}
-              />
-              {show('moisture') ? (
-                <FieldError>{t('warehouse.required.moisture')}</FieldError>
-              ) : (
-                <FieldDescription>{t('warehouse.optional')}</FieldDescription>
-              )}
-            </Field>
+            {/* Receipts from before products: moisture alone. */}
+            {!r.product && (
+              <Field data-invalid={show('moisture') || undefined}>
+                <FieldLabel htmlFor="recheck-moisture">
+                  {t('warehouse.moisture')}
+                </FieldLabel>
+                <Input
+                  id="recheck-moisture"
+                  inputMode="decimal"
+                  value={moist}
+                  onChange={(e) => setMoist(e.target.value)}
+                  aria-invalid={show('moisture') || undefined}
+                />
+                {show('moisture') ? (
+                  <FieldError>{t('warehouse.required.moisture')}</FieldError>
+                ) : (
+                  <FieldDescription>{t('warehouse.optional')}</FieldDescription>
+                )}
+              </Field>
+            )}
           </div>
+          <ReadingFields
+            idPrefix="recheck-reading"
+            limits={limits}
+            texts={readings}
+            onChange={setReadings}
+            tried={tried}
+          >
+            {checked.over.length > 0 && (
+              <Alert>
+                <AlertDescription>
+                  {t('warehouse.recheckOver')}
+                </AlertDescription>
+              </Alert>
+            )}
+          </ReadingFields>
           <Field>
             <FieldLabel htmlFor="recheck-bay">{t('warehouse.bay')}</FieldLabel>
             <Input

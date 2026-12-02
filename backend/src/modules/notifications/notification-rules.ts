@@ -182,6 +182,70 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
   },
 
   WarehouseReceipt: {
+    IntakeRecorded: async (e, _m, x) => {
+      const site = uuid(e.args.siteId);
+      const product = code(e.args.productId);
+      const p = await x.one<{ name: string; name_bn: string }>(
+        'SELECT name, name_bn FROM products WHERE code = $1',
+        [product],
+      );
+      const params = {
+        quantity: String(e.args.quantity),
+        product: p?.name ?? product,
+        productBn: p?.name_bn ?? null,
+      };
+      const subject = { type: 'receipt', id: String(e.args.receiptId) };
+      const inspectors = await x.many<{ inspector_id: string }>(
+        'SELECT inspector_id FROM warehouse_inspectors WHERE site_id = $1 AND assigned',
+        [site],
+      );
+      await x.send(
+        inspectors.map((i) => i.inspector_id),
+        {
+          category: ACTION,
+          kind: NotificationKind.INTAKE_AWAITING_INSPECTION,
+          title: `An intake of ${params.quantity} ${params.product} awaits your inspection`,
+          params,
+          subject,
+        },
+      );
+      await x.send([uuid(e.args.owner)], {
+        category: OUTCOME,
+        kind: NotificationKind.INTAKE_RECORDED,
+        title: 'Your deposit was recorded and awaits inspection',
+        params,
+        subject,
+      });
+    },
+    IntakeConfirmed: async (e, _m, x) => {
+      const r = await x.one<{ issued_by_id: string | null }>(
+        'SELECT issued_by_id FROM warehouse_receipts WHERE id = $1',
+        [String(e.args.receiptId)],
+      );
+      await x.send([r?.issued_by_id], {
+        category: OUTCOME,
+        kind: NotificationKind.INTAKE_CONFIRMED,
+        title: 'An intake you recorded was confirmed',
+        params: {},
+        subject: { type: 'receipt', id: String(e.args.receiptId) },
+      });
+    },
+    IntakeRejected: async (e, _m, x) => {
+      const r = await x.one<{
+        issued_by_id: string | null;
+        owner_id: string | null;
+      }>(
+        'SELECT issued_by_id, owner_id FROM warehouse_receipts WHERE id = $1',
+        [String(e.args.receiptId)],
+      );
+      await x.send([r?.issued_by_id, r?.owner_id], {
+        category: OUTCOME,
+        kind: NotificationKind.INTAKE_REJECTED,
+        title: 'An intake was rejected by the inspector',
+        params: {},
+        subject: { type: 'receipt', id: String(e.args.receiptId) },
+      });
+    },
     ReceiptIssued: async (e, _m, x) => {
       const owner = uuid(e.args.owner);
       const produce = await x.named('produce_types', code(e.args.produceCode));
@@ -198,10 +262,79 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         subject: { type: 'receipt', id: String(e.args.receiptId) },
       });
     },
-    ExpiryExtended: receiptOutcome(
-      NotificationKind.RECEIPT_EXTENDED,
-      'Storage of your receipt was extended',
-    ),
+    PartTransferred: async (e, _m, x) => {
+      const r = await x.one<{
+        product: string | null;
+        product_bn: string | null;
+      }>(
+        `SELECT p.name AS product, p.name_bn AS product_bn
+           FROM warehouse_receipts r LEFT JOIN products p ON p.code = r.product_code
+          WHERE r.id = $1`,
+        [String(e.args.childId)],
+      );
+      await x.send([uuid(e.args.to)], {
+        category: OUTCOME,
+        kind: NotificationKind.RECEIPT_RECEIVED,
+        title: `You now hold ${String(e.args.quantity)} kg on a warehouse receipt`,
+        params: {
+          quantity: String(e.args.quantity),
+          product: r?.product ?? null,
+          productBn: r?.product_bn ?? null,
+        },
+        subject: { type: 'receipt', id: String(e.args.childId) },
+      });
+    },
+    RecheckRecorded: async (e, _m, x) => {
+      const inspectors = await x.many<{ inspector_id: string }>(
+        `SELECT i.inspector_id FROM warehouse_inspectors i
+           JOIN warehouse_receipts r ON r.site_id = i.site_id
+          WHERE r.id = $1 AND i.assigned`,
+        [String(e.args.receiptId)],
+      );
+      await x.send(
+        inspectors.map((i) => i.inspector_id),
+        {
+          category: ACTION,
+          kind: NotificationKind.RECHECK_AWAITING_INSPECTION,
+          title: 'A re-check awaits your confirmation',
+          params: { newExpiresOn: isoTime(e.args.newExpiresAt) },
+          subject: { type: 'receipt', id: String(e.args.receiptId) },
+        },
+      );
+    },
+    ExpiryExtended: async (e, m, x) => {
+      await receiptOutcome(
+        NotificationKind.RECEIPT_EXTENDED,
+        'Storage of your receipt was extended',
+      )(e, m, x);
+      const c = await x.one<{ checked_by_id: string }>(
+        'SELECT checked_by_id FROM receipt_rechecks WHERE recheck_hash = $1',
+        [String(e.args.recheckHash)],
+      );
+      await x.send([c?.checked_by_id], {
+        category: OUTCOME,
+        kind: NotificationKind.RECHECK_CONFIRMED,
+        title: 'A re-check you recorded was confirmed',
+        params: {},
+        subject: { type: 'receipt', id: String(e.args.receiptId) },
+      });
+    },
+    RecheckRejected: async (e, _m, x) => {
+      const r = await x.one<{ owner_id: string; checked_by_id: string | null }>(
+        `SELECT r.owner_id,
+                (SELECT c.checked_by_id FROM receipt_rechecks c
+                  WHERE c.receipt_id = r.id ORDER BY c.created_at DESC LIMIT 1) AS checked_by_id
+           FROM warehouse_receipts r WHERE r.id = $1`,
+        [String(e.args.receiptId)],
+      );
+      await x.send([r?.checked_by_id, r?.owner_id], {
+        category: OUTCOME,
+        kind: NotificationKind.RECHECK_REJECTED,
+        title: 'A re-check was rejected: the storage term was not extended',
+        params: {},
+        subject: { type: 'receipt', id: String(e.args.receiptId) },
+      });
+    },
     ReceiptCollected: receiptOutcome(
       NotificationKind.RECEIPT_COLLECTED,
       'Goods on your receipt were collected',

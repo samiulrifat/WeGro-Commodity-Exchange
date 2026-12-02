@@ -5,7 +5,9 @@ import { UsersModule } from '../users/users.module';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
+import { LotUnit } from './entities/lot-unit.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
+import { Product } from '../products/entities/product.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
 import {
   ReceiptVerifyController,
@@ -23,6 +25,8 @@ import { WarehouseService } from './warehouse.service';
       WarehouseInspector,
       WarehouseReceipt,
       ReceiptRecheck,
+      LotUnit,
+      Product,
     ]),
     CatalogModule,
     UsersModule,

@@ -41,6 +41,7 @@ import { Route as AppPeoplePendingRouteImport } from './routes/_app/people/pendi
 import { Route as AppRequestsIndexRouteImport } from './routes/_app/requests/index'
 import { Route as AppSystemIndexRouteImport } from './routes/_app/system/index'
 import { Route as AppWarehouseIndexRouteImport } from './routes/_app/warehouse/index'
+import { Route as AppWarehouseLotsRouteImport } from './routes/_app/warehouse/lots'
 import { Route as AppWarehouseSitesRouteImport } from './routes/_app/warehouse/sites'
 import { Route as VerifyReceiptReceiptIdRouteImport } from './routes/verify/receipt.$receiptId'
 import { Route as AppAuditChecksIndexRouteImport } from './routes/_app/audit/checks/index'
@@ -222,6 +223,11 @@ const AppWarehouseIndexRoute = AppWarehouseIndexRouteImport.update({
   path: '/warehouse/',
   getParentRoute: () => AppRoute,
 } as any)
+const AppWarehouseLotsRoute = AppWarehouseLotsRouteImport.update({
+  id: '/warehouse/lots',
+  path: '/warehouse/lots',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppWarehouseSitesRoute = AppWarehouseSitesRouteImport.update({
   id: '/warehouse/sites',
   path: '/warehouse/sites',
@@ -346,6 +352,7 @@ export interface FileRoutesByFullPath {
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
   '/people/pending': typeof AppPeoplePendingRoute
+  '/warehouse/lots': typeof AppWarehouseLotsRoute
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/audit/': typeof AppAuditIndexRoute
@@ -398,6 +405,7 @@ export interface FileRoutesByTo {
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
   '/people/pending': typeof AppPeoplePendingRoute
+  '/warehouse/lots': typeof AppWarehouseLotsRoute
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/audit': typeof AppAuditIndexRoute
@@ -452,6 +460,7 @@ export interface FileRoutesById {
   '/_app/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/_app/people/new': typeof AppPeopleNewRoute
   '/_app/people/pending': typeof AppPeoplePendingRoute
+  '/_app/warehouse/lots': typeof AppWarehouseLotsRoute
   '/_app/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/_app/audit/': typeof AppAuditIndexRoute
@@ -506,6 +515,7 @@ export interface FileRouteTypes {
     | '/people/bank-details'
     | '/people/new'
     | '/people/pending'
+    | '/warehouse/lots'
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/audit/'
@@ -558,6 +568,7 @@ export interface FileRouteTypes {
     | '/people/bank-details'
     | '/people/new'
     | '/people/pending'
+    | '/warehouse/lots'
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/audit'
@@ -611,6 +622,7 @@ export interface FileRouteTypes {
     | '/_app/people/bank-details'
     | '/_app/people/new'
     | '/_app/people/pending'
+    | '/_app/warehouse/lots'
     | '/_app/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/_app/audit/'
@@ -877,6 +889,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWarehouseIndexRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/warehouse/lots': {
+      id: '/_app/warehouse/lots'
+      path: '/warehouse/lots'
+      fullPath: '/warehouse/lots'
+      preLoaderRoute: typeof AppWarehouseLotsRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/warehouse/sites': {
       id: '/_app/warehouse/sites'
       path: '/warehouse/sites'
@@ -1031,6 +1050,7 @@ interface AppRouteChildren {
   AppPeopleBankDetailsRoute: typeof AppPeopleBankDetailsRoute
   AppPeopleNewRoute: typeof AppPeopleNewRoute
   AppPeoplePendingRoute: typeof AppPeoplePendingRoute
+  AppWarehouseLotsRoute: typeof AppWarehouseLotsRoute
   AppWarehouseSitesRoute: typeof AppWarehouseSitesRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
   AppCatalogIndexRoute: typeof AppCatalogIndexRoute
@@ -1078,6 +1098,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleBankDetailsRoute: AppPeopleBankDetailsRoute,
   AppPeopleNewRoute: AppPeopleNewRoute,
   AppPeoplePendingRoute: AppPeoplePendingRoute,
+  AppWarehouseLotsRoute: AppWarehouseLotsRoute,
   AppWarehouseSitesRoute: AppWarehouseSitesRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
   AppCatalogIndexRoute: AppCatalogIndexRoute,

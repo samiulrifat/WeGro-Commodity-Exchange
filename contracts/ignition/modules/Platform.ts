@@ -15,6 +15,8 @@ export default buildModule("PlatformModule", (m) => {
 
   // TradeLedger locks, sells and collects receipts.
   m.call(warehouseReceipt, "setLinkedContract", [tradeLedger, true], { from: superAdmin });
+  // Receipts are issued for standard products registered there.
+  m.call(warehouseReceipt, "setProductRegistry", [productRegistry], { from: superAdmin });
 
   return { registry, warehouseReceipt, tradeLedger, productRegistry };
 });

@@ -83,6 +83,8 @@ export enum ErrorCode {
   CONFLICT = 'CONFLICT',
   /** Remove phone numbers, email addresses and links: WeGro arranges every handover */
   CONTACT_DETAILS_NOT_ALLOWED = 'CONTACT_DETAILS_NOT_ALLOWED',
+  /** Standard products are only for crops counted in kg */
+  CROP_NOT_IN_KG = 'CROP_NOT_IN_KG',
   /** Database unavailable */
   DATABASE_UNAVAILABLE = 'DATABASE_UNAVAILABLE',
   /** {unpaidDeals} approved deal(s) are waiting for payment */
@@ -113,7 +115,6 @@ export enum ErrorCode {
   EMAIL_UNCHANGED = 'EMAIL_UNCHANGED',
   /** Only {available} still available */
   EXCEEDS_AVAILABLE = 'EXCEEDS_AVAILABLE',
-  OWN_LISTING = 'OWN_LISTING',
   /** expiresOn cannot be before intakeDate */
   EXPIRES_BEFORE_INTAKE = 'EXPIRES_BEFORE_INTAKE',
   /** The expiry date cannot be in the past */
@@ -130,6 +131,8 @@ export enum ErrorCode {
   INSPECTOR_INVALID = 'INSPECTOR_INVALID',
   /** intakeDate cannot be in the future */
   INTAKE_IN_FUTURE = 'INTAKE_IN_FUTURE',
+  /** Only an intake waiting for an inspector can be confirmed or rejected */
+  INTAKE_NOT_PENDING = 'INTAKE_NOT_PENDING',
   /** Some details are not valid */
   INVALID_DETAILS = 'INVALID_DETAILS',
   /** Some values are missing or not valid (see details.fields) */
@@ -154,8 +157,12 @@ export enum ErrorCode {
   LISTING_NOT_FOUND = 'LISTING_NOT_FOUND',
   /** This listing is {status} */
   LISTING_WRONG_STATUS = 'LISTING_WRONG_STATUS',
+  /** Lot {highest} still holds crop: the site needs at least {highest} lots */
+  LOTS_IN_USE = 'LOTS_IN_USE',
   /** A lot must be a whole number of price units */
   LOT_NOT_WHOLE_PRICE_UNITS = 'LOT_NOT_WHOLE_PRICE_UNITS',
+  /** Every lot is {lotSize} kg */
+  LOT_SIZE_FIXED = 'LOT_SIZE_FIXED',
   /** {key}: above the maximum {max} */
   MEASUREMENT_ABOVE_MAX = 'MEASUREMENT_ABOVE_MAX',
   /** {key}: below the minimum {min} */
@@ -180,6 +187,8 @@ export enum ErrorCode {
   NOT_ISSUING_SITE_OPERATOR = 'NOT_ISSUING_SITE_OPERATOR',
   /** Only the receipt owner's side can list it */
   NOT_RECEIPT_OWNER = 'NOT_RECEIPT_OWNER',
+  /** You do not inspect at the site of this receipt */
+  NOT_SITE_INSPECTOR = 'NOT_SITE_INSPECTOR',
   /** You are not assigned to a warehouse site */
   NOT_SITE_OPERATOR = 'NOT_SITE_OPERATOR',
   /** Fresh produce is sold directly, not stored */
@@ -190,12 +199,15 @@ export enum ErrorCode {
   NO_DETAILS_WAITING = 'NO_DETAILS_WAITING',
   /** No fingerprint stored */
   NO_FINGERPRINT = 'NO_FINGERPRINT',
+  /** No re-check of this receipt waits for an inspector */
+  NO_RECHECK_PENDING = 'NO_RECHECK_PENDING',
   /** Offers are decided by WeGro's admins, or by the seller on their own listing */
   OFFER_DECIDE_NOT_ALLOWED = 'OFFER_DECIDE_NOT_ALLOWED',
   /** Offer not found */
   OFFER_NOT_FOUND = 'OFFER_NOT_FOUND',
   /** This offer is {status} */
   OFFER_WRONG_STATUS = 'OFFER_WRONG_STATUS',
+  OWN_LISTING = 'OWN_LISTING',
   /** Only admins manage participants */
   PARTICIPANTS_MANAGED_BY_ADMINS = 'PARTICIPANTS_MANAGED_BY_ADMINS',
   /** Participant not found */
@@ -240,6 +252,10 @@ export enum ErrorCode {
   PHOTO_TYPE = 'PHOTO_TYPE',
   /** Prices must be per a unit of the same kind as the crop */
   PRICE_UNIT_KIND_MISMATCH = 'PRICE_UNIT_KIND_MISMATCH',
+  /** Product {product} is not of crop {produce} */
+  PRODUCT_CROP_MISMATCH = 'PRODUCT_CROP_MISMATCH',
+  /** Product {product} is not kept at your site */
+  PRODUCT_NOT_AT_SITE = 'PRODUCT_NOT_AT_SITE',
   /** Product not found */
   PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND',
   /** This proof is already {status} */
@@ -264,6 +280,16 @@ export enum ErrorCode {
   PROOF_NOT_FOUND = 'PROOF_NOT_FOUND',
   /** A quality measure is limited more than once */
   QUALITY_LIMIT_REPEATED = 'QUALITY_LIMIT_REPEATED',
+  /** The quantity must be a multiple of {unit} kg */
+  QUANTITY_NOT_WHOLE_UNITS = 'QUANTITY_NOT_WHOLE_UNITS',
+  /** A reading of {measure} is needed */
+  READING_MISSING = 'READING_MISSING',
+  /** Product {product} has no limit for {measure} */
+  READING_NOT_LIMITED = 'READING_NOT_LIMITED',
+  /** {measure} is {value}, above this product's limit of {max} */
+  READING_OVER_LIMIT = 'READING_OVER_LIMIT',
+  /** {measure} is read more than once */
+  READING_REPEATED = 'READING_REPEATED',
   /** Saved on the ledger, but the database copy could not be updated yet; it will be retried automatically. Do not repeat the action. */
   READ_MODEL_UPDATE_FAILED = 'READ_MODEL_UPDATE_FAILED',
   /** This receipt has expired; the site must re-check and extend it first */
@@ -274,6 +300,8 @@ export enum ErrorCode {
   RECEIPT_NOT_ISSUED = 'RECEIPT_NOT_ISSUED',
   /** This receipt is {status} */
   RECEIPT_WRONG_STATUS = 'RECEIPT_WRONG_STATUS',
+  /** A re-check of this receipt already waits for an inspector */
+  RECHECK_PENDING = 'RECHECK_PENDING',
   /** Record not found */
   RECORD_NOT_FOUND = 'RECORD_NOT_FOUND',
   /** Your registration is still being confirmed. Try again shortly. */
@@ -332,6 +360,8 @@ export enum ErrorCode {
   UNSUPPORTED_MEDIA_TYPE = 'UNSUPPORTED_MEDIA_TYPE',
   /** validUntil cannot be in the past */
   VALID_UNTIL_IN_PAST = 'VALID_UNTIL_IN_PAST',
+  /** The site has room for only {freeKg} kg more */
+  WAREHOUSE_FULL = 'WAREHOUSE_FULL',
   /** Only a verified warehouse operator can be assigned */
   WAREHOUSE_OPERATOR_INVALID = 'WAREHOUSE_OPERATOR_INVALID',
   /** Current password is incorrect */

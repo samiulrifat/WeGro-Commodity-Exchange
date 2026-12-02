@@ -33,7 +33,11 @@ export const HISTORY_TYPES = {
   /** A standard product, by its catalog code (a bytes32 string on the ledger). */
   product: {
     kind: 'code',
-    sources: [{ contract: 'ProductRegistry', keys: ['productId'] }],
+    sources: [
+      { contract: 'ProductRegistry', keys: ['productId'] },
+      // Intakes of the product.
+      { contract: 'WarehouseReceipt', keys: ['productId'] },
+    ],
   },
   receipt: {
     kind: 'bytes32',

@@ -33,7 +33,6 @@ interface Draft {
   varietyBn: string;
   siteId: string;
   limits: Array<{ measure: QualityMeasure | ''; max: string }>;
-  lotSize: string;
   priceUnitCode: string;
   priceUnitSize: string;
   tick: string;
@@ -48,7 +47,6 @@ type Problem =
   | 'produceCode'
   | 'siteId'
   | 'limits'
-  | 'lotSize'
   | 'priceUnitCode'
   | 'priceUnitSize'
   | 'tick'
@@ -64,7 +62,6 @@ const fromProduct = (p: ProductDto | null): Draft => ({
   varietyBn: p?.varietyBn ?? '',
   siteId: p?.site.id ?? '',
   limits: p?.qualityLimits.map((l) => ({ ...l })) ?? [],
-  lotSize: p ? String(p.lotSize) : '',
   priceUnitCode: p?.priceUnitCode ?? '',
   priceUnitSize: p ? String(p.priceUnitSize) : '1',
   tick: p?.tick ?? '',
@@ -83,7 +80,6 @@ function problemsOf(d: Draft, creating: boolean): Set<Problem> {
   if (creating && !d.siteId) out.add('siteId');
   if (creating && d.limits.some((l) => !l.measure || !decimal(l.max)))
     out.add('limits');
-  if (!WHOLE.test(latinDigits(d.lotSize).trim())) out.add('lotSize');
   if (!d.priceUnitCode) out.add('priceUnitCode');
   if (!WHOLE.test(latinDigits(d.priceUnitSize).trim()))
     out.add('priceUnitSize');
@@ -126,7 +122,8 @@ export function ProductForm({
     problems.has(p) ? t(`products.required.${p}`) : undefined;
 
   const crops = (catalog?.produceTypes ?? []).filter(
-    (c) => c.active && c.category !== 'perishable',
+    // Stored crops counted in kg: warehouses keep 100 kg units.
+    (c) => c.active && c.category !== 'perishable' && c.unitCode === 'KG',
   );
   const crop = catalog?.produceTypes.find((c) => c.code === draft.produceCode);
   const cropUnit = catalog?.units.find((u) => u.code === crop?.unitCode);
@@ -146,7 +143,6 @@ export function ProductForm({
     const terms = {
       name: draft.name.trim(),
       nameBn: draft.nameBn.trim(),
-      lotSize: Number(latinDigits(draft.lotSize)),
       priceUnitCode: draft.priceUnitCode,
       priceUnitSize: Number(latinDigits(draft.priceUnitSize)),
       tick: latinDigits(draft.tick).trim(),
@@ -369,18 +365,7 @@ export function ProductForm({
       )}
 
       <div className="grid gap-5 sm:grid-cols-2">
-        <TextField
-          id="product-lot"
-          label={t('products.fields.lotSize', {
-            unit: cropUnit ? unitName(cropUnit) : '',
-          })}
-          value={draft.lotSize}
-          inputMode="numeric"
-          maxLength={13}
-          onChange={(lotSize) => set({ lotSize })}
-          hint={t('products.lotHint')}
-          error={err('lotSize')}
-        />
+        <Fixed label={t('products.fields.lot')}>{t('products.lotFixed')}</Fixed>
         <TextField
           id="product-tick"
           label={t('products.fields.tick')}

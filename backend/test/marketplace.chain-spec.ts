@@ -72,6 +72,7 @@ describe('Marketplace (node + database)', () => {
       Role.ACCOUNTS,
       Role.AUDITOR,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
       Role.BUYER,
       Role.SELLER,
       Role.SUPER_ADMIN,
@@ -105,6 +106,7 @@ describe('Marketplace (node + database)', () => {
         districtCode: 'BOGURA',
         address: 'Hub road, Bogura',
         storageType: 'warehouse',
+        lotCount: 30,
       })
       .expect(201);
     await as(t.admin)
@@ -112,18 +114,48 @@ describe('Marketplace (node + database)', () => {
         siteId: site.body.data.id,
       })
       .expect(200);
-    receiptId = (
+    // The demo inspector confirms its intakes; maize is a product there.
+    await as(t.admin)
+      .put(
+        `/warehouse-sites/${site.body.data.id}/inspectors/${user.inspector.id}`,
+        {},
+      )
+      .expect(200);
+    await as(t.admin)
+      .post('/products', {
+        code: `MAIZE-${RUN}`,
+        name: `Maize ${RUN}`,
+        nameBn: `ভুট্টা ${RUN}`,
+        produceCode: 'MAIZE',
+        qualityLimits: [{ measure: 'MOISTURE', max: '14.0' }],
+        lotSize: 1000,
+        priceUnitCode: 'KG',
+        priceUnitSize: 1,
+        tick: '0.10',
+        priceLimitPercent: '10',
+        siteId: site.body.data.id,
+      })
+      .expect(201);
+    receiptId = await takeIn(5000);
+  });
+
+  /** The depositor's maize recorded by the operator and confirmed by the inspector. */
+  async function takeIn(quantity: number): Promise<string> {
+    const id = (
       await as(t.warehouse)
         .post('/warehouse-receipts', {
           sellerId: depositor.id,
-          produceCode: 'MAIZE',
-          quantity: 5000,
+          productCode: `MAIZE-${RUN}`,
+          readings: [{ measure: 'MOISTURE', value: '13.0' }],
+          quantity,
           intakeDate: await day(),
           expiresOn: await day(180),
         })
         .expect(201)
-    ).body.data.id;
-  });
+    ).body.data.id as string;
+    await as(t.inspector).post(`/warehouse-receipts/${id}/confirm`).expect(200);
+    return id;
+  }
 
   afterAll(async () => {
     await chain?.close();
@@ -169,17 +201,7 @@ describe('Marketplace (node + database)', () => {
     });
 
     it('lets the seller take an unsold receipt off sale, returning it', async () => {
-      const spare = (
-        await as(t.warehouse)
-          .post('/warehouse-receipts', {
-            sellerId: depositor.id,
-            produceCode: 'MAIZE',
-            quantity: 1000,
-            intakeDate: await day(),
-            expiresOn: await day(180),
-          })
-          .expect(201)
-      ).body.data.id;
+      const spare = await takeIn(1000);
       const listed = (
         await as(depositor.token)
           .post('/listings/receipt', {

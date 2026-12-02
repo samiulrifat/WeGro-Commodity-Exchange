@@ -85,6 +85,7 @@ export type NavLabel =
   | 'people'
   | 'warehouse'
   | 'receipts'
+  | 'myReceipts'
   | 'marketplace'
   | 'offers'
   | 'requests'
@@ -104,6 +105,7 @@ export type SubLabel =
   | 'produce'
   | 'products'
   | 'allReceipts'
+  | 'lotRegister'
   | 'sites'
   | 'mySite'
   | 'mySites'
@@ -134,6 +136,7 @@ export type SubPath =
   | '/catalog/produce'
   | '/catalog/products'
   | '/warehouse'
+  | '/warehouse/lots'
   | '/warehouse/sites'
   | '/marketplace'
   | '/marketplace/mine'
@@ -185,8 +188,11 @@ const WHOLE_CATALOG = catalog(UNITS, PRODUCE, PRODUCTS);
 const PRODUCE_ONLY = catalog(PRODUCE, PRODUCTS);
 
 const RECEIPTS = sub('/warehouse', 'allReceipts');
+/** Which receipt's crop each 100 kg unit of each lot holds. */
+const LOTS = sub('/warehouse/lots', 'lotRegister');
 const WAREHOUSE = item('warehouse', 'warehouse', [
   RECEIPTS,
+  LOTS,
   sub('/warehouse/sites', 'sites'),
 ]);
 /** The marketplace: each role sees the pages its part in a sale uses. */
@@ -282,6 +288,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   warehouse: [
     item('warehouse', 'receipts', [
       RECEIPTS,
+      LOTS,
       sub('/warehouse/sites', 'mySite'),
     ]),
     marketplace(LISTINGS, DEALS, DELIVERIES),
@@ -291,6 +298,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   inspector: [
     item('warehouse', 'receipts', [
       RECEIPTS,
+      LOTS,
       sub('/warehouse/sites', 'mySites'),
     ]),
     PRODUCE_ONLY,
@@ -299,13 +307,13 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     marketplace(LISTINGS, FEES),
     item('offers', 'offers'),
     item('requests', 'requests'),
-    item('warehouse', 'receipts'),
+    item('warehouse', 'myReceipts'),
     PRODUCE_ONLY,
   ],
   // Sellers land on their own listings; their stored produce is on receipts.
   seller: [
     marketplace(MY_LISTINGS, LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
-    item('warehouse', 'receipts'),
+    item('warehouse', 'myReceipts'),
     PRODUCE_ONLY,
   ],
 };

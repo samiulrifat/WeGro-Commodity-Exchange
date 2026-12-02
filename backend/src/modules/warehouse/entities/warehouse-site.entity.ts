@@ -6,6 +6,7 @@ import { StorageType } from '../warehouse.enums';
 /**
  * A warehouse site. Its details are fingerprinted on the ledger when
  * registered and again whenever they change; a closed site keeps its receipts.
+ * Its size is its number of lots of 1 tonne, each of 10 units of 100 kg.
  */
 @Entity('warehouse_sites')
 @Index('uq_warehouse_sites_name', { synchronize: false })
@@ -18,6 +19,7 @@ import { StorageType } from '../warehouse.enums';
   'ck_warehouse_sites_capacity',
   `"capacity_kg" IS NULL OR "capacity_kg" > 0`,
 )
+@Check('ck_warehouse_sites_lots', `"lot_count" > 0`)
 export class WarehouseSite extends BaseEntity {
   @Column({ type: 'varchar', length: 100 })
   name: string;
@@ -37,6 +39,10 @@ export class WarehouseSite extends BaseEntity {
     transformer: numericBigintTransformer,
   })
   capacityKg: number | null;
+
+  /** Lots of 1 tonne (10 units of 100 kg each); the capacity is this × 1,000 kg. */
+  @Column({ type: 'int' })
+  lotCount: number;
 
   @Column({ type: 'char', length: 66 })
   detailsHash: string;

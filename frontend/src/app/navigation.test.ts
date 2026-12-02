@@ -53,18 +53,19 @@ describe('navigation', () => {
 
   it('follows the agreed map, with each role’s own words', () => {
     const labels = (role: Role) => NAV[role].map((n) => n.label);
-    expect(labels('seller')).toEqual(['marketplace', 'receipts', 'catalog']);
+    expect(labels('seller')).toEqual(['marketplace', 'myReceipts', 'catalog']);
     expect(labels('warehouse')).toEqual(['receipts', 'marketplace', 'catalog']);
     expect(labels('inspector')).toEqual(['receipts', 'catalog']);
     expect(NAV.inspector[0]!.pages!.map((page) => page.label)).toEqual([
       'allReceipts',
+      'lotRegister',
       'mySites',
     ]);
     expect(labels('buyer')).toEqual([
       'marketplace',
       'offers',
       'requests',
-      'receipts',
+      'myReceipts',
       'catalog',
     ]);
     expect(labels('auditor')).toContain('audit');
@@ -166,8 +167,14 @@ describe('after signing in', () => {
   it('opens a section page only for roles that have it', () => {
     const operator = session({ user: user('warehouse') });
     expect(access(operator, 'warehouse', '/warehouse/sites')).toBe('ok');
+    // The lot register: warehouse staff and the office, never holders.
+    expect(access(operator, 'warehouse', '/warehouse/lots')).toBe('ok');
+    const inspector = session({ user: user('inspector') });
+    expect(access(inspector, 'warehouse', '/warehouse/lots')).toBe('ok');
+    expect(access(session(), 'warehouse', '/warehouse/lots')).toBe('ok');
     const seller = session({ user: user('seller') });
     expect(access(seller, 'warehouse', '/warehouse/sites')).toBe('no-access');
+    expect(access(seller, 'warehouse', '/warehouse/lots')).toBe('no-access');
     expect(access(session(), 'people', '/people/changes')).toBe('ok');
     const auditor = session({ user: user('auditor') });
     expect(access(auditor, 'people')).toBe('ok');

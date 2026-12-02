@@ -17,10 +17,12 @@ export interface DatasetDeposit {
   story: Story;
   /** WeGro id of the depositing seller. */
   sellerId: string;
+  /** The standard product taken in, and its crop. */
+  productCode: string;
   produceCode: string;
   /** Kilograms, as the receipt counts them. */
   quantity: number;
-  /** Which of the sample warehouses takes it (0 or 1). */
+  /** Which of the sample warehouses takes it (0 or 1): the product's. */
   site: 0 | 1;
 }
 
@@ -80,12 +82,18 @@ const LAST = [
 const DISTRICTS = ['BOGURA', 'RANGPUR', 'DINAJPUR', 'RAJSHAHI', 'NAOGAON'];
 
 /** Every story, with the stored crop it uses. */
-const STORIES: Array<[Story, string, number]> = [
-  ['stored', 'PADDY', 4000],
-  ['rechecked', 'WHEAT', 2500],
-  ['sold-and-paid-out', 'MAIZE', 3000],
-  ['part-sold', 'POTATO', 5000],
-  ['open-offers', 'LENTIL', 2000],
+/**
+ * Each story's product, crop, kilograms (whole 100 kg units) and warehouse
+ * (0 Bogura, 1 Rangpur). Deposits that are not whole lots share lots: at
+ * Bogura the paddy fills lots 1-4 and 3 units of lot 5, whose other 7
+ * units take maize: two depositors' crop, and two products, in one lot.
+ */
+const STORIES: Array<[Story, string, string, number, 0 | 1]> = [
+  ['stored', 'PADDY-BRRI28-BOG', 'PADDY', 4300, 0],
+  ['rechecked', 'WHEAT-RNG', 'WHEAT', 2400, 1],
+  ['sold-and-paid-out', 'MAIZE-BOG', 'MAIZE', 3300, 0],
+  ['part-sold', 'WHEAT-RNG', 'WHEAT', 4900, 1],
+  ['open-offers', 'MAIZE-BOG', 'MAIZE', 1700, 0],
 ];
 
 /** Small deterministic generator (mulberry32): the same data every run. */
@@ -149,10 +157,11 @@ export function buildDataset(scale: number): Dataset {
   // Last, so everyone before keeps the same made-up details.
   person('inspector');
 
-  // One deposit per depositing seller, the stories in turn, alternating warehouses.
+  // One deposit per depositing seller, the stories in turn.
   const deposits = depositors.map((sellerId, i): DatasetDeposit => {
-    const [story, produceCode, quantity] = STORIES[i % STORIES.length];
-    return { story, sellerId, produceCode, quantity, site: (i % 2) as 0 | 1 };
+    const [story, productCode, produceCode, quantity, site] =
+      STORIES[i % STORIES.length];
+    return { story, sellerId, productCode, produceCode, quantity, site };
   });
 
   return {

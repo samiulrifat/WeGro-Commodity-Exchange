@@ -35,7 +35,7 @@ Before anything is traded, an admin defines a **standard product** in the catalo
 
 Each product sets:
 - the crop and variety, and the **quality limits** a deposit must meet (a different quality is a different product, never a grade field)
-- the **lot size** (orders are in whole lots) and the **unit** prices are quoted in
+- the **unit** prices are quoted in. Every product's **lot** is 1 tonne, as in the warehouse (2.2); trading is in multiples of 100 kg (2.4)
 - the **tick** (smallest price step)
 - the **approved warehouses** where it can be deposited and collected
 - a **daily price limit** (for example ±10% of the previous day's closing price), outside which orders are refused
@@ -45,11 +45,13 @@ Only storable crops and spices are traded: perishable produce cannot sit in a wa
 ### 2.2 The seller deposits crop
 
 1. The seller brings crop to an approved warehouse.
-2. The **operator** weighs it, takes samples and records the result against the product's limits. Crop that fails is either refused or recorded as a different product it does meet.
-3. The **inspector** confirms the intake. Only then is the **receipt issued on the ledger**, owned by the seller: product, warehouse, number of lots, intake date, storage term, and a fingerprint of the intake record.
+2. The **operator** weighs it, takes samples and records a reading for each of the product's quality limits, on the ledger as a pending intake. Crop that fails is either refused or recorded as a different product at that warehouse whose limits it meets. The operator also records which lots the crop goes into: partly filled lots of that product first, then empty ones.
+3. An **inspector** of that warehouse confirms the intake on the ledger, or rejects it with a reason. The same person can never record and confirm. Only then is **one receipt issued on the ledger** for the full weight, owned by the depositor: product, warehouse, kilograms, intake date, storage term, and a fingerprint of the intake record (readings and lot placements included).
 4. The seller sees the receipt in their account. Anyone can check a receipt's status on the public receipt check page (carried over from WeGro), without seeing who owns it.
 
 The receipt is now the crop. The warehouse cannot release that crop to anyone but the receipt's holder.
+
+**Lots, units and the lot register.** Every warehouse is made of lots of 1 tonne, each split into 10 units of 100 kg; the admin gives a warehouse's size as its number of lots. A unit holds one owner's crop of one product, so one lot may hold several owners' crop and several products, unit by unit. Crop comes in only in multiples of 100 kg, and fills free units of partly used lots first, then empty lots; an intake that does not fit is refused. 5,300 kg of maize takes 53 units: five whole lots and 3 units of a sixth, whose other 7 units may hold, say, another depositor's 700 kg. Operators and inspectors keep a register of their warehouse's lots, showing which receipt each unit belongs to (staff see names). When part of a receipt is sold, nothing moves in the warehouse: the register moves those units to the buyer's new receipt. The register is kept by the backend; the ledger holds ownership, by receipt.
 
 ### 2.3 The buyer pays money in
 
@@ -61,19 +63,20 @@ Trading uses money already in the exchange, so a trade can never fail for lack o
 
 ### 2.4 Orders go into the order book
 
-- A **bid** says "buy N lots of this product at up to this price". Placing it **locks** the money for it, plus the buyer's fee, in the buyer's balance.
-- An **ask** says "sell N lots at no less than this price". Placing it **locks** that many lots of the seller's receipts.
-- Orders are **limit orders**, in whole lots, at prices on the tick and within the day's price limit. Each stays until it is filled, cancelled or reaches the end date its owner chose. Cancelling unlocks what is left.
+- Amounts are in multiples of 100 kg (one warehouse unit).
+- A **bid** says "buy N kg of this product at up to this price". Placing it **locks** the money for it, plus the buyer's fee, in the buyer's balance.
+- An **ask** says "sell N kg at no less than this price, and no less than M kg to any one buyer". The seller chooses that **minimum** M, also a multiple of 100 kg. Placing it **locks** those kilograms of the seller's receipt. When what is left of an ask is below its minimum, a buyer may still take all of what is left.
+- Orders are **limit orders**, in multiples of 100 kg, at prices on the tick and within the day's price limit. Each stays until it is filled, cancelled or reaches the end date its owner chose. Cancelling unlocks what is left.
 - The **order book** for each product is visible to everyone: prices and quantities at each level, never names.
 
 ### 2.5 Orders match, and the trade settles at once
 
-When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits.
+When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits. A bid filled from several sellers gives the buyer one receipt for each, never one mixed receipt.
 
 In **the same ledger transaction** as the match:
 - the buyer's locked money moves to the seller's balance, less the seller's fee
 - both fees go to the exchange
-- the sold lots split off the seller's receipt into a new receipt owned by the buyer
+- the sold kilograms split off the seller's receipt into a new receipt owned by the buyer
 
 Nobody approves the trade, and nobody can stop it half done: either everything moves or nothing does (delivery against payment). Both sides see the exchange as their counterparty, never each other. An order never matches another order of the same account.
 
@@ -83,7 +86,7 @@ Fees stay as WeGro's slabs: a fixed amount per trade chosen by its value, on bot
 
 The buyer now holds a receipt and can:
 - **sell it again** by posting an ask, as often as they like while the storage term lasts
-- **collect the crop**: request release of some or all lots at the warehouse. The operator hands the crop over and records it, the holder (or someone they name) confirms receiving it, and only when both have confirmed does the ledger close those lots. A disputed collection goes to an admin.
+- **collect the crop**: request release of some or all of a receipt's kilograms at the warehouse. The operator hands the crop over and records it, the holder (or someone they name) confirms receiving it, and only when both have confirmed does the ledger close those kilograms. A disputed collection goes to an admin.
 
 Before a receipt's storage term ends, the operator re-checks the crop and extends the term, or the holder must collect. A receipt past its term cannot be traded.
 

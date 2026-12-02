@@ -72,6 +72,7 @@ describe('formats in sentences', () => {
       'role',
       'word',
       'district',
+      'measure',
     ]);
     const used = [...leaves(en).values()].flatMap((text) =>
       [...text.matchAll(/\{\{\s*\w+\s*,\s*(\w+)\s*\}\}/g)].map((m) => m[1]),

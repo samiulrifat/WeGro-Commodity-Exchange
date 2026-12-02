@@ -30,6 +30,11 @@ export type ProduceRefDto = {
   unit: string;
   unitBn: string;
 };
+export type ProductRefDto = {
+  code: string;
+  name: string;
+  nameBn: string;
+};
 export type ReceiptSiteDto = {
   name: string;
   district: string;
@@ -38,10 +43,21 @@ export type ReceiptVerificationDto = {
   /** On the ledger, and its intake record here still matches */
   genuine: boolean;
   produce?: ProduceRefDto | null;
+  /** The standard product (its quality and warehouse) */
+  product?: ProductRefDto | null;
   quantity?: number | null;
   site?: ReceiptSiteDto | null;
   status?:
-    | ('submitted' | 'issued' | 'listed' | 'sold' | 'collected' | 'sold_out')
+    | (
+        | 'submitted'
+        | 'pending'
+        | 'rejected'
+        | 'issued'
+        | 'listed'
+        | 'sold'
+        | 'collected'
+        | 'sold_out'
+      )
     | null;
   expiresOn?: string | null;
   expired: boolean;

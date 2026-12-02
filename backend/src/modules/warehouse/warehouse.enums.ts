@@ -1,6 +1,12 @@
-/** Mirrors WarehouseReceipt.Status; `submitted` = sent, not yet on the ledger. */
+/**
+ * Mirrors WarehouseReceipt.Status, with the intake before it: `submitted` =
+ * sent, not yet on the ledger; `pending` = recorded on the ledger, waiting
+ * for an inspector; `rejected` = an inspector turned it down (no receipt).
+ */
 export enum ReceiptStatus {
   SUBMITTED = 'submitted',
+  PENDING = 'pending',
+  REJECTED = 'rejected',
   ISSUED = 'issued',
   LISTED = 'listed',
   SOLD = 'sold',

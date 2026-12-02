@@ -30,6 +30,20 @@ const injectedRtkApi = api
         }),
         providesTags: ['Warehouse'],
       }),
+      warehouseLots: build.query<WarehouseLotsApiResponse, WarehouseLotsApiArg>(
+        {
+          query: (queryArg) => ({
+            url: `/api/warehouse-sites/${queryArg.id}/lots`,
+            params: {
+              page: queryArg.page,
+              limit: queryArg.limit,
+              q: queryArg.q,
+              productCode: queryArg.productCode,
+            },
+          }),
+          providesTags: ['Warehouse'],
+        },
+      ),
       warehouseSite: build.query<WarehouseSiteApiResponse, WarehouseSiteApiArg>(
         {
           query: (queryArg) => ({ url: `/api/warehouse-sites/${queryArg.id}` }),
@@ -118,6 +132,7 @@ const injectedRtkApi = api
               limit: queryArg.limit,
               siteId: queryArg.siteId,
               status: queryArg.status,
+              recheckPending: queryArg.recheckPending,
               expiresBy: queryArg.expiresBy,
               q: queryArg.q,
             },
@@ -146,6 +161,27 @@ const injectedRtkApi = api
         }),
         providesTags: ['Warehouse'],
       }),
+      warehouseConfirm: build.mutation<
+        WarehouseConfirmApiResponse,
+        WarehouseConfirmApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-receipts/${queryArg.id}/confirm`,
+          method: 'POST',
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
+      warehouseReject: build.mutation<
+        WarehouseRejectApiResponse,
+        WarehouseRejectApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-receipts/${queryArg.id}/reject`,
+          method: 'POST',
+          body: queryArg.rejectIntakeDto,
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
       warehouseExtend: build.mutation<
         WarehouseExtendApiResponse,
         WarehouseExtendApiArg
@@ -154,6 +190,27 @@ const injectedRtkApi = api
           url: `/api/warehouse-receipts/${queryArg.id}/extend`,
           method: 'POST',
           body: queryArg.recheckDto,
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
+      warehouseConfirmRecheck: build.mutation<
+        WarehouseConfirmRecheckApiResponse,
+        WarehouseConfirmRecheckApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-receipts/${queryArg.id}/recheck/confirm`,
+          method: 'POST',
+        }),
+        invalidatesTags: ['Warehouse'],
+      }),
+      warehouseRejectRecheck: build.mutation<
+        WarehouseRejectRecheckApiResponse,
+        WarehouseRejectRecheckApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-receipts/${queryArg.id}/recheck/reject`,
+          method: 'POST',
+          body: queryArg.rejectIntakeDto,
         }),
         invalidatesTags: ['Warehouse'],
       }),
@@ -184,6 +241,19 @@ export type WarehouseListSitesApiArg = {
   /** Words of the name, the address or the district */
   q?: string;
   state?: 'open' | 'closed';
+};
+export type WarehouseLotsApiResponse =
+  /** status 200 The site’s lot register, lot by lot */ {
+    data: LotDto[];
+    meta: PageMetaDto;
+  };
+export type WarehouseLotsApiArg = {
+  id: string;
+  page?: number;
+  limit?: number;
+  /** Whole words of a holder’s name, a mobile number or NID, a receipt number, or words of a product’s name or its code */
+  q?: string;
+  productCode?: string;
 };
 export type WarehouseSiteApiResponse = /** status 200  */ {
   data: SiteDto;
@@ -237,7 +307,7 @@ export type WarehouseRemoveInspectorApiArg = {
   inspectorId: string;
 };
 export type WarehouseIssueApiResponse =
-  /** status 201 Issued to the seller who deposited the goods */ {
+  /** status 201 An intake recorded on the ledger, waiting for an inspector of the site; the receipt is issued to the depositing seller when one confirms it */ {
     data: ReceiptDetailDto;
   };
 export type WarehouseIssueApiArg = {
@@ -252,7 +322,16 @@ export type WarehouseListApiArg = {
   limit?: number;
   siteId?: string;
   status?:
-    'submitted' | 'issued' | 'listed' | 'sold' | 'collected' | 'sold_out';
+    | 'submitted'
+    | 'pending'
+    | 'rejected'
+    | 'issued'
+    | 'listed'
+    | 'sold'
+    | 'collected'
+    | 'sold_out';
+  /** Only receipts with a re-check waiting for an inspector */
+  recheckPending?: 'true';
   /** Only receipts still held that expire on or before this day (a re-check is due) */
   expiresBy?: string;
   /** The owner: a mobile number, an NID or whole words of their name; or the receipt number */
@@ -272,13 +351,43 @@ export type WarehouseFindOneApiResponse = /** status 200  */ {
 export type WarehouseFindOneApiArg = {
   id: string;
 };
+export type WarehouseConfirmApiResponse =
+  /** status 200 An inspector of the site confirmed the intake: issued */ {
+    data: ReceiptDetailDto;
+  };
+export type WarehouseConfirmApiArg = {
+  id: string;
+};
+export type WarehouseRejectApiResponse =
+  /** status 200 An inspector of the site rejected the intake. Final. */ {
+    data: ReceiptDetailDto;
+  };
+export type WarehouseRejectApiArg = {
+  id: string;
+  rejectIntakeDto: RejectIntakeDto;
+};
 export type WarehouseExtendApiResponse =
-  /** status 200 After a quality re-check at the issuing site */ {
+  /** status 200 A quality re-check at the issuing site, waiting for an inspector of the site to extend the term */ {
     data: ReceiptDetailDto;
   };
 export type WarehouseExtendApiArg = {
   id: string;
   recheckDto: RecheckDto;
+};
+export type WarehouseConfirmRecheckApiResponse =
+  /** status 200 An inspector of the site confirmed the re-check: extended */ {
+    data: ReceiptDetailDto;
+  };
+export type WarehouseConfirmRecheckApiArg = {
+  id: string;
+};
+export type WarehouseRejectRecheckApiResponse =
+  /** status 200 An inspector of the site rejected the re-check; the term stays */ {
+    data: ReceiptDetailDto;
+  };
+export type WarehouseRejectRecheckApiArg = {
+  id: string;
+  rejectIntakeDto: RejectIntakeDto;
 };
 export type WarehouseCollectApiResponse =
   /** status 200 Unsold goods left the warehouse. Final. */ {
@@ -298,7 +407,12 @@ export type SiteDto = {
   districtName: string;
   address: string;
   storageType: 'warehouse' | 'cold_storage';
+  /** Lots × 1,000 kg */
   capacityKg?: number | null;
+  /** Lots of 1 tonne (10 units of 100 kg each) */
+  lotCount: number;
+  /** Units of 100 kg holding crop now */
+  unitsUsed: number;
   status: 'submitted' | 'registered';
   /** Takes no new goods or operators */
   closed: boolean;
@@ -377,16 +491,44 @@ export type CreateSiteDto = {
   districtCode: District;
   address: string;
   storageType: 'warehouse' | 'cold_storage';
-  /** Capacity in kg */
-  capacityKg?: number;
+  /** Its size: lots of 1 tonne, each of 10 units of 100 kg. The capacity in kg is worked out from it. */
+  lotCount: number;
+};
+export type ProductRefDto = {
+  code: string;
+  name: string;
+  nameBn: string;
+};
+export type LotUnitDto = {
+  /** 1-10 */
+  unit: number;
+  /** The receipt this unit’s crop is held on */
+  receiptId: string;
+  product: ProductRefDto;
+  /** Its holder */
+  owner: NamedDto;
+  /** Its receipt is an intake still waiting for an inspector */
+  pending: boolean;
+};
+export type LotDto = {
+  lot: number;
+  /** Its filled units (100 kg each); the rest of its 10 are free */
+  units: LotUnitDto[];
+};
+export type PageMetaDto = {
+  page: number;
+  limit: number;
+  /** Matching items on all pages */
+  total: number;
+  totalPages: number;
 };
 export type UpdateSiteDto = {
   name?: string;
   districtCode?: District;
   address?: string;
   storageType?: 'warehouse' | 'cold_storage';
-  /** Capacity in kg; null removes it */
-  capacityKg?: number | null;
+  /** Lots of 1 tonne; never fewer than the highest lot holding crop */
+  lotCount?: number;
 };
 export type AssignOperatorDto = {
   /** null removes them from their site */
@@ -405,7 +547,31 @@ export type ProduceRefDto = {
   unit: string;
   unitBn: string;
 };
+export type QualityMeasure =
+  | 'MOISTURE'
+  | 'FOREIGN_MATTER'
+  | 'BROKEN_GRAINS'
+  | 'DAMAGED_GRAINS'
+  | 'IMMATURE_GRAINS'
+  | 'OTHER_VARIETIES'
+  | 'AFLATOXIN';
+export type ReadingViewDto = {
+  measure: QualityMeasure;
+  value: string;
+};
+export type PlacementDto = {
+  /** Lot number at the site */
+  lot: number;
+  /** Its units (1-10, 100 kg each) taken at intake */
+  units: number[];
+};
 export type IntakeDto = {
+  readings: ReadingViewDto[];
+  placements: PlacementDto[];
+  /** The inspector who confirmed or rejected it */
+  decidedBy?: NamedDto | null;
+  decidedAt?: string | null;
+  rejectionReason?: string | null;
   bagCount?: number | null;
   moisturePercent?: string | null;
   storageBay?: string | null;
@@ -419,7 +585,13 @@ export type RecheckViewDto = {
   moisturePercent?: string | null;
   storageBay?: string | null;
   notes?: string | null;
-  status: 'submitted' | 'recorded';
+  readings: ReadingViewDto[];
+  /** Sent; waiting for an inspector; confirmed (the term was extended); rejected */
+  status: 'submitted' | 'pending' | 'recorded' | 'rejected';
+  /** The inspector who confirmed or rejected it */
+  decidedBy?: NamedDto | null;
+  decidedAt?: string | null;
+  rejectionReason?: string | null;
 };
 export type ReceiptDetailDto = {
   /** Ledger id; what the QR encodes */
@@ -427,14 +599,28 @@ export type ReceiptDetailDto = {
   site: NamedDto;
   owner: OwnerDto;
   produce: ProduceRefDto;
+  /** The standard product; null on receipts from before products */
+  product?: ProductRefDto | null;
   /** Still held under this receipt */
   quantity: number;
   originalQuantity: number;
-  status: 'submitted' | 'issued' | 'listed' | 'sold' | 'collected' | 'sold_out';
+  status:
+    | 'submitted'
+    | 'pending'
+    | 'rejected'
+    | 'issued'
+    | 'listed'
+    | 'sold'
+    | 'collected'
+    | 'sold_out';
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;
+  /** The lot units holding its crop now (a part sold moves its units to the new receipt) */
+  heldIn: PlacementDto[];
   expiresOn: string;
+  /** A re-check waits for an inspector to extend the term */
+  recheckPending: boolean;
   /** Past the last valid day, by the ledger clock */
   expired: boolean;
   issuedAt?: string | null;
@@ -445,6 +631,11 @@ export type ReceiptDetailDto = {
   /** Receipts split off to buyers */
   children: string[];
 };
+export type QualityReadingDto = {
+  measure: QualityMeasure;
+  /** In the measure’s unit (% or ppb) */
+  value: string | number;
+};
 export type IssueReceiptDto = {
   bagCount?: number;
   /** Moisture %, one decimal place */
@@ -453,9 +644,13 @@ export type IssueReceiptDto = {
   notes?: string;
   /** The verified seller who deposited the goods */
   sellerId: string;
-  /** Catalog produce; perishables are not stored */
-  produceCode: string;
-  /** Whole units of the produce (its catalog unit) */
+  /** The standard product taken in, kept at your site */
+  productCode: string;
+  /** One reading for each of the product’s quality limits */
+  readings: QualityReadingDto[];
+  /** The product’s crop; when given, it must be that crop */
+  produceCode?: string;
+  /** Kilograms, a multiple of 100 (one warehouse unit) */
   quantity: number;
   /** Day the goods came in */
   intakeDate: string;
@@ -468,14 +663,28 @@ export type ReceiptDto = {
   site: NamedDto;
   owner: OwnerDto;
   produce: ProduceRefDto;
+  /** The standard product; null on receipts from before products */
+  product?: ProductRefDto | null;
   /** Still held under this receipt */
   quantity: number;
   originalQuantity: number;
-  status: 'submitted' | 'issued' | 'listed' | 'sold' | 'collected' | 'sold_out';
+  status:
+    | 'submitted'
+    | 'pending'
+    | 'rejected'
+    | 'issued'
+    | 'listed'
+    | 'sold'
+    | 'collected'
+    | 'sold_out';
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;
+  /** The lot units holding its crop now (a part sold moves its units to the new receipt) */
+  heldIn: PlacementDto[];
   expiresOn: string;
+  /** A re-check waits for an inspector to extend the term */
+  recheckPending: boolean;
   /** Past the last valid day, by the ledger clock */
   expired: boolean;
   issuedAt?: string | null;
@@ -483,16 +692,12 @@ export type ReceiptDto = {
   detailsHash: string;
   verifyUrl: string;
 };
-export type PageMetaDto = {
-  page: number;
-  limit: number;
-  /** Matching items on all pages */
-  total: number;
-  totalPages: number;
-};
 export type PersonRefDto = {
   id: string;
   fullName: string;
+};
+export type RejectIntakeDto = {
+  reason: string;
 };
 export type RecheckDto = {
   bagCount?: number;
@@ -504,11 +709,15 @@ export type RecheckDto = {
   checkedOn: string;
   /** New last valid day; must be later than now */
   newExpiresOn: string;
+  /** One reading for each of the product’s quality limits; the crop must still meet them */
+  readings?: QualityReadingDto[];
 };
 export const {
   useWarehouseCreateSiteMutation,
   useWarehouseListSitesQuery,
   useLazyWarehouseListSitesQuery,
+  useWarehouseLotsQuery,
+  useLazyWarehouseLotsQuery,
   useWarehouseSiteQuery,
   useLazyWarehouseSiteQuery,
   useWarehouseUpdateSiteMutation,
@@ -524,6 +733,10 @@ export const {
   useLazyWarehouseDepositorQuery,
   useWarehouseFindOneQuery,
   useLazyWarehouseFindOneQuery,
+  useWarehouseConfirmMutation,
+  useWarehouseRejectMutation,
   useWarehouseExtendMutation,
+  useWarehouseConfirmRecheckMutation,
+  useWarehouseRejectRecheckMutation,
   useWarehouseCollectMutation,
 } = injectedRtkApi;

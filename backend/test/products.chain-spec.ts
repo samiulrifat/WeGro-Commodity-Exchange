@@ -66,6 +66,7 @@ describe('Products (node + database)', () => {
           districtCode: 'BOGURA',
           address: 'Shibganj Road',
           storageType: 'warehouse',
+          lotCount: 30,
         })
         .expect(201)
     ).body.data.id as string;
@@ -237,17 +238,15 @@ describe('Products (node + database)', () => {
     it('makes a new version on the ledger, keeping the earlier one', async () => {
       const res = await as(t.admin)
         .patch(`/products/${CODE}`, {
-          lotSize: 2000,
-          priceUnitCode: 'GRAM',
-          priceUnitSize: 1000,
+          priceUnitSize: 40,
           tick: '0.25',
           priceLimitPercent: '7.5',
         })
         .expect(200);
       expect(res.body.data).toMatchObject({
-        lotSize: 2000,
-        priceUnitCode: 'GRAM',
-        priceUnitSize: 1000,
+        lotSize: 1000,
+        priceUnitCode: 'KG',
+        priceUnitSize: 40,
         tick: '0.25',
         priceLimitPercent: '7.50',
         version: 2,
@@ -258,7 +257,8 @@ describe('Products (node + database)', () => {
       expect(history.body.data).toMatchObject([
         {
           version: 2,
-          lotSize: 2000,
+          lotSize: 1000,
+          priceUnitSize: 40,
           tick: '0.25',
           priceLimitPercent: '7.50',
           active: true,
@@ -275,7 +275,8 @@ describe('Products (node + database)', () => {
         .get(ContractsRegistry)
         .get('ProductRegistry')
         .termsAt(codeToBytes32(CODE), 1);
-      expect(old.lotSize).toBe(1000n);
+      expect(old.priceUnitSize).toBe(1n);
+      expect(old.tick).toBe(10n);
     });
 
     it('keeps a sort order alone off the ledger, and a no-change off it too', async () => {
@@ -290,19 +291,27 @@ describe('Products (node + database)', () => {
     });
 
     it('refuses terms that cannot trade, changing nothing', async () => {
-      const res = await as(t.admin)
+      // Every lot is 1 tonne, a whole number of price units.
+      const big = await as(t.admin)
         .patch(`/products/${CODE}`, { lotSize: 2500 })
         .expect(422);
-      expect(res.body.details.problems[0].code).toBe(
+      expect(big.body.details.problems[0]).toMatchObject({
+        code: 'LOT_SIZE_FIXED',
+        details: { lotSize: 1000 },
+      });
+      const odd = await as(t.admin)
+        .patch(`/products/${CODE}`, { priceUnitSize: 300 })
+        .expect(422);
+      expect(odd.body.details.problems[0].code).toBe(
         'LOT_NOT_WHOLE_PRICE_UNITS',
       );
       await as(t.seller)
-        .patch(`/products/${CODE}`, { lotSize: 3000 })
+        .patch(`/products/${CODE}`, { priceUnitSize: 50 })
         .expect(403);
       expect(
         (await as(t.admin).get(`/products/${CODE}`).expect(200)).body.data
-          .lotSize,
-      ).toBe(2000);
+          .priceUnitSize,
+      ).toBe(40);
     });
 
     it('pauses and resumes trading, each a version', async () => {

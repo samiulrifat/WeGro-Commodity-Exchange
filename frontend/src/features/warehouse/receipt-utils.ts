@@ -1,4 +1,6 @@
+import type { QualityMeasure } from '@/api/generated/codes';
 import type { ReceiptDto } from '@/api/generated/warehouse';
+import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { latinDigits, todayBd } from '@/lib/format';
 
 export type ReceiptStatus = ReceiptDto['status'];
@@ -41,8 +43,20 @@ export function daysLeft(expiresOn: string, today = todayBd()): number {
 }
 
 export type ReceiptTab =
-  'all' | 'issued' | 'expiring' | 'listed' | 'sold' | 'collected' | 'sold_out';
+  | 'all'
+  | 'pending'
+  | 'recheck'
+  | 'rejected'
+  | 'issued'
+  | 'expiring'
+  | 'listed'
+  | 'sold'
+  | 'collected'
+  | 'sold_out';
 const TABS = new Set<string>([
+  'pending',
+  'recheck',
+  'rejected',
   'issued',
   'expiring',
   'listed',
@@ -88,6 +102,30 @@ export function parseSiteSearch(raw: Record<string, unknown>): SiteListSearch {
   return out;
 }
 
+/** The lot register's site, search, product and page, kept in the address. */
+export interface LotListSearch {
+  siteId?: string;
+  q?: string;
+  productCode?: string;
+  page?: number;
+}
+
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const PRODUCT_CODE = /^[A-Z0-9_-]{1,31}$/;
+
+export function parseLotSearch(raw: Record<string, unknown>): LotListSearch {
+  const out: LotListSearch = {};
+  if (typeof raw.siteId === 'string' && UUID.test(raw.siteId))
+    out.siteId = raw.siteId;
+  const q = text(raw.q);
+  if (q) out.q = q;
+  if (typeof raw.productCode === 'string' && PRODUCT_CODE.test(raw.productCode))
+    out.productCode = raw.productCode;
+  const page = Number(raw.page);
+  if (Number.isInteger(page) && page > 1) out.page = page;
+  return out;
+}
+
 /** A ledger receipt id as the address takes it: 0x and 64 hex characters. */
 export const isReceiptId = (id: string) => /^0x[0-9a-f]{64}$/i.test(id);
 
@@ -98,9 +136,100 @@ export function wholeNumber(text: string): number | null {
   return /^\d+$/.test(t) ? Number(t) : Number.NaN;
 }
 
+/**
+ * A quality reading as the server keeps it: a number with at most
+ * `decimals` places, from 0 to `max`; null when empty, undefined when not
+ * such a number.
+ */
+export function reading(
+  text: string,
+  decimals: number,
+  max: number,
+): string | null | undefined {
+  const t = latinDigits(text).trim();
+  if (t === '') return null;
+  const pattern =
+    decimals > 0 ? new RegExp(`^\\d+(\\.\\d{1,${decimals}})?$`) : /^\d+$/;
+  return pattern.test(t) && Number(t) <= max ? t : undefined;
+}
+
+/**
+ * Whether readings meet every one of a product's limits: each limited
+ * measure is read, and at most its limit.
+ */
+export function meetsLimits(
+  limits: ReadonlyArray<{ measure: string; max: string }>,
+  readings: Readonly<Record<string, string | null | undefined>>,
+): boolean {
+  return limits.every((l) => {
+    const v = readings[l.measure];
+    return typeof v === 'string' && Number(v) <= Number(l.max);
+  });
+}
+
+/** Kilograms in one warehouse unit; intakes are whole units. */
+export const UNIT_KG = 100;
+
+/** Units of a lot as people read them: "1–3, 7, 9–10". */
+export function unitRanges(
+  units: readonly number[],
+  num: (n: number) => string = String,
+): string {
+  const sorted = [...units].sort((a, b) => a - b);
+  const parts: string[] = [];
+  for (let i = 0; i < sorted.length; i++) {
+    const start = sorted[i]!;
+    let end = start;
+    while (sorted[i + 1] === end + 1) end = sorted[++i]!;
+    parts.push(end === start ? num(start) : `${num(start)}–${num(end)}`);
+  }
+  return parts.join(', ');
+}
+
 /** Moisture as the server keeps it: 0 to 100, one decimal place; null when empty. */
 export function moisture(text: string): string | null | undefined {
   const t = latinDigits(text).trim();
   if (t === '') return null;
   return /^\d{1,3}(\.\d)?$/.test(t) && Number(t) <= 100 ? t : undefined;
+}
+
+export interface Limit {
+  measure: QualityMeasure;
+  max: string;
+}
+
+/** Readings as typed, by measure. */
+export type ReadingTexts = Partial<Record<QualityMeasure, string>>;
+
+/**
+ * Each limit's reading as the server will keep it (null when empty,
+ * undefined when not a number it takes), the limits it is over, and
+ * whether every one is read and within its limit.
+ */
+export function readingsOf(limits: readonly Limit[], texts: ReadingTexts) {
+  const read = Object.fromEntries(
+    limits.map((l) => {
+      const u = MEASURE_UNIT[l.measure];
+      return [
+        l.measure,
+        reading(
+          texts[l.measure] ?? '',
+          u.decimals,
+          u.unit === '%' ? 100 : 1000,
+        ),
+      ];
+    }),
+  ) as Partial<Record<QualityMeasure, string | null | undefined>>;
+  const over = limits.filter((l) => {
+    const v = read[l.measure];
+    return typeof v === 'string' && Number(v) > Number(l.max);
+  });
+  const ok =
+    over.length === 0 &&
+    limits.every((l) => typeof read[l.measure] === 'string');
+  const values = limits.map((l) => ({
+    measure: l.measure,
+    value: read[l.measure] ?? '',
+  }));
+  return { read, over, ok, values };
 }

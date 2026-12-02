@@ -4,15 +4,19 @@ pragma solidity ^0.8.28;
 import {AccessGuarded} from "../access/AccessGuarded.sol";
 import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
+import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 
 /// @title WarehouseReceipt
-/// @notice One-of-a-kind receipts for stored crops and spices. An operator of an
-/// approved warehouse site issues a receipt to the seller who deposited the crop.
+/// @notice One-of-a-kind receipts for stored crops and spices. Issuing takes two
+/// people: an operator of an approved warehouse site records the intake of a
+/// standard product (pending), and a quality inspector of that site confirms it,
+/// which issues the receipt to the seller who deposited the crop, or rejects it.
 /// Ownership moves only through a sale in TradeLedger (a linked contract): a paid
 /// sale splits off a child receipt for the sold quantity, owned by the buyer; the
-/// listed receipt shrinks, and is SoldOut at 0. Only an operator of the issuing site
-/// can extend a receipt or collect an unsold one; a sold receipt is collected through
-/// TradeLedger's delivery. Collected is final.
+/// listed receipt shrinks, and is SoldOut at 0. Extending a receipt's term takes two
+/// people too: an operator of its site records a re-check, and an inspector of the
+/// site confirms it. An operator collects an unsold receipt; a sold one is collected
+/// through TradeLedger's delivery. Collected is final.
 contract WarehouseReceipt is AccessGuarded {
     enum Status {
         None,
@@ -33,6 +37,36 @@ contract WarehouseReceipt is AccessGuarded {
         uint64 expiresAt;
         Status status;
         bytes32 parentId; // the receipt this was split from, or 0
+        bytes32 productId; // standard product in ProductRegistry
+    }
+
+    /// @notice A re-check an operator recorded, waiting for an inspector of the
+    /// site; at most one per receipt at a time.
+    struct Recheck {
+        uint64 newExpiresAt;
+        bytes32 recheckHash; // the re-check record: readings, bags, notes
+        bytes32 recordedBy; // operator; zero when none is waiting
+    }
+
+    enum IntakeStatus {
+        None,
+        Pending,
+        Confirmed,
+        Rejected
+    }
+
+    /// @notice An intake an operator recorded, waiting for an inspector of the
+    /// same site. Its id is the receipt id it will be issued under.
+    struct Intake {
+        bytes32 siteId;
+        bytes32 owner; // the depositing seller
+        bytes32 productId;
+        uint256 quantity; // in the catalog unit of the product's crop
+        uint64 expiresAt;
+        bytes32 detailsHash; // intake record: readings, lots, bags, notes
+        bytes32 recordedBy; // operator
+        bytes32 decidedBy; // inspector, once confirmed or rejected
+        IntakeStatus status;
     }
 
     /// @notice Contracts allowed to list and sell receipts (TradeLedger).
@@ -48,6 +82,13 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 siteId => mapping(bytes32 inspectorId => bool)) public inspects;
     mapping(bytes32 receiptId => Receipt) private _receipts;
     mapping(bytes32 receiptId => uint256) public splitCount;
+    mapping(bytes32 receiptId => Intake) private _intakes;
+    mapping(bytes32 receiptId => Recheck) private _rechecks;
+    /// @notice The standard products receipts are issued for; set once.
+    ProductRegistry public products;
+    /// @notice Crop is stored in units of 100 kg (10 to a 1-tonne lot): intakes
+    /// are whole units.
+    uint256 public constant UNIT_SIZE = 100;
 
     event SiteRegistered(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
@@ -55,6 +96,21 @@ contract WarehouseReceipt is AccessGuarded {
     event OperatorAssigned(bytes32 indexed operatorId, bytes32 indexed siteId);
     event InspectorAssigned(bytes32 indexed inspectorId, bytes32 indexed siteId, bool assigned);
     event LinkedContractSet(address indexed account, bool allowed);
+    event ProductRegistrySet(address registry);
+    event IntakeRecorded(
+        bytes32 indexed receiptId,
+        bytes32 indexed siteId,
+        bytes32 indexed owner,
+        bytes32 productId,
+        uint256 quantity,
+        uint64 expiresAt,
+        bytes32 detailsHash,
+        bytes32 recordedBy
+    );
+    event IntakeConfirmed(bytes32 indexed receiptId, bytes32 indexed inspectorId);
+    event RecheckRecorded(bytes32 indexed receiptId, uint64 newExpiresAt, bytes32 recheckHash, bytes32 recordedBy);
+    event RecheckRejected(bytes32 indexed receiptId, bytes32 indexed inspectorId, bytes32 reasonHash);
+    event IntakeRejected(bytes32 indexed receiptId, bytes32 indexed inspectorId, bytes32 reasonHash);
     event ReceiptIssued(
         bytes32 indexed receiptId,
         bytes32 indexed siteId,
@@ -69,6 +125,9 @@ contract WarehouseReceipt is AccessGuarded {
     event ExpiryExtended(bytes32 indexed receiptId, uint64 newExpiresAt, bytes32 recheckHash, bytes32 extendedBy);
     event ReceiptListed(bytes32 indexed receiptId, bool listed);
     event ReceiptSplit(bytes32 indexed parentId, bytes32 indexed childId, bytes32 indexed buyerId, uint256 quantity);
+    /// @notice Part of a receipt now held by someone else, as a receipt of its own
+    /// that can be traded again or collected.
+    event PartTransferred(bytes32 indexed parentId, bytes32 indexed childId, bytes32 indexed to, uint256 quantity);
     event ReceiptCollected(bytes32 indexed receiptId, bytes32 collectedBy);
 
     error ZeroValue();
@@ -88,6 +147,14 @@ contract WarehouseReceipt is AccessGuarded {
     error InvalidRecipient(bytes32 to);
     error InvalidQuantity(uint256 requested, uint256 available);
     error NotAuthorized(address account);
+    error ProductRegistryAlreadySet();
+    error ProductRegistryNotSet();
+    error ProductNotAtSite(bytes32 productId, bytes32 siteId);
+    error NotSiteInspector(address account);
+    error IntakeNotPending(bytes32 receiptId);
+    error NotWholeUnits(uint256 quantity);
+    error RecheckPending(bytes32 receiptId);
+    error NoRecheckPending(bytes32 receiptId);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -97,6 +164,15 @@ contract WarehouseReceipt is AccessGuarded {
         if (account == address(0)) revert ZeroValue();
         isLinkedContract[account] = allowed;
         emit LinkedContractSet(account, allowed);
+    }
+
+    /// @notice Link the product registry, once (it is deployed after this
+    /// contract, since it reads the sites held here).
+    function setProductRegistry(ProductRegistry registry_) external onlyRole(registry.DEFAULT_ADMIN_ROLE()) {
+        if (address(registry_) == address(0)) revert ZeroValue();
+        if (address(products) != address(0)) revert ProductRegistryAlreadySet();
+        products = registry_;
+        emit ProductRegistrySet(address(registry_));
     }
 
     function registerSite(bytes32 siteId, bytes32 detailsHash) external onlyRole(Roles.ADMIN) {
@@ -145,50 +221,128 @@ contract WarehouseReceipt is AccessGuarded {
 
     // --- Issuing ---
 
-    /// @notice Record intake and issue a receipt to the depositing seller. Whether the
-    /// produce can be stored at all (not perishable) is checked by the backend.
-    function issueReceipt(
+    /// @notice An operator records crop brought in by a verified seller as a
+    /// standard product of their own site. Nothing is issued until an inspector
+    /// of the site confirms it. Whether the crop meets the product's quality
+    /// limits is checked by the backend and fingerprinted in `detailsHash`.
+    function recordIntake(
         bytes32 receiptId,
         bytes32 owner,
-        bytes32 produceCode,
+        bytes32 productId,
         uint256 quantity,
         uint64 expiresAt,
         bytes32 detailsHash
     ) external onlyRole(Roles.WAREHOUSE) {
-        if (receiptId == bytes32(0) || produceCode == bytes32(0) || quantity == 0 || detailsHash == bytes32(0)) {
+        if (receiptId == bytes32(0) || productId == bytes32(0) || quantity == 0 || detailsHash == bytes32(0)) {
             revert ZeroValue();
         }
-        if (_receipts[receiptId].status != Status.None) revert ReceiptExists(receiptId);
+        if (_intakes[receiptId].status != IntakeStatus.None || _receipts[receiptId].status != Status.None) {
+            revert ReceiptExists(receiptId);
+        }
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
         if (expiresAt <= block.timestamp) revert InvalidExpiry(expiresAt);
         bytes32 operatorId = _callerId();
         bytes32 siteId = siteOf[operatorId];
         if (siteId == bytes32(0)) revert NotSiteOperator(msg.sender);
         if (siteClosed[siteId]) revert SiteIsClosed(siteId);
         if (!registry.isVerifiedAs(owner, Roles.SELLER)) revert NotASeller(owner);
+        _productAt(productId, siteId);
 
-        _receipts[receiptId] = Receipt({
+        _intakes[receiptId] = Intake({
             siteId: siteId,
             owner: owner,
-            produceCode: produceCode,
+            productId: productId,
             quantity: quantity,
-            detailsHash: detailsHash,
-            issuedAt: uint64(block.timestamp),
             expiresAt: expiresAt,
-            status: Status.Issued,
-            parentId: bytes32(0)
+            detailsHash: detailsHash,
+            recordedBy: operatorId,
+            decidedBy: bytes32(0),
+            status: IntakeStatus.Pending
         });
-        emit ReceiptIssued(receiptId, siteId, owner, produceCode, quantity, expiresAt, detailsHash, operatorId);
+        emit IntakeRecorded(receiptId, siteId, owner, productId, quantity, expiresAt, detailsHash, operatorId);
     }
 
-    /// @notice Extend the storage term after a quality re-check.
-    function extendExpiry(bytes32 receiptId, uint64 newExpiresAt, bytes32 recheckHash) external {
+    /// @notice A quality inspector of the intake's site confirms it, and the
+    /// receipt is issued to the depositor. The operator who recorded it can
+    /// never confirm it: inspectors and operators are different people.
+    function confirmIntake(bytes32 receiptId) external {
+        Intake storage i = _pending(receiptId);
+        bytes32 inspectorId = _siteInspector(i.siteId);
+        if (siteClosed[i.siteId]) revert SiteIsClosed(i.siteId);
+        if (i.expiresAt <= block.timestamp) revert InvalidExpiry(i.expiresAt);
+        if (!registry.isVerifiedAs(i.owner, Roles.SELLER)) revert NotASeller(i.owner);
+        bytes32 produceCode = _productAt(i.productId, i.siteId);
+
+        i.status = IntakeStatus.Confirmed;
+        i.decidedBy = inspectorId;
+        _receipts[receiptId] = Receipt({
+            siteId: i.siteId,
+            owner: i.owner,
+            produceCode: produceCode,
+            quantity: i.quantity,
+            detailsHash: i.detailsHash,
+            issuedAt: uint64(block.timestamp),
+            expiresAt: i.expiresAt,
+            status: Status.Issued,
+            parentId: bytes32(0),
+            productId: i.productId
+        });
+        emit IntakeConfirmed(receiptId, inspectorId);
+        emit ReceiptIssued(
+            receiptId,
+            i.siteId,
+            i.owner,
+            produceCode,
+            i.quantity,
+            i.expiresAt,
+            i.detailsHash,
+            i.recordedBy
+        );
+    }
+
+    /// @notice A quality inspector of the intake's site rejects it; the reason
+    /// is kept off the ledger and fingerprinted. Final: no receipt is issued.
+    function rejectIntake(bytes32 receiptId, bytes32 reasonHash) external {
+        Intake storage i = _pending(receiptId);
+        bytes32 inspectorId = _siteInspector(i.siteId);
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        i.status = IntakeStatus.Rejected;
+        i.decidedBy = inspectorId;
+        emit IntakeRejected(receiptId, inspectorId, reasonHash);
+    }
+
+    /// @notice An operator of the receipt's site re-checks the crop and records a
+    /// later last valid day. Nothing changes until an inspector of the site
+    /// confirms it. An expired receipt may be re-checked too.
+    function recordRecheck(bytes32 receiptId, uint64 newExpiresAt, bytes32 recheckHash) external {
         Receipt storage r = _existing(receiptId);
         bytes32 operatorId = _siteOperator(r.siteId);
         if (r.status == Status.Collected || r.status == Status.SoldOut) revert WrongStatus(receiptId, r.status);
         if (recheckHash == bytes32(0)) revert ZeroValue();
+        if (_rechecks[receiptId].recordedBy != bytes32(0)) revert RecheckPending(receiptId);
         if (newExpiresAt <= r.expiresAt || newExpiresAt <= block.timestamp) revert InvalidExpiry(newExpiresAt);
-        r.expiresAt = newExpiresAt;
-        emit ExpiryExtended(receiptId, newExpiresAt, recheckHash, operatorId);
+        _rechecks[receiptId] = Recheck({newExpiresAt: newExpiresAt, recheckHash: recheckHash, recordedBy: operatorId});
+        emit RecheckRecorded(receiptId, newExpiresAt, recheckHash, operatorId);
+    }
+
+    /// @notice An inspector of the site confirms the re-check: the storage term is
+    /// extended. Checked again now: still held, and the day still ahead.
+    function confirmRecheck(bytes32 receiptId) external {
+        (Receipt storage r, Recheck memory c, bytes32 inspectorId) = _pendingRecheck(receiptId);
+        if (r.status == Status.Collected || r.status == Status.SoldOut) revert WrongStatus(receiptId, r.status);
+        if (c.newExpiresAt <= r.expiresAt || c.newExpiresAt <= block.timestamp) revert InvalidExpiry(c.newExpiresAt);
+        delete _rechecks[receiptId];
+        r.expiresAt = c.newExpiresAt;
+        emit ExpiryExtended(receiptId, c.newExpiresAt, c.recheckHash, inspectorId);
+    }
+
+    /// @notice An inspector of the site rejects the re-check, with the reason's
+    /// fingerprint: the term stays as it was, and another may be recorded.
+    function rejectRecheck(bytes32 receiptId, bytes32 reasonHash) external {
+        (, , bytes32 inspectorId) = _pendingRecheck(receiptId);
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        delete _rechecks[receiptId];
+        emit RecheckRejected(receiptId, inspectorId, reasonHash);
     }
 
     // --- Sales (linked contracts) ---
@@ -221,13 +375,46 @@ contract WarehouseReceipt is AccessGuarded {
             issuedAt: uint64(block.timestamp),
             expiresAt: parent.expiresAt,
             status: Status.Sold,
-            parentId: receiptId
+            parentId: receiptId,
+            productId: parent.productId
         });
         parent.quantity -= quantity;
         if (parent.quantity == 0) parent.status = Status.SoldOut;
 
         emit ReceiptSplit(receiptId, childId, buyerId, quantity);
         emit ReceiptTransferred(childId, parent.owner, buyerId, msg.sender);
+    }
+
+    /// @notice A linked contract (the order book) moves `quantity`, in whole units,
+    /// of an issued, unexpired receipt to `to`, a verified buyer or seller other
+    /// than its holder: a new receipt of the same product, warehouse, intake and
+    /// term, held by `to`, issued like any other. The rest stays; at 0 the
+    /// receipt is SoldOut.
+    function transferPart(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage parent = _transferable(receiptId);
+        if (to == parent.owner || !_isTrader(to)) revert InvalidRecipient(to);
+        if (quantity == 0 || quantity > parent.quantity) revert InvalidQuantity(quantity, parent.quantity);
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+
+        childId = keccak256(abi.encode(receiptId, ++splitCount[receiptId]));
+        _receipts[childId] = Receipt({
+            siteId: parent.siteId,
+            owner: to,
+            produceCode: parent.produceCode,
+            quantity: quantity,
+            detailsHash: parent.detailsHash,
+            issuedAt: uint64(block.timestamp),
+            expiresAt: parent.expiresAt,
+            status: Status.Issued,
+            parentId: receiptId,
+            productId: parent.productId
+        });
+        parent.quantity -= quantity;
+        if (parent.quantity == 0) parent.status = Status.SoldOut;
+
+        emit PartTransferred(receiptId, childId, to, quantity);
+        emit ReceiptTransferred(childId, parent.owner, to, msg.sender);
     }
 
     // --- Collection ---
@@ -257,6 +444,14 @@ contract WarehouseReceipt is AccessGuarded {
         return _receipts[receiptId];
     }
 
+    function getRecheck(bytes32 receiptId) external view returns (Recheck memory) {
+        return _rechecks[receiptId];
+    }
+
+    function getIntake(bytes32 receiptId) external view returns (Intake memory) {
+        return _intakes[receiptId];
+    }
+
     function ownerOf(bytes32 receiptId) external view returns (bytes32) {
         return _receipts[receiptId].owner;
     }
@@ -273,6 +468,43 @@ contract WarehouseReceipt is AccessGuarded {
     function _siteOperator(bytes32 siteId) private view returns (bytes32 operatorId) {
         operatorId = _callerId();
         if (!_hasRole(Roles.WAREHOUSE) || siteOf[operatorId] != siteId) revert NotSiteOperator(msg.sender);
+    }
+
+    /// @dev Caller must be a quality inspector assigned to `siteId`. Returns
+    /// their participant id.
+    function _siteInspector(bytes32 siteId) private view returns (bytes32 inspectorId) {
+        inspectorId = _callerId();
+        if (!_hasRole(Roles.INSPECTOR) || !inspects[siteId][inspectorId]) revert NotSiteInspector(msg.sender);
+    }
+
+    /// @dev A verified buyer or seller: who may hold a receipt.
+    function _isTrader(bytes32 id) private view returns (bool) {
+        return registry.isVerifiedAs(id, Roles.BUYER) || registry.isVerifiedAs(id, Roles.SELLER);
+    }
+
+    /// @dev The receipt's waiting re-check, and the caller as an inspector of its site.
+    function _pendingRecheck(bytes32 receiptId)
+        private
+        view
+        returns (Receipt storage r, Recheck memory c, bytes32 inspectorId)
+    {
+        r = _existing(receiptId);
+        c = _rechecks[receiptId];
+        if (c.recordedBy == bytes32(0)) revert NoRecheckPending(receiptId);
+        inspectorId = _siteInspector(r.siteId);
+    }
+
+    function _pending(bytes32 receiptId) private view returns (Intake storage i) {
+        i = _intakes[receiptId];
+        if (i.status != IntakeStatus.Pending) revert IntakeNotPending(receiptId);
+    }
+
+    /// @dev The product must be registered at `siteId`. Returns its crop.
+    function _productAt(bytes32 productId, bytes32 siteId) private view returns (bytes32 produceCode) {
+        if (address(products) == address(0)) revert ProductRegistryNotSet();
+        (ProductRegistry.Product memory p, ) = products.getProduct(productId);
+        if (p.siteId != siteId) revert ProductNotAtSite(productId, siteId);
+        return p.produceCode;
     }
 
     /// @dev Issued (not listed, sold or collected) and not expired.

@@ -84,6 +84,7 @@ describe('Audit (node + database)', () => {
       Role.BUYER,
       Role.SELLER,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
       Role.AUDITOR,
     ]) {
       t[r] = await demoToken(http, r);
@@ -162,14 +163,15 @@ describe('Audit (node + database)', () => {
             WHERE event_name = 'ReceiptIssued' AND args->>'receiptId' = $1`,
           [receipt],
         );
+      // The inspector's confirmation issued it.
       const [{ tx_from }] = await sender();
-      expect(tx_from).toBe(user.warehouse.account);
+      expect(tx_from).toBe(user.inspector.account);
       await db.query(
         `UPDATE chain_event SET tx_from = NULL WHERE event_name = 'ReceiptIssued' AND args->>'receiptId' = $1`,
         [receipt],
       );
       await indexer().catchUp();
-      expect((await sender())[0].tx_from).toBe(user.warehouse.account);
+      expect((await sender())[0].tx_from).toBe(user.inspector.account);
     });
   });
 
@@ -208,7 +210,12 @@ describe('Audit (node + database)', () => {
     it('follows a receipt across the warehouse and the marketplace', async () => {
       const { data } = await history('receipt', receipt);
       const events = data.map((e) => e.event);
-      expect(events[0]).toBe('ReceiptIssued');
+      // Recorded by the operator, confirmed (and so issued) by the inspector.
+      expect(events.slice(0, 3)).toEqual([
+        'IntakeRecorded',
+        'IntakeConfirmed',
+        'ReceiptIssued',
+      ]);
       expect(events).toEqual(
         expect.arrayContaining([
           'ReceiptListed',

@@ -51,7 +51,9 @@ const site = (over: Partial<SiteDto> = {}): SiteDto => ({
   districtName: 'Bogura',
   address: 'Shibganj road, Bogura Sadar',
   storageType: 'warehouse',
-  capacityKg: 500000,
+  capacityKg: 30000,
+  lotCount: 30,
+  unitsUsed: 58,
   status: 'registered',
   closed: false,
   closedAt: null,
@@ -74,13 +76,21 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   originalQuantity: 2000,
   status: 'issued',
   parentId: null,
+  product: null,
   intake: {
+    readings: [],
+    placements: [],
+    decidedBy: null,
+    decidedAt: null,
+    rejectionReason: null,
     bagCount: 40,
     moisturePercent: '13.5',
     storageBay: 'Bay C-4',
     intakeDate: '2026-10-01',
     notes: null,
   },
+  heldIn: [],
+  recheckPending: false,
   expiresOn: dayAfter(120),
   expired: false,
   issuedAt: '2026-10-01T05:00:00.000Z',
@@ -168,6 +178,47 @@ describe('issuing a receipt', () => {
     },
   };
   const SELLER = '22222222-2222-4222-8222-222222222222';
+  // Kept at the site: potato (two qualities, one paused) and paddy.
+  const product = (over: object) => ({
+    code: 'POTATO-BOG',
+    name: 'Potato, Bogura',
+    nameBn: 'আলু, বগুড়া',
+    produceCode: 'POTATO',
+    variety: null,
+    varietyBn: null,
+    qualityLimits: [
+      { measure: 'MOISTURE', max: '14.0' },
+      { measure: 'AFLATOXIN', max: '20' },
+    ],
+    lotSize: 1000,
+    priceUnitCode: 'KG',
+    priceUnitSize: 1,
+    tick: '0.10',
+    priceLimitPercent: '10.00',
+    site: { id: SITE, name: 'Bogura Central', districtCode: 'BOGURA' },
+    status: 'active',
+    sortOrder: 0,
+    chainState: 'registered',
+    version: 1,
+    createdAt: '2026-11-01T00:00:00Z',
+    updatedAt: '2026-11-01T00:00:00Z',
+    ...over,
+  });
+  const kept = [
+    product({}),
+    product({
+      code: 'POTATO-BOG-2',
+      name: 'Potato Second, Bogura',
+      qualityLimits: [{ measure: 'MOISTURE', max: '16.0' }],
+      status: 'paused',
+    }),
+    product({
+      code: 'PADDY-BOG',
+      name: 'Paddy, Bogura',
+      produceCode: 'PADDY',
+      qualityLimits: [{ measure: 'MOISTURE', max: '18.0' }],
+    }),
+  ];
   const answer =
     (sites: SiteDto[], write?: () => Reply) =>
     (s: Sent): Reply | undefined => {
@@ -176,6 +227,7 @@ describe('issuing a receipt', () => {
       if (s.url.pathname === '/api/warehouse-sites')
         return { body: { data: sites } };
       if (s.url.pathname === '/api/catalog') return crops;
+      if (s.url.pathname === '/api/products') return { body: page(kept) };
       if (s.url.pathname === '/api/warehouse-receipts/depositor')
         return s.url.searchParams.get('phone') === '01711000001'
           ? { body: { data: { id: SELLER, fullName: 'Karim Islam' } } }
@@ -183,7 +235,7 @@ describe('issuing a receipt', () => {
       return undefined;
     };
 
-  it('names what is wrong, then issues it and opens the receipt', async () => {
+  it('names what is wrong, checks each reading against the product, then records it and opens it', async () => {
     let refuse = true;
     const { sent, router } = await show(
       'warehouse',
@@ -191,26 +243,27 @@ describe('issuing a receipt', () => {
       '/warehouse',
       answer([site()], () =>
         refuse
-          ? failure(422, 'NOT_STORABLE')
+          ? failure(422, 'PRODUCT_NOT_AT_SITE')
           : { status: 201, body: { data: receipt() } },
       ),
     );
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(/Bogura Central/)).toBeTruthy();
-    const issue = within(dialog).getByRole('button', { name: 'Issue Receipt' });
+    const record = within(dialog).getByRole('button', {
+      name: 'Record Intake',
+    });
     await userEvent.type(within(dialog).getByLabelText('Bags'), '0');
-    await userEvent.type(within(dialog).getByLabelText('Moisture (%)'), 'wet');
     fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
       target: { value: dayAfter(2) },
     });
     fireEvent.change(within(dialog).getByLabelText('Valid Until'), {
       target: { value: todayBd() },
     });
-    await userEvent.click(issue);
+    await userEvent.click(record);
     for (const m of [
       'Find the seller by their mobile number.',
-      'Choose the produce.',
-      'Enter a whole number of at least 1.',
+      'Choose the product.',
+      'Enter a multiple of 100 kg, at least 100.',
       'Enter a whole number of bags, or leave it empty.',
       'The intake date cannot be in the future.',
       'Choose a day after today, not before the intake date.',
@@ -232,20 +285,57 @@ describe('issuing a receipt', () => {
       await within(dialog).findByText('Receipt for Karim Islam.'),
     ).toBeTruthy();
 
-    // Fresh produce is not stored: only the potato is offered.
+    // Only the products kept at the site; a paused one says so.
     await userEvent.click(
-      within(dialog).getByLabelText('Produce', { selector: 'input' }),
+      within(dialog).getByLabelText('Product', { selector: 'input' }),
     );
-    expect(screen.queryByRole('option', { name: /Tomato/ })).toBeNull();
+    expect(
+      await screen.findByRole('option', {
+        name: 'Potato Second, Bogura (Paused)',
+      }),
+    ).toBeTruthy();
     await userEvent.click(
-      await screen.findByRole('option', { name: 'Potato' }),
+      await screen.findByRole('option', { name: 'Potato, Bogura' }),
     );
     expect(within(dialog).getByText('Quantity (kg)')).toBeTruthy();
+    // A reading for each of its limits, each checked as typed.
+    const moist = within(dialog).getByLabelText('Moisture (%)');
+    const afla = within(dialog).getByLabelText('Aflatoxin (ppb)');
+    // Already tried once: each empty reading is asked for.
+    expect(within(dialog).getAllByText('Enter the reading.')).toHaveLength(2);
+    await userEvent.type(moist, 'wet');
+    await userEvent.type(afla, '2.5');
+    expect(
+      within(dialog).getByText(
+        'Enter a number with at most one decimal place.',
+      ),
+    ).toBeTruthy();
+    expect(within(dialog).getByText('Enter a whole number.')).toBeTruthy();
+    await userEvent.clear(afla);
+    await userEvent.type(afla, '8');
+    // Over its limit: the potato it does meet is named, never the paddy.
+    await userEvent.clear(moist);
+    await userEvent.type(moist, '15.0');
+    expect(
+      within(dialog).getByText('Above this product’s limit of 14.0.'),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText(/It meets Potato Second, Bogura: record it/),
+    ).toBeTruthy();
+    await userEvent.click(record);
+    expect(writes(sent)).toEqual([]);
+    await userEvent.clear(moist);
+    await userEvent.type(moist, '17.0');
+    expect(
+      within(dialog).getByText(/meets no other product kept here/),
+    ).toBeTruthy();
+    // In Bengali digits too.
+    await userEvent.clear(moist);
+    await userEvent.type(moist, '১৩.৫');
+
     await userEvent.type(within(dialog).getByLabelText(/^Quantity/), '২০০০');
     await userEvent.clear(within(dialog).getByLabelText('Bags'));
     await userEvent.type(within(dialog).getByLabelText('Bags'), '40');
-    await userEvent.clear(within(dialog).getByLabelText('Moisture (%)'));
-    await userEvent.type(within(dialog).getByLabelText('Moisture (%)'), '13.5');
     await userEvent.type(within(dialog).getByLabelText('Storage Bay'), ' C-4 ');
     await userEvent.type(within(dialog).getByLabelText('Notes'), ' Dry ');
     fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
@@ -254,24 +344,60 @@ describe('issuing a receipt', () => {
     fireEvent.change(within(dialog).getByLabelText('Valid Until'), {
       target: { value: dayAfter(180) },
     });
-    await userEvent.click(issue);
+    await userEvent.click(record);
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
     refuse = false;
-    await userEvent.click(issue);
+    await userEvent.click(record);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/warehouse/receipts/${ID}`),
     );
     expect(writes(sent).at(-1)!.body).toEqual({
       sellerId: SELLER,
-      produceCode: 'POTATO',
+      productCode: 'POTATO-BOG',
+      readings: [
+        { measure: 'MOISTURE', value: '13.5' },
+        { measure: 'AFLATOXIN', value: '8' },
+      ],
       quantity: 2000,
       intakeDate: todayBd(),
       expiresOn: dayAfter(180),
       bagCount: 40,
-      moisturePercent: '13.5',
       storageBay: 'C-4',
       notes: 'Dry',
     });
+  });
+
+  it('asks for a reading left empty, and starts the readings over for another product', async () => {
+    await show(
+      'warehouse',
+      <IssueDialog onClose={() => undefined} />,
+      '/warehouse',
+      answer([site()]),
+    );
+    const dialog = screen.getByRole('dialog');
+    await userEvent.click(
+      await within(dialog).findByLabelText('Product', { selector: 'input' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Potato, Bogura' }),
+    );
+    // Each limit is shown beside its reading.
+    expect(within(dialog).getByText('Moisture: at most 14.0%')).toBeTruthy();
+    await userEvent.type(within(dialog).getByLabelText('Moisture (%)'), '13');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Record Intake' }),
+    );
+    expect(within(dialog).getByText('Enter the reading.')).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByLabelText('Product', { selector: 'input' }),
+    );
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'Paddy, Bogura' }),
+    );
+    expect(
+      (within(dialog).getByLabelText('Moisture (%)') as HTMLInputElement).value,
+    ).toBe('');
+    expect(within(dialog).queryByLabelText('Aflatoxin (ppb)')).toBeNull();
   });
 
   it('cannot issue without a site, or at a closed one, and closes on Escape', async () => {
@@ -289,7 +415,7 @@ describe('issuing a receipt', () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole('button', { name: 'Issue Receipt' })
+        .getByRole('button', { name: 'Record Intake' })
         .hasAttribute('disabled'),
     ).toBe(true);
     cleanup();
@@ -316,10 +442,10 @@ describe('the receipts list, further', () => {
     );
     expect(
       await screen.findByText(
-        'Receipts at the sites you inspect, and until when.',
+        'Intakes and receipts at the sites you inspect. Confirm each intake waiting for you, or reject it with a reason.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Issue Receipt/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Record Intake/ })).toBeNull();
   });
 
   it('moves between tabs and pages, searches, and lets the operator issue', async () => {
@@ -345,7 +471,7 @@ describe('the receipts list, further', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(router.state.location.search).toEqual({ page: 2 });
     await userEvent.click(
-      screen.getByRole('button', { name: /Issue Receipt/ }),
+      screen.getByRole('button', { name: /Record Intake/ }),
     );
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
@@ -403,6 +529,27 @@ describe('a receipt, further', () => {
             moisturePercent: '12.5',
             storageBay: 'Bay D-1',
             notes: 'Fine',
+            readings: [],
+            status: 'recorded',
+            decidedBy: { id: 'i1', name: 'Nasrin Akter' },
+            decidedAt: '2026-10-10T08:00:00Z',
+            rejectionReason: null,
+          },
+          {
+            checkedOn: '2026-10-15',
+            newExpiresOn: dayAfter(230),
+            bagCount: null,
+            moisturePercent: null,
+            storageBay: null,
+            notes: null,
+            readings: [
+              { measure: 'MOISTURE', value: '15.1' },
+              { measure: 'AFLATOXIN', value: '9' },
+            ],
+            status: 'rejected',
+            decidedBy: { id: 'i1', name: 'Nasrin Akter' },
+            decidedAt: '2026-10-16T08:00:00Z',
+            rejectionReason: 'Damp in two bags',
           },
           {
             checkedOn: '2026-10-20',
@@ -411,8 +558,13 @@ describe('a receipt, further', () => {
             moisturePercent: null,
             storageBay: null,
             notes: null,
+            readings: [],
+            status: 'pending',
+            decidedBy: null,
+            decidedAt: null,
+            rejectionReason: null,
           },
-        ] as never,
+        ],
       }),
     );
     expect(await screen.findByText('Quality Re-Checks')).toBeTruthy();
@@ -422,6 +574,11 @@ describe('a receipt, further', () => {
       ),
     ).toBeTruthy();
     expect(screen.getByText('Fine')).toBeTruthy();
+    expect(screen.getByText('Confirmed by Nasrin Akter')).toBeTruthy();
+    expect(screen.getByText('Rejected by Nasrin Akter')).toBeTruthy();
+    expect(screen.getByText('Damp in two bags')).toBeTruthy();
+    expect(screen.getByText('Moisture: 15.1% · Aflatoxin: 9 ppb')).toBeTruthy();
+    expect(screen.getByText('Awaiting Inspection')).toBeTruthy();
     expect(screen.getByText('Kept dry')).toBeTruthy();
     expect(screen.getAllByRole('link', { name: /WR-7A7A7A7A/ })).toHaveLength(
       2,
@@ -602,12 +759,19 @@ describe('sites, further', () => {
     );
     const dialog = screen.getByRole('dialog');
     const save = within(dialog).getByRole('button', { name: 'Add Site' });
-    await userEvent.type(within(dialog).getByLabelText('Capacity (kg)'), '0');
+    const lots = within(dialog).getByLabelText('Lots (1 Tonne Each)');
+    expect(
+      within(dialog).getByText(
+        'Each lot holds 1 tonne, in 10 units of 100 kg.',
+      ),
+    ).toBeTruthy();
+    await userEvent.type(lots, '0');
     await userEvent.click(save);
     for (const m of [
       'Enter the site’s name.',
       'Choose the district.',
       'Enter the full address.',
+      'Enter the number of lots, a whole number from 1.',
     ])
       expect(within(dialog).getByText(m)).toBeTruthy();
     await userEvent.type(
@@ -627,7 +791,13 @@ describe('sites, further', () => {
     await userEvent.click(
       within(dialog).getByRole('radio', { name: 'Cold Storage' }),
     );
-    await userEvent.clear(within(dialog).getByLabelText('Capacity (kg)'));
+    await userEvent.clear(lots);
+    await userEvent.type(lots, '২০');
+    expect(
+      within(dialog).getByText(
+        'Holds 20,000 kg: each lot is 10 units of 100 kg.',
+      ),
+    ).toBeTruthy();
     await userEvent.click(save);
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
     refuse = false;
@@ -638,6 +808,7 @@ describe('sites, further', () => {
       districtCode: 'BOGURA',
       address: 'Station road, Rangpur',
       storageType: 'cold_storage',
+      lotCount: 20,
     });
   });
 

@@ -6,6 +6,7 @@ import {AccessRegistry} from "../contracts/access/AccessRegistry.sol";
 import {AccessGuarded} from "../contracts/access/AccessGuarded.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
 import {TradeLedger} from "../contracts/trade/TradeLedger.sol";
+import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
 
 contract TradeLedgerTest is Test {
     AccessRegistry registry;
@@ -22,6 +23,7 @@ contract TradeLedgerTest is Test {
     address sabbir = makeAddr("sabbir"); // buyer
     address mitu = makeAddr("mitu"); // buyer
     address karim = makeAddr("karim"); // an external seller
+    address nasrin = makeAddr("nasrin"); // quality inspector at Bogura
 
     uint256 constant TK = 100;
 
@@ -37,6 +39,8 @@ contract TradeLedgerTest is Test {
     bytes32 constant BOGURA = "WH-BOGURA-01";
     bytes32 constant DHAKA = "WH-DHAKA-02";
     bytes32 constant R1 = "RCPT-0001"; // 5,000 kg
+    bytes32 constant NASRIN = keccak256("INSPECTOR-0001");
+    bytes32 constant MAIZE_BOG = "MAIZE-BOG";
     uint256 constant ASK = 30 * TK; // Tk 30/kg
 
     bytes32 BUYER;
@@ -57,6 +61,8 @@ contract TradeLedgerTest is Test {
         _person(keccak256("STAFF-ADMIN"), ADMIN_ROLE, admin);
         _person(keccak256("STAFF-ACCOUNTS"), ACCOUNTS_ROLE, accounts);
         receipts.setLinkedContract(address(trade), true);
+        receipts.setProductRegistry(new ProductRegistry(registry, receipts));
+        _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
         vm.stopPrank();
 
         vm.startPrank(admin);
@@ -71,10 +77,21 @@ contract TradeLedgerTest is Test {
         receipts.registerSite(DHAKA, keccak256("dhaka"));
         receipts.assignOperator(HABIB, BOGURA);
         receipts.assignOperator(DALIA, DHAKA);
+        receipts.setInspector(NASRIN, BOGURA, true);
+        receipts.products().registerProduct(
+            MAIZE_BOG,
+            "MAIZE",
+            BOGURA,
+            ProductRegistry.Terms({lotSize: 1_000, priceUnitSize: 1, tick: 10, priceLimitBps: 1_000, active: true}),
+            keccak256("maize bogura")
+        );
         vm.stopPrank();
 
+        // Habib records Rahim's 5,000 kg of maize; Nasrin confirms it.
         vm.prank(habib);
-        receipts.issueReceipt(R1, RAHIM, "MAIZE", 5_000, uint64(block.timestamp + 180 days), keccak256("intake"));
+        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 180 days), keccak256("intake"));
+        vm.prank(nasrin);
+        receipts.confirmIntake(R1);
     }
 
     // --- helpers ---------------------------------------------------------------

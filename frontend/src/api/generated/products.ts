@@ -192,7 +192,8 @@ export type CreateProductDto = {
   varietyBn?: string;
   /** At most one per measure */
   qualityLimits: QualityLimitDto[];
-  lotSize: number;
+  /** Always 1,000 kg: one warehouse lot (the default) */
+  lotSize?: number;
   priceUnitCode: string;
   priceUnitSize: number;
   tick: string;
@@ -204,7 +205,7 @@ export type CreateProductDto = {
 export type UpdateProductDto = {
   name?: string;
   nameBn?: string;
-  /** Crop units in one lot; orders are in whole lots */
+  /** Always 1,000 kg: one warehouse lot */
   lotSize?: number;
   /** The unit prices are quoted in */
   priceUnitCode?: string;

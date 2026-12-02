@@ -34,11 +34,13 @@ const SITES = [
     name: 'Bogura Central Store',
     districtCode: 'BOGURA',
     address: 'Shibganj Road, Bogura',
+    lotCount: 30,
   },
   {
     name: 'Rangpur Grain Store',
     districtCode: 'RANGPUR',
     address: 'Station Road, Rangpur',
+    lotCount: 12,
   },
 ] as const;
 
@@ -59,6 +61,28 @@ export interface SeedSummary {
  * offers waiting), outside sellers list their own produce and a buyer posts
  * a request. Deterministic; refuses to run twice on the same data.
  */
+/** What the sample intakes measured: within each product's limits. */
+const READINGS: Record<
+  string,
+  Array<{ measure: QualityMeasure; value: string }>
+> = {
+  'MAIZE-BOG': [
+    { measure: QualityMeasure.MOISTURE, value: '13.2' },
+    { measure: QualityMeasure.FOREIGN_MATTER, value: '0.6' },
+    { measure: QualityMeasure.BROKEN_GRAINS, value: '2.1' },
+    { measure: QualityMeasure.AFLATOXIN, value: '8' },
+  ],
+  'PADDY-BRRI28-BOG': [
+    { measure: QualityMeasure.MOISTURE, value: '13.5' },
+    { measure: QualityMeasure.FOREIGN_MATTER, value: '0.8' },
+    { measure: QualityMeasure.OTHER_VARIETIES, value: '3.0' },
+  ],
+  'WHEAT-RNG': [
+    { measure: QualityMeasure.MOISTURE, value: '12.0' },
+    { measure: QualityMeasure.DAMAGED_GRAINS, value: '1.4' },
+  ],
+};
+
 export class Seeder {
   private readonly ds: DataSource;
   private ids = new Map<string, string>();
@@ -171,16 +195,18 @@ export class Seeder {
       case 'stored':
         return;
       case 'rechecked': {
+        // The operator re-checks the crop; the inspector confirms it.
         const today = await this.today();
-        await this.get(WarehouseService).extend(
-          await this.operator(data, d.site),
+        const warehouse = this.get(WarehouseService);
+        await warehouse.extend(await this.operator(data, d.site), receipt, {
+          checkedOn: today,
+          newExpiresOn: this.day(today, 270),
+          readings: READINGS[d.productCode],
+          notes: 'Dry and free of pests',
+        } as never);
+        await warehouse.confirmRecheck(
+          await this.as(data.people.inspector[0]),
           receipt,
-          {
-            checkedOn: today,
-            newExpiresOn: this.day(today, 270),
-            moisturePercent: '12.8',
-            notes: 'Dry and free of pests',
-          } as never,
         );
         return;
       }
@@ -222,16 +248,16 @@ export class Seeder {
       case 'open-offers': {
         const listing = await trade.listReceipt(seller, {
           receiptId: receipt,
-          askingUnitPrice: '95',
+          askingUnitPrice: '34',
         });
         const deal = await trade.makeOffer(await this.as(b1), listing.id, {
           quantity: 800,
-          unitPrice: '94',
+          unitPrice: '33.50',
         });
         await trade.approveOffer(seller, deal.id); // awaits the buyer's payment
         await trade.makeOffer(await this.as(b2), listing.id, {
           quantity: 500,
-          unitPrice: '92',
+          unitPrice: '33',
         }); // awaits the seller's decision
         return;
       }
@@ -326,7 +352,6 @@ export class Seeder {
           limit(QualityMeasure.BROKEN_GRAINS, '3.0'),
           limit(QualityMeasure.AFLATOXIN, '20'),
         ],
-        lotSize: 1000,
         tick: '0.10',
         priceLimitPercent: '10',
         siteId: bogura,
@@ -343,7 +368,6 @@ export class Seeder {
           limit(QualityMeasure.FOREIGN_MATTER, '1.0'),
           limit(QualityMeasure.OTHER_VARIETIES, '5.0'),
         ],
-        lotSize: 1000,
         tick: '0.10',
         priceLimitPercent: '10',
         siteId: bogura,
@@ -357,7 +381,6 @@ export class Seeder {
           limit(QualityMeasure.MOISTURE, '12.5'),
           limit(QualityMeasure.DAMAGED_GRAINS, '2.0'),
         ],
-        lotSize: 500,
         tick: '0.05',
         priceLimitPercent: '7.5',
         siteId: rangpur,
@@ -371,7 +394,6 @@ export class Seeder {
           limit(QualityMeasure.MOISTURE, '10.0'),
           limit(QualityMeasure.FOREIGN_MATTER, '0.5'),
         ],
-        lotSize: 100,
         tick: '0.50',
         priceLimitPercent: '10',
         siteId: rangpur,
@@ -385,23 +407,28 @@ export class Seeder {
     return list.length;
   }
 
-  /** The seller brings the crop in; the site's operator issues the receipt. */
+  /**
+   * The seller brings the crop in; the site's operator records it with a
+   * reading for each of the product's limits, and the inspector confirms it.
+   */
   private async deposit(data: Dataset, d: DatasetDeposit): Promise<string> {
     const today = await this.today();
-    const receipt = await this.get(WarehouseService).issue(
-      await this.operator(data, d.site),
-      {
-        sellerId: this.id(d.sellerId),
-        produceCode: d.produceCode,
-        quantity: d.quantity,
-        intakeDate: today,
-        expiresOn: this.day(today, 180),
-        bagCount: Math.ceil(d.quantity / 50),
-        moisturePercent: '13.5',
-        storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
-      } as never,
-    );
+    const warehouse = this.get(WarehouseService);
+    const receipt = await warehouse.issue(await this.operator(data, d.site), {
+      sellerId: this.id(d.sellerId),
+      productCode: d.productCode,
+      readings: READINGS[d.productCode],
+      quantity: d.quantity,
+      intakeDate: today,
+      expiresOn: this.day(today, 180),
+      bagCount: Math.ceil(d.quantity / 50),
+      storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
+    } as never);
     this.refCount++;
+    await warehouse.confirm(
+      await this.as(data.people.inspector[0]),
+      receipt.id,
+    );
     return receipt.id;
   }
 

@@ -73,6 +73,7 @@ describe('Notifications (node + database)', () => {
       Role.AUDITOR,
       Role.BUYER,
       Role.WAREHOUSE,
+      Role.INSPECTOR,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db

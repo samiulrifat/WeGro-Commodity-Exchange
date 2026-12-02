@@ -151,12 +151,67 @@ describe('VerifyService', () => {
     ).rejects.toThrow('node down');
   });
 
+  it('checks an intake that is not a receipt yet, or never will be, against the ledger’s intake', async () => {
+    const id = '0x' + 'ab'.repeat(32);
+    const row = {
+      id,
+      siteId: SITE,
+      ownerId: FARMER,
+      produceCode: 'MAIZE',
+      productCode: 'MAIZE-BOG',
+      readings: [{ measure: 'MOISTURE', value: '13.2' }],
+      placements: [{ lot: 'MAIZE-BOG/1', quantity: 500 }],
+      originalQuantity: 500,
+      quantity: 500,
+      intakeDate: '2026-10-01',
+      bagCount: null,
+      moisturePercent: null,
+      storageBay: null,
+      notes: null,
+      parentId: null,
+      status: 'pending',
+      detailsHash: '',
+    };
+    row.detailsHash = intakeFingerprint(row as never);
+    const check = (r: object, intake: object) =>
+      build(new Map([[WarehouseReceipt, [r]]]), {
+        WarehouseReceipt: {
+          getReceipt: () => Promise.resolve({ status: 0n }),
+          getIntake: () => Promise.resolve(intake),
+        },
+      }).service.verify('receipt', id);
+    const ledger = {
+      status: 1n,
+      detailsHash: row.detailsHash,
+      quantity: 500n,
+      owner: uuidToBytes32(FARMER),
+      siteId: uuidToBytes32(SITE),
+      productId: codeToBytes32('MAIZE-BOG'),
+    };
+    await expect(check(row, ledger)).resolves.toEqual({
+      onLedger: true,
+      mismatches: [],
+    });
+    // Rejected there, still pending here; and the product changed here.
+    await expect(
+      check({ ...row, productCode: null }, { ...ledger, status: 3n }),
+    ).resolves.toMatchObject({
+      mismatches: ['fingerprint', 'status', 'productId'],
+    });
+    await expect(check(row, { status: 0n })).resolves.toMatchObject({
+      onLedger: false,
+    });
+  });
+
   it('checks a receipt split off for a buyer against its original intake', async () => {
     const parentId = '0x' + 'cd'.repeat(32);
     const childId = '0x' + 'ef'.repeat(32);
     const base = {
       siteId: SITE,
       produceCode: 'MAIZE',
+      productCode: 'MAIZE-BOG',
+      readings: [],
+      placements: [],
       intakeDate: '2026-10-01',
       expiresOn: '2027-01-31',
       bagCount: 10,
@@ -194,6 +249,7 @@ describe('VerifyService', () => {
             owner,
             siteId: uuidToBytes32(SITE),
             parentId,
+            productId: codeToBytes32('MAIZE-BOG'),
           }),
       },
     });

@@ -52,7 +52,12 @@ const unique = (constraint?: string) =>
   } as unknown as Error);
 
 function build(
-  opts: { row?: object | null; site?: object | null; exists?: boolean } = {},
+  opts: {
+    row?: object | null;
+    site?: object | null;
+    exists?: boolean;
+    cropUnit?: string;
+  } = {},
 ) {
   const products = fakeRepo({
     existsBy: jest.fn(() => Promise.resolve(opts.exists ?? false)),
@@ -78,7 +83,11 @@ function build(
       { code: 'LITRE', kind: 'volume' },
     ],
     produceTypes: [
-      { code: 'MAIZE', unitCode: 'KG', category: 'storable_crop' },
+      {
+        code: 'MAIZE',
+        unitCode: opts.cropUnit ?? 'KG',
+        category: 'storable_crop',
+      },
     ],
   });
   const service = new ProductsService(
@@ -119,11 +128,11 @@ describe('ProductsService', () => {
       const { service, products, chain } = build();
       chain.fail(revert('InvalidTerms'));
       await expect(
-        service.update(admin, 'MAIZE-BOG', { lotSize: 2000 }),
+        service.update(admin, 'MAIZE-BOG', { tick: '0.20' }),
       ).rejects.toThrow();
       expect(products.update).toHaveBeenLastCalledWith(
         { code: 'MAIZE-BOG' },
-        expect.objectContaining({ lotSize: 1000, status: 'active' }),
+        expect.objectContaining({ tickPoisha: 10, status: 'active' }),
       );
     });
 
@@ -149,7 +158,7 @@ describe('ProductsService', () => {
       const changed = build();
       changed.chain.fail(new Error('node down'));
       await expect(
-        changed.service.update(admin, 'MAIZE-BOG', { lotSize: 2000 }),
+        changed.service.update(admin, 'MAIZE-BOG', { tick: '0.20' }),
       ).rejects.toThrow('node down');
       expect(changed.products.update).toHaveBeenCalledTimes(1);
     });
@@ -196,6 +205,46 @@ describe('ProductsService', () => {
         ConflictException,
       );
       expect(chain.sent).toEqual([]);
+    });
+  });
+
+  describe('lots of 1 tonne', () => {
+    it('keeps every lot at 1,000 kg, and takes it as given when left out', async () => {
+      await expect(
+        build().service.update(admin, 'MAIZE-BOG', { lotSize: 2000 }),
+      ).rejects.toMatchObject({
+        response: {
+          details: {
+            problems: [
+              expect.objectContaining({
+                code: 'LOT_SIZE_FIXED',
+                details: { lotSize: 1000 },
+              }),
+            ],
+          },
+        },
+      });
+      const { service, chain } = build({ row: null });
+      const { lotSize: _, ...rest } = create as typeof create & {
+        lotSize?: number;
+      };
+      // (Reading it back finds nothing in this fake.)
+      await service.create(admin, rest as never).catch(() => undefined);
+      expect(chain.sent[0]).toMatchObject({
+        method: 'registerProduct',
+        args: expect.arrayContaining([
+          expect.objectContaining({ lotSize: 1000n }),
+        ]),
+      });
+    });
+
+    it('is only for crops counted in kg', async () => {
+      const made = build({ row: null, cropUnit: 'LITRE' });
+      await expect(
+        made.service.create(admin, create as never),
+      ).rejects.toMatchObject({
+        response: { code: 'CROP_NOT_IN_KG', details: { unit: 'LITRE' } },
+      });
     });
   });
 
