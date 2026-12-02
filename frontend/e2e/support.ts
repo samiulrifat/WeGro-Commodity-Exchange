@@ -121,18 +121,28 @@ const bdDay = (offset: number) =>
 
 /**
  * A fresh receipt listing of the demo seller's, through the API: the demo
- * operator (put on a site if they have none) takes in their maize, and the
- * seller lists the receipt. The seller is who decides its offers.
+ * operator (put on a site if they have none) records their crop as a
+ * product kept there, the demo inspector (put on the site too) confirms
+ * it, and the seller lists the receipt. The seller is who decides its offers.
  */
 export async function demoSellerListing(page: Page): Promise<number> {
   const operator = await apiAs(page, 'warehouse');
+  const admin = await apiAs(page, 'admin');
   let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
   if (!site) {
-    const admin = await apiAs(page, 'admin');
     [site] = await admin<Array<{ id: string }>>('GET', '/warehouse-sites');
     const { id } = await operator<{ id: string }>('GET', '/auth/me');
     await admin('PUT', `/warehouse-operators/${id}`, { siteId: site!.id });
   }
+  const inspector = await apiAs(page, 'inspector');
+  const { id: inspectorId } = await inspector<{ id: string }>(
+    'GET',
+    '/auth/me',
+  );
+  await admin('PUT', `/warehouse-sites/${site!.id}/inspectors/${inspectorId}`);
+  const [product] = await operator<
+    Array<{ code: string; qualityLimits: Array<{ measure: string }> }>
+  >('GET', `/products?siteId=${site!.id}&status=active`);
   const seller = await apiAs(page, 'seller');
   const { id: sellerId } = await seller<{ id: string }>('GET', '/auth/me');
   const receipt = await operator<{ id: string }>(
@@ -140,13 +150,19 @@ export async function demoSellerListing(page: Page): Promise<number> {
     '/warehouse-receipts',
     {
       sellerId,
-      produceCode: 'MAIZE',
+      productCode: product!.code,
+      // Nothing found: within any limit.
+      readings: product!.qualityLimits.map((l) => ({
+        measure: l.measure,
+        value: '0',
+      })),
       quantity: 100,
       // A day back and a year on: inside the ledger's clock, wherever it is.
       intakeDate: bdDay(-1),
       expiresOn: bdDay(365),
     },
   );
+  await inspector('POST', `/warehouse-receipts/${receipt.id}/confirm`);
   const listing = await seller<{ id: number }>('POST', '/listings/receipt', {
     receiptId: receipt.id,
     askingUnitPrice: '30',

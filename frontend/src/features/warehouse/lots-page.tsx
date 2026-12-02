@@ -174,38 +174,46 @@ function LotCard({ lot }: { lot: LotDto }) {
         <ol className="grid grid-cols-2 gap-2 sm:grid-cols-5">
           {Array.from({ length: UNITS_PER_LOT }, (_, i) => i + 1).map((n) => {
             const u = byUnit.get(n);
+            const cell =
+              'grid min-h-24 content-start gap-0.5 rounded-lg border p-2 text-sm';
+            const label = (
+              <span className="text-xs text-muted-foreground">
+                {t('warehouse.unitN', { unit: fmt.number(n) })}
+              </span>
+            );
             return (
-              <li
-                key={n}
-                className={cn(
-                  'grid min-h-24 content-start gap-0.5 rounded-lg border p-2 text-sm',
-                  u ? 'bg-muted/40' : 'border-dashed text-muted-foreground',
-                )}
-              >
-                <span className="text-xs text-muted-foreground">
-                  {t('warehouse.unitN', { unit: fmt.number(n) })}
-                </span>
+              <li key={n} className="grid">
                 {u ? (
-                  <>
+                  // The whole unit opens its receipt: a target a thumb can hit.
+                  <Link
+                    to="/warehouse/receipts/$receiptId"
+                    params={{ receiptId: u.receiptId }}
+                    className={cn(
+                      cell,
+                      'bg-muted/40 transition-colors hover:border-brand',
+                    )}
+                  >
+                    {label}
                     <span className="font-medium">
                       {bengali ? u.product.nameBn : u.product.name}
                     </span>
                     <span translate="no">{u.owner.name}</span>
-                    <Link
-                      to="/warehouse/receipts/$receiptId"
-                      params={{ receiptId: u.receiptId }}
-                      className="font-mono text-xs hover:underline"
-                    >
+                    <span className="font-mono text-xs">
                       {receiptNumber(u.receiptId)}
-                    </Link>
+                    </span>
                     {u.pending && (
                       <StatusPill tone="warning" appearance="soft">
                         {t('warehouse.status.pending')}
                       </StatusPill>
                     )}
-                  </>
+                  </Link>
                 ) : (
-                  <span>{t('warehouse.freeUnit')}</span>
+                  <div
+                    className={cn(cell, 'border-dashed text-muted-foreground')}
+                  >
+                    {label}
+                    <span>{t('warehouse.freeUnit')}</span>
+                  </div>
                 )}
               </li>
             );

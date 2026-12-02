@@ -129,7 +129,19 @@ describe('server text in the reader’s language', () => {
     expect(errorText({ ...locked, details: { minutes: 1 } }, i18n)).toBe(
       'Too many failed sign-in attempts. Try again in 1 minute.',
     );
+    // A quality measure by its code, in words.
+    const over: ApiError = {
+      kind: 'invalid',
+      status: 422,
+      messages: ['x'],
+      code: 'READING_OVER_LIMIT',
+      details: { measure: 'MOISTURE', value: '15.2', max: '14.0' },
+    };
+    expect(errorText(over, i18n)).toBe(
+      'Moisture is 15.2, above this product’s limit of 14.0.',
+    );
     await applyLanguage('bn');
+    expect(errorText(over, i18n)).toContain('আর্দ্রতা');
     expect(errorText(locked, i18n)).toBe(
       'অনেকবার ভুল চেষ্টা হয়েছে। ২ মিনিট পরে আবার চেষ্টা করুন।',
     );

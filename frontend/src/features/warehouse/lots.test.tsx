@@ -129,7 +129,8 @@ describe('the lot register', () => {
     expect(scope.getByText('10 of 10 units in use')).toBeTruthy();
     expect(scope.getAllByText('Anwar Hossain')).toHaveLength(3);
     expect(scope.getAllByText('Mazid Ali')).toHaveLength(7);
-    expect(scope.getAllByRole('link', { name: 'WR-3F9A2C1B' })).toHaveLength(3);
+    // Each filled unit opens its receipt.
+    expect(scope.getAllByRole('link', { name: /WR-3F9A2C1B/ })).toHaveLength(3);
     expect(scope.getByText('Awaiting Inspection')).toBeTruthy();
     const nine = screen.getByText('Lot 9').closest('[data-slot="card"]')!;
     expect(within(nine as HTMLElement).getAllByText('Free')).toHaveLength(10);

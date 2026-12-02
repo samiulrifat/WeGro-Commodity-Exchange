@@ -2,6 +2,8 @@ import { getMetadataArgsStorage } from 'typeorm';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { Product } from '../modules/products/entities/product.entity';
 import { ListingDetails } from '../modules/trade/entities/listing-details.entity';
+import { ReceiptRecheck } from '../modules/warehouse/entities/receipt-recheck.entity';
+import { WarehouseReceipt } from '../modules/warehouse/entities/warehouse-receipt.entity';
 
 /**
  * Columns whose default is an SQL expression: what the database fills in
@@ -26,5 +28,10 @@ describe('column defaults', () => {
   it('starts objects and lists empty, never null', () => {
     expect(defaults(AuditLog)).toEqual({ at: 'now()', params: "'{}'" });
     expect(defaults(Product)).toEqual({ qualityLimits: "'[]'" });
+    expect(defaults(WarehouseReceipt)).toEqual({
+      readings: "'[]'",
+      placements: "'[]'",
+    });
+    expect(defaults(ReceiptRecheck)).toEqual({ readings: "'[]'" });
   });
 });

@@ -67,6 +67,8 @@ Business areas in `src/features/`: account, people, sign-up, bank-details, catal
 
 Adding a page: a file under `src/routes/_app/…` with its `staticData`, the page component in its feature folder, an entry in `navigation.ts` if it belongs in a menu, its words in `en.ts` and `bn.ts`, and a page test. The router regenerates `routeTree.gen.ts` on `npm run dev` or `build`.
 
+Warehouse pages: the receipts list with its queues as tabs (Awaiting Inspection, Re-Checks to Confirm, Expiring Soon), My Receipts for holders, the Lot Register (each lot's ten units and whose crop each holds) for operators, inspectors and the office, and the sites.
+
 Every list has a search box with a Find button ([search-box.tsx](src/components/search-box.tsx)), with filters and pages kept in the address; people are found by any whole word of their name, a mobile number or an NID.
 
 ## Talking to the backend
