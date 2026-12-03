@@ -307,7 +307,7 @@ describe('Signing up with several roles (node + database)', () => {
           photoIds: [photo.body.data?.id],
         })
         .expect(403);
-      await as(t.buyer).get('/me/bank-account').expect(403);
+      await as(t.buyer).post('/listings/receipt', {}).expect(403);
       await as(t.seller).get('/deal-proofs').expect(403);
     });
 

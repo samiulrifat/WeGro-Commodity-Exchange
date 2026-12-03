@@ -76,6 +76,9 @@ describe('IdentityCryptoService', () => {
 });
 
 describe('PasswordHasher', () => {
+  // Argon2 is slow on purpose; under a full coverage run with every worker
+  // busy, a few hashes can take longer than the default five seconds.
+  jest.setTimeout(30_000);
   const hasher = new PasswordHasher(crypto);
   const otherPepper = new PasswordHasher(otherKey);
   let hash: string;

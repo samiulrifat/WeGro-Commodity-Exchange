@@ -306,8 +306,8 @@ describe('signing up, further', () => {
     });
   });
 
-  it('goes straight in without an email, and lets the email wait', async () => {
-    await signedOut();
+  /** The sign-up's answers: a code sent, then the account made. */
+  const signUpServer = () =>
     fakeServer(({ url }) =>
       url.pathname.endsWith('/sign-up/code')
         ? sentCode
@@ -317,24 +317,21 @@ describe('signing up, further', () => {
               body: { data: { resendAfterSeconds: 0, expiresInSeconds: 600 } },
             },
     );
-    let view = await renderPage(<SignUpPage />, '/register');
+
+  it('goes straight in without an email', async () => {
+    await signedOut();
+    signUpServer();
+    const view = await renderPage(<SignUpPage />, '/register');
     await upToCreate();
     await waitFor(() =>
       expect(view.router.state.location.pathname).not.toBe('/register'),
     );
-    cleanup();
+  });
 
+  it('lets the email wait', async () => {
     await signedOut();
-    fakeServer(({ url }) =>
-      url.pathname.endsWith('/sign-up/code')
-        ? sentCode
-        : url.pathname === '/api/auth/sign-up'
-          ? { status: 201, body: { data: tokens } }
-          : {
-              body: { data: { resendAfterSeconds: 0, expiresInSeconds: 600 } },
-            },
-    );
-    view = await renderPage(<SignUpPage />, '/register');
+    signUpServer();
+    const view = await renderPage(<SignUpPage />, '/register');
     await upToCreate('later@example.com');
     await userEvent.click(await screen.findByRole('button', { name: /Later/ }));
     await waitFor(() =>

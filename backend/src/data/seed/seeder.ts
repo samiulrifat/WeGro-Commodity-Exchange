@@ -489,7 +489,6 @@ export class Seeder {
 
   // --- Helpers -------------------------------------------------------------------
 
-  /** A tiny JPEG (structure only), unique per call, uploaded by `by`. */
   /**
    * Two of the exchange's accounts, one for deal payments and one holding
    * traders' balances; three pay-ins: one approved by a second Accounts
@@ -519,7 +518,9 @@ export class Seeder {
       `20421120${this.tag.slice(0, 8).replace(/\D/g, '3').padEnd(8, '3')}`,
     );
     const cash = this.get(CashService);
-    const today = await this.today();
+    // A proof may not be dated after today by the wall clock, which the
+    // ledger's clock can be ahead of (tests move it forward).
+    const today = bdDate(new Date());
     const [b1, b2] = data.people.buyer;
     const pay = async (who: string, amount: string) =>
       (
@@ -582,6 +583,7 @@ export class Seeder {
     ]);
   }
 
+  /** A tiny JPEG (structure only), unique per call, uploaded by `by`. */
   private async photo(by: AuthUser, label: string): Promise<string> {
     const data = Buffer.concat([
       Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),

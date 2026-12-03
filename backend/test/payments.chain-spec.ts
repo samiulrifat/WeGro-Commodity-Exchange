@@ -224,10 +224,11 @@ describe('Payments (node + database)', () => {
         })
         .expect(422);
       expect(unlisted.body.code).toBe('BANK_BRANCH_NOT_FOUND');
+      // Buyers and sellers are paid out; staff are not.
       await as(t.admin)
-        .put(`/participants/${user.buyer.id}/bank-account`, bank('123456789'))
+        .put(`/participants/${user.auditor.id}/bank-account`, bank('123456789'))
         .expect(422);
-      await as(t.buyer).get('/me/bank-account').expect(403);
+      await as(t.accounts).get('/me/bank-account').expect(403);
     });
   });
 

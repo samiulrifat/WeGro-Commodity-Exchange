@@ -56,6 +56,14 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Warehouse, receipt | গুদাম, রসিদ | |
 | Accounts (the team) | হিসাব বিভাগ | |
 | Auditor | নিরীক্ষক | |
+| Balance | ব্যালেন্স | A trader's money held by the exchange |
+| Available / set aside | ব্যবহারযোগ্য / আলাদা রাখা | Set aside: locked for a withdrawal (later, for orders) |
+| Pay-in | টাকা জমা | Money a trader pays into their balance |
+| Withdrawal | টাকা তোলা | Money taken out of the balance to the trader's bank. Not প্রত্যাহার, which is for taking back a permission or an offer |
+| Statement | বিবরণী | Both the trader's own and the bank's |
+| Record (a step for a second person to check) | লিপিবদ্ধ করা | |
+| Reconciliation | হিসাব মেলানো | Menu name; one count is গণনা |
+| Amount | অঙ্ক | |
 | Ledger | লেজার | The blockchain record |
 | Fingerprint (hash) | ফিঙ্গারপ্রিন্ট | |
 | Signing key | চাবি | Not কী, which also means "what" |

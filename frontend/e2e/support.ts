@@ -172,6 +172,31 @@ export async function demoSellerListing(page: Page): Promise<number> {
   return listing.id;
 }
 
+/**
+ * The demo buyer's bank details, entered and verified through the API if
+ * they have none verified yet: money is only taken out to a verified account.
+ */
+export async function demoBuyerBank(page: Page): Promise<void> {
+  const buyer = await apiAs(page, 'buyer');
+  const mine = await buyer<{ verified: object | null; pending: object | null }>(
+    'GET',
+    '/me/bank-account',
+  );
+  if (!mine.verified) {
+    if (!mine.pending) {
+      await buyer('PUT', '/me/bank-account', {
+        holderName: 'Demo Buyer',
+        accountNumber: '0987654321',
+        routingNumber: '200100405',
+      });
+    }
+    const { id } = await buyer<{ id: string }>('GET', '/auth/me');
+    const admin = await apiAs(page, 'admin');
+    await admin('POST', `/participants/${id}/bank-account/verify`);
+  }
+  await page.context().clearCookies();
+}
+
 /** Signs out through the account menu, as a person would. */
 export async function signOut(page: Page) {
   await page.getByRole('button', { name: /^Account/ }).click();

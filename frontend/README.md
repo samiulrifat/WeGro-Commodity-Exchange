@@ -69,6 +69,8 @@ Adding a page: a file under `src/routes/_app/…` with its `staticData`, the pag
 
 Warehouse pages: the receipts list with its queues as tabs (Awaiting Inspection, Re-Checks to Confirm, Expiring Soon), My Receipts for holders, the Lot Register (each lot's ten units and whose crop each holds) for operators, inspectors and the office, and the sites.
 
+Money pages: My Money for buyers and sellers (the balance, Pay In into one of the exchange's balance accounts with proof, Withdraw to their verified bank account, and tabs for the Statement, each move with the balance after it, and their pay-ins and withdrawals), and the Cash section for the office: Pay-Ins and Withdrawals with their queues as tabs (each step needs a second Accounts person, so a step's buttons are hidden from whoever did the first), Reconciliation (the day's counts against what the bank should hold, and each count's workings) and Payment Accounts. A pay-in or withdrawal opens at `/cash/…` for the office and `/money/…` for its trader.
+
 Every list has a search box with a Find button ([search-box.tsx](src/components/search-box.tsx)), with filters and pages kept in the address; people are found by any whole word of their name, a mobile number or an NID.
 
 ## Talking to the backend
@@ -138,6 +140,7 @@ What keeps it fast, and should be kept:
 |---|---|
 | `onboard.spec.ts` | An admin registers a seller and verifies them |
 | `market.spec.ts` | A buyer offers on the demo seller's receipt listing (set up through the API); the seller approves; Accounts confirms the payment. Then a buyer pays by bank deposit and sends proof; Accounts accepts it |
+| `cash.spec.ts` | A buyer pays into a balance account and sends proof; Accounts records it and the super admin, as a second Accounts person, approves it; it shows on the buyer's statement. The buyer then takes part out to their bank account (bank details set up and verified through the API if missing); it is paid, the payout confirmed, and that shows too. Needs the super admin's password |
 | `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali: no English sentence or English dictionary string shows, nothing scrolls sideways |
 | `speed.spec.ts` | Run by `npm run e2e:speed` only (above) |
