@@ -149,7 +149,8 @@ describe('links only where the role may go', () => {
     expect(mayOpen(user('admin'), '/people/abc')).toBe(true);
     expect(mayOpen(user('accounts'), '/people/abc')).toBe(false);
     expect(mayOpen(user('accounts'), '/marketplace/payouts')).toBe(true);
-    expect(mayOpen(user('admin'), '/marketplace/payment-accounts')).toBe(false);
+    expect(mayOpen(user('admin'), '/cash/payment-accounts')).toBe(false);
+    expect(mayOpen(user('accounts'), '/cash/pay-ins/4')).toBe(true);
     expect(mayOpen(user('auditor'), '/warehouse/receipts/0x1')).toBe(true);
     expect(mayOpen(user('auditor'), '/marketplace/deals/4')).toBe(true);
   });

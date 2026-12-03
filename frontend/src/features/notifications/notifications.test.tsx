@@ -42,6 +42,32 @@ describe('where a notification leads', () => {
     const site = { kind: 'site.assigned', subject: { type: 'site', id: 's1' } };
     expect(recordLink(site as never, user('admin'))).toBe('/warehouse/sites');
     expect(recordLink(site as never, user('seller'))).toBe('/warehouse');
+    // Accounts works a pay-in or withdrawal in Cash; the trader in My Money.
+    const payIn = {
+      kind: 'pay-in.approved',
+      subject: { type: 'pay-in', id: 'p1' },
+    };
+    expect(recordLink(payIn as never, user('accounts'))).toBe(
+      '/cash/pay-ins/p1',
+    );
+    expect(recordLink(payIn as never, user('buyer'))).toBe('/money/pay-ins/p1');
+    const out = {
+      kind: 'withdrawal.paid',
+      subject: { type: 'withdrawal', id: 'w1' },
+    };
+    expect(recordLink(out as never, user('accounts'))).toBe(
+      '/cash/withdrawals/w1',
+    );
+    expect(recordLink(out as never, user('seller'))).toBe(
+      '/money/withdrawals/w1',
+    );
+    const count = {
+      kind: 'reconciliation.mismatch',
+      subject: { type: 'reconciliation', id: 'r1' },
+    };
+    expect(recordLink(count as never, user('admin'))).toBe(
+      '/cash/reconciliation/r1',
+    );
     // Their own registration: their account; someone else's: the person.
     const verified = {
       kind: 'participant.verified',

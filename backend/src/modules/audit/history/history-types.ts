@@ -27,6 +27,11 @@ export const HISTORY_TYPES = {
       { contract: 'CashLedger', keys: ['participantId'] },
     ],
   },
+  /** Money a trader asked to take out, by its id (CashLedger's withdrawalId). */
+  withdrawal: {
+    kind: 'uuid',
+    sources: [{ contract: 'CashLedger', keys: ['withdrawalId'] }],
+  },
   /** Money a trader paid in, by its id (CashLedger's depositId). */
   'pay-in': {
     kind: 'uuid',

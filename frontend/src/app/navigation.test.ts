@@ -53,7 +53,12 @@ describe('navigation', () => {
 
   it('follows the agreed map, with each role’s own words', () => {
     const labels = (role: Role) => NAV[role].map((n) => n.label);
-    expect(labels('seller')).toEqual(['marketplace', 'myReceipts', 'catalog']);
+    expect(labels('seller')).toEqual([
+      'marketplace',
+      'money',
+      'myReceipts',
+      'catalog',
+    ]);
     expect(labels('warehouse')).toEqual(['receipts', 'marketplace', 'catalog']);
     expect(labels('inspector')).toEqual(['receipts', 'catalog']);
     expect(NAV.inspector[0]!.pages!.map((page) => page.label)).toEqual([
@@ -65,10 +70,17 @@ describe('navigation', () => {
       'marketplace',
       'offers',
       'requests',
+      'money',
       'myReceipts',
       'catalog',
     ]);
     expect(labels('auditor')).toContain('audit');
+    // The office works traders' money in Cash; Accounts starts there.
+    for (const role of ['super_admin', 'admin', 'auditor'] as const) {
+      expect(labels(role)).toContain('cash');
+    }
+    expect(labels('accounts').slice(0, 2)).toEqual(['dashboard', 'cash']);
+    expect(labels('warehouse')).not.toContain('cash');
     expect(labels('accounts')).not.toContain('people');
   });
 
@@ -222,11 +234,15 @@ describe('which links lead somewhere', () => {
     expect(mayOpen(user('seller'), '/warehouse/receipts/0x1')).toBe(true);
     expect(mayOpen(user('seller'), '/warehouse/sites')).toBe(false);
     expect(mayOpen(user('warehouse'), '/warehouse/sites')).toBe(true);
-    // Accounts keep WeGro's payment accounts; admins do not.
-    expect(mayOpen(user('accounts'), '/marketplace/payment-accounts')).toBe(
-      true,
-    );
-    expect(mayOpen(user('admin'), '/marketplace/payment-accounts')).toBe(false);
+    // Accounts keep WeGro's payment accounts, now in Cash; admins do not.
+    expect(mayOpen(user('accounts'), '/cash/payment-accounts')).toBe(true);
+    expect(mayOpen(user('super_admin'), '/cash/payment-accounts')).toBe(true);
+    expect(mayOpen(user('admin'), '/cash/payment-accounts')).toBe(false);
+    expect(mayOpen(user('admin'), '/cash/reconciliation')).toBe(true);
+    // A trader opens their own records under My Money, never Cash.
+    expect(mayOpen(user('buyer'), '/money/pay-ins/x')).toBe(true);
+    expect(mayOpen(user('buyer'), '/cash/pay-ins/x')).toBe(false);
+    expect(mayOpen(user('accounts'), '/money')).toBe(false);
     expect(mayOpen(user('buyer'), '/people')).toBe(false);
     expect(mayOpen(user('buyer'), '/nowhere')).toBe(false);
   });
@@ -250,6 +266,7 @@ describe('someone with several roles', () => {
     const both = person('buyer', ['seller']);
     expect(areas(both)).toEqual([
       'marketplace',
+      'money',
       'warehouse',
       'offers',
       'requests',

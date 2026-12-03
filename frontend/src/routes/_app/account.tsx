@@ -29,7 +29,9 @@ function AccountPage() {
   const { t } = useTranslation();
   const user = useAppSelector((s) => s.session.user);
   const role = user?.role;
-  const payee = !!user && holdsRole(user, 'seller');
+  // Traders take money out to their bank account (sellers are paid there too).
+  const payee =
+    !!user && (holdsRole(user, 'seller') || holdsRole(user, 'buyer'));
   return (
     <div className="grid gap-6">
       <PageHeader title={t('account.title')} />

@@ -35,8 +35,11 @@ import { ErrorCode } from '../../common/errors/error-code';
 import { BankListService } from '../bank-list/bank-list.service';
 import { PersonSearch } from '../users/person-search';
 
-/** Only payees have bank accounts: sellers, paid for what they sold. */
-const PAYEE_ROLES: ReadonlySet<Role> = new Set([Role.SELLER]);
+/**
+ * Only payees have bank accounts: traders, who take money out of their
+ * balance (and sellers are paid for what they sold).
+ */
+const PAYEE_ROLES: ReadonlySet<Role> = new Set([Role.SELLER, Role.BUYER]);
 /** See full account numbers; others with access see the last four digits. */
 const SEES_FULL: ReadonlySet<Role> = new Set([
   Role.SUPER_ADMIN,
@@ -355,7 +358,7 @@ export class BankAccountsService {
       });
     if (!allRoles(user).some((r) => PAYEE_ROLES.has(r))) {
       throw new UnprocessableEntityException({
-        message: 'Only sellers receive payouts',
+        message: 'Only buyers and sellers have bank details here',
         code: ErrorCode.NOT_A_PAYEE,
       });
     }

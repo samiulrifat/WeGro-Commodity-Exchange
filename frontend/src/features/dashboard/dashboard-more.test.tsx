@@ -147,6 +147,18 @@ describe('waiting items in words', () => {
         amount: '600.00',
       }),
     ).toBe('Deal #3: 20 kg Maize, ৳ 600 to pay');
+    expect(say('pay-ins.to-record', { amount: '5000.00' })).toBe(
+      '৳ 5,000 paid in',
+    );
+    expect(say('pay-ins.to-approve', { amount: '4990.50' })).toBe(
+      '৳ 4,990.50 paid in',
+    );
+    expect(say('withdrawals.to-pay', { amount: '1000.00' })).toBe(
+      '৳ 1,000 to take out',
+    );
+    expect(say('withdrawals.to-confirm', { amount: '1000.00' })).toBe(
+      '৳ 1,000 to take out',
+    );
   });
 
   it('uses the Bengali names and symbols', async () => {
@@ -213,6 +225,21 @@ describe('where a waiting item opens', () => {
       to: '/marketplace/payments',
       search: { tab: 'deals' },
     });
+    // Traders' money: each step's queue, each item its own page.
+    expect(QUEUE_LIST['pay-ins.to-approve']).toEqual({
+      to: '/cash',
+      search: { tab: 'recorded' },
+    });
+    expect(QUEUE_LIST['withdrawals.to-confirm']).toEqual({
+      to: '/cash/withdrawals',
+      search: { tab: 'paid' },
+    });
+    expect(itemPath('pay-ins.to-record', item())).toBe('/cash/pay-ins/x1');
+    expect(itemPath('pay-ins.to-approve', item())).toBe('/cash/pay-ins/x1');
+    expect(itemPath('withdrawals.to-pay', item())).toBe('/cash/withdrawals/x1');
+    expect(itemPath('withdrawals.to-confirm', item())).toBe(
+      '/cash/withdrawals/x1',
+    );
     expect(QUEUE_LIST['payouts.due']).toEqual({ to: '/marketplace/payouts' });
     expect(itemPath('deliveries.discrepancy', item())).toBe(
       '/marketplace/deals/x1',

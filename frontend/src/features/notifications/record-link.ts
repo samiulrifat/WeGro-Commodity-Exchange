@@ -35,6 +35,13 @@ export function recordLink(
           listing: [`/marketplace/listings/${s.id}`],
           offer: [`/marketplace/deals/${s.id}`, '/offers'],
           request: ['/marketplace/requests', '/requests'],
+          // Accounts works it in Cash; the trader sees their own.
+          'pay-in': [`/cash/pay-ins/${s.id}`, `/money/pay-ins/${s.id}`],
+          withdrawal: [
+            `/cash/withdrawals/${s.id}`,
+            `/money/withdrawals/${s.id}`,
+          ],
+          reconciliation: [`/cash/reconciliation/${s.id}`],
         } as Record<string, string[]>
       )[s.type] ?? []);
   return places.find((p) => OPEN.has(p) || mayOpen(user, p)) ?? null;

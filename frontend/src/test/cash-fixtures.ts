@@ -1,0 +1,71 @@
+/** Sample cash records as the API sends them, for the cash screens' tests. */
+
+export const balanceAccount = {
+  id: 'acc1',
+  bankName: 'SONALI BANK LTD.',
+  branchName: 'BOGRA BAZAR',
+  districtName: 'BOGRA',
+  routingNumber: '200100405',
+  accountName: 'EXCHANGE TRADERS ACCOUNT',
+  accountNumber: '2042112000000333',
+  active: true,
+  sortOrder: 1,
+  holdsBalances: true,
+  updatedAt: '2026-12-01T00:00:00Z',
+};
+
+export const payIn = (over: object = {}) => ({
+  id: 'p1',
+  trader: { id: 'me', fullName: 'Demo Buyer' },
+  paymentAccount: balanceAccount,
+  amount: '5000.00',
+  transferredOn: '2026-12-02',
+  method: 'bank_deposit',
+  bankName: 'SONALI BANK LTD.',
+  branchName: 'BOGRA BAZAR',
+  districtName: 'BOGRA',
+  reference: 'TRX 77',
+  note: 'For maize',
+  files: [
+    {
+      id: 'f1',
+      mimeType: 'image/jpeg',
+      sizeBytes: 10,
+      url: '/api/pay-ins/files/f1',
+    },
+  ],
+  status: 'submitted',
+  submittedAt: '2026-12-02T04:00:00Z',
+  creditedAmount: null,
+  statementReference: null,
+  recordedBy: null,
+  recordedAt: null,
+  decidedBy: null,
+  decidedAt: null,
+  rejectionReason: null,
+  ...over,
+});
+
+export const withdrawal = (over: object = {}) => ({
+  id: 'w1',
+  trader: { id: 'me', fullName: 'Demo Buyer' },
+  amount: '1000.00',
+  account: {
+    holderName: 'Demo Buyer',
+    bankName: 'SONALI BANK LTD.',
+    branchName: 'BOGRA BAZAR',
+    districtName: 'BOGRA',
+    routingNumber: '200100405',
+    accountNumber: '0987654321',
+  },
+  status: 'requested',
+  requestedAt: '2026-12-02T05:00:00Z',
+  paymentReference: null,
+  paidBy: null,
+  paidAt: null,
+  decidedBy: null,
+  decidedAt: null,
+  refusalReason: null,
+  returnReason: null,
+  ...over,
+});

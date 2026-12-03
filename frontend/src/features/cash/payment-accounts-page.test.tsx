@@ -10,7 +10,7 @@ import {
   type Sent,
 } from '@/test/render';
 import { PaymentAccountsPage } from './payment-accounts-page';
-import type { MarketSearch } from './market-utils';
+import type { CashSearch } from './cash-search';
 
 afterEach(() => {
   cleanup();
@@ -41,7 +41,7 @@ const agrani = {
 
 /** The accounts, the bank list for the branch picker, and `write` for saves. */
 async function page(
-  search: MarketSearch = {},
+  search: CashSearch = {},
   over: { accounts?: () => Reply; write?: (sent: Sent) => Reply } = {},
 ) {
   await signedInAs('accounts');
@@ -75,7 +75,7 @@ async function page(
   });
   const view = await renderPage(
     <PaymentAccountsPage search={search} />,
-    '/marketplace/payment-accounts',
+    '/cash/payment-accounts',
   );
   return { sent, ...view };
 }

@@ -49,6 +49,10 @@ const ALL_QUEUES = [
   'deals.awaiting-payment',
   'deliveries.discrepancy',
   'payouts.due',
+  'pay-ins.to-record',
+  'pay-ins.to-approve',
+  'withdrawals.to-pay',
+  'withdrawals.to-confirm',
 ];
 
 describe('Dashboard (node + database)', () => {
@@ -266,6 +270,10 @@ describe('Dashboard (node + database)', () => {
       'deal-proofs.pending',
       'deals.awaiting-payment',
       'payouts.due',
+      'pay-ins.to-record',
+      'pay-ins.to-approve',
+      'withdrawals.to-pay',
+      'withdrawals.to-confirm',
     ]);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);

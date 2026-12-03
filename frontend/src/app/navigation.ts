@@ -3,12 +3,14 @@ import {
   BookOpen,
   HandCoins,
   History,
+  Landmark,
   Hourglass,
   LayoutDashboard,
   type LucideIcon,
   Megaphone,
   Store,
   Users,
+  Wallet,
   Warehouse,
 } from 'lucide-react';
 import type { TFunction } from 'i18next';
@@ -69,6 +71,8 @@ export const AREAS = {
   people: { to: '/people', icon: Users },
   warehouse: { to: '/warehouse', icon: Warehouse },
   marketplace: { to: '/marketplace', icon: Store },
+  cash: { to: '/cash', icon: Landmark },
+  money: { to: '/money', icon: Wallet },
   offers: { to: '/offers', icon: HandCoins },
   requests: { to: '/requests', icon: Megaphone },
   catalog: { to: '/catalog', icon: BookOpen },
@@ -87,6 +91,8 @@ export type NavLabel =
   | 'receipts'
   | 'myReceipts'
   | 'marketplace'
+  | 'cash'
+  | 'money'
   | 'offers'
   | 'requests'
   | 'catalog'
@@ -119,6 +125,9 @@ export type SubLabel =
   | 'buyerRequests'
   | 'platformFees'
   | 'paymentAccounts'
+  | 'payIns'
+  | 'withdrawals'
+  | 'reconciliation'
   | 'ledgerActivity'
   | 'ledgerChecks'
   | 'requestLog'
@@ -147,7 +156,10 @@ export type SubPath =
   | '/marketplace/payouts'
   | '/marketplace/requests'
   | '/marketplace/fees'
-  | '/marketplace/payment-accounts'
+  | '/cash'
+  | '/cash/withdrawals'
+  | '/cash/reconciliation'
+  | '/cash/payment-accounts'
   | '/audit'
   | '/audit/checks'
   | '/audit/log'
@@ -205,11 +217,18 @@ const DEAL_PAYMENTS = sub('/marketplace/payments', 'dealPayments');
 const SELLER_PAYOUTS = sub('/marketplace/payouts', 'sellerPayouts');
 const BUYER_REQUESTS = sub('/marketplace/requests', 'buyerRequests');
 const FEES = sub('/marketplace/fees', 'platformFees');
-/** WeGro's own accounts buyers pay into: kept by Accounts and the super admin. */
-const PAYMENT_ACCOUNTS = sub(
-  '/marketplace/payment-accounts',
-  'paymentAccounts',
-);
+/** Traders' money: pay-ins, withdrawals and the daily count against the bank. */
+const CASH_PAGES = [
+  sub('/cash', 'payIns'),
+  sub('/cash/withdrawals', 'withdrawals'),
+  sub('/cash/reconciliation', 'reconciliation'),
+];
+/** WeGro's own accounts traders pay into: kept by Accounts and the super admin. */
+const PAYMENT_ACCOUNTS = sub('/cash/payment-accounts', 'paymentAccounts');
+const CASH = item('cash', 'cash', CASH_PAGES);
+const CASH_KEPT = item('cash', 'cash', [...CASH_PAGES, PAYMENT_ACCOUNTS]);
+/** A trader's balance, pay-ins, withdrawals and statement. */
+const MONEY = item('money', 'money');
 const marketplace = (...pages: SubPage[]) =>
   item('marketplace', 'marketplace', pages);
 const WHOLE_MARKETPLACE = [
@@ -241,6 +260,7 @@ const OFFICE: NavItem[] = [
   ]),
   WAREHOUSE,
   marketplace(...WHOLE_MARKETPLACE),
+  CASH,
   WHOLE_CATALOG,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
   SYSTEM,
@@ -254,8 +274,8 @@ const OFFICE: NavItem[] = [
 export const NAV: Record<Role, readonly NavItem[]> = {
   // The super admin also keeps WeGro's payment accounts and reads the request log.
   super_admin: OFFICE.map((n) =>
-    n.area === 'marketplace'
-      ? marketplace(...WHOLE_MARKETPLACE, PAYMENT_ACCOUNTS)
+    n.area === 'cash'
+      ? CASH_KEPT
       : n.area === 'audit'
         ? item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG])
         : n,
@@ -263,6 +283,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   admin: OFFICE,
   accounts: [
     item('dashboard', 'dashboard'),
+    CASH_KEPT,
     marketplace(
       LISTINGS,
       DEALS,
@@ -270,7 +291,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
       SELLER_PAYOUTS,
       BUYER_REQUESTS,
       FEES,
-      PAYMENT_ACCOUNTS,
     ),
     WAREHOUSE,
     PRODUCE_ONLY,
@@ -282,6 +302,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('people', 'people'),
     WAREHOUSE,
     marketplace(...WHOLE_MARKETPLACE),
+    CASH,
     WHOLE_CATALOG,
     SYSTEM,
   ],
@@ -307,12 +328,14 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     marketplace(LISTINGS, FEES),
     item('offers', 'offers'),
     item('requests', 'requests'),
+    MONEY,
     item('warehouse', 'myReceipts'),
     PRODUCE_ONLY,
   ],
   // Sellers land on their own listings; their stored produce is on receipts.
   seller: [
     marketplace(MY_LISTINGS, LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
+    MONEY,
     item('warehouse', 'myReceipts'),
     PRODUCE_ONLY,
   ],

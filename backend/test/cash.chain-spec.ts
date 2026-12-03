@@ -48,6 +48,8 @@ describe('Cash accounts (node + database)', () => {
       http.get(`/api${path}`).auth(token, { type: 'bearer' }),
     post: (path: string, body: object = {}) =>
       http.post(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
+    put: (path: string, body: object) =>
+      http.put(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
   });
 
   /** A pay-in: the fields as a multipart form with a slip photo. */
@@ -400,6 +402,455 @@ describe('Cash accounts (node + database)', () => {
     });
   });
 
+  describe('taking money out', () => {
+    const ask = (amount: string, token = t.buyer) =>
+      as(token).post('/withdrawals', { amount });
+
+    it('asks for verified bank details, and no more than is available', async () => {
+      const none = await ask('100').expect(422);
+      expect(none.body.code).toBe('NO_VERIFIED_BANK_ACCOUNT');
+      // A buyer has bank details too, to take money out.
+      await as(t.buyer)
+        .put('/me/bank-account', {
+          holderName: 'Demo Buyer',
+          accountNumber: `0987 6543 ${randomInt(1e5, 1e6)}`,
+          routingNumber: '200100405',
+        })
+        .expect(200);
+      await as(t.admin)
+        .post(`/participants/${user.buyer.id}/bank-account/verify`)
+        .expect(200);
+      const { available } = await balance();
+      const over = await ask((Number(available) + 1).toFixed(2)).expect(422);
+      expect(over.body).toMatchObject({
+        code: 'INSUFFICIENT_BALANCE',
+        details: { available },
+      });
+      await ask('0').expect(422);
+      await ask('10', t.warehouse).expect(403);
+    });
+
+    it('locks the amount at once, and the trader may take it back before it is paid', async () => {
+      const before = await balance();
+      const asked = await ask('1000').expect(201);
+      const id = asked.body.data.id as string;
+      expect(asked.body.data).toMatchObject({
+        status: 'requested',
+        amount: '1000.00',
+        trader: { id: user.buyer.id },
+        account: { holderName: 'Demo Buyer', bankName: 'SONALI BANK LTD.' },
+      });
+      expect(await balance()).toMatchObject({
+        available: (Number(before.available) - 1000).toFixed(2),
+        locked: '1000.00',
+      });
+      const onLedger = await cash().balanceOf(uuidToBytes32(user.buyer.id));
+      expect(onLedger.locked).toBe(100_000n);
+      // The account in full for the trader and Accounts; the last four for an auditor.
+      const number = asked.body.data.account.accountNumber as string;
+      expect(number).toMatch(/^\d+$/);
+      expect(
+        (await as(t.auditor).get(`/withdrawals/${id}`).expect(200)).body.data
+          .account.accountNumber,
+      ).toBe(`••••${number.slice(-4)}`);
+
+      await as(t.seller).post(`/withdrawals/${id}/cancel`).expect(404);
+      const back = await as(t.buyer)
+        .post(`/withdrawals/${id}/cancel`)
+        .expect(200);
+      expect(back.body.data).toMatchObject({
+        status: 'cancelled',
+        decidedBy: { id: user.buyer.id },
+      });
+      expect(await balance()).toMatchObject({
+        available: before.available,
+        locked: '0.00',
+      });
+      const again = await as(t.buyer)
+        .post(`/withdrawals/${id}/cancel`)
+        .expect(409);
+      expect(again.body.code).toBe('WITHDRAWAL_WRONG_STATUS');
+    });
+
+    it('is refused by Accounts before payment with a reason: unlocked', async () => {
+      const before = await balance();
+      const id = (await ask('2000').expect(201)).body.data.id;
+      const no = await as(t.accounts)
+        .post(`/withdrawals/${id}/refuse`, { reason: 'Account closed' })
+        .expect(200);
+      expect(no.body.data).toMatchObject({
+        status: 'refused',
+        refusalReason: 'Account closed',
+        decidedBy: { id: user.accounts.id },
+      });
+      expect(await balance()).toMatchObject({
+        available: before.available,
+        locked: '0.00',
+      });
+    });
+
+    it('is paid by one Accounts person and confirmed by another, or sent back', async () => {
+      const before = await balance();
+      const id = (await ask('1500').expect(201)).body.data.id;
+      const queue = await as(t.accounts)
+        .get('/withdrawals?status=requested&limit=100')
+        .expect(200);
+      expect(queue.body.data.map((w: { id: string }) => w.id)).toContain(id);
+
+      const paid = await as(t.accounts)
+        .post(`/withdrawals/${id}/pay`, { paymentReference: ref('OUT-1') })
+        .expect(200);
+      expect(paid.body.data).toMatchObject({
+        status: 'paid',
+        paymentReference: ref('OUT-1').toUpperCase(),
+        paidBy: { id: user.accounts.id },
+      });
+      // Paid: no longer the trader's to cancel, nor Accounts' to refuse.
+      await as(t.buyer).post(`/withdrawals/${id}/cancel`).expect(409);
+      await as(t.accounts)
+        .post(`/withdrawals/${id}/refuse`, { reason: 'late' })
+        .expect(409);
+      const same = await as(t.accounts)
+        .post(`/withdrawals/${id}/confirm`)
+        .expect(403);
+      expect(same.body.code).toBe('SAME_ACCOUNTS_PERSON');
+      await as(t.accounts)
+        .post(`/withdrawals/${id}/return`, { reason: 'mine' })
+        .expect(403);
+
+      // The second person sends it back: it waits to be paid again.
+      const returned = await as(t.super_admin)
+        .post(`/withdrawals/${id}/return`, { reason: 'Transfer bounced' })
+        .expect(200);
+      expect(returned.body.data).toMatchObject({
+        status: 'requested',
+        paymentReference: null,
+        paidBy: null,
+        returnReason: 'Transfer bounced',
+      });
+      expect((await balance()).locked).toBe('1500.00');
+
+      // Paid again (its reference free again), and confirmed by the other.
+      await as(t.super_admin)
+        .post(`/withdrawals/${id}/pay`, { paymentReference: ref('OUT-1') })
+        .expect(200);
+      const done = await as(t.accounts)
+        .post(`/withdrawals/${id}/confirm`)
+        .expect(200);
+      expect(done.body.data).toMatchObject({
+        status: 'confirmed',
+        decidedBy: { id: user.accounts.id },
+      });
+      expect(await balance()).toMatchObject({
+        available: (Number(before.available) - 1500).toFixed(2),
+        locked: '0.00',
+      });
+
+      // A payment reference is recorded once.
+      const next = (await ask('10').expect(201)).body.data.id;
+      const dup = await as(t.accounts)
+        .post(`/withdrawals/${next}/pay`, { paymentReference: ref('OUT-1') })
+        .expect(409);
+      expect(dup.body.code).toBe('PAYMENT_REF_ALREADY_USED');
+      await as(t.accounts)
+        .post(`/withdrawals/${next}/pay`, { paymentReference: '  ' })
+        .expect(422);
+      await as(t.accounts)
+        .post(`/withdrawals/${randomUUID()}/pay`, { paymentReference: 'X' })
+        .expect(404);
+    });
+
+    it('lists the trader’s own, and every one for the office, found by the trader', async () => {
+      const mine = (await as(t.buyer).get('/withdrawals?limit=100').expect(200))
+        .body.data as Array<{ trader: { id: string } }>;
+      expect(mine.length).toBeGreaterThan(0);
+      expect(mine.every((w) => w.trader.id === user.buyer.id)).toBe(true);
+      expect(
+        (await as(t.seller).get('/withdrawals').expect(200)).body.data,
+      ).toEqual([]);
+      await as(t.seller).get(`/withdrawals/${mine[0]!.trader.id}`).expect(404);
+      expect(
+        (await as(t.accounts).get('/withdrawals?q=Demo%20Buyer').expect(200))
+          .body.meta.total,
+      ).toBe(mine.length);
+      expect(
+        (await as(t.accounts).get('/withdrawals?q=Nobody%20Here').expect(200))
+          .body.data,
+      ).toEqual([]);
+    });
+
+    it('tells Accounts and the trader at each step', async () => {
+      const kinds = async (token: string) =>
+        (
+          (await as(token).get('/notifications?limit=100').expect(200)).body
+            .data.items as Array<{ kind: string }>
+        ).map((n) => n.kind);
+      expect(await kinds(t.accounts)).toEqual(
+        expect.arrayContaining([
+          'withdrawal.requested',
+          'withdrawal.cancelled',
+          'withdrawal.paid',
+          'withdrawal.returned',
+        ]),
+      );
+      expect(await kinds(t.buyer)).toEqual(
+        expect.arrayContaining(['withdrawal.refused', 'withdrawal.confirmed']),
+      );
+    });
+  });
+
+  describe('the daily reconciliation', () => {
+    interface Result {
+      id: string;
+      bankTotal: string;
+      ledgerTotal: string;
+      pendingPayIns: string;
+      unconfirmedPayouts: string;
+      difference: string;
+      status: 'matched' | 'mismatch';
+    }
+    /** Every balance account in use: ours holds `bank`, the rest nothing. */
+    const counted = async (bank: string) => {
+      const inUse = (
+        await as(t.accounts).get('/payment-accounts?for=balances').expect(200)
+      ).body.data as Array<{ id: string }>;
+      return inUse.map((a) => ({
+        paymentAccountId: a.id,
+        balance: a.id === balanceAccount ? bank : '0',
+      }));
+    };
+    const reconcile = async (bank: string, note?: string) =>
+      (
+        await as(t.accounts)
+          .post('/reconciliations', { balances: await counted(bank), note })
+          .expect(201)
+      ).body.data as Result;
+    /** What the bank should hold now, read from a count of nothing. */
+    let owed: number;
+
+    it('alerts the super admin and admins at once when the bank holds less', async () => {
+      const short = await reconcile('0', 'Counted before lunch');
+      expect(short).toMatchObject({
+        bankTotal: '0.00',
+        status: 'mismatch',
+        recordedBy: { id: user.accounts.id },
+        note: 'Counted before lunch',
+      });
+      owed = -Number(short.difference);
+      expect(owed).toBeGreaterThan(0);
+      expect(owed).toBeCloseTo(
+        Number(short.ledgerTotal) +
+          Number(short.pendingPayIns) -
+          Number(short.unconfirmedPayouts),
+        2,
+      );
+      expect(await cash().total()).toBe(
+        BigInt(Math.round(Number(short.ledgerTotal) * 100)),
+      );
+
+      const told = async (token: string) =>
+        (
+          (await as(token).get('/notifications?limit=100').expect(200)).body
+            .data.items as Array<{
+            kind: string;
+            subject: { id: string } | null;
+          }>
+        ).filter(
+          (n) =>
+            n.kind === 'reconciliation.mismatch' && n.subject?.id === short.id,
+        );
+      expect(await told(t.super_admin)).toHaveLength(1);
+      expect(await told(t.admin)).toHaveLength(1);
+      // Not the one who found it.
+      expect(await told(t.accounts)).toEqual([]);
+    });
+
+    it('matches when the bank holds every balance, a pay-in not yet approved and less a payout not yet confirmed', async () => {
+      const bank = (extra: number) => (owed + extra).toFixed(2);
+      expect(await reconcile(bank(0))).toMatchObject({
+        status: 'matched',
+        difference: '0.00',
+      });
+
+      // Money arrives and is recorded: in the bank, not yet in a balance.
+      const sent = await cashDeposit('700').expect(201);
+      const id = sent.body.data.id as string;
+      await as(t.accounts)
+        .post(`/pay-ins/${id}/record`, {
+          statementReference: ref('STMT-REC'),
+          amount: '700',
+        })
+        .expect(200);
+      const pending = await reconcile(bank(700));
+      expect(pending).toMatchObject({ status: 'matched' });
+      await as(t.super_admin).post(`/pay-ins/${id}/approve`).expect(200);
+      expect(await reconcile(bank(700))).toMatchObject({
+        status: 'matched',
+        ledgerTotal: (Number(pending.ledgerTotal) + 700).toFixed(2),
+        pendingPayIns: (Number(pending.pendingPayIns) - 700).toFixed(2),
+      });
+
+      // A payout leaves the bank before a second person confirms it.
+      const asked = await as(t.buyer)
+        .post('/withdrawals', { amount: '300' })
+        .expect(201);
+      const out = asked.body.data.id as string;
+      await as(t.accounts)
+        .post(`/withdrawals/${out}/pay`, { paymentReference: ref('OUT-REC') })
+        .expect(200);
+      expect(await reconcile(bank(400))).toMatchObject({ status: 'matched' });
+      await as(t.super_admin).post(`/withdrawals/${out}/confirm`).expect(200);
+      expect(await reconcile(bank(400))).toMatchObject({ status: 'matched' });
+      // A poisha off is a mismatch.
+      expect(await reconcile(bank(400.01))).toMatchObject({
+        status: 'mismatch',
+        difference: '0.01',
+      });
+    });
+
+    it('wants one balance for each balance account in use, and only those', async () => {
+      // A second balance account: leaving ours out still sends one.
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'EXCHANGE TRADERS ACCOUNT 2',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          holdsBalances: true,
+        })
+        .expect(201);
+      const all = await counted('1');
+      const missing = await as(t.accounts)
+        .post('/reconciliations', {
+          balances: all.filter((b) => b.paymentAccountId !== balanceAccount),
+        })
+        .expect(422);
+      expect(missing.body).toMatchObject({
+        code: 'RECONCILIATION_ACCOUNTS_MISMATCH',
+        details: { missing: [balanceAccount], unknown: [] },
+      });
+      const extra = await as(t.accounts)
+        .post('/reconciliations', {
+          balances: [...all, { paymentAccountId: dealAccount, balance: '1' }],
+        })
+        .expect(422);
+      expect(extra.body.details).toEqual({
+        missing: [],
+        unknown: [dealAccount],
+      });
+      await as(t.accounts)
+        .post('/reconciliations', {
+          balances: [{ paymentAccountId: balanceAccount, balance: '-5' }],
+        })
+        .expect(400);
+    });
+
+    it('is recorded by Accounts and read by the office', async () => {
+      await as(t.admin)
+        .post('/reconciliations', { balances: await counted('1') })
+        .expect(403);
+      await as(t.buyer).get('/reconciliations').expect(403);
+      const list = await as(t.auditor)
+        .get('/reconciliations?status=mismatch&limit=5')
+        .expect(200);
+      const items = list.body.data as Result[];
+      expect(items.length).toBeGreaterThan(0);
+      expect(items.every((r) => r.status === 'mismatch')).toBe(true);
+      const one = await as(t.auditor)
+        .get(`/reconciliations/${items[0]!.id}`)
+        .expect(200);
+      expect(one.body.data.lines).toEqual(
+        expect.arrayContaining([
+          expect.objectContaining({
+            paymentAccount: expect.objectContaining({ id: balanceAccount }),
+          }),
+        ]),
+      );
+      const none = await as(t.auditor)
+        .get(`/reconciliations/${randomUUID()}`)
+        .expect(404);
+      expect(none.body.code).toBe('RECONCILIATION_NOT_FOUND');
+    });
+  });
+
+  describe('the statement and the queues', () => {
+    it('ends each trader’s statement at their balance on the ledger', async () => {
+      await as(t.accounts).get('/me/statement').expect(403);
+      // The statement reads the ledger's events, as the indexer copies them.
+      await chain.app.get(EventIndexerService).catchUp();
+      for (const who of [Role.BUYER, Role.SELLER]) {
+        const page = await as(t[who])
+          .get('/me/statement?limit=100')
+          .expect(200);
+        const entries = page.body.data as Array<{
+          kind: string;
+          amount: string;
+          availableAfter: string;
+          lockedAfter: string;
+          recordType: string;
+          recordId: string;
+        }>;
+        const onLedger = await cash().balanceOf(uuidToBytes32(user[who].id));
+        const [last] = entries;
+        const taka = (p: bigint) => (Number(p) / 100).toFixed(2);
+        expect(last?.availableAfter ?? '0.00').toBe(taka(onLedger.available));
+        expect(last?.lockedAfter ?? '0.00').toBe(taka(onLedger.locked));
+        if (who === Role.BUYER) {
+          expect(new Set(entries.map((e) => e.kind))).toEqual(
+            new Set([
+              'pay-in',
+              'withdrawal-requested',
+              'withdrawal-cancelled',
+              'withdrawal-refused',
+              'payout-confirmed',
+            ]),
+          );
+          // Its records are the trader's own, to open.
+          const payIn = entries.find((e) => e.recordType === 'pay-in')!;
+          await as(t.buyer).get(`/pay-ins/${payIn.recordId}`).expect(200);
+          const found = await as(t.buyer)
+            .get(
+              `/me/statement?q=${encodeURIComponent(`৳${Number(payIn.amount).toLocaleString('en-US')}`)}`,
+            )
+            .expect(200);
+          expect(found.body.data.length).toBeGreaterThan(0);
+          expect(
+            (found.body.data as typeof entries).every(
+              (e) => e.amount === payIn.amount,
+            ),
+          ).toBe(true);
+        }
+      }
+    });
+
+    it('counts each step waiting for Accounts on the dashboard', async () => {
+      const queues = (await as(t.accounts).get('/dashboard').expect(200)).body
+        .data.queues as Array<{ key: string; count: number }>;
+      const count = (key: string) => queues.find((q) => q.key === key)?.count;
+      const [submitted, recorded, requested, paid] = await Promise.all(
+        [
+          ['pay_ins', 'submitted'],
+          ['pay_ins', 'recorded'],
+          ['withdrawals', 'requested'],
+          ['withdrawals', 'paid'],
+        ].map(async ([table, status]) =>
+          Number(
+            (
+              await db.query(
+                `SELECT COUNT(*) AS n FROM ${table} WHERE status = $1`,
+                [status],
+              )
+            )[0].n,
+          ),
+        ),
+      );
+      expect(count('pay-ins.to-record')).toBe(submitted);
+      expect(count('pay-ins.to-approve')).toBe(recorded);
+      expect(count('withdrawals.to-pay')).toBe(requested);
+      expect(count('withdrawals.to-confirm')).toBe(paid);
+      expect(submitted + recorded + requested).toBeGreaterThan(0);
+    });
+  });
+
   describe('integrity', () => {
     it('agrees with the ledger on every record', async () => {
       expect(await ledgerDisagreements(chain)).toEqual([]);
@@ -412,6 +863,9 @@ describe('Cash accounts (node + database)', () => {
         ),
         balances: await db.query(
           'SELECT participant_id, available, locked FROM cash_balances ORDER BY participant_id',
+        ),
+        withdrawals: await db.query(
+          'SELECT id, status, decided_by_id FROM withdrawals ORDER BY id',
         ),
       });
       const indexer = chain.app.get(EventIndexerService);

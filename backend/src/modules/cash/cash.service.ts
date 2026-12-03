@@ -55,6 +55,7 @@ import type {
 import { CashBalance } from './entities/cash-balance.entity';
 import { PayIn } from './entities/pay-in.entity';
 import { PayInFile } from './entities/pay-in-file.entity';
+import { personOrAmount } from './statement.service';
 
 /** Who sees every pay-in, with the bank statement's reference. */
 const OFFICE: ReadonlySet<Role> = new Set([
@@ -250,10 +251,14 @@ export class CashService {
       qb.where('p.participant_id = :me', { me: actor.id });
     }
     if (q.status) qb.andWhere('p.status = :st', { st: q.status });
-    const who = this.search.condition('p.participant_id', q.q ?? '', 'Trader');
     if (q.q?.trim()) {
-      if (!who) return new Paginated([], 0, q);
-      qb.andWhere(who.sql, who.params);
+      const found = personOrAmount(
+        this.search.condition('p.participant_id', q.q, 'Trader'),
+        q.q,
+        ['p.amount', 'p.credited_amount'],
+      );
+      if (!found) return new Paginated([], 0, q);
+      qb.andWhere(found.sql, found.params);
     }
     const open =
       q.status === PayInStatus.SUBMITTED || q.status === PayInStatus.RECORDED;

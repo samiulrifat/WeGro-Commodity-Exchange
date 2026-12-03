@@ -103,6 +103,7 @@ export type AuditActivityApiArg = {
   /** Only events naming this kind of record */
   type?:
     | 'participant'
+    | 'withdrawal'
     | 'pay-in'
     | 'warehouse-site'
     | 'product'
@@ -121,6 +122,7 @@ export type AuditRecordHistoryApiResponse =
 export type AuditRecordHistoryApiArg = {
   type:
     | 'participant'
+    | 'withdrawal'
     | 'pay-in'
     | 'warehouse-site'
     | 'product'
@@ -146,7 +148,8 @@ export type AuditVerifyApiArg = {
     | 'offer'
     | 'buyer-request'
     | 'product'
-    | 'pay-in';
+    | 'pay-in'
+    | 'withdrawal';
   id: string;
 };
 export type AuditStartSweepApiResponse =
@@ -203,6 +206,7 @@ export type HistoryActorDto = {
 export type RecordRefDto = {
   type:
     | 'participant'
+    | 'withdrawal'
     | 'pay-in'
     | 'warehouse-site'
     | 'product'

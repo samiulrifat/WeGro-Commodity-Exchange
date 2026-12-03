@@ -58,6 +58,20 @@ export enum NotificationKind {
   PAY_IN_APPROVED = 'pay-in.approved',
   /** To the trader, with the reason. */
   PAY_IN_REJECTED = 'pay-in.rejected',
+  /** To Accounts: a withdrawal to pay. */
+  WITHDRAWAL_REQUESTED = 'withdrawal.requested',
+  /** To Accounts: a withdrawal the trader took back before it was paid. */
+  WITHDRAWAL_CANCELLED = 'withdrawal.cancelled',
+  /** To Accounts other than who paid it: a payout to confirm. */
+  WITHDRAWAL_PAID = 'withdrawal.paid',
+  /** To the one who paid it: sent back, with the reason, to be paid again. */
+  WITHDRAWAL_RETURNED = 'withdrawal.returned',
+  /** To the trader: the money was sent to their bank account. */
+  WITHDRAWAL_CONFIRMED = 'withdrawal.confirmed',
+  /** To the trader, with the reason: the amount is available again. */
+  WITHDRAWAL_REFUSED = 'withdrawal.refused',
+  /** To the super admin and admins: the bank and the cash ledger differ. */
+  RECONCILIATION_MISMATCH = 'reconciliation.mismatch',
   OFFER_MADE = 'offer.made',
   OFFER_APPROVED = 'offer.approved',
   OFFER_REJECTED = 'offer.rejected',

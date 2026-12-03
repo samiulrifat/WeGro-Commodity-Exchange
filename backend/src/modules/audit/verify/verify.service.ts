@@ -32,6 +32,7 @@ import {
   siteFingerprint,
 } from '../../warehouse/warehouse.service';
 import { PayIn } from '../../cash/entities/pay-in.entity';
+import { Withdrawal } from '../../cash/entities/withdrawal.entity';
 
 /** A record checked against the ledger. */
 export interface Verification {
@@ -64,6 +65,16 @@ const OFFER_STATUS = [
 /** WarehouseReceipt.IntakeStatus; a confirmed intake is checked as its receipt. */
 const INTAKE_STATUS = ['none', 'pending', 'issued', 'rejected'];
 
+/** CashLedger.WithdrawalStatus, as withdrawals name them. */
+const WITHDRAWAL_STATUS = [
+  'none',
+  'requested',
+  'paid',
+  'confirmed',
+  'refused',
+  'cancelled',
+];
+
 /** CashLedger.DepositStatus, as pay-ins name them. */
 const DEPOSIT_STATUS = ['none', 'recorded', 'approved', 'rejected'];
 
@@ -85,6 +96,7 @@ export const VERIFY_TYPES = [
   'buyer-request',
   'product',
   'pay-in',
+  'withdrawal',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -128,6 +140,8 @@ export class VerifyService {
         return this.product(code(id));
       case 'pay-in':
         return this.payIn(uuid(id));
+      case 'withdrawal':
+        return this.withdrawal(uuid(id));
     }
   }
 
@@ -306,6 +320,19 @@ export class VerifyService {
     m.check('amount', p.creditedAmount ?? 0n, c.amount);
     m.check('refHash', p.statementRefHash ?? ZERO_BYTES32, c.refHash);
     m.check('status', p.status, DEPOSIT_STATUS[Number(c.status)]);
+    return m.done();
+  }
+
+  /** A withdrawal asked for on the ledger: whose, how much, its payment reference, where it stands. */
+  private async withdrawal(id: string): Promise<Verification> {
+    const w = await this.row(Withdrawal, { id });
+    const c = await this.c('CashLedger').getWithdrawal(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    m.check('participantId', uuidToBytes32(w.participantId), c.participantId);
+    m.check('amount', w.amount, c.amount);
+    m.check('refHash', w.payoutRefHash ?? ZERO_BYTES32, c.refHash);
+    m.check('status', w.status, WITHDRAWAL_STATUS[Number(c.status)]);
     return m.done();
   }
 

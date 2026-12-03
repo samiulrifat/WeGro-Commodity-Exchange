@@ -1,8 +1,11 @@
-import { Copy, FileText, Landmark } from 'lucide-react';
+import { Copy, FileText, Landmark, Upload } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import type { DealProofDto } from '@/api/generated/marketplace';
-import { usePaymentAccountsInUseQuery } from '@/api/generated/payment-accounts';
+import {
+  type PaymentAccountDto,
+  usePaymentAccountsInUseQuery,
+} from '@/api/generated/payment-accounts';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
@@ -62,14 +65,18 @@ export function Banner({
 
 /**
  * WeGro's accounts with copy buttons, and the exact amount to send: those
- * for deal payments, or those holding traders' balances (pay-ins).
+ * for deal payments, or those holding traders' balances (pay-ins, where
+ * any amount may be sent, and the payer says which account they used).
  */
 export function PayTo({
   amount,
   use = 'deals',
+  onPaid,
 }: {
-  amount: string;
+  amount?: string;
   use?: 'deals' | 'balances';
+  /** The payer sent money into this account: they send proof next. */
+  onPaid?: (account: PaymentAccountDto) => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -85,18 +92,27 @@ export function PayTo({
           <p className="text-muted-foreground">{t('booking.noAccounts')}</p>
         )}
         {accounts.map((a) => (
-          <dl key={a.id} className="grid divide-y rounded-lg border">
-            <CopyRow label={t('bank.bank')} value={a.bankName} />
-            <CopyRow label={t('bank.holder')} value={a.accountName} />
-            <CopyRow label={t('bank.account')} value={a.accountNumber} mono />
-            <CopyRow label={t('bank.routing')} value={a.routingNumber} mono />
-            <CopyRow label={t('bank.branch')} value={a.branchName} />
-          </dl>
+          <div key={a.id} className="grid gap-3">
+            <dl className="grid divide-y rounded-lg border">
+              <CopyRow label={t('bank.bank')} value={a.bankName} />
+              <CopyRow label={t('bank.holder')} value={a.accountName} />
+              <CopyRow label={t('bank.account')} value={a.accountNumber} mono />
+              <CopyRow label={t('bank.routing')} value={a.routingNumber} mono />
+              <CopyRow label={t('bank.branch')} value={a.branchName} />
+            </dl>
+            {onPaid && (
+              <Button className="min-h-12" onClick={() => onPaid(a)}>
+                <Upload /> {t('cash.paidInto')}
+              </Button>
+            )}
+          </div>
         ))}
-        <div className="flex items-baseline justify-between rounded-lg bg-success-soft px-4 py-3 text-success">
-          <span className="font-semibold">{t('booking.exactAmount')}</span>
-          <span className="text-xl font-bold">{fmt.taka(amount)}</span>
-        </div>
+        {amount !== undefined && (
+          <div className="flex items-baseline justify-between rounded-lg bg-success-soft px-4 py-3 text-success">
+            <span className="font-semibold">{t('booking.exactAmount')}</span>
+            <span className="text-xl font-bold">{fmt.taka(amount)}</span>
+          </div>
+        )}
       </CardContent>
     </Card>
   );

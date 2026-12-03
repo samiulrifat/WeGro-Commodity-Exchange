@@ -187,7 +187,7 @@ export type PendingBankAccountDto = {
   decidedAt?: string | null;
   rejectionReason?: string | null;
   owner: BankPartyDto;
-  ownerRole: 'seller';
+  ownerRole: 'seller' | 'buyer';
   /** Replaces verified details */
   isChange: boolean;
 };

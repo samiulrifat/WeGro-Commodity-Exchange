@@ -129,6 +129,8 @@ export enum ErrorCode {
   ID_CHECK_FLAGS_NOT_ACKNOWLEDGED = 'ID_CHECK_FLAGS_NOT_ACKNOWLEDGED',
   /** Only a verified quality inspector can be assigned to a site */
   INSPECTOR_INVALID = 'INSPECTOR_INVALID',
+  /** The amount must be above zero and at most {available}, what is available */
+  INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE',
   /** intakeDate cannot be in the future */
   INTAKE_IN_FUTURE = 'INTAKE_IN_FUTURE',
   /** Only an intake waiting for an inspector can be confirmed or rejected */
@@ -181,7 +183,7 @@ export enum ErrorCode {
   NOTIFICATION_NOT_FOUND = 'NOTIFICATION_NOT_FOUND',
   /** Pay into one of the exchange’s balance accounts */
   NOT_A_BALANCE_ACCOUNT = 'NOT_A_BALANCE_ACCOUNT',
-  /** Only sellers receive payouts */
+  /** Only buyers and sellers have bank details here */
   NOT_A_PAYEE = 'NOT_A_PAYEE',
   /** Only a verified buyer or seller holds money here */
   NOT_A_TRADER = 'NOT_A_TRADER',
@@ -205,6 +207,8 @@ export enum ErrorCode {
   NO_FINGERPRINT = 'NO_FINGERPRINT',
   /** No re-check of this receipt waits for an inspector */
   NO_RECHECK_PENDING = 'NO_RECHECK_PENDING',
+  /** Add your bank account, and have it verified, to take money out */
+  NO_VERIFIED_BANK_ACCOUNT = 'NO_VERIFIED_BANK_ACCOUNT',
   /** Offers are decided by WeGro's admins, or by the seller on their own listing */
   OFFER_DECIDE_NOT_ALLOWED = 'OFFER_DECIDE_NOT_ALLOWED',
   /** Offer not found */
@@ -310,6 +314,10 @@ export enum ErrorCode {
   RECEIPT_WRONG_STATUS = 'RECEIPT_WRONG_STATUS',
   /** A re-check of this receipt already waits for an inspector */
   RECHECK_PENDING = 'RECHECK_PENDING',
+  /** Give one balance for each balance account in use, and only those */
+  RECONCILIATION_ACCOUNTS_MISMATCH = 'RECONCILIATION_ACCOUNTS_MISMATCH',
+  /** Reconciliation not found */
+  RECONCILIATION_NOT_FOUND = 'RECONCILIATION_NOT_FOUND',
   /** Record not found */
   RECORD_NOT_FOUND = 'RECORD_NOT_FOUND',
   /** Your registration is still being confirmed. Try again shortly. */
@@ -374,6 +382,10 @@ export enum ErrorCode {
   WAREHOUSE_FULL = 'WAREHOUSE_FULL',
   /** Only a verified warehouse operator can be assigned */
   WAREHOUSE_OPERATOR_INVALID = 'WAREHOUSE_OPERATOR_INVALID',
+  /** Withdrawal not found */
+  WITHDRAWAL_NOT_FOUND = 'WITHDRAWAL_NOT_FOUND',
+  /** This withdrawal is {status} */
+  WITHDRAWAL_WRONG_STATUS = 'WITHDRAWAL_WRONG_STATUS',
   /** Current password is incorrect */
   WRONG_CURRENT_PASSWORD = 'WRONG_CURRENT_PASSWORD',
 }

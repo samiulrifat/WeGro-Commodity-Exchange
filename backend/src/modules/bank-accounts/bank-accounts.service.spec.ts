@@ -214,10 +214,14 @@ describe('BankAccountsService', () => {
     expect(auditor.pending?.accountNumber).toBe('••••••5678');
   });
 
-  it('only farmers and investors have accounts', async () => {
+  it('only buyers and sellers have accounts', async () => {
+    await expect(
+      build(Role.WAREHOUSE).service.submit(admin, PAYEE, DETAILS as never),
+    ).rejects.toThrow(UnprocessableEntityException);
+    // A buyer takes money out of their balance too.
     await expect(
       build(Role.BUYER).service.submit(admin, PAYEE, DETAILS as never),
-    ).rejects.toThrow(UnprocessableEntityException);
+    ).resolves.toBeDefined();
     await expect(build(null).service.forUser(admin, PAYEE)).rejects.toThrow(
       NotFoundException,
     );

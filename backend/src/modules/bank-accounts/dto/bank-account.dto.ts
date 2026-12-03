@@ -158,7 +158,7 @@ export class PendingBankAccountDto extends BankAccountDto {
   @ApiProperty({ type: BankPartyDto })
   owner: BankPartyDto;
 
-  @ApiProperty({ enum: ['seller'] })
+  @ApiProperty({ enum: ['seller', 'buyer'] })
   ownerRole: string;
 
   @ApiProperty({ description: 'Replaces verified details' })

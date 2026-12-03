@@ -8,7 +8,10 @@ import { ChainClock } from '../../blockchain/chain-clock';
 import { bdDate } from '../../common/time/bd-dates';
 import type { AuthUser } from '../../modules/auth/auth-user';
 import { BankAccountsService } from '../../modules/bank-accounts/bank-accounts.service';
+import { poishaToTaka } from '../../blockchain/utils/money';
 import { CashService } from '../../modules/cash/cash.service';
+import { ReconciliationService } from '../../modules/cash/reconciliation.service';
+import { WithdrawalsService } from '../../modules/cash/withdrawals.service';
 import { PaymentAccountsService } from '../../modules/payment-accounts/payment-accounts.service';
 import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums';
 import { PhotosService } from '../../modules/photos/photos.service';
@@ -467,6 +470,7 @@ export class Seeder {
   }
 
   /** The seller gives their bank details; an admin verifies them. */
+  /** Verified bank details of a seller or buyer: where their money goes. */
   private async bankDetails(data: Dataset, sellerExternal: string) {
     const bank = this.get(BankAccountsService);
     const seller = await this.as(sellerExternal);
@@ -488,9 +492,9 @@ export class Seeder {
   /** A tiny JPEG (structure only), unique per call, uploaded by `by`. */
   /**
    * Two of the exchange's accounts, one for deal payments and one holding
-   * traders' balances, and three pay-ins: one approved by a second Accounts
+   * traders' balances; three pay-ins: one approved by a second Accounts
    * person (the first buyer has a balance), one recorded and waiting for
-   * that second person, and one just sent.
+   * that second person, and one just sent; and two withdrawals.
    */
   private async cash(data: Dataset) {
     const [recorder, approver] = await Promise.all(
@@ -543,6 +547,28 @@ export class Seeder {
       amount: '20000',
     });
     await pay(b1!, '15000');
+
+    // The first buyer takes some out: one paid and confirmed by the two
+    // Accounts people, one waiting to be paid.
+    await this.bankDetails(data, b1!);
+    const withdrawals = this.get(WithdrawalsService);
+    const buyer = await this.as(b1!);
+    const out = await withdrawals.request(buyer, '10000');
+    await withdrawals.pay(recorder!, out.id, this.ref('PAYOUT'));
+    await withdrawals.confirm(approver!, out.id);
+    await withdrawals.request(buyer, '5000');
+
+    // Today's count: the bank holds what it should.
+    const reconciliation = this.get(ReconciliationService);
+    const { owed } = await reconciliation.expected();
+    const inUse = await accounts.list(false, 'balances');
+    await reconciliation.record(recorder!, {
+      balances: inUse.map((a) => ({
+        paymentAccountId: a.id,
+        balance: a.id === balances.id ? poishaToTaka(owed) : '0',
+      })),
+      note: 'Morning count',
+    });
   }
 
   /** A paying-in slip, as a phone photo. */

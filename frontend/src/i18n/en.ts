@@ -118,6 +118,8 @@ export const en = {
     cancelled: 'cancelled',
     active: 'active',
     rejected: 'rejected',
+    refused: 'Refused',
+    requested: 'Asked For',
     approved: 'approved',
     registered: 'registered',
     verified: 'verified',
@@ -229,7 +231,7 @@ export const en = {
       BANK_DETAILS_ALREADY_VERIFIED: 'These bank details are already verified.',
       SAME_PERSON:
         'Bank details must be verified by someone other than who entered them.',
-      NOT_A_PAYEE: 'Only sellers are paid out to.',
+      NOT_A_PAYEE: 'Only buyers and sellers have bank details here.',
       NO_DETAILS_WAITING: 'No new bank details are waiting to be checked.',
       PAYMENT_ACCOUNT_NOT_FOUND: 'This payment account was not found.',
       PAYMENT_ACCOUNT_EXISTS: 'This account is already listed.',
@@ -239,6 +241,15 @@ export const en = {
       NOT_A_TRADER: 'Only a verified buyer or seller holds money here.',
       PAY_IN_NOT_FOUND: 'This pay-in could not be found.',
       PAY_IN_WRONG_STATUS: 'This pay-in is {{status, word}}.',
+      RECONCILIATION_ACCOUNTS_MISMATCH:
+        'Give one balance for each balance account in use, and only those.',
+      RECONCILIATION_NOT_FOUND: 'This reconciliation could not be found.',
+      NO_VERIFIED_BANK_ACCOUNT:
+        'Add your bank account, and have it verified, to take money out.',
+      INSUFFICIENT_BALANCE:
+        'The amount must be above zero and at most {{available, taka}}, what is available.',
+      WITHDRAWAL_NOT_FOUND: 'This withdrawal could not be found.',
+      WITHDRAWAL_WRONG_STATUS: 'This withdrawal is {{status, word}}.',
       PROOF_ALREADY_DECIDED: 'This proof is already {{status, word}}.',
       PROOF_AMOUNT_INVALID:
         'The amount must be above zero and at most {{remaining, taka}}, what is left to pay.',
@@ -454,6 +465,34 @@ export const en = {
         body: '{{reason}}',
       },
     },
+    withdrawal: {
+      requested: {
+        title: 'A withdrawal of {{amount, taka}} waits to be paid',
+      },
+      cancelled: {
+        title: 'A withdrawal of {{amount, taka}} was taken back by the trader',
+      },
+      paid: {
+        title: 'A payout of {{amount, taka}} awaits your confirmation',
+      },
+      returned: {
+        title: 'A payout you recorded was sent back to be paid again',
+        body: '{{reason}}',
+      },
+      confirmed: {
+        title: '{{amount, taka}} was sent to your bank account',
+      },
+      refused: {
+        title: 'Your withdrawal was refused: the amount is available again',
+        body: '{{reason}}',
+      },
+    },
+    reconciliation: {
+      mismatch: {
+        title: 'The bank and the cash ledger differ by {{difference, taka}}',
+        body: 'Check the latest count against the bank statements.',
+      },
+    },
     participant: {
       registered: {
         title: 'New registration awaiting verification: {{role, role}}',
@@ -628,6 +667,8 @@ export const en = {
     receipts: 'Receipts',
     myReceipts: 'My Receipts',
     marketplace: 'Marketplace',
+    cash: 'Cash',
+    money: 'My Money',
     offers: 'My Offers',
     requests: 'Requests',
     catalog: 'Catalog',
@@ -643,6 +684,9 @@ export const en = {
       produce: 'Produce',
       products: 'Products',
       paymentAccounts: 'Payment Accounts',
+      payIns: 'Pay-Ins',
+      withdrawals: 'Withdrawals',
+      reconciliation: 'Reconciliation',
       allReceipts: 'Receipts',
       lotRegister: 'Lot Register',
       sites: 'Sites',
@@ -1127,6 +1171,7 @@ export const en = {
     full: 'FULL',
     leftToPay: 'Remaining to pay: {{left}}',
     amountRule: 'Enter an amount above zero and at most {{left}}.',
+    amountAny: 'Enter the amount you sent.',
     date: 'Transfer Date',
     dateRule: 'Choose the day you paid; it cannot be in the future.',
     methodLabel: 'Payment Method',
@@ -1165,7 +1210,7 @@ export const en = {
   },
   paymentAccounts: {
     intro:
-      'The WeGro accounts buyers pay into. They see those in use, with the exact amount to send.',
+      'The WeGro accounts traders pay into: for deal payments, and to add to their balance. Traders see those in use.',
     add: 'Add Payment Account',
     edit: 'Edit Payment Account',
     search: 'Bank, branch, account name or number',
@@ -1182,6 +1227,177 @@ export const en = {
     forBalances: 'Traders’ balances (pay-ins)',
     forDeals: 'Deal payments',
     saved: 'Payment account saved.',
+  },
+  cash: {
+    moneyIntro:
+      'Your money with the exchange: pay in to trade, take it out to your bank account, and every move on the ledger.',
+    available: 'Available',
+    locked: 'Set Aside for Withdrawals',
+    awaiting: 'Pay-Ins Being Checked',
+    payIn: 'Pay In',
+    payInText:
+      'Send money to one of these accounts from your bank, by cash deposit or by cheque. Then tell us which account you used and send the slip or receipt.',
+    paidInto: 'I Paid Into This Account',
+    proofText:
+      'Your payment into {{bank}}. Accounts checks it against the bank statement and a second person approves it; then it is added to your balance.',
+    withdraw: 'Withdraw',
+    withdrawText:
+      'To {{holder}}, {{bank}} {{account}}. Up to {{available}}. It is set aside at once, and you may take the request back until it is paid.',
+    withdrawn: 'Withdrawal requested; the amount is set aside.',
+    needBank:
+      'To take money out, add your bank details and have them verified.',
+    addBank: 'Add Bank Details',
+    tabs: 'What to show',
+    noMatch: 'Nothing matches',
+    noMatchHint:
+      'Check the amount, the name or the number, or clear the search.',
+    moneyTab: {
+      statement: 'Statement',
+      'pay-ins': 'Pay-Ins',
+      withdrawals: 'Withdrawals',
+    },
+    searchAmount: 'An amount, e.g. 5,000',
+    searchMine: 'An amount, e.g. 5,000',
+    searchOffice: 'Trader’s name, mobile number or NID, or an amount',
+    searchCounts: 'A day (e.g. 2026-12-03) or words from the note',
+    statementKind: {
+      'pay-in': 'Paid In',
+      'withdrawal-requested': 'Set Aside for a Withdrawal',
+      'withdrawal-cancelled': 'Withdrawal Taken Back',
+      'withdrawal-refused': 'Withdrawal Refused',
+      'payout-confirmed': 'Paid Out to Your Bank',
+    },
+    after: 'Then {{available}} available, {{locked}} set aside',
+    none: {
+      statement: 'Nothing on your statement yet',
+      myPayIns: 'No pay-ins yet',
+      myWithdrawals: 'No withdrawals yet',
+      counts: 'No counts yet',
+      payIns: {
+        submitted: 'No pay-ins to record',
+        recorded: 'No pay-ins to approve',
+        approved: 'No approved pay-ins',
+        rejected: 'No rejected pay-ins',
+      },
+      withdrawals: {
+        requested: 'No withdrawals to pay',
+        paid: 'No payouts to confirm',
+        confirmed: 'No confirmed payouts',
+        refused: 'No refused withdrawals',
+        cancelled: 'No withdrawals taken back',
+      },
+    },
+    payInOf: 'Pay-In of {{amount}}',
+    withdrawalOf: 'Withdrawal of {{amount}}',
+    into: 'Into {{bank}} {{account}}',
+    sent: 'Sent',
+    credited: 'Found on the Statement',
+    amount: 'Amount',
+    amountRule: 'Enter an amount above zero, and no more than allowed.',
+    balanceRule: 'Enter the balance in taka, e.g. 1250000.50.',
+    bankReference: 'Bank Reference',
+    reason: 'Reason',
+    payInStatus: {
+      submitted: 'Sent',
+      recorded: 'Recorded',
+      approved: 'Approved',
+      rejected: 'Rejected',
+    },
+    payInTab: {
+      submitted: 'To Record',
+      recorded: 'To Approve',
+      approved: 'Approved',
+      rejected: 'Rejected',
+    },
+    withdrawalStatus: {
+      submitted: 'Sending',
+      requested: 'Requested',
+      paid: 'Paid',
+      confirmed: 'Confirmed',
+      refused: 'Refused',
+      cancelled: 'Taken Back',
+    },
+    withdrawalTab: {
+      requested: 'To Pay',
+      paid: 'To Confirm',
+      confirmed: 'Confirmed',
+      refused: 'Refused',
+      cancelled: 'Taken Back',
+    },
+    recordedBy: 'recorded by {{name}}, {{at, datetime}}',
+    approvedBy: 'approved by {{name}}, {{at, datetime}}',
+    record: 'Record',
+    recordTitle: 'Record This Pay-In',
+    recordText:
+      'The amount and reference as the bank statement shows them. A second Accounts person approves it next.',
+    recorded: 'Recorded; waiting for a second person.',
+    approve: 'Approve',
+    approveTitle: 'Add {{amount}} to the Balance?',
+    approveText:
+      'Another Accounts person recorded it from the statement. Once approved, the trader can use it.',
+    approved: 'Approved; added to the balance.',
+    rejectTitle: 'Reject This Pay-In?',
+    rejectText: 'The trader sees the reason.',
+    rejected: 'Pay-in rejected.',
+    secondPerson:
+      'You took the last step; a second Accounts person takes the next.',
+    asked: 'Asked {{at, datetime}}',
+    payTo: 'Pay To',
+    paidBy: 'paid by {{name}}, {{at, datetime}}',
+    decidedBy: {
+      confirmed: 'confirmed by {{name}}, {{at, datetime}}',
+      refused: 'refused by {{name}}, {{at, datetime}}',
+      cancelled: 'taken back {{at, datetime}}',
+    },
+    returnedBecause: 'Sent back to be paid again: {{reason}}',
+    takeBack: 'Take Back',
+    takeBackTitle: 'Take Back the Withdrawal of {{amount}}?',
+    takeBackText: 'The amount becomes available again.',
+    takenBack: 'Withdrawal taken back.',
+    pay: 'Pay',
+    payTitle: 'Pay {{amount}} to {{name}}',
+    payText:
+      'Send it to the account shown, then record the bank’s reference. A second Accounts person confirms it.',
+    paid: 'Payment recorded; waiting for a second person.',
+    refuse: 'Refuse',
+    refuseTitle: 'Refuse This Withdrawal?',
+    refuseText:
+      'The amount becomes available to the trader again; they see the reason.',
+    refused: 'Withdrawal refused.',
+    confirm: 'Confirm',
+    confirmTitle: 'Confirm {{amount}} Was Paid?',
+    confirmText:
+      'Check that the bank shows the payment. Once confirmed, it leaves the trader’s balance.',
+    confirmed: 'Payout confirmed.',
+    sendBack: 'Send Back',
+    sendBackTitle: 'Send This Payout Back?',
+    sendBackText:
+      'If the payment did not go through, it goes back to be paid again.',
+    sentBack: 'Sent back to be paid again.',
+    payInsIntro:
+      'Traders’ pay-ins: one Accounts person records each from the bank statement, and a second approves it.',
+    withdrawalsIntro:
+      'Traders’ withdrawals: one Accounts person pays each, and a second confirms the payment.',
+    reconcileIntro:
+      'What the balance accounts hold, compared with the cash ledger. Admins are told at once of a mismatch.',
+    reconcileTab: { all: 'All', mismatch: 'Mismatch', matched: 'Matched' },
+    count: 'Record a Count',
+    countText:
+      'Enter what each balance account holds now, as the bank shows it.',
+    compare: 'Compare With the Ledger',
+    countMatched: 'The bank matches the ledger.',
+    countMismatch:
+      'The bank and the ledger differ by {{difference}}; admins have been told.',
+    countOf: 'Count of {{day}}',
+    countedBy: 'Counted by {{name}}, {{at, datetime}}',
+    countStatus: { matched: 'Matched', mismatch: 'Mismatch' },
+    inBank: 'In the Bank',
+    shouldBe: 'Should Be in the Bank',
+    difference: 'Difference',
+    workings: 'How It Is Worked Out',
+    ledgerTotal: 'Traders’ Balances on the Ledger',
+    pendingPayIns: 'Pay-Ins Recorded, Not Yet Approved',
+    unconfirmedPayouts: 'Payouts Paid, Not Yet Confirmed',
   },
   catalog: {
     intro: {
@@ -2129,6 +2345,7 @@ export const en = {
       'buyer-request': 'Buyer Request',
       product: 'Product',
       'pay-in': 'Pay-In',
+      withdrawal: 'Withdrawal',
     },
     verify: {
       title: 'Ledger Check',
@@ -2424,6 +2641,14 @@ export const en = {
       deals: { 'awaiting-payment': 'Deals Awaiting the Buyer’s Payment' },
       deliveries: { discrepancy: 'Deliveries That Do Not Match' },
       payouts: { due: 'Delivered Deals Awaiting the Seller’s Payout' },
+      'pay-ins': {
+        'to-record': 'Pay-Ins to Check Against the Bank Statement',
+        'to-approve': 'Recorded Pay-Ins Awaiting Approval',
+      },
+      withdrawals: {
+        'to-pay': 'Withdrawals to Pay',
+        'to-confirm': 'Paid Withdrawals Awaiting Confirmation',
+      },
     },
     urgent: {
       overdue_one: '{{n}} Overdue',
@@ -2446,6 +2671,8 @@ export const en = {
         'Deal #{{id}}: {{quantity}} sold; buyer confirmed {{buyer}}, handler {{handler}}',
       notYet: 'nothing yet',
       payout: 'Deal #{{id}}: {{quantity}} {{produce}}, {{amount}} to pay',
+      payIn: '{{amount}} paid in',
+      withdrawal: '{{amount}} to take out',
     },
     figuresTitle: 'All-Time Figures',
     figuresAsOf: 'Worked out at {{time}}; refreshed at most once a minute.',

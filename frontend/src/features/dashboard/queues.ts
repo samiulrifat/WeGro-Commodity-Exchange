@@ -10,6 +10,10 @@ export const QUEUE_KEYS = [
   'deals.awaiting-payment',
   'deliveries.discrepancy',
   'payouts.due',
+  'pay-ins.to-record',
+  'pay-ins.to-approve',
+  'withdrawals.to-pay',
+  'withdrawals.to-confirm',
 ] as const;
 
 export type QueueKey = (typeof QUEUE_KEYS)[number];
@@ -42,6 +46,13 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
     search: { tab: 'mismatch' },
   },
   'payouts.due': { to: '/marketplace/payouts' },
+  'pay-ins.to-record': { to: '/cash' },
+  'pay-ins.to-approve': { to: '/cash', search: { tab: 'recorded' } },
+  'withdrawals.to-pay': { to: '/cash/withdrawals' },
+  'withdrawals.to-confirm': {
+    to: '/cash/withdrawals',
+    search: { tab: 'paid' },
+  },
 };
 
 /** The page of one waiting item, where it is acted on. */
@@ -60,6 +71,12 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     case 'deliveries.discrepancy':
     case 'payouts.due':
       return `/marketplace/deals/${item.id}`;
+    case 'pay-ins.to-record':
+    case 'pay-ins.to-approve':
+      return `/cash/pay-ins/${item.id}`;
+    case 'withdrawals.to-pay':
+    case 'withdrawals.to-confirm':
+      return `/cash/withdrawals/${item.id}`;
   }
 }
 

@@ -53,8 +53,8 @@ export function ProofDialog({
   onSubmit,
   onClose,
 }: {
-  /** What is left to pay. */
-  remaining: string;
+  /** What is left to pay; absent, any amount above zero (a pay-in). */
+  remaining?: string;
   /** What happens once it is sent, when not a clock stopping. */
   text?: string;
   onSubmit: (body: DealProofsSubmitApiArg['body']) => Promise<unknown>;
@@ -63,7 +63,7 @@ export function ProofDialog({
   const { t } = useTranslation();
   const fmt = useFormat();
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState(remaining.replace(/\.00$/, ''));
+  const [amount, setAmount] = useState(remaining?.replace(/\.00$/, '') ?? '');
   const [date, setDate] = useState(todayBd());
   const [method, setMethod] = useState<Method>('bank_deposit');
   const [paidFrom, setPaidFrom] = useState<Choice>({
@@ -76,12 +76,12 @@ export function ProofDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const left = toPoisha(remaining);
+  const left = remaining === undefined ? null : toPoisha(remaining);
   const typed = typedTaka(amount);
   const value = typed ? toPoisha(typed) : null;
   const banked = method !== 'cash';
   const problems = {
-    amount: value === null || value <= 0n || value > left,
+    amount: value === null || value <= 0n || (left !== null && value > left),
     date: !date || date > todayBd(),
     bank: banked && paidFrom.bankCode === null,
     district: banked && paidFrom.districtCode === null,
@@ -151,13 +151,17 @@ export function ProofDialog({
                 onChange={(e) => setAmount(e.target.value)}
                 className="pr-16 text-lg font-bold"
               />
-              {value === left && (
+              {left !== null && value === left && (
                 <span className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
                   {t('booking.full')}
                 </span>
               )}
             </div>
-            {show('amount') ? (
+            {remaining === undefined ? (
+              show('amount') && (
+                <FieldError>{t('booking.amountAny')}</FieldError>
+              )
+            ) : show('amount') ? (
               <FieldError>
                 {t('booking.amountRule', { left: fmt.taka(remaining) })}
               </FieldError>

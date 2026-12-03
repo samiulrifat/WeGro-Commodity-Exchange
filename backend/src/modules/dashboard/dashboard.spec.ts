@@ -36,6 +36,10 @@ describe('queues by role', () => {
       'deals.awaiting-payment',
       'deliveries.discrepancy',
       'payouts.due',
+      'pay-ins.to-record',
+      'pay-ins.to-approve',
+      'withdrawals.to-pay',
+      'withdrawals.to-confirm',
     ]);
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
@@ -45,6 +49,10 @@ describe('queues by role', () => {
       'deal-proofs.pending',
       'deals.awaiting-payment',
       'payouts.due',
+      'pay-ins.to-record',
+      'pay-ins.to-approve',
+      'withdrawals.to-pay',
+      'withdrawals.to-confirm',
     ]);
   });
 
@@ -53,7 +61,7 @@ describe('queues by role', () => {
     expect(participants.key).toBe('participants.pending');
     expect(participants.count).toContain('NOT IN');
     expect(queuesFor(Role.SUPER_ADMIN)[0].count).not.toContain('NOT IN');
-    expect(keys(Role.ADMIN)).toHaveLength(8);
+    expect(keys(Role.ADMIN)).toHaveLength(12);
     expect(keys(Role.BUYER)).toEqual([]);
     expect(keys(Role.INSPECTOR)).toEqual([]);
   });
