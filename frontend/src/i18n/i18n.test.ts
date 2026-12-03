@@ -309,6 +309,29 @@ describe('server text in the reader’s language', () => {
     ).toBe('১,২০০.৫ ভুট্টা গুদামে রাখা হয়েছে');
   });
 
+  it('words why an order was stopped, in either language', async () => {
+    const stopped = {
+      kind: 'order.stopped' as const,
+      title: 'x',
+      body: null,
+      params: {
+        remaining: '200',
+        product: 'Maize',
+        productBn: 'ভুট্টা',
+        reason: 'short_of_money',
+      },
+    };
+    await applyLanguage('en');
+    expect(notificationText(stopped, i18n)).toEqual({
+      title: 'Your order for Maize was stopped with 200 kg not traded',
+      body: 'Reason: not enough money for the fees. What it held is released.',
+    });
+    await applyLanguage('bn');
+    expect(notificationText(stopped, i18n).body).toBe(
+      'কারণ: ফি দেওয়ার মতো যথেষ্ট টাকা নেই। এর জন্য আলাদা রাখা অংশ ফেরত দেওয়া হয়েছে।',
+    );
+  });
+
   it('keeps the English of notifications saved before their values were', async () => {
     await applyLanguage('bn');
     expect(notificationText({ ...made, params: null }, i18n)).toEqual({

@@ -18,38 +18,79 @@ interface Row {
   args: Record<string, unknown>;
 }
 
-/** How each ledger event moves a balance: available and locked, times its amount. */
+/**
+ * How each ledger event moves a balance: available and locked, each a sign
+ * times one of the event's amounts.
+ */
 const MOVES: Record<
   string,
-  { kind: StatementKind; available: bigint; locked: bigint }
+  {
+    kind: StatementKind;
+    record: StatementEntryDto['recordType'];
+    available: [sign: bigint, arg: string];
+    locked: [sign: bigint, arg: string];
+  }
 > = {
-  DepositApproved: { kind: StatementKind.PAY_IN, available: 1n, locked: 0n },
+  DepositApproved: {
+    kind: StatementKind.PAY_IN,
+    record: 'pay-in',
+    available: [1n, 'amount'],
+    locked: [0n, 'amount'],
+  },
   WithdrawalRequested: {
     kind: StatementKind.WITHDRAWAL_REQUESTED,
-    available: -1n,
-    locked: 1n,
+    record: 'withdrawal',
+    available: [-1n, 'amount'],
+    locked: [1n, 'amount'],
   },
   WithdrawalCancelled: {
     kind: StatementKind.WITHDRAWAL_CANCELLED,
-    available: 1n,
-    locked: -1n,
+    record: 'withdrawal',
+    available: [1n, 'amount'],
+    locked: [-1n, 'amount'],
   },
   WithdrawalRefused: {
     kind: StatementKind.WITHDRAWAL_REFUSED,
-    available: 1n,
-    locked: -1n,
+    record: 'withdrawal',
+    available: [1n, 'amount'],
+    locked: [-1n, 'amount'],
   },
   PayoutConfirmed: {
     kind: StatementKind.PAYOUT_CONFIRMED,
-    available: 0n,
-    locked: -1n,
+    record: 'withdrawal',
+    available: [0n, 'amount'],
+    locked: [-1n, 'amount'],
+  },
+  FundsLocked: {
+    kind: StatementKind.ORDER_HELD,
+    record: 'order',
+    available: [-1n, 'amount'],
+    locked: [1n, 'amount'],
+  },
+  FundsUnlocked: {
+    kind: StatementKind.ORDER_RELEASED,
+    record: 'order',
+    available: [1n, 'amount'],
+    locked: [-1n, 'amount'],
+  },
+  TradePaid: {
+    kind: StatementKind.TRADE_PAID,
+    record: 'trade',
+    available: [-1n, 'fromAvailable'],
+    locked: [-1n, 'fromLocked'],
+  },
+  TradeCredited: {
+    kind: StatementKind.TRADE_CREDITED,
+    record: 'trade',
+    available: [1n, 'amount'],
+    locked: [0n, 'amount'],
   },
 };
 
 /**
  * A trader's statement, read from the ledger's own events (as indexed), so
- * it shows what the ledger did, and phase 5's order locks and trades join
- * it as their events do. Running balances come from replaying them in
+ * it shows what the ledger did: pay-ins, withdrawals, money held for buy
+ * orders and released from them, and trades paid for and credited. Running balances come from replaying them in
  * order; a trader's events are few enough to replay at each read.
  */
 @Injectable()
@@ -77,25 +118,33 @@ export class StatementService {
     const entries: Array<{ poisha: bigint; entry: StatementEntryDto }> = [];
     for (const r of rows) {
       const move = MOVES[r.event_name]!;
-      const deposit = r.event_name.startsWith('Deposit');
-      const key = String(deposit ? r.args.depositId : r.args.withdrawalId);
+      const key = recordKey(r.args);
+      const valueOf = (arg: string): bigint => {
+        const value = r.args[arg];
+        return typeof value === 'string' || typeof value === 'number'
+          ? BigInt(value)
+          : (asked.get(key) ?? 0n);
+      };
+      const availableBy = move.available[0] * valueOf(move.available[1]);
+      const lockedBy = move.locked[0] * valueOf(move.locked[1]);
+      // A trade's payment is all it took, held and available alike.
       const amount =
-        r.args.amount === undefined
-          ? (asked.get(key) ?? 0n)
-          : BigInt(String(r.args.amount));
+        r.event_name === 'TradePaid'
+          ? -(availableBy + lockedBy)
+          : valueOf('amount');
       if (r.event_name === 'WithdrawalRequested') asked.set(key, amount);
-      available += move.available * amount;
-      locked += move.locked * amount;
+      available += availableBy;
+      locked += lockedBy;
       entries.push({
         poisha: amount,
         entry: {
           kind: move.kind,
           at: r.block_time,
-          recordType: deposit ? 'pay-in' : 'withdrawal',
-          recordId: bytes32ToUuidOrNull(key) ?? key,
+          recordType: move.record,
+          recordId: recordIdOf(move.record, key),
           amount: signedTaka(amount),
-          available: signedTaka(move.available * amount),
-          locked: signedTaka(move.locked * amount),
+          available: signedTaka(availableBy),
+          locked: signedTaka(lockedBy),
           availableAfter: signedTaka(available),
           lockedAfter: signedTaka(locked),
           txHash: r.tx_hash.trim(),
@@ -113,6 +162,21 @@ export class StatementService {
       q,
     );
   }
+}
+
+/** The ledger id of the record an event moves. */
+function recordKey(args: Record<string, unknown>): string {
+  const id = args.depositId ?? args.withdrawalId ?? args.ref;
+  return typeof id === 'string' ? id : '';
+}
+
+/** A record's id as the API knows it: a uuid, or a trade's number. */
+function recordIdOf(
+  record: StatementEntryDto['recordType'],
+  key: string,
+): string {
+  if (record === 'trade') return BigInt(key).toString();
+  return bytes32ToUuidOrNull(key) ?? key;
 }
 
 /**

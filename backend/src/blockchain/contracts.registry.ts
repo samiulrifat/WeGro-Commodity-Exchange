@@ -15,6 +15,8 @@ import {
   AccessRegistry__factory,
   type CashLedger,
   CashLedger__factory,
+  type OrderBook,
+  OrderBook__factory,
   type ProductRegistry,
   ProductRegistry__factory,
   type TradeLedger,
@@ -30,6 +32,7 @@ export interface PlatformContracts {
   TradeLedger: TradeLedger;
   ProductRegistry: ProductRegistry;
   CashLedger: CashLedger;
+  OrderBook: OrderBook;
 }
 
 export type ContractName = keyof PlatformContracts;
@@ -45,6 +48,7 @@ export const FACTORIES: {
   TradeLedger: TradeLedger__factory,
   ProductRegistry: ProductRegistry__factory,
   CashLedger: CashLedger__factory,
+  OrderBook: OrderBook__factory,
 };
 
 export const CONTRACT_NAMES = Object.keys(FACTORIES) as ContractName[];
@@ -159,7 +163,15 @@ export class ContractsRegistry implements OnModuleInit {
    */
   private async verifyDeployment(): Promise<void> {
     const access = this.info('AccessRegistry').address;
-    const [network, codes, registries, tradeLinked] = await Promise.all([
+    const orderBook = this.info('OrderBook').address;
+    const [
+      network,
+      codes,
+      registries,
+      tradeLinked,
+      receiptsLinked,
+      cashLinked,
+    ] = await Promise.all([
       this.provider.getNetwork(),
       Promise.all(this.all().map((c) => this.provider.getCode(c.address))),
       Promise.all(
@@ -172,6 +184,8 @@ export class ContractsRegistry implements OnModuleInit {
       this.contracts.WarehouseReceipt.isLinkedContract(
         this.info('TradeLedger').address,
       ),
+      this.contracts.WarehouseReceipt.isLinkedContract(orderBook),
+      this.contracts.CashLedger.isLinkedContract(orderBook),
     ]);
 
     const problems: string[] = [];
@@ -193,6 +207,9 @@ export class ContractsRegistry implements OnModuleInit {
     });
     if (!tradeLinked)
       problems.push('TradeLedger is not linked in WarehouseReceipt');
+    if (!receiptsLinked)
+      problems.push('OrderBook is not linked in WarehouseReceipt');
+    if (!cashLinked) problems.push('OrderBook is not linked in CashLedger');
 
     if (problems.length > 0) {
       throw new DeploymentMismatchError(problems);

@@ -35,6 +35,8 @@ const TITLES: Readonly<Record<string, string>> = {
   ReceiptSplit: 'Receipt split for a buyer',
   PartTransferred: 'Part of the receipt moved to a new holder',
   ReceiptCollected: 'Goods collected from the warehouse',
+  UnitsLocked: 'Kilograms held for a sell order',
+  UnitsUnlocked: 'Kilograms released from a sell order',
   // ProductRegistry
   ProductRegistered: 'Product registered',
   ProductTermsSet: 'Product terms set',
@@ -48,6 +50,21 @@ const TITLES: Readonly<Record<string, string>> = {
   PayoutRecorded: 'Payout recorded, awaiting a second Accounts person',
   PayoutReturned: 'Payout sent back to be paid again',
   PayoutConfirmed: 'Payout confirmed: money left the balance',
+  FundsLocked: 'Money held for a buy order',
+  FundsUnlocked: 'Money released from a buy order',
+  TradePaid: 'Paid for a trade',
+  TradeCredited: 'Credited for a trade',
+  FeesEarned: 'Trading fees earned',
+  // OrderBook
+  OrderPlaced: 'Order placed',
+  OrderCancelled: 'Order cancelled: what was left released',
+  OrderExpired: 'Order ended at its end date: what was left released',
+  OpeningPriceSet: 'Opening price set',
+  OrderFilled: 'Order filled: anything not needed released',
+  OrderStopped: 'Order stopped: what was left released',
+  Traded: 'Trade made',
+  MatchingPaused: 'Matching paused at the limit, to carry on',
+  MaxMatchesSet: 'Matches per transaction changed',
   // TradeLedger
   ListingCreated: 'Listed for sale',
   ExternalListingCreated: 'Listed by an outside seller',
@@ -79,6 +96,14 @@ export const SYSTEM_EVENTS: ReadonlySet<string> = new Set(['DealExpired']);
 /** Amounts in poisha, shown as taka. */
 const MONEY = new Set([
   'amount',
+  'price',
+  'locked',
+  'refund',
+  'total',
+  'buyerFee',
+  'sellerFee',
+  'fromLocked',
+  'fromAvailable',
   'unitPrice',
   'askingUnitPrice',
   'maxUnitPrice',
@@ -99,6 +124,7 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'operatorId',
   'inspectorId',
   'owner',
+  'buyer',
   'seller',
   'from',
   'to',
@@ -107,7 +133,14 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'issuedBy',
   'extendedBy',
   'collectedBy',
+  'setBy',
 ]);
+
+/** OrderBook's enums, in the contract's order. */
+const ORDER_BOOK_NAMES: Record<string, readonly string[]> = {
+  side: ['bid', 'ask'],
+  reason: ['short_of_money', 'owner_not_verified'],
+};
 
 const ZERO = `0x${'0'.repeat(64)}`;
 const BYTES32 = /^0x[0-9a-f]{64}$/i;
@@ -147,6 +180,9 @@ function readable(contract: string, key: string, value: unknown): unknown {
     (key === 'newStatus' || key === 'previousStatus')
   ) {
     return STATUS_BY_CHAIN[Number(value)] ?? 'none';
+  }
+  if (contract === 'OrderBook' && key in ORDER_BOOK_NAMES) {
+    return ORDER_BOOK_NAMES[key][Number(value)] ?? value;
   }
   if (key === 'role') return ROLE_BY_CHAIN_ID.get(value) ?? value;
   if (!BYTES32.test(value)) return value;

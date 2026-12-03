@@ -1,6 +1,7 @@
 import {
   Activity,
   BookOpen,
+  ChartCandlestick,
   HandCoins,
   History,
   Landmark,
@@ -71,6 +72,7 @@ export const AREAS = {
   people: { to: '/people', icon: Users },
   warehouse: { to: '/warehouse', icon: Warehouse },
   marketplace: { to: '/marketplace', icon: Store },
+  exchange: { to: '/exchange', icon: ChartCandlestick },
   cash: { to: '/cash', icon: Landmark },
   money: { to: '/money', icon: Wallet },
   offers: { to: '/offers', icon: HandCoins },
@@ -91,6 +93,7 @@ export type NavLabel =
   | 'receipts'
   | 'myReceipts'
   | 'marketplace'
+  | 'exchange'
   | 'cash'
   | 'money'
   | 'offers'
@@ -124,6 +127,11 @@ export type SubLabel =
   | 'sellerPayouts'
   | 'buyerRequests'
   | 'platformFees'
+  | 'markets'
+  | 'orders'
+  | 'myOrders'
+  | 'trades'
+  | 'myTrades'
   | 'paymentAccounts'
   | 'payIns'
   | 'withdrawals'
@@ -156,6 +164,9 @@ export type SubPath =
   | '/marketplace/payouts'
   | '/marketplace/requests'
   | '/marketplace/fees'
+  | '/exchange'
+  | '/exchange/orders'
+  | '/exchange/trades'
   | '/cash'
   | '/cash/withdrawals'
   | '/cash/reconciliation'
@@ -241,6 +252,21 @@ const WHOLE_MARKETPLACE = [
   BUYER_REQUESTS,
   FEES,
 ];
+/**
+ * The exchange: each product's order book, orders and the trades they make.
+ * Traders see their own; the office sees everyone's.
+ */
+const MARKETS = sub('/exchange', 'markets');
+const EXCHANGE = item('exchange', 'exchange', [
+  MARKETS,
+  sub('/exchange/orders', 'orders'),
+  sub('/exchange/trades', 'trades'),
+]);
+const MY_EXCHANGE = item('exchange', 'exchange', [
+  MARKETS,
+  sub('/exchange/orders', 'myOrders'),
+  sub('/exchange/trades', 'myTrades'),
+]);
 const LEDGER_ACTIVITY = sub('/audit', 'ledgerActivity');
 const LEDGER_CHECKS = sub('/audit/checks', 'ledgerChecks');
 const REQUEST_LOG = sub('/audit/log', 'requestLog');
@@ -260,6 +286,7 @@ const OFFICE: NavItem[] = [
   ]),
   WAREHOUSE,
   marketplace(...WHOLE_MARKETPLACE),
+  EXCHANGE,
   CASH,
   WHOLE_CATALOG,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
@@ -292,6 +319,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
       BUYER_REQUESTS,
       FEES,
     ),
+    EXCHANGE,
     WAREHOUSE,
     PRODUCE_ONLY,
     item('audit', 'audit', [LEDGER_ACTIVITY]),
@@ -302,6 +330,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('people', 'people'),
     WAREHOUSE,
     marketplace(...WHOLE_MARKETPLACE),
+    EXCHANGE,
     CASH,
     WHOLE_CATALOG,
     SYSTEM,
@@ -326,6 +355,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   ],
   buyer: [
     marketplace(LISTINGS, FEES),
+    MY_EXCHANGE,
     item('offers', 'offers'),
     item('requests', 'requests'),
     MONEY,
@@ -335,6 +365,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   // Sellers land on their own listings; their stored produce is on receipts.
   seller: [
     marketplace(MY_LISTINGS, LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
+    MY_EXCHANGE,
     MONEY,
     item('warehouse', 'myReceipts'),
     PRODUCE_ONLY,

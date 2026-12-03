@@ -26,6 +26,9 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotAuthorized: HttpStatus.FORBIDDEN,
   NotSiteInspector: HttpStatus.FORBIDDEN,
   NotYourWithdrawal: HttpStatus.FORBIDDEN,
+  NotYourOrder: HttpStatus.FORBIDDEN,
+  NotYourReceipt: HttpStatus.FORBIDDEN,
+  NotABuyer: HttpStatus.FORBIDDEN,
   NotSiteOperator: HttpStatus.FORBIDDEN,
   RoleManagedByRegistry: HttpStatus.FORBIDDEN,
 
@@ -71,10 +74,23 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   WrongStatus: HttpStatus.CONFLICT,
   WithdrawalExists: HttpStatus.CONFLICT,
   WithdrawalNotRequested: HttpStatus.CONFLICT,
+  OrderExists: HttpStatus.CONFLICT,
+  OrderNotOpen: HttpStatus.CONFLICT,
+  NotYetExpired: HttpStatus.CONFLICT,
+  ProductPaused: HttpStatus.CONFLICT,
+  ReceiptLocked: HttpStatus.CONFLICT,
+  CrossesOwnOrder: HttpStatus.CONFLICT,
+  AlreadyTraded: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   ExceedsAvailable: HttpStatus.UNPROCESSABLE_ENTITY,
   InsufficientBalance: HttpStatus.UNPROCESSABLE_ENTITY,
+  InsufficientLocked: HttpStatus.UNPROCESSABLE_ENTITY,
+  NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,
+  OutsidePriceLimit: HttpStatus.UNPROCESSABLE_ENTITY,
+  OffTick: HttpStatus.UNPROCESSABLE_ENTITY,
+  InvalidMinimum: HttpStatus.UNPROCESSABLE_ENTITY,
+  ZeroTotal: HttpStatus.UNPROCESSABLE_ENTITY,
   NotATrader: HttpStatus.UNPROCESSABLE_ENTITY,
   SamePerson: HttpStatus.CONFLICT,
   InvalidTerms: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -92,6 +108,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   // Malformed input.
   BadFeeSlabs: HttpStatus.BAD_REQUEST,
   InvalidExpiry: HttpStatus.BAD_REQUEST,
+  InvalidMaxMatches: HttpStatus.BAD_REQUEST,
   InvalidQuantity: HttpStatus.BAD_REQUEST,
   InvalidValidUntil: HttpStatus.BAD_REQUEST,
   UnknownRole: HttpStatus.BAD_REQUEST,
@@ -103,6 +120,8 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   ZeroRegistry: HttpStatus.INTERNAL_SERVER_ERROR,
   // Deployment step missed: receipts cannot be issued until it is done.
   ProductRegistryNotSet: HttpStatus.INTERNAL_SERVER_ERROR,
+  // A trade whose payment and credits don't add up: only a broken order book.
+  Unbalanced: HttpStatus.INTERNAL_SERVER_ERROR,
 };
 
 /** Every code a ledger refusal can carry: the contracts' errors and Solidity's own. */

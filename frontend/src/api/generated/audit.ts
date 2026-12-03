@@ -149,7 +149,8 @@ export type AuditVerifyApiArg = {
     | 'buyer-request'
     | 'product'
     | 'pay-in'
-    | 'withdrawal';
+    | 'withdrawal'
+    | 'order';
   id: string;
 };
 export type AuditStartSweepApiResponse =

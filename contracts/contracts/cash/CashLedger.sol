@@ -7,8 +7,8 @@ import {Roles} from "../access/Roles.sol";
 
 /// @title CashLedger
 /// @notice Each trader's money held by the exchange, in poisha: available to
-/// spend or take out, and locked (asked to be taken out, or, later, held for
-/// orders). Money enters and leaves only with two different Accounts people:
+/// spend or take out, and locked (asked to be taken out, or held for buy orders
+/// by the order book, a linked contract). Money enters and leaves only with two different Accounts people:
 /// one records a pay-in against the bank statement and another approves it;
 /// one pays a withdrawal and records it, and another confirms it. Bank and
 /// payment references are kept only as fingerprints, each used once.
@@ -59,9 +59,15 @@ contract CashLedger is AccessGuarded {
     mapping(bytes32 withdrawalId => Withdrawal) private _withdrawals;
     /// @notice Bank and payment references already recorded: each is used once.
     mapping(bytes32 refHash => bool) public refUsed;
-    /// @notice Everyone's balances added up, available and locked: what the
-    /// exchange's balance bank accounts must hold.
+    /// @notice What the exchange's balance bank accounts must hold: everyone's
+    /// balances added up, available and locked, plus the fees the exchange
+    /// earned on trades, which stay in those accounts.
     uint256 public total;
+    /// @notice The part of `total` that is the exchange's own: both sides' fees
+    /// on every trade.
+    uint256 public feesEarned;
+    /// @notice Contracts allowed to lock and unlock traders' money (the order book).
+    mapping(address => bool) public isLinkedContract;
 
     event DepositRecorded(
         bytes32 indexed depositId, bytes32 indexed participantId, uint256 amount, bytes32 refHash, bytes32 recordedBy
@@ -76,6 +82,17 @@ contract CashLedger is AccessGuarded {
     event PayoutRecorded(bytes32 indexed withdrawalId, bytes32 indexed participantId, bytes32 refHash, bytes32 paidBy);
     event PayoutReturned(bytes32 indexed withdrawalId, bytes32 indexed participantId, bytes32 reasonHash, bytes32 returnedBy);
     event PayoutConfirmed(bytes32 indexed withdrawalId, bytes32 indexed participantId, uint256 amount, bytes32 confirmedBy);
+    event LinkedContractSet(address indexed account, bool allowed);
+    /// @notice Money held for an order (`ref`) by a linked contract, and released.
+    event FundsLocked(bytes32 indexed participantId, bytes32 indexed ref, uint256 amount, address by);
+    event FundsUnlocked(bytes32 indexed participantId, bytes32 indexed ref, uint256 amount, address by);
+    /// @notice A trade (`ref`) settled: the buyer paid from what was held for
+    /// the order and, when that fell short, from their available money...
+    event TradePaid(bytes32 indexed participantId, bytes32 indexed ref, uint256 fromLocked, uint256 fromAvailable);
+    /// @notice ...the seller was credited the trade's total less their fee...
+    event TradeCredited(bytes32 indexed participantId, bytes32 indexed ref, uint256 amount);
+    /// @notice ...and both fees went to the exchange.
+    event FeesEarned(bytes32 indexed ref, uint256 amount);
 
     error ZeroValue();
     error NotATrader(bytes32 participantId);
@@ -88,6 +105,9 @@ contract CashLedger is AccessGuarded {
     error SamePerson(bytes32 participantId);
     error NotYourWithdrawal(bytes32 withdrawalId);
     error InsufficientBalance(uint256 requested, uint256 available);
+    error InsufficientLocked(uint256 requested, uint256 locked);
+    error NotAuthorized(address account);
+    error Unbalanced(uint256 paid, uint256 credited);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -224,6 +244,65 @@ contract CashLedger is AccessGuarded {
         w.refHash = bytes32(0);
         w.paidBy = bytes32(0);
         emit PayoutReturned(withdrawalId, w.participantId, reasonHash, by);
+    }
+
+    // --- Linked contracts ---
+
+    function setLinkedContract(address account, bool allowed) external onlyRole(registry.DEFAULT_ADMIN_ROLE()) {
+        if (account == address(0)) revert ZeroValue();
+        isLinkedContract[account] = allowed;
+        emit LinkedContractSet(account, allowed);
+    }
+
+    /// @notice A linked contract holds part of a trader's available money for
+    /// `ref` (an order).
+    function lockFunds(bytes32 participantId, uint256 amount, bytes32 ref) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        if (amount == 0) revert ZeroValue();
+        Balance storage b = _balances[participantId];
+        if (amount > b.available) revert InsufficientBalance(amount, b.available);
+        b.available -= amount;
+        b.locked += amount;
+        emit FundsLocked(participantId, ref, amount, msg.sender);
+    }
+
+    /// @notice A linked contract releases money it held for `ref`.
+    function unlockFunds(bytes32 participantId, uint256 amount, bytes32 ref) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        if (amount == 0) revert ZeroValue();
+        Balance storage b = _balances[participantId];
+        if (amount > b.locked) revert InsufficientLocked(amount, b.locked);
+        b.locked -= amount;
+        b.available += amount;
+        emit FundsUnlocked(participantId, ref, amount, msg.sender);
+    }
+
+    /// @notice A linked contract settles a trade (`ref`): the buyer pays
+    /// `fromLocked` out of money held for their order and `fromAvailable` out
+    /// of their available money; the seller is credited `toSeller`; the
+    /// exchange earns `fees`. What is paid equals what is credited and earned.
+    function settleTrade(
+        bytes32 ref,
+        bytes32 buyer,
+        bytes32 seller,
+        uint256 fromLocked,
+        uint256 fromAvailable,
+        uint256 toSeller,
+        uint256 fees
+    ) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        uint256 paid = fromLocked + fromAvailable;
+        if (paid != toSeller + fees) revert Unbalanced(paid, toSeller + fees);
+        Balance storage b = _balances[buyer];
+        if (fromLocked > b.locked) revert InsufficientLocked(fromLocked, b.locked);
+        if (fromAvailable > b.available) revert InsufficientBalance(fromAvailable, b.available);
+        b.locked -= fromLocked;
+        b.available -= fromAvailable;
+        _balances[seller].available += toSeller;
+        feesEarned += fees;
+        emit TradePaid(buyer, ref, fromLocked, fromAvailable);
+        emit TradeCredited(seller, ref, toSeller);
+        emit FeesEarned(ref, fees);
     }
 
     // --- Views ---

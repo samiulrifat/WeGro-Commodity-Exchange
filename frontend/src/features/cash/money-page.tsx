@@ -246,9 +246,14 @@ function StatementRow({ entry: e }: { entry: StatementEntryDto }) {
   const path =
     e.recordType === 'pay-in'
       ? payInPath(user, e.recordId)
-      : withdrawalPath(user, e.recordId);
+      : e.recordType === 'withdrawal'
+        ? withdrawalPath(user, e.recordId)
+        : e.recordType === 'order'
+          ? `/exchange/orders/${e.recordId}`
+          : `/exchange/trades/${e.recordId}`;
   const signed = (taka: string) =>
     toPoisha(taka) > 0n ? `+${fmt.taka(taka)}` : fmt.taka(taka);
+  const label = t(`cash.statementKind.${e.kind}`, { defaultValue: e.kind });
   return (
     <li className="flex flex-wrap items-center justify-between gap-3 py-3">
       <div className="grid gap-0.5">
@@ -256,7 +261,7 @@ function StatementRow({ entry: e }: { entry: StatementEntryDto }) {
           to={path as never}
           className="inline-flex min-h-11 items-center font-semibold hover:underline"
         >
-          {t(`cash.statementKind.${e.kind}`, { defaultValue: e.kind })}
+          {label}
         </Link>
         <span className="text-sm text-muted-foreground">
           {fmt.dateTime(e.at)}

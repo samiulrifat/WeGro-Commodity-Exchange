@@ -33,6 +33,8 @@ import {
 } from '../../warehouse/warehouse.service';
 import { PayIn } from '../../cash/entities/pay-in.entity';
 import { Withdrawal } from '../../cash/entities/withdrawal.entity';
+import { Order } from '../../orders/entities/order.entity';
+import { CHAIN_SIDE } from '../../orders/orders.enums';
 
 /** A record checked against the ledger. */
 export interface Verification {
@@ -87,6 +89,15 @@ const RECEIPT_STATUS = [
   'sold_out',
 ];
 
+const ORDER_STATUS = [
+  'none',
+  'open',
+  'filled',
+  'cancelled',
+  'expired',
+  'stopped',
+];
+
 export const VERIFY_TYPES = [
   'participant',
   'warehouse-site',
@@ -97,6 +108,7 @@ export const VERIFY_TYPES = [
   'product',
   'pay-in',
   'withdrawal',
+  'order',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -142,6 +154,8 @@ export class VerifyService {
         return this.payIn(uuid(id));
       case 'withdrawal':
         return this.withdrawal(uuid(id));
+      case 'order':
+        return this.order(uuid(id));
     }
   }
 
@@ -333,6 +347,26 @@ export class VerifyService {
     m.check('amount', w.amount, c.amount);
     m.check('refHash', w.payoutRefHash ?? ZERO_BYTES32, c.refHash);
     m.check('status', w.status, WITHDRAWAL_STATUS[Number(c.status)]);
+    return m.done();
+  }
+
+  /** An order in the book: whose, what, its terms, what is left and held, where it stands. */
+  private async order(id: string): Promise<Verification> {
+    const o = await this.row(Order, { id });
+    const c = await this.c('OrderBook').getOrder(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    m.check('participantId', uuidToBytes32(o.participantId), c.owner);
+    m.check('productCode', codeToBytes32(o.productCode), c.productId);
+    m.check('side', CHAIN_SIDE[o.side], Number(c.side));
+    m.check('receiptId', o.receiptId ?? ZERO_BYTES32, c.receiptId);
+    m.check('price', o.price, c.price);
+    m.check('quantity', BigInt(o.quantity), c.quantity);
+    m.check('remaining', BigInt(o.remaining), c.remaining);
+    m.check('minQuantity', BigInt(o.minQuantity), c.minQuantity);
+    m.check('locked', o.locked, c.locked);
+    m.check('expiresAt', BigInt(o.expiresAt.getTime() / 1000), c.expiresAt);
+    m.check('status', o.status, ORDER_STATUS[Number(c.status)]);
     return m.done();
   }
 

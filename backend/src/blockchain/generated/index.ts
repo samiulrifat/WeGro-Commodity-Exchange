@@ -9,3 +9,5 @@ export type { ProductRegistry } from './catalog/ProductRegistry.js';
 export { ProductRegistry__factory } from './factories/catalog/ProductRegistry__factory.js';
 export type { CashLedger } from './cash/CashLedger.js';
 export { CashLedger__factory } from './factories/cash/CashLedger__factory.js';
+export type { OrderBook } from './exchange/OrderBook.js';
+export { OrderBook__factory } from './factories/exchange/OrderBook__factory.js';

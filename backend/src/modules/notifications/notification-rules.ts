@@ -85,6 +85,21 @@ class Context {
     );
   }
 
+  /** An order with its product's names, as the read model has it after the transaction. */
+  order(id: string | null) {
+    return this.one<{
+      status: string;
+      quantity: number;
+      remaining: number;
+      product: string;
+      product_bn: string | null;
+    }>(
+      `SELECT o.status, o.quantity, o.remaining, p.name AS product, p.name_bn AS product_bn
+         FROM orders o JOIN products p ON p.code = o.product_code WHERE o.id = $1`,
+      [id],
+    );
+  }
+
   /** The seller side of a deal: the listing's seller. */
   sellers(o: { seller_id: string }): Array<string | null> {
     return [o.seller_id];
@@ -491,6 +506,53 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
     },
   },
 
+  OrderBook: {
+    // The trader whose order met a waiting one sees the result at once;
+    // the waiting order's owner hears of it. A filled order is told once.
+    Traded: async (e, _m, x) => {
+      for (const [id, owner] of [
+        [uuid(e.args.bidId), uuid(e.args.buyer)],
+        [uuid(e.args.askId), uuid(e.args.seller)],
+      ] as const) {
+        const o = await x.order(id);
+        // Filled, stopped or ended in the same go: that is told instead.
+        if (o?.status !== 'open') continue;
+        await x.send([owner], {
+          category: OUTCOME,
+          kind: NotificationKind.ORDER_PART_FILLED,
+          title: `${String(e.args.quantity)} kg of your ${o.product} order traded at ৳${taka(e.args.price)}`,
+          params: {
+            quantity: String(e.args.quantity),
+            price: taka(e.args.price),
+            remaining: String(o.remaining),
+            product: o.product,
+            productBn: o.product_bn,
+          },
+          subject: { type: 'order', id: id ?? '' },
+        });
+      }
+    },
+    OrderFilled: orderOutcome(
+      NotificationKind.ORDER_FILLED,
+      (o) => `Your order for ${o.quantity} kg of ${o.product} is filled`,
+    ),
+    OrderExpired: orderOutcome(
+      NotificationKind.ORDER_EXPIRED,
+      (o) =>
+        `Your order for ${o.product} ended with ${o.remaining} kg not traded`,
+    ),
+    OrderStopped: orderOutcome(
+      NotificationKind.ORDER_STOPPED,
+      (o) =>
+        `Your order for ${o.product} was stopped with ${o.remaining} kg not traded`,
+      (e) => ({
+        reason:
+          ['short_of_money', 'owner_not_verified'][Number(e.args.reason)] ??
+          null,
+      }),
+    ),
+  },
+
   TradeLedger: {
     ExternalListingCreated: async (e, _m, x) => {
       await x.send(await x.role([Role.ADMIN]), {
@@ -782,6 +844,38 @@ function offerOutcome(
       title,
       params: { offerId: String(e.args.offerId) },
       subject: { type: 'offer', id: String(e.args.offerId) },
+    });
+  };
+}
+
+/** To an order's owner, about how it ended. */
+function orderOutcome(
+  kind: NotificationKind,
+  title: (o: {
+    quantity: number;
+    remaining: number;
+    product: string;
+  }) => string,
+  extra: (e: ChainEvent) => Record<string, string | null> = () => ({}),
+): Rule {
+  return async (e, _m, x) => {
+    const id = uuid(e.args.orderId);
+    const found = await x.order(id);
+    if (!found) return;
+    // As it ended: a filled order has none left.
+    const o = { ...found, remaining: Number(e.args.remaining ?? 0) };
+    await x.send([uuid(e.args.owner)], {
+      category: OUTCOME,
+      kind,
+      title: title(o),
+      params: {
+        quantity: String(o.quantity),
+        remaining: String(o.remaining),
+        product: o.product,
+        productBn: o.product_bn,
+        ...extra(e),
+      },
+      subject: { type: 'order', id: id ?? '' },
     });
   };
 }

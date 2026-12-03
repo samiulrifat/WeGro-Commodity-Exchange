@@ -23,9 +23,9 @@ export declare namespace WarehouseReceipt {
     }
 
   export interface WarehouseReceiptInterface extends Interface {
-    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "collectSold" | "confirmIntake" | "confirmRecheck" | "getIntake" | "getReceipt" | "getRecheck" | "inspects" | "isLinkedContract" | "isOwnerSide" | "markCollected" | "ownerOf" | "products" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectIntake" | "rejectRecheck" | "sellPart" | "setInspector" | "setLinkedContract" | "setListed" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "transferPart" | "updateSite"): FunctionFragment;
+    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "collectSold" | "confirmIntake" | "confirmRecheck" | "getIntake" | "getReceipt" | "getRecheck" | "inspects" | "isLinkedContract" | "isOwnerSide" | "lockUnits" | "lockedQuantity" | "markCollected" | "ownerOf" | "products" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectIntake" | "rejectRecheck" | "sellPart" | "setInspector" | "setLinkedContract" | "setListed" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "transferLocked" | "transferPart" | "unlockUnits" | "updateSite"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "InspectorAssigned" | "IntakeConfirmed" | "IntakeRecorded" | "IntakeRejected" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "ReceiptCollected" | "ReceiptIssued" | "ReceiptListed" | "ReceiptSplit" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "InspectorAssigned" | "IntakeConfirmed" | "IntakeRecorded" | "IntakeRejected" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "ReceiptCollected" | "ReceiptIssued" | "ReceiptListed" | "ReceiptSplit" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
 
     encodeFunctionData(functionFragment: 'UNIT_SIZE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'assignOperator', values: [BytesLike, BytesLike]): string;
@@ -38,6 +38,8 @@ encodeFunctionData(functionFragment: 'getRecheck', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'inspects', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'isLinkedContract', values: [AddressLike]): string;
 encodeFunctionData(functionFragment: 'isOwnerSide', values: [BytesLike, AddressLike]): string;
+encodeFunctionData(functionFragment: 'lockUnits', values: [BytesLike, BigNumberish]): string;
+encodeFunctionData(functionFragment: 'lockedQuantity', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'markCollected', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'ownerOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'products', values?: undefined): string;
@@ -57,7 +59,9 @@ encodeFunctionData(functionFragment: 'siteClosed', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'siteDetails', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'siteOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'splitCount', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'transferLocked', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'transferPart', values: [BytesLike, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'unlockUnits', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'updateSite', values: [BytesLike, BytesLike]): string;
 
     decodeFunctionResult(functionFragment: 'UNIT_SIZE', data: BytesLike): Result;
@@ -71,6 +75,8 @@ decodeFunctionResult(functionFragment: 'getRecheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'inspects', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isOwnerSide', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'lockUnits', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'lockedQuantity', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'markCollected', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'ownerOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'products', data: BytesLike): Result;
@@ -90,7 +96,9 @@ decodeFunctionResult(functionFragment: 'siteClosed', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'siteDetails', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'siteOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'splitCount', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'transferLocked', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'transferPart', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'unlockUnits', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
   }
 
@@ -323,6 +331,30 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
 
   
 
+    export namespace UnitsLockedEvent {
+      export type InputTuple = [receiptId: BytesLike, quantity: BigNumberish, by: AddressLike];
+      export type OutputTuple = [receiptId: string, quantity: bigint, by: string];
+      export interface OutputObject {receiptId: string, quantity: bigint, by: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace UnitsUnlockedEvent {
+      export type InputTuple = [receiptId: BytesLike, quantity: BigNumberish, by: AddressLike];
+      export type OutputTuple = [receiptId: string, quantity: bigint, by: string];
+      export interface OutputObject {receiptId: string, quantity: bigint, by: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
   export interface WarehouseReceipt extends BaseContract {
     
     connect(runner?: ContractRunner | null): WarehouseReceipt;
@@ -440,6 +472,22 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     isOwnerSide: TypedContractMethod<
       [owner: BytesLike, caller: AddressLike, ],
       [boolean],
+      'view'
+    >
+    
+
+    
+    lockUnits: TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
+    lockedQuantity: TypedContractMethod<
+      [receiptId: BytesLike, ],
+      [bigint],
       'view'
     >
     
@@ -597,9 +645,25 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     
 
     
+    transferLocked: TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
+      [string],
+      'nonpayable'
+    >
+    
+
+    
     transferPart: TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
       [string],
+      'nonpayable'
+    >
+    
+
+    
+    unlockUnits: TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, ],
+      [void],
       'nonpayable'
     >
     
@@ -668,6 +732,16 @@ getFunction(nameOrSignature: 'isLinkedContract'): TypedContractMethod<
 getFunction(nameOrSignature: 'isOwnerSide'): TypedContractMethod<
       [owner: BytesLike, caller: AddressLike, ],
       [boolean],
+      'view'
+    >;
+getFunction(nameOrSignature: 'lockUnits'): TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, ],
+      [void],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'lockedQuantity'): TypedContractMethod<
+      [receiptId: BytesLike, ],
+      [bigint],
       'view'
     >;
 getFunction(nameOrSignature: 'markCollected'): TypedContractMethod<
@@ -765,9 +839,19 @@ getFunction(nameOrSignature: 'splitCount'): TypedContractMethod<
       [bigint],
       'view'
     >;
+getFunction(nameOrSignature: 'transferLocked'): TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
+      [string],
+      'nonpayable'
+    >;
 getFunction(nameOrSignature: 'transferPart'): TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
       [string],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'unlockUnits'): TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, ],
+      [void],
       'nonpayable'
     >;
 getFunction(nameOrSignature: 'updateSite'): TypedContractMethod<
@@ -795,6 +879,8 @@ getEvent(key: 'RecheckRejected'): TypedContractEvent<RecheckRejectedEvent.InputT
 getEvent(key: 'SiteClosedSet'): TypedContractEvent<SiteClosedSetEvent.InputTuple, SiteClosedSetEvent.OutputTuple, SiteClosedSetEvent.OutputObject>;
 getEvent(key: 'SiteRegistered'): TypedContractEvent<SiteRegisteredEvent.InputTuple, SiteRegisteredEvent.OutputTuple, SiteRegisteredEvent.OutputObject>;
 getEvent(key: 'SiteUpdated'): TypedContractEvent<SiteUpdatedEvent.InputTuple, SiteUpdatedEvent.OutputTuple, SiteUpdatedEvent.OutputObject>;
+getEvent(key: 'UnitsLocked'): TypedContractEvent<UnitsLockedEvent.InputTuple, UnitsLockedEvent.OutputTuple, UnitsLockedEvent.OutputObject>;
+getEvent(key: 'UnitsUnlocked'): TypedContractEvent<UnitsUnlockedEvent.InputTuple, UnitsUnlockedEvent.OutputTuple, UnitsUnlockedEvent.OutputObject>;
 
     filters: {
       
@@ -872,6 +958,14 @@ getEvent(key: 'SiteUpdated'): TypedContractEvent<SiteUpdatedEvent.InputTuple, Si
 
       'SiteUpdated(bytes32,bytes32)': TypedContractEvent<SiteUpdatedEvent.InputTuple, SiteUpdatedEvent.OutputTuple, SiteUpdatedEvent.OutputObject>;
       SiteUpdated: TypedContractEvent<SiteUpdatedEvent.InputTuple, SiteUpdatedEvent.OutputTuple, SiteUpdatedEvent.OutputObject>;
+    
+
+      'UnitsLocked(bytes32,uint256,address)': TypedContractEvent<UnitsLockedEvent.InputTuple, UnitsLockedEvent.OutputTuple, UnitsLockedEvent.OutputObject>;
+      UnitsLocked: TypedContractEvent<UnitsLockedEvent.InputTuple, UnitsLockedEvent.OutputTuple, UnitsLockedEvent.OutputObject>;
+    
+
+      'UnitsUnlocked(bytes32,uint256,address)': TypedContractEvent<UnitsUnlockedEvent.InputTuple, UnitsUnlockedEvent.OutputTuple, UnitsUnlockedEvent.OutputObject>;
+      UnitsUnlocked: TypedContractEvent<UnitsUnlockedEvent.InputTuple, UnitsUnlockedEvent.OutputTuple, UnitsUnlockedEvent.OutputObject>;
     
     };
   }

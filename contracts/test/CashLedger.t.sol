@@ -344,4 +344,158 @@ contract CashLedgerTest is Test {
         assertEq(cash.total(), a.available + a.locked + b.available + b.locked);
         assertEq(cash.total(), uint256(inA) + inB - (cancel ? 0 : out));
     }
+
+    // --- linked contracts (the order book) -------------------------------------
+
+    function test_OnlyTheSuperAdminLinksAContract() public {
+        address book = makeAddr("orderBook");
+        bytes32 superRole = registry.DEFAULT_ADMIN_ROLE();
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, superRole));
+        cash.setLinkedContract(book, true);
+        vm.prank(superAdmin);
+        vm.expectRevert(CashLedger.ZeroValue.selector);
+        cash.setLinkedContract(address(0), true);
+        vm.expectEmit(address(cash));
+        emit CashLedger.LinkedContractSet(book, true);
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        assertTrue(cash.isLinkedContract(book));
+    }
+
+    function test_ALinkedContractLocksAndUnlocksMoney() public {
+        address book = makeAddr("orderBook");
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        _fund(D1, REF1, SABBIR, 5_000 * TK);
+
+        vm.expectEmit(address(cash));
+        emit CashLedger.FundsLocked(SABBIR, "ORDER-1", 3_000 * TK, book);
+        vm.prank(book);
+        cash.lockFunds(SABBIR, 3_000 * TK, "ORDER-1");
+        assertEq(_available(SABBIR), 2_000 * TK);
+        assertEq(_locked(SABBIR), 3_000 * TK);
+        // Held money is still the trader's: the total does not move.
+        assertEq(cash.total(), 5_000 * TK);
+
+        // Held for an order, it can't be taken out.
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientBalance.selector, 2_500 * TK, 2_000 * TK));
+        cash.requestWithdrawal(W1, 2_500 * TK);
+
+        vm.expectEmit(address(cash));
+        emit CashLedger.FundsUnlocked(SABBIR, "ORDER-1", 1_000 * TK, book);
+        vm.prank(book);
+        cash.unlockFunds(SABBIR, 1_000 * TK, "ORDER-1");
+        assertEq(_available(SABBIR), 3_000 * TK);
+        assertEq(_locked(SABBIR), 2_000 * TK);
+    }
+
+    function test_LockGuards() public {
+        address book = makeAddr("orderBook");
+        _fund(D1, REF1, SABBIR, 5_000 * TK);
+        // Not linked.
+        vm.prank(book);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.NotAuthorized.selector, book));
+        cash.lockFunds(SABBIR, 1, "ORDER-1");
+        vm.prank(book);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.NotAuthorized.selector, book));
+        cash.unlockFunds(SABBIR, 1, "ORDER-1");
+
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        vm.startPrank(book);
+        vm.expectRevert(CashLedger.ZeroValue.selector);
+        cash.lockFunds(SABBIR, 0, "ORDER-1");
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientBalance.selector, 5_000 * TK + 1, 5_000 * TK));
+        cash.lockFunds(SABBIR, 5_000 * TK + 1, "ORDER-1");
+        cash.lockFunds(SABBIR, 1_000 * TK, "ORDER-1");
+        vm.expectRevert(CashLedger.ZeroValue.selector);
+        cash.unlockFunds(SABBIR, 0, "ORDER-1");
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientLocked.selector, 1_000 * TK + 1, 1_000 * TK));
+        cash.unlockFunds(SABBIR, 1_000 * TK + 1, "ORDER-1");
+        vm.stopPrank();
+
+        // Unlinked again: no more.
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, false);
+        vm.prank(book);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.NotAuthorized.selector, book));
+        cash.unlockFunds(SABBIR, 1_000 * TK, "ORDER-1");
+    }
+
+    // --- trades (the order book settles) -----------------------------------------
+
+    function test_ALinkedContractSettlesATrade() public {
+        address book = makeAddr("orderBook");
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        _fund(D1, REF1, SABBIR, 5_000 * TK);
+        vm.prank(book);
+        cash.lockFunds(SABBIR, 3_000 * TK, "ORDER-1");
+
+        // ৳3,000 held and ৳100 more from available pay ৳3,100: ৳2,900 to the
+        // seller, ৳200 in fees.
+        vm.expectEmit(address(cash));
+        emit CashLedger.TradePaid(SABBIR, "TRADE-1", 3_000 * TK, 100 * TK);
+        vm.expectEmit(address(cash));
+        emit CashLedger.TradeCredited(RAHIM, "TRADE-1", 2_900 * TK);
+        vm.expectEmit(address(cash));
+        emit CashLedger.FeesEarned("TRADE-1", 200 * TK);
+        vm.prank(book);
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 3_000 * TK, 100 * TK, 2_900 * TK, 200 * TK);
+        assertEq(_available(SABBIR), 1_900 * TK);
+        assertEq(_locked(SABBIR), 0);
+        assertEq(_available(RAHIM), 2_900 * TK);
+        assertEq(cash.feesEarned(), 200 * TK);
+        // The money stays with the exchange: balances plus fees earned.
+        assertEq(cash.total(), 5_000 * TK);
+
+        // The seller's credit is theirs to take out.
+        vm.prank(rahim);
+        cash.requestWithdrawal(W1, 2_900 * TK);
+        assertEq(_available(RAHIM), 0);
+    }
+
+    function test_SettleGuards() public {
+        address book = makeAddr("orderBook");
+        _fund(D1, REF1, SABBIR, 5_000 * TK);
+        vm.prank(book);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.NotAuthorized.selector, book));
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 0, 100, 90, 10);
+
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        vm.startPrank(book);
+        cash.lockFunds(SABBIR, 1_000 * TK, "ORDER-1");
+        // What is paid must be what is credited and earned.
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.Unbalanced.selector, 100, 101));
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 50, 50, 91, 10);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.Unbalanced.selector, 100, 99));
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 50, 50, 89, 10);
+        // No more than is held, nor than is available.
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientLocked.selector, 1_000 * TK + 1, 1_000 * TK));
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 1_000 * TK + 1, 0, 1_000 * TK + 1, 0);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientBalance.selector, 4_000 * TK + 1, 4_000 * TK));
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, 0, 4_000 * TK + 1, 4_000 * TK + 1, 0);
+        vm.stopPrank();
+    }
+
+    function testFuzz_SettlingKeepsTheTotal(uint64 funded, uint64 locked, uint64 extra, uint64 fees) public {
+        vm.assume(funded > 0);
+        locked = uint64(bound(locked, 1, funded));
+        extra = uint64(bound(extra, 0, funded - locked));
+        uint256 paid = uint256(locked) + extra;
+        fees = uint64(bound(fees, 0, paid));
+        address book = makeAddr("orderBook");
+        vm.prank(superAdmin);
+        cash.setLinkedContract(book, true);
+        _fund(D1, REF1, SABBIR, funded);
+        vm.startPrank(book);
+        cash.lockFunds(SABBIR, locked, "ORDER-1");
+        cash.settleTrade("TRADE-1", SABBIR, RAHIM, locked, extra, paid - fees, fees);
+        vm.stopPrank();
+        assertEq(_available(SABBIR) + _locked(SABBIR) + _available(RAHIM) + cash.feesEarned(), funded);
+        assertEq(cash.total(), funded);
+    }
 }

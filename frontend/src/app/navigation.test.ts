@@ -55,6 +55,7 @@ describe('navigation', () => {
     const labels = (role: Role) => NAV[role].map((n) => n.label);
     expect(labels('seller')).toEqual([
       'marketplace',
+      'exchange',
       'money',
       'myReceipts',
       'catalog',
@@ -68,6 +69,7 @@ describe('navigation', () => {
     ]);
     expect(labels('buyer')).toEqual([
       'marketplace',
+      'exchange',
       'offers',
       'requests',
       'money',
@@ -81,6 +83,25 @@ describe('navigation', () => {
     }
     expect(labels('accounts').slice(0, 2)).toEqual(['dashboard', 'cash']);
     expect(labels('warehouse')).not.toContain('cash');
+    // Traders see their own orders and trades; the office sees everyone's.
+    const exchange = (role: Role) =>
+      NAV[role]
+        .find((n) => n.area === 'exchange')
+        ?.pages?.map((page) => page.label);
+    for (const role of ['buyer', 'seller'] as const) {
+      expect(exchange(role)).toEqual(['markets', 'myOrders', 'myTrades']);
+    }
+    for (const role of [
+      'super_admin',
+      'admin',
+      'accounts',
+      'auditor',
+    ] as const) {
+      expect(exchange(role)).toEqual(['markets', 'orders', 'trades']);
+    }
+    for (const role of ['warehouse', 'inspector'] as const) {
+      expect(exchange(role)).toBeUndefined();
+    }
     expect(labels('accounts')).not.toContain('people');
   });
 
@@ -266,6 +287,7 @@ describe('someone with several roles', () => {
     const both = person('buyer', ['seller']);
     expect(areas(both)).toEqual([
       'marketplace',
+      'exchange',
       'money',
       'warehouse',
       'offers',

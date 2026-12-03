@@ -149,6 +149,42 @@ describe('my money', () => {
     ).toHaveLength(1);
   });
 
+  it('links money held for orders and moved by trades to their pages', async () => {
+    await money(
+      {},
+      {
+        statement: [
+          entry({
+            kind: 'trade-credited',
+            recordType: 'trade',
+            recordId: '17',
+            amount: '9900.00',
+            available: '9900.00',
+            locked: '0.00',
+          }),
+          entry({
+            kind: 'order-held',
+            recordType: 'order',
+            recordId: 'o1',
+            amount: '30250.00',
+            available: '-30250.00',
+            locked: '30250.00',
+          }),
+        ],
+      },
+    );
+    expect(
+      (
+        await screen.findByRole('link', { name: 'Received for a Sale' })
+      ).getAttribute('href'),
+    ).toBe('/exchange/trades/17');
+    expect(
+      screen
+        .getByRole('link', { name: 'Set Aside for a Buy Order' })
+        .getAttribute('href'),
+    ).toBe('/exchange/orders/o1');
+  });
+
   it('finds an amount, and moves between the tabs', async () => {
     const { router } = await money();
     await userEvent.type(await screen.findByRole('searchbox'), '5,000');

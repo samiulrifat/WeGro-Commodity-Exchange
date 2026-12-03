@@ -1,0 +1,40 @@
+/** Which side of the book: a bid buys, an ask sells. */
+export enum OrderSide {
+  BID = 'bid',
+  ASK = 'ask',
+}
+
+/** The ledger's Side enum, in its order. */
+export const CHAIN_SIDE: Record<OrderSide, number> = {
+  [OrderSide.BID]: 0,
+  [OrderSide.ASK]: 1,
+};
+
+/**
+ * An order's state. `submitted` is ours alone: saved before the ledger took
+ * it, never shown; the rest mirror the ledger.
+ */
+export enum OrderStatus {
+  SUBMITTED = 'submitted',
+  OPEN = 'open',
+  FILLED = 'filled',
+  CANCELLED = 'cancelled',
+  EXPIRED = 'expired',
+  STOPPED = 'stopped',
+}
+
+/** Why the order book stopped an order (the ledger's StopReason, in order). */
+export enum StopReason {
+  SHORT_OF_MONEY = 'short_of_money',
+  OWNER_NOT_VERIFIED = 'owner_not_verified',
+}
+
+export const STOP_REASONS: readonly StopReason[] = [
+  StopReason.SHORT_OF_MONEY,
+  StopReason.OWNER_NOT_VERIFIED,
+];
+
+/** Orders come in whole warehouse units. */
+export const ORDER_UNIT_KG = 100;
+/** The furthest ahead an order may end: today and the 29 days after. */
+export const ORDER_MAX_DAYS = 29;

@@ -215,6 +215,32 @@ export enum ErrorCode {
   OFFER_NOT_FOUND = 'OFFER_NOT_FOUND',
   /** This offer is {status} */
   OFFER_WRONG_STATUS = 'OFFER_WRONG_STATUS',
+  /** This product has traded: its daily limit now follows its trades */
+  OPENING_PRICE_LOCKED = 'OPENING_PRICE_LOCKED',
+  /** This bid holds {needed} with the fee; {available} is available */
+  ORDER_BALANCE_SHORT = 'ORDER_BALANCE_SHORT',
+  /** This would meet your own order at {price}; change the price or cancel that order */
+  ORDER_CROSSES_OWN = 'ORDER_CROSSES_OWN',
+  /** The order must end between {earliest} and {latest} */
+  ORDER_END_INVALID = 'ORDER_END_INVALID',
+  /** The least to one buyer must be at most the {quantity} kg offered */
+  ORDER_MINIMUM_INVALID = 'ORDER_MINIMUM_INVALID',
+  /** Only a verified buyer can bid */
+  ORDER_NOT_A_BUYER = 'ORDER_NOT_A_BUYER',
+  /** Order not found */
+  ORDER_NOT_FOUND = 'ORDER_NOT_FOUND',
+  /** This order is {status} */
+  ORDER_NOT_OPEN = 'ORDER_NOT_OPEN',
+  /** This product takes orders once an admin sets its opening price */
+  ORDER_NO_OPENING_PRICE = 'ORDER_NO_OPENING_PRICE',
+  /** The price must be a whole number of steps of {tick} */
+  ORDER_PRICE_OFF_TICK = 'ORDER_PRICE_OFF_TICK',
+  /** Today the price must be from {low} to {high} */
+  ORDER_PRICE_OUTSIDE_LIMIT = 'ORDER_PRICE_OUTSIDE_LIMIT',
+  /** This product takes no orders now */
+  ORDER_PRODUCT_PAUSED = 'ORDER_PRODUCT_PAUSED',
+  /** Only {free} kg of this receipt is free to sell */
+  ORDER_RECEIPT_SHORT = 'ORDER_RECEIPT_SHORT',
   OWN_LISTING = 'OWN_LISTING',
   /** Only admins manage participants */
   PARTICIPANTS_MANAGED_BY_ADMINS = 'PARTICIPANTS_MANAGED_BY_ADMINS',
@@ -370,6 +396,8 @@ export enum ErrorCode {
   SWEEP_RUNNING = 'SWEEP_RUNNING',
   /** Too many requests; wait a moment */
   TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
+  /** Trade not found */
+  TRADE_NOT_FOUND = 'TRADE_NOT_FOUND',
   /** Unit {unit} is used by active entries: {entries} */
   UNIT_IN_USE = 'UNIT_IN_USE',
   /** Unknown record type */

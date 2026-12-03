@@ -52,6 +52,83 @@ const query = (over: Partial<StatementQueryDto> = {}) =>
   Object.assign(new StatementQueryDto(), over);
 
 describe('StatementService', () => {
+  it('shows money held for a bid, paid for a trade, released and credited', async () => {
+    const BID = '88888888-8888-4888-8888-888888888888';
+    const ref = uuidToBytes32(BID);
+    const trade = `0x${'0'.repeat(62)}11`; // trade 17
+    const { service } = build([
+      row(
+        'DepositApproved',
+        { depositId: uuidToBytes32(PAY), amount: '50000' },
+        1,
+      ),
+      row('FundsLocked', { ref, amount: '30250' }, 2),
+      // ৳302.50 held, and ৳1 more of the fee from available money.
+      row(
+        'TradePaid',
+        { ref: trade, fromLocked: '30250', fromAvailable: 100 },
+        3,
+      ),
+      row('TradeCredited', { ref: trade, amount: '9900' }, 4),
+      row('FundsUnlocked', { ref, amount: '0' }, 5),
+    ]);
+    const page = await service.statement(trader, query());
+    expect(
+      page.items.map((e) => [
+        e.kind,
+        e.recordType,
+        e.recordId,
+        e.amount,
+        e.available,
+        e.locked,
+        e.availableAfter,
+        e.lockedAfter,
+      ]),
+    ).toEqual([
+      [
+        'order-released',
+        'order',
+        BID,
+        '0.00',
+        '0.00',
+        '0.00',
+        '295.50',
+        '0.00',
+      ],
+      [
+        'trade-credited',
+        'trade',
+        '17',
+        '99.00',
+        '99.00',
+        '0.00',
+        '295.50',
+        '0.00',
+      ],
+      [
+        'trade-paid',
+        'trade',
+        '17',
+        '303.50',
+        '-1.00',
+        '-302.50',
+        '196.50',
+        '0.00',
+      ],
+      [
+        'order-held',
+        'order',
+        BID,
+        '302.50',
+        '-302.50',
+        '302.50',
+        '197.50',
+        '302.50',
+      ],
+      ['pay-in', 'pay-in', PAY, '500.00', '500.00', '0.00', '500.00', '0.00'],
+    ]);
+  });
+
   it('replays the trader’s ledger events into a running balance, newest first', async () => {
     const { service, dataSource } = build();
     const page = await service.statement(trader, query());

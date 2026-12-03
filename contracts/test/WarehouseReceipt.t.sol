@@ -876,6 +876,160 @@ contract WarehouseReceiptTest is Test {
         vm.stopPrank();
     }
 
+    // --- kilograms held for orders (order book hooks) ------------------------------------------
+
+    function test_ALinkedContractHoldsKilograms() public {
+        _issue(R1);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.UnitsLocked(R1, 3_000, trade);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 3_000);
+        assertEq(receipts.lockedQuantity(R1), 3_000);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 2_000);
+        // All 5,000 held: no more.
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 100, 0));
+        receipts.lockUnits(R1, 100);
+
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.UnitsUnlocked(R1, 1_000, trade);
+        vm.prank(trade);
+        receipts.unlockUnits(R1, 1_000);
+        assertEq(receipts.lockedQuantity(R1), 4_000);
+    }
+
+    function test_HeldKilogramsCantBeMovedListedOrCollected() public {
+        _issue(R1);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 3_000);
+        // Only the 2,000 kg not held move to someone else.
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 2_100, 2_000));
+        receipts.transferPart(R1, 2_100, SABBIR);
+        vm.prank(trade);
+        receipts.transferPart(R1, 2_000, SABBIR);
+        // Not listed on the marketplace, nor collected, while any are held.
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptLocked.selector, R1, 3_000));
+        receipts.setListed(R1, true);
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptLocked.selector, R1, 3_000));
+        receipts.markCollected(R1);
+        // Re-checking is fine: it moves no kilograms.
+        vm.prank(habib);
+        receipts.recordRecheck(R1, uint64(block.timestamp + 365 days), keccak256("recheck"));
+        vm.prank(nasrin);
+        receipts.confirmRecheck(R1);
+
+        vm.prank(trade);
+        receipts.unlockUnits(R1, 3_000);
+        vm.prank(habib);
+        receipts.markCollected(R1);
+    }
+
+    function test_HoldGuards() public {
+        _issue(R1);
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, sabbir));
+        receipts.lockUnits(R1, 100);
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, sabbir));
+        receipts.unlockUnits(R1, 100);
+
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.lockUnits(R1, 150);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 5_000));
+        receipts.lockUnits(R1, 0);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
+        receipts.lockUnits(R2, 100);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
+        receipts.unlockUnits(R2, 100);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 0));
+        receipts.unlockUnits(R1, 0);
+        receipts.lockUnits(R1, 500);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 600, 500));
+        receipts.unlockUnits(R1, 600);
+        // A listed receipt takes no hold.
+        receipts.unlockUnits(R1, 500);
+        receipts.setListed(R1, true);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R1, WarehouseReceipt.Status.Listed));
+        receipts.lockUnits(R1, 100);
+        vm.stopPrank();
+    }
+
+    function test_AnExpiredReceiptTakesNoHoldButReleasesOne() public {
+        _issue(R1);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 1_000);
+        vm.warp(block.timestamp + 180 days);
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.lockUnits(R1, 100);
+        vm.prank(trade);
+        receipts.unlockUnits(R1, 1_000);
+        assertEq(receipts.lockedQuantity(R1), 0);
+    }
+
+    function test_HeldKilogramsGoToTheBuyerWhenTheTradeSettles() public {
+        _issue(R1);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 3_000);
+        bytes32 expectedChild = keccak256(abi.encode(R1, uint256(1)));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.PartTransferred(R1, expectedChild, SABBIR, 1_000);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReceiptTransferred(expectedChild, RAHIM, SABBIR, trade);
+        vm.prank(trade);
+        bytes32 child = receipts.transferLocked(R1, 1_000, SABBIR);
+        assertEq(child, expectedChild);
+        assertEq(receipts.lockedQuantity(R1), 2_000);
+        assertEq(receipts.getReceipt(R1).quantity, 4_000);
+        assertEq(receipts.ownerOf(child), SABBIR);
+        assertEq(receipts.lockedQuantity(child), 0);
+        assertEq(_status(child), uint8(WarehouseReceipt.Status.Issued));
+
+        // Free kilograms move with transferPart, held ones only this way.
+        vm.prank(trade);
+        receipts.transferPart(R1, 2_000, MITU);
+        vm.prank(trade);
+        receipts.transferLocked(R1, 2_000, MITU);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.SoldOut));
+        assertEq(receipts.lockedQuantity(R1), 0);
+    }
+
+    function test_TransferLockedGuards() public {
+        _issue(R1);
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, sabbir));
+        receipts.transferLocked(R1, 100, SABBIR);
+
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
+        receipts.transferLocked(R2, 100, SABBIR);
+        // Nothing held yet.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 100, 0));
+        receipts.transferLocked(R1, 100, SABBIR);
+        receipts.lockUnits(R1, 500);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 500));
+        receipts.transferLocked(R1, 0, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 600, 500));
+        receipts.transferLocked(R1, 600, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.transferLocked(R1, 150, SABBIR);
+        // Not to its own holder.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidRecipient.selector, RAHIM));
+        receipts.transferLocked(R1, 100, RAHIM);
+        vm.stopPrank();
+
+        // Not once expired: the order book ends such orders instead.
+        vm.warp(block.timestamp + 180 days);
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.transferLocked(R1, 100, SABBIR);
+    }
+
     // --- collection --------------------------------------------------------------------------
 
     // --- holders ---------------------------------------------------------------

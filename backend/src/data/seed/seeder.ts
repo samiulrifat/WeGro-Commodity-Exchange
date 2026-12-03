@@ -23,6 +23,7 @@ import {
   ProductStatus,
   QualityMeasure,
 } from '../../modules/products/product.enums';
+import { MarketService } from '../../modules/orders/market.service';
 import { ProductsService } from '../../modules/products/products.service';
 import { ImportRecord } from '../entities/import-record.entity';
 import { type Credential, Importer } from '../import/importer';
@@ -67,6 +68,14 @@ export interface SeedSummary {
  * offers waiting), outside sellers list their own produce and a buyer posts
  * a request. Deterministic; refuses to run twice on the same data.
  */
+/** Each sample product's opening price, taka a kg: about the market's. */
+const OPENING_PRICES: Record<string, string> = {
+  'MAIZE-BOG': '30.00',
+  'PADDY-BRRI28-BOG': '32.00',
+  'WHEAT-RNG': '45.00',
+  'TURMERIC-RNG': '180.00',
+};
+
 /** What the sample intakes measured: within each product's limits. */
 const READINGS: Record<
   string,
@@ -341,7 +350,8 @@ export class Seeder {
 
   /**
    * Standard products at the two warehouses, one of them paused. Each is on
-   * the ledger as its first version of terms (the paused one, its second).
+   * the ledger as its first version of terms (the paused one, its second),
+   * with an opening price for its order book.
    */
   private async defineProducts(data: Dataset): Promise<number> {
     const products = this.get(ProductsService);
@@ -410,6 +420,11 @@ export class Seeder {
     ];
     for (const p of list) {
       await products.create(admin, { ...kg, ...p } as never);
+    }
+    // Each takes orders once it has an opening price (taka a kg).
+    const market = this.get(MarketService);
+    for (const [code, price] of Object.entries(OPENING_PRICES)) {
+      await market.setOpeningPrice(admin, code, price);
     }
     // Not trading for now: a paused product.
     await products.setStatus(admin, 'TURMERIC-RNG', ProductStatus.PAUSED);

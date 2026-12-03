@@ -1,7 +1,14 @@
 /** Job status and manual runs end to end, against the local chain and a throwaway schema. */
 import { boot } from './support/jobs-app';
 
-const JOBS = ['deal-expiry', 'indexer-watchdog', 'reminders', 'sign-up-retry'];
+const JOBS = [
+  'deal-expiry',
+  'indexer-watchdog',
+  'order-expiry',
+  'order-matching',
+  'reminders',
+  'sign-up-retry',
+];
 
 describe('Jobs (node + database)', () => {
   describe('status and manual runs', () => {

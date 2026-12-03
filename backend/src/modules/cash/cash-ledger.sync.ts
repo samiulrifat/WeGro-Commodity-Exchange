@@ -17,7 +17,31 @@ const EVENTS = [
   'PayoutRecorded',
   'PayoutReturned',
   'PayoutConfirmed',
+  'FundsLocked',
+  'FundsUnlocked',
+  'TradePaid',
+  'TradeCredited',
 ] as const;
+
+/**
+ * How the order book's events move a balance: available and locked, each
+ * from one of the event's amounts (or not at all).
+ */
+const ORDER_MOVES: Record<
+  string,
+  {
+    available: [sign: bigint, arg: string];
+    locked: [sign: bigint, arg: string];
+  }
+> = {
+  FundsLocked: { available: [-1n, 'amount'], locked: [1n, 'amount'] },
+  FundsUnlocked: { available: [1n, 'amount'], locked: [-1n, 'amount'] },
+  TradePaid: {
+    available: [-1n, 'fromAvailable'],
+    locked: [-1n, 'fromLocked'],
+  },
+  TradeCredited: { available: [1n, 'amount'], locked: [0n, 'amount'] },
+};
 
 interface Moved {
   participantId: string;
@@ -27,8 +51,9 @@ interface Moved {
 /**
  * Keeps pay-ins, withdrawals and traders' balances in step with CashLedger.
  * Every apply is idempotent: a record moves only from the status before it,
- * and a balance changes only with the move that changes it, so an event
- * applied twice changes nothing the second time.
+ * and a balance changes only with the move that changes it (the order
+ * book's moves, which have no record here, once per place on the ledger),
+ * so an event applied twice changes nothing the second time.
  */
 @Injectable()
 export class CashLedgerSync implements OnModuleInit {
@@ -45,6 +70,7 @@ export class CashLedgerSync implements OnModuleInit {
     // every withdrawal that reached the ledger is asked for again.
     this.handlers.onReset(async (m) => {
       await m.query('DELETE FROM "cash_balances"');
+      await m.query('DELETE FROM "cash_moves"');
       await m.query(
         `UPDATE "pay_ins" SET "status" = 'recorded', "decided_by_id" = NULL, "decided_at" = NULL
           WHERE "status" = 'approved'`,
@@ -57,8 +83,44 @@ export class CashLedgerSync implements OnModuleInit {
   }
 
   async apply(event: ChainEvent, m: EntityManager): Promise<void> {
+    if (event.eventName in ORDER_MOVES) return this.orderMove(event, m);
     if (event.eventName.startsWith('Deposit')) return this.deposit(event, m);
     return this.withdrawal(event, m);
+  }
+
+  /**
+   * Money held for a bid or released from it, paid for a trade or credited
+   * for one: applied once, the first time its place on the ledger is seen.
+   */
+  private async orderMove(event: ChainEvent, m: EntityManager): Promise<void> {
+    const a = event.args;
+    const participant = bytes32ToUuidOrNull(a.participantId);
+    if (!participant) return;
+    const first: unknown[] = await m.query(
+      `INSERT INTO "cash_moves" ("block_number", "log_index") VALUES ($1, $2)
+       ON CONFLICT DO NOTHING RETURNING "block_number"`,
+      [event.blockNumber, event.logIndex],
+    );
+    if (first.length !== 1) return;
+    const move = ORDER_MOVES[event.eventName]!;
+    const by = ([sign, arg]: [bigint, string]) =>
+      String(sign * BigInt(String(a[arg])));
+    // Updated where it exists; written only for a first credit (a check on
+    // the row an insert would add runs before any conflict is seen).
+    await m.query(
+      `WITH moved AS (
+         UPDATE "cash_balances"
+            SET "available" = "available" + $2, "locked" = "locked" + $3, "updated_at" = now()
+          WHERE "participant_id" = $1
+         RETURNING 1)
+       INSERT INTO "cash_balances" ("participant_id", "available", "locked")
+       SELECT $1, $2, $3 WHERE NOT EXISTS (SELECT 1 FROM moved)
+       ON CONFLICT ("participant_id") DO UPDATE
+         SET "available" = "cash_balances"."available" + EXCLUDED."available",
+             "locked" = "cash_balances"."locked" + EXCLUDED."locked",
+             "updated_at" = now()`,
+      [participant, by(move.available), by(move.locked)],
+    );
   }
 
   /** A pay-in moved on the ledger, and the balance with it. */

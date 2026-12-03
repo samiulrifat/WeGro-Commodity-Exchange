@@ -1,0 +1,976 @@
+// @vitest-environment jsdom
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+  within,
+} from '@testing-library/react';
+import { useSearch } from '@tanstack/react-router';
+import userEvent from '@testing-library/user-event';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import type { Role } from '@/app/navigation';
+import { applyLanguage } from '@/i18n';
+import {
+  fakeServer,
+  type Reply,
+  renderPage,
+  type Sent,
+  signedInAs,
+} from '@/test/render';
+import { BookPage } from './book-page';
+import { addDays, wholeUnits } from './exchange-utils';
+import { MarketsPage } from './markets-page';
+import { OrderPage, OrdersPage } from './orders-page';
+import { TradePage, TradesPage } from './trades-page';
+
+afterEach(() => {
+  cleanup();
+  vi.unstubAllGlobals();
+});
+
+const maize = {
+  code: 'MAIZE-BOG',
+  name: 'Maize, Bogura',
+  nameBn: 'ভুট্টা, বগুড়া',
+};
+
+const paged = (data: unknown[], totalPages = 1) => ({
+  body: {
+    data,
+    meta: { page: 1, limit: 20, total: data.length, totalPages },
+  },
+});
+
+const failed: Reply = {
+  status: 500,
+  body: { statusCode: 500, message: 'boom', code: 'INTERNAL_ERROR' },
+};
+
+const book = (over: object = {}) => ({
+  product: maize,
+  priceUnit: 'KG',
+  priceUnitSize: 1,
+  tick: '0.10',
+  active: true,
+  referencePrice: '30.00',
+  low: '27.00',
+  high: '33.00',
+  lastPrice: '30.00',
+  traded: false,
+  bids: [{ price: '29.50', quantity: 400, orders: 1 }],
+  asks: [{ price: '30.50', quantity: 1000, orders: 2 }],
+  ...over,
+});
+
+const order = (over: object = {}) => ({
+  id: 'o1',
+  product: maize,
+  side: 'bid',
+  status: 'open',
+  stopReason: null,
+  receiptId: null,
+  price: '29.50',
+  priceUnit: 'KG',
+  priceUnitSize: 1,
+  quantity: 1000,
+  filled: 600,
+  remaining: 400,
+  minQuantity: 100,
+  locked: '11850.00',
+  endsOn: '2026-12-10',
+  expiresAt: '2026-12-10T17:59:59Z',
+  placedAt: '2026-12-03T06:00:00Z',
+  closedAt: null,
+  txHash: '0xabc',
+  ...over,
+});
+
+const trade = (over: object = {}) => ({
+  id: 17,
+  product: maize,
+  quantity: 600,
+  price: '29.50',
+  priceUnit: 'KG',
+  priceUnitSize: 1,
+  total: '17700.00',
+  tradedAt: '2026-12-03T06:00:00Z',
+  txHash: '0xdef',
+  mySide: 'bought',
+  net: '17950.00',
+  buy: { orderId: 'o1', receiptId: '0xnew', fee: '250.00' },
+  ...over,
+});
+
+const receipt = (over: object = {}) => ({
+  id: `0x${'ab'.repeat(32)}`,
+  product: { code: 'MAIZE-BOG', name: 'Maize, Bogura', nameBn: 'ভুট্টা' },
+  quantity: 2000,
+  expiresOn: '2027-03-01',
+  expired: false,
+  status: 'issued',
+  ...over,
+});
+
+/** A fake API: GETs from `get` by path, writes from `write`. */
+async function serve(
+  role: Role,
+  get: Record<string, () => Reply>,
+  write: (s: Sent) => Reply | undefined = () => ({ body: { data: order() } }),
+  extraRoles?: Role[],
+) {
+  await signedInAs(role, extraRoles);
+  return fakeServer((s) =>
+    s.method === 'GET' ? get[s.url.pathname]?.() : write(s),
+  );
+}
+
+/** A list page fed the address's search, as its route does. */
+function Live({ page: Page }: { page: typeof OrdersPage }) {
+  return <Page search={useSearch({ strict: false })} />;
+}
+
+describe('the markets', () => {
+  const market = (over: object = {}) => ({
+    product: maize,
+    priceUnit: 'KG',
+    priceUnitSize: 1,
+    active: true,
+    referencePrice: '30.00',
+    lastPrice: '30.00',
+    bestBid: '29.50',
+    bestAsk: null,
+    traded: false,
+    ...over,
+  });
+
+  it('lists each product with its prices, opening its book', async () => {
+    await serve('buyer', {
+      '/api/markets': () =>
+        paged(
+          [
+            market(),
+            market({
+              product: { code: 'WHEAT-RNG', name: 'Wheat, Rangpur' },
+              active: false,
+              traded: true,
+              lastPrice: '45.20',
+              bestBid: null,
+              bestAsk: '46.00',
+            }),
+          ],
+          2,
+        ),
+    });
+    const { router } = await renderPage(
+      <Live page={MarketsPage} />,
+      '/exchange',
+    );
+    const link = await screen.findByRole('link', { name: 'Maize, Bogura' });
+    expect(link.getAttribute('href')).toBe('/exchange/products/MAIZE-BOG');
+    const maizeCard = link.closest('article')!;
+    expect(within(maizeCard).getByText('Opening Price')).toBeTruthy();
+    expect(within(maizeCard).getByText(/৳\s?29\.50/)).toBeTruthy();
+    const wheat = screen
+      .getByRole('link', { name: 'Wheat, Rangpur' })
+      .closest('article')!;
+    expect(within(wheat).getByText('Last Price')).toBeTruthy();
+    expect(within(wheat).getByText('Paused')).toBeTruthy();
+    expect(within(wheat).getByText('—')).toBeTruthy();
+
+    await userEvent.type(screen.getByRole('searchbox'), 'wheat');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(router.state.location.search).toEqual({ q: 'wheat' });
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(router.state.location.search).toEqual({ q: 'wheat', page: 2 });
+  });
+
+  it('says when nothing is traded or nothing matches, and retries after an error', async () => {
+    let answer: Reply = paged([]);
+    await serve('buyer', { '/api/markets': () => answer });
+    await renderPage(<MarketsPage search={{}} />, '/exchange');
+    expect(await screen.findByText('No Products Traded Yet')).toBeTruthy();
+    cleanup();
+    await renderPage(<MarketsPage search={{ q: 'zzz' }} />, '/exchange?q=zzz');
+    expect(await screen.findByText('Nothing matches your search')).toBeTruthy();
+    cleanup();
+    answer = failed;
+    await renderPage(<MarketsPage search={{ q: 'err' }} />, '/exchange?q=err');
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = paged([market()]);
+    await userEvent.click(retry);
+    expect(await screen.findByText('Maize, Bogura')).toBeTruthy();
+  });
+});
+
+describe('a product’s order book', () => {
+  const open = async (
+    role: Role,
+    b: object = book(),
+    extra: Record<string, () => Reply> = {},
+    write?: (s: Sent) => Reply | undefined,
+    extraRoles?: Role[],
+  ) => {
+    const sent = await serve(
+      role,
+      {
+        '/api/products/MAIZE-BOG/book': () => ({ body: { data: b } }),
+        ...extra,
+      },
+      write,
+      extraRoles,
+    );
+    const view = await renderPage(
+      <BookPage code="MAIZE-BOG" />,
+      '/exchange/products/MAIZE-BOG',
+    );
+    await screen.findByRole('heading', { name: 'Maize, Bogura' });
+    return { sent, ...view };
+  };
+
+  it('shows the best prices on each side with their kilograms, and today’s limit', async () => {
+    await open('buyer');
+    expect(screen.getByText('Opening Price')).toBeTruthy();
+    expect(screen.getByText(/27.*–.*33/)).toBeTruthy();
+    const bids = screen.getByRole('heading', {
+      name: 'Buy Orders',
+    }).parentElement!;
+    expect(within(bids).getByText('400 kg')).toBeTruthy();
+    const asks = screen.getByRole('heading', {
+      name: 'Sell Orders',
+    }).parentElement!;
+    expect(within(asks).getByText('1,000 kg')).toBeTruthy();
+    expect(within(asks).getByText('2')).toBeTruthy();
+    // A buyer buys, and may sell what they hold; no admin action.
+    expect(screen.getByRole('button', { name: 'Buy' })).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Sell' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Set Opening Price' }),
+    ).toBeNull();
+  });
+
+  it('shows the last price once traded, and empty sides', async () => {
+    await open(
+      'seller',
+      book({ traded: true, lastPrice: '31.00', bids: [], asks: [] }),
+    );
+    expect(screen.getByText('Last Price')).toBeTruthy();
+    expect(screen.getByText('No buy orders waiting.')).toBeTruthy();
+    expect(screen.getByText('No sell orders waiting.')).toBeTruthy();
+    // A seller only sells.
+    expect(screen.queryByRole('button', { name: 'Buy' })).toBeNull();
+    expect(screen.getByRole('button', { name: 'Sell' })).toBeTruthy();
+  });
+
+  it('takes no order while paused or before an opening price', async () => {
+    await open('buyer', book({ active: false }));
+    expect(screen.getByText(/paused: it takes no new orders/)).toBeTruthy();
+    expect(
+      (screen.getByRole('button', { name: 'Buy' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+    cleanup();
+    await open(
+      'buyer',
+      book({ referencePrice: null, low: null, high: null, lastPrice: null }),
+    );
+    expect(
+      screen.getByText(/once an admin sets its opening price/),
+    ).toBeTruthy();
+    expect(screen.getAllByText('—').length).toBe(2);
+    expect(
+      (screen.getByRole('button', { name: 'Sell' }) as HTMLButtonElement)
+        .disabled,
+    ).toBe(true);
+  });
+
+  it('shows an error and tries again', async () => {
+    let answer: Reply = failed;
+    await serve('buyer', { '/api/products/MAIZE-BOG/book': () => answer });
+    await renderPage(
+      <BookPage code="MAIZE-BOG" />,
+      '/exchange/products/MAIZE-BOG',
+    );
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = { body: { data: book() } };
+    await userEvent.click(retry);
+    expect(
+      await screen.findByRole('heading', { name: 'Maize, Bogura' }),
+    ).toBeTruthy();
+  });
+
+  it('names the product and its price unit in Bengali for a Bengali reader', async () => {
+    await serve('buyer', {
+      '/api/products/MAIZE-BOG/book': () => ({
+        body: {
+          data: book({
+            priceUnitSize: 40,
+            bids: [{ price: '1200.00', quantity: 400, orders: 1 }],
+          }),
+        },
+      }),
+    });
+    await applyLanguage('bn');
+    await renderPage(
+      <BookPage code="MAIZE-BOG" />,
+      '/exchange/products/MAIZE-BOG',
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'ভুট্টা, বগুড়া' }),
+    ).toBeTruthy();
+    expect(screen.getByText(/১,২০০.*\/ ৪০ /)).toBeTruthy();
+    await applyLanguage('en');
+  });
+
+  it('closes its dialogs with Escape', async () => {
+    await open('admin', book(), {}, undefined, ['buyer']);
+    await userEvent.click(screen.getByRole('button', { name: 'Buy' }));
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Set Opening Price' }),
+    );
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  describe('an admin', () => {
+    it('sets the opening price until it first trades', async () => {
+      let reply: Reply = {
+        status: 409,
+        body: {
+          statusCode: 409,
+          message: 'traded',
+          code: 'OPENING_PRICE_LOCKED',
+        },
+      };
+      const { sent } = await open('admin', book(), {}, () => reply);
+      expect(screen.queryByRole('button', { name: 'Buy' })).toBeNull();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Set Opening Price' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      const field = within(dialog).getByLabelText('Opening Price');
+      await userEvent.clear(field);
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Set Opening Price' }),
+      );
+      expect(
+        within(dialog).getByText('Enter a price within today’s limit'),
+      ).toBeTruthy();
+      await userEvent.type(field, '31.50');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Set Opening Price' }),
+      );
+      expect(await within(dialog).findByRole('alert')).toBeTruthy();
+      reply = { body: { data: book({ referencePrice: '31.50' }) } };
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Set Opening Price' }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      const puts = sent.filter((s) => s.method === 'PUT');
+      expect(puts.at(-1)).toMatchObject({
+        url: expect.objectContaining({
+          pathname: '/api/products/MAIZE-BOG/opening-price',
+        }),
+        body: { price: '31.50' },
+      });
+    });
+
+    it('cannot once it has traded, and closes the dialog with Back', async () => {
+      await open('super_admin', book({ traded: true }));
+      expect(
+        screen.queryByRole('button', { name: 'Set Opening Price' }),
+      ).toBeNull();
+      cleanup();
+      await open('admin');
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Set Opening Price' }),
+      );
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Back',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+  });
+
+  describe('a buy order', () => {
+    const cost = (s: Sent) => ({
+      body: {
+        data: {
+          total:
+            s.url.searchParams.get('quantity') === '1000'
+              ? '30000.00'
+              : '3000.00',
+          fee: '250.00',
+          locked:
+            s.url.searchParams.get('quantity') === '1000'
+              ? '30250.00'
+              : '3250.00',
+        },
+      },
+    });
+
+    it('checks each field, shows what it will hold, and opens the order once placed', async () => {
+      let lastCost: Sent | null = null;
+      let reply: Reply = {
+        status: 422,
+        body: {
+          statusCode: 422,
+          message: 'short',
+          code: 'ORDER_BALANCE_SHORT',
+        },
+      };
+      await signedInAs('buyer');
+      const sent = fakeServer((s) => {
+        if (s.url.pathname === '/api/products/MAIZE-BOG/book') {
+          return { body: { data: book() } };
+        }
+        if (s.url.pathname === '/api/orders/bid-cost') {
+          lastCost = s;
+          return cost(s);
+        }
+        if (s.url.pathname === '/api/me/balance') {
+          return {
+            body: {
+              data: { available: '20000.00', locked: '0.00', awaiting: '0.00' },
+            },
+          };
+        }
+        if (s.method === 'POST') return reply;
+        return undefined;
+      });
+      const { router } = await renderPage(
+        <BookPage code="MAIZE-BOG" />,
+        '/exchange/products/MAIZE-BOG',
+      );
+      await userEvent.click(await screen.findByRole('button', { name: 'Buy' }));
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByRole('heading', { name: 'Buy Maize, Bogura' }),
+      ).toBeTruthy();
+      const place = () =>
+        userEvent.click(
+          within(dialog).getByRole('button', { name: 'Place Buy Order' }),
+        );
+
+      // Nothing filled in: each field says what it needs.
+      fireEvent.change(within(dialog).getByLabelText('Ends On'), {
+        target: { value: '2020-01-01' },
+      });
+      await userEvent.type(
+        within(dialog).getByLabelText('Quantity (kg)'),
+        '150',
+      );
+      await userEvent.type(within(dialog).getByLabelText(/^Price per/), '40');
+      await place();
+      expect(
+        within(dialog).getByText('Enter a price within today’s limit'),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(/^From today up to 29 days ahead/),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getAllByText('In whole units of 100 kg').length,
+      ).toBe(1);
+      expect(sent.some((s) => s.method === 'POST')).toBe(false);
+
+      // Filled in well: the cost, fee and the balance it comes from.
+      const qty = within(dialog).getByLabelText('Quantity (kg)');
+      await userEvent.clear(qty);
+      await userEvent.type(qty, '100');
+      const price = within(dialog).getByLabelText(/^Price per/);
+      await userEvent.clear(price);
+      await userEvent.type(price, '30');
+      fireEvent.change(within(dialog).getByLabelText('Ends On'), {
+        target: {
+          value: addDays(
+            new Date(Date.now() + 6 * 3600_000).toISOString().slice(0, 10),
+            7,
+          ),
+        },
+      });
+      expect(
+        await within(dialog).findByText(/Available in your balance/),
+      ).toBeTruthy();
+      expect(lastCost!.url.searchParams.get('price')).toBe('30');
+      expect(
+        within(dialog).getByText('You are buying 100 kg of Maize, Bogura.'),
+      ).toBeTruthy();
+      await userEvent.clear(qty);
+      await userEvent.type(qty, '1000');
+      expect(
+        await within(dialog).findByText(/Not enough in your balance/),
+      ).toBeTruthy();
+
+      // The ledger's refusal, then the order placed.
+      await place();
+      expect(await within(dialog).findByRole('alert')).toBeTruthy();
+      reply = { body: { data: order({ id: 'o9', status: 'filled' }) } };
+      await place();
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/exchange/orders/o9'),
+      );
+      expect(sent.filter((s) => s.method === 'POST').at(-1)).toMatchObject({
+        url: expect.objectContaining({ pathname: '/api/orders/bids' }),
+        body: { productCode: 'MAIZE-BOG', quantity: 1000, price: '30' },
+      });
+    });
+
+    it('closes with Back', async () => {
+      await open('buyer');
+      await userEvent.click(screen.getByRole('button', { name: 'Buy' }));
+      await userEvent.click(
+        within(await screen.findByRole('dialog')).getByRole('button', {
+          name: 'Back',
+        }),
+      );
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    });
+  });
+
+  describe('a sell order', () => {
+    it('sells from a receipt of this product, no less at once than its minimum', async () => {
+      const { sent, router } = await open(
+        'seller',
+        book(),
+        {
+          '/api/warehouse-receipts': () =>
+            paged([
+              receipt(),
+              receipt({ id: '0xother', product: { code: 'WHEAT-RNG' } }),
+              receipt({ id: '0xold', expired: true }),
+            ]),
+        },
+        () => ({ body: { data: order({ id: 'o7', side: 'ask' }) } }),
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Sell' }));
+      const dialog = await screen.findByRole('dialog');
+      const place = () =>
+        userEvent.click(
+          within(dialog).getByRole('button', { name: 'Place Sell Order' }),
+        );
+      await userEvent.type(
+        within(dialog).getByLabelText('Quantity (kg)'),
+        '500',
+      );
+      const min = within(dialog).getByLabelText('Least at Once');
+      await userEvent.clear(min);
+      await userEvent.type(min, '600');
+      await userEvent.type(within(dialog).getByLabelText(/^Price per/), '31');
+      await place();
+      expect(
+        within(dialog).getByText('Choose the receipt to sell from'),
+      ).toBeTruthy();
+      expect(
+        within(dialog).getByText(
+          'Whole units of 100 kg, no more than the quantity',
+        ),
+      ).toBeTruthy();
+
+      await userEvent.click(
+        within(dialog).getByRole('combobox', { name: 'Warehouse Receipt' }),
+      );
+      const options = await screen.findAllByRole('option');
+      expect(options).toHaveLength(1);
+      await userEvent.click(options[0]!);
+      await userEvent.clear(min);
+      await userEvent.type(min, '200');
+      await place();
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/exchange/orders/o7'),
+      );
+      expect(sent.filter((s) => s.method === 'POST').at(-1)).toMatchObject({
+        url: expect.objectContaining({ pathname: '/api/orders/asks' }),
+        body: {
+          receiptId: `0x${'ab'.repeat(32)}`,
+          quantity: 500,
+          minQuantity: 200,
+          price: '31',
+        },
+      });
+    });
+
+    it('says when they hold no receipt of it', async () => {
+      await open(
+        'buyer',
+        book(),
+        { '/api/warehouse-receipts': () => paged([]) },
+        undefined,
+        ['seller'],
+      );
+      await userEvent.click(screen.getByRole('button', { name: 'Sell' }));
+      expect(
+        await within(await screen.findByRole('dialog')).findByText(
+          'You hold no receipt of this product that can be sold.',
+        ),
+      ).toBeTruthy();
+    });
+  });
+});
+
+describe('orders', () => {
+  it('lists a trader’s own, open or ended, and finds them', async () => {
+    const asked: URL[] = [];
+    await signedInAs('buyer');
+    fakeServer((s) => {
+      if (s.url.pathname !== '/api/orders') return undefined;
+      asked.push(s.url);
+      return paged(
+        s.url.searchParams.get('status') === 'closed'
+          ? [
+              order({
+                id: 'o2',
+                side: 'ask',
+                status: 'stopped',
+                stopReason: 'owner_not_verified',
+                receiptId: `0x${'cd'.repeat(32)}`,
+              }),
+            ]
+          : [order()],
+        2,
+      );
+    });
+    const { router } = await renderPage(
+      <Live page={OrdersPage} />,
+      '/exchange/orders',
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'My Orders' }),
+    ).toBeTruthy();
+    const link = await screen.findByRole('link', {
+      name: 'Buy 1,000 kg of Maize, Bogura',
+    });
+    expect(link.getAttribute('href')).toBe('/exchange/orders/o1');
+    expect(screen.getByText('600 kg / 1,000 kg')).toBeTruthy();
+    expect(screen.getByText('Set Aside')).toBeTruthy();
+    expect(asked[0]!.searchParams.get('status')).toBe('open');
+
+    await userEvent.click(screen.getByRole('tab', { name: 'Ended' }));
+    expect(router.state.location.search).toEqual({ tab: 'closed' });
+    await userEvent.type(screen.getByRole('searchbox'), 'maize');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(router.state.location.search).toEqual({ tab: 'closed', q: 'maize' });
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(router.state.location.search).toEqual({
+      tab: 'closed',
+      q: 'maize',
+      page: 2,
+    });
+    await userEvent.click(screen.getByRole('tab', { name: 'Open' }));
+    expect(router.state.location.search).toEqual({ q: 'maize' });
+  });
+
+  it('shows an ended sell order with why it stopped, and its receipt', async () => {
+    await serve('seller', {
+      '/api/orders': () =>
+        paged([
+          order({
+            id: 'o2',
+            side: 'ask',
+            status: 'stopped',
+            stopReason: 'owner_not_verified',
+            receiptId: `0x${'cd'.repeat(32)}`,
+            placedAt: null,
+          }),
+        ]),
+    });
+    await renderPage(
+      <OrdersPage search={{ tab: 'closed' }} />,
+      '/exchange/orders',
+    );
+    expect(
+      await screen.findByText(/Stopped: the account is no longer verified/),
+    ).toBeTruthy();
+    expect(screen.getByText('Least at Once')).toBeTruthy();
+    expect(screen.getByText('Being sent to the ledger')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: /^0xcdcdcdcd/ }).getAttribute('href'),
+    ).toBe(`/warehouse/receipts/0x${'cd'.repeat(32)}`);
+    expect(screen.queryByRole('button', { name: 'Cancel Order' })).toBeNull();
+  });
+
+  it('lets the owner cancel what is left of an open order', async () => {
+    const sent = await serve(
+      'buyer',
+      { '/api/orders': () => paged([order()]) },
+      () => ({ body: { data: order({ status: 'cancelled' }) } }),
+    );
+    await renderPage(<OrdersPage search={{}} />, '/exchange/orders');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Cancel Order' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/The 400 kg not yet bought/)).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Cancel Order' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent.find((s) => s.method === 'POST')!.url.pathname).toBe(
+      '/api/orders/o1/cancel',
+    );
+  });
+
+  it('shows the office everyone’s, with whose each is, never to cancel', async () => {
+    await serve('auditor', {
+      '/api/orders': () =>
+        paged([order({ owner: { id: 'u1', fullName: 'Rahim Uddin' } })]),
+    });
+    await renderPage(<OrdersPage search={{}} />, '/exchange/orders');
+    expect(await screen.findByRole('heading', { name: 'Orders' })).toBeTruthy();
+    expect(await screen.findByText(/Rahim Uddin ·/)).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Cancel Order' })).toBeNull();
+    expect(
+      screen.getByPlaceholderText(
+        'Search by product, or a trader’s name or mobile',
+      ),
+    ).toBeTruthy();
+  });
+
+  it('says when there are none or none match, and retries after an error', async () => {
+    let answer: Reply = paged([]);
+    await serve('buyer', { '/api/orders': () => answer });
+    await renderPage(<OrdersPage search={{}} />, '/exchange/orders');
+    expect(await screen.findByText('No Open Orders')).toBeTruthy();
+    cleanup();
+    await renderPage(
+      <OrdersPage search={{ tab: 'closed' }} />,
+      '/exchange/orders?tab=closed',
+    );
+    expect(await screen.findByText('No Ended Orders')).toBeTruthy();
+    cleanup();
+    await renderPage(
+      <OrdersPage search={{ q: 'x' }} />,
+      '/exchange/orders?q=x',
+    );
+    expect(await screen.findByText('Nothing matches your search')).toBeTruthy();
+    cleanup();
+    answer = failed;
+    await renderPage(
+      <OrdersPage search={{ q: 'y' }} />,
+      '/exchange/orders?q=y',
+    );
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = paged([order()]);
+    await userEvent.click(retry);
+    expect(await screen.findByText('600 kg / 1,000 kg')).toBeTruthy();
+  });
+
+  it('opens one order with the trades it made', async () => {
+    let trades: Reply = { body: { data: [trade()] } };
+    await serve('buyer', {
+      '/api/orders/o1': () => ({ body: { data: order() } }),
+      '/api/orders/o1/trades': () => trades,
+    });
+    await renderPage(<OrderPage id="o1" />, '/exchange/orders/o1');
+    expect(
+      (await screen.findByRole('link', { name: 'My Orders' })).getAttribute(
+        'href',
+      ),
+    ).toBe('/exchange/orders');
+    expect(
+      await screen.findByText('Buy 1,000 kg of Maize, Bogura'),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('link', { name: 'Buy 1,000 kg of Maize, Bogura' }),
+    ).toBeNull();
+    const row = await screen.findByRole('link', {
+      name: 'Trade #17: bought 600 kg of Maize, Bogura',
+    });
+    expect(row.getAttribute('href')).toBe('/exchange/trades/17');
+    expect(screen.getByText('Paid with Fee')).toBeTruthy();
+    cleanup();
+    trades = { body: { data: [] } };
+    await signedInAs('admin');
+    await renderPage(<OrderPage id="o1" />, '/exchange/orders/o1');
+    expect(
+      await screen.findByText('Nothing has traded on this order yet.'),
+    ).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Orders' })).toBeTruthy();
+  });
+
+  it('shows an order it cannot open, and tries again', async () => {
+    let answer: Reply = {
+      status: 404,
+      body: { statusCode: 404, message: 'no', code: 'ORDER_NOT_FOUND' },
+    };
+    await serve('buyer', {
+      '/api/orders/o1': () => answer,
+      '/api/orders/o1/trades': () => ({ body: { data: [] } }),
+    });
+    await renderPage(<OrderPage id="o1" />, '/exchange/orders/o1');
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = { body: { data: order() } };
+    await userEvent.click(retry);
+    expect(
+      await screen.findByText('Buy 1,000 kg of Maize, Bogura'),
+    ).toBeTruthy();
+  });
+});
+
+describe('trades', () => {
+  const sold = trade({
+    id: 18,
+    mySide: 'sold',
+    net: '17450.00',
+    buy: undefined,
+    sell: { orderId: 'o2', receiptId: '0xold', fee: '250.00' },
+  });
+
+  it('lists a trader’s own, each their side and what it came to', async () => {
+    await serve('buyer', { '/api/trades': () => paged([trade(), sold], 2) });
+    const { router } = await renderPage(
+      <Live page={TradesPage} />,
+      '/exchange/trades',
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'My Trades' }),
+    ).toBeTruthy();
+    expect(
+      await screen.findByRole('link', {
+        name: 'Trade #18: sold 600 kg of Maize, Bogura',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Received after Fee')).toBeTruthy();
+    await userEvent.type(screen.getByRole('searchbox'), '17700');
+    await userEvent.click(screen.getByRole('button', { name: 'Find' }));
+    expect(router.state.location.search).toEqual({ q: '17700' });
+    await userEvent.click(screen.getByRole('button', { name: /next/i }));
+    expect(router.state.location.search).toEqual({ q: '17700', page: 2 });
+  });
+
+  it('lists every trade for the office, with its total', async () => {
+    await serve('accounts', {
+      '/api/trades': () =>
+        paged([trade({ mySide: undefined, net: undefined })]),
+    });
+    await renderPage(<TradesPage search={{}} />, '/exchange/trades');
+    expect(await screen.findByRole('heading', { name: 'Trades' })).toBeTruthy();
+    expect(
+      await screen.findByRole('link', {
+        name: 'Trade #17: 600 kg of Maize, Bogura',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Total')).toBeTruthy();
+  });
+
+  it('says when there are none or none match, and retries after an error', async () => {
+    let answer: Reply = paged([]);
+    await serve('seller', { '/api/trades': () => answer });
+    await renderPage(<TradesPage search={{}} />, '/exchange/trades');
+    expect(await screen.findByText('No Trades Yet')).toBeTruthy();
+    cleanup();
+    await renderPage(
+      <TradesPage search={{ q: 'x' }} />,
+      '/exchange/trades?q=x',
+    );
+    expect(await screen.findByText('Nothing matches your search')).toBeTruthy();
+    cleanup();
+    answer = failed;
+    await renderPage(
+      <TradesPage search={{ q: 'y' }} />,
+      '/exchange/trades?q=y',
+    );
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = paged([trade()]);
+    await userEvent.click(retry);
+    expect(
+      await screen.findByRole('link', {
+        name: 'Trade #17: bought 600 kg of Maize, Bogura',
+      }),
+    ).toBeTruthy();
+  });
+
+  it('opens a trade: the trader’s side only, with the order and receipt', async () => {
+    await serve('buyer', {
+      '/api/trades/17': () => ({ body: { data: trade() } }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(
+      await screen.findByRole('heading', {
+        name: 'Trade #17: bought 600 kg of Maize, Bogura',
+      }),
+    ).toBeTruthy();
+    expect(screen.getByText('Buy Side')).toBeTruthy();
+    expect(screen.queryByText('Sell Side')).toBeNull();
+    expect(
+      screen.getByRole('link', { name: 'Order' }).getAttribute('href'),
+    ).toBe('/exchange/orders/o1');
+    expect(
+      screen.getByRole('link', { name: 'New receipt' }).getAttribute('href'),
+    ).toBe('/warehouse/receipts/0xnew');
+    expect(screen.getByText('0xdef')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'My Trades' }).getAttribute('href'),
+    ).toBe('/exchange/trades');
+  });
+
+  it('shows the seller what they received', async () => {
+    await serve('seller', {
+      '/api/trades/18': () => ({ body: { data: sold } }),
+    });
+    await renderPage(<TradePage id="18" />, '/exchange/trades/18');
+    expect(await screen.findByText('Received after Fee')).toBeTruthy();
+    expect(
+      screen.getByRole('link', { name: 'Receipt sold from' }),
+    ).toBeTruthy();
+  });
+
+  it('shows the office both sides and who', async () => {
+    await serve('admin', {
+      '/api/trades/17': () => ({
+        body: {
+          data: trade({
+            mySide: undefined,
+            net: undefined,
+            buy: {
+              orderId: 'o1',
+              receiptId: '0xnew',
+              fee: '250.00',
+              person: { id: 'b', fullName: 'Rahim Buyer' },
+            },
+            sell: {
+              orderId: 'o2',
+              receiptId: '0xold',
+              fee: '250.00',
+              person: { id: 's', fullName: 'Karim Seller' },
+            },
+          }),
+        },
+      }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(await screen.findByText('Buy Side · Rahim Buyer')).toBeTruthy();
+    expect(screen.getByText('Sell Side · Karim Seller')).toBeTruthy();
+    expect(screen.queryByText('Paid with Fee')).toBeNull();
+    expect(screen.getByRole('link', { name: 'Trades' })).toBeTruthy();
+  });
+
+  it('shows a trade it cannot open, and tries again', async () => {
+    let answer: Reply = failed;
+    await serve('buyer', { '/api/trades/17': () => answer });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    const retry = await screen.findByRole('button', { name: /Try Again/ });
+    answer = { body: { data: trade() } };
+    await userEvent.click(retry);
+    expect(await screen.findByText('Buy Side')).toBeTruthy();
+  });
+});
+
+describe('order rules', () => {
+  it('takes whole units of 100 kg only', () => {
+    expect(wholeUnits('100')).toBe(100);
+    expect(wholeUnits(' 2000 ')).toBe(2000);
+    for (const bad of ['', '0', '50', '150', '1e3', '-100', '100.0']) {
+      expect(wholeUnits(bad)).toBeNull();
+    }
+  });
+
+  it('counts days across a month’s end', () => {
+    expect(addDays('2026-12-03', 29)).toBe('2027-01-01');
+  });
+});

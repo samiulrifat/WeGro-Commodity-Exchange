@@ -1,0 +1,458 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
+import { Type } from 'class-transformer';
+import {
+  IsDateString,
+  IsEnum,
+  IsInt,
+  IsOptional,
+  IsString,
+  Matches,
+  Max,
+  MaxLength,
+  Min,
+  IsDivisibleBy,
+} from 'class-validator';
+import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
+import { NamedCodeDto, PersonRefDto } from '../../../common/dto/refs.dto';
+import { SEARCH_MAX_LENGTH } from '../../users/person-search';
+import {
+  ORDER_UNIT_KG,
+  OrderSide,
+  OrderStatus,
+  StopReason,
+} from '../orders.enums';
+
+const TAKA = /^(0|[1-9]\d{0,13})(\.\d{1,2})?$/;
+const PRODUCT_CODE = /^[A-Z0-9_-]{1,31}$/;
+/** A tonne short of a million: more than any warehouse holds. */
+const MAX_KG = 999_999_900;
+
+// --- Requests ---
+
+class OrderTermsDto {
+  @ApiProperty({
+    example: 1000,
+    description: `Kilograms, in whole units of ${ORDER_UNIT_KG}`,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(ORDER_UNIT_KG)
+  @Max(MAX_KG)
+  @IsDivisibleBy(ORDER_UNIT_KG)
+  quantity: number;
+
+  @ApiProperty({
+    example: '30.50',
+    description:
+      "Taka per the product's price unit: a bid's most, an ask's least",
+  })
+  @Matches(TAKA, { message: 'price must be taka, e.g. "30" or "30.50"' })
+  price: string;
+
+  @ApiProperty({
+    example: '2026-12-10',
+    description:
+      'The last day it stands (Dhaka time): today to 29 days ahead; an ask no later than its receipt’s term',
+  })
+  @IsDateString({ strict: true })
+  endsOn: string;
+}
+
+export class PlaceBidDto extends OrderTermsDto {
+  @ApiProperty({ example: 'MAIZE-BOG-A' })
+  @Matches(PRODUCT_CODE)
+  productCode: string;
+}
+
+export class PlaceAskDto extends OrderTermsDto {
+  @ApiProperty({ description: 'The receipt whose kilograms are sold' })
+  @Matches(/^0x[0-9a-f]{64}$/i)
+  receiptId: string;
+
+  @ApiProperty({
+    example: 500,
+    description: `The least kilograms to any one buyer, in whole units of ${ORDER_UNIT_KG}, at most the quantity; when less is left, a buyer may take all of it`,
+  })
+  @Type(() => Number)
+  @IsInt()
+  @Min(ORDER_UNIT_KG)
+  @Max(MAX_KG)
+  @IsDivisibleBy(ORDER_UNIT_KG)
+  minQuantity: number;
+}
+
+export class BidCostQueryDto {
+  @ApiProperty({ example: 'MAIZE-BOG-A' })
+  @Matches(PRODUCT_CODE)
+  productCode: string;
+
+  @ApiProperty({ example: 1000 })
+  @Type(() => Number)
+  @IsInt()
+  @Min(ORDER_UNIT_KG)
+  @Max(MAX_KG)
+  @IsDivisibleBy(ORDER_UNIT_KG)
+  quantity: number;
+
+  @ApiProperty({ example: '30.50' })
+  @Matches(TAKA, { message: 'price must be taka, e.g. "30" or "30.50"' })
+  price: string;
+}
+
+export class SetOpeningPriceDto {
+  @ApiProperty({
+    example: '30.00',
+    description: "Taka per the product's price unit, on its tick",
+  })
+  @Matches(TAKA, { message: 'price must be taka, e.g. "30" or "30.50"' })
+  price: string;
+}
+
+/** Open orders, or those that ended. */
+export enum OrderListStatus {
+  OPEN = 'open',
+  CLOSED = 'closed',
+}
+
+export class ListOrdersQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({ enum: OrderListStatus, enumName: 'OrderListStatus' })
+  @IsOptional()
+  @IsEnum(OrderListStatus)
+  status?: OrderListStatus;
+
+  @ApiPropertyOptional({ enum: OrderSide, enumName: 'OrderSide' })
+  @IsOptional()
+  @IsEnum(OrderSide)
+  side?: OrderSide;
+
+  @ApiPropertyOptional({
+    description:
+      "A product's code or whole words of its name; for the office, also a trader",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SEARCH_MAX_LENGTH)
+  q?: string;
+}
+
+export class ListTradesQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    description:
+      "A product's code or whole words of its name, or an amount in taka; for the office, also a trader",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SEARCH_MAX_LENGTH)
+  q?: string;
+}
+
+export class ListMarketsQueryDto extends PaginationQueryDto {
+  @ApiPropertyOptional({
+    description: "A product's code or whole words of its name or variety",
+  })
+  @IsOptional()
+  @IsString()
+  @MaxLength(SEARCH_MAX_LENGTH)
+  q?: string;
+}
+
+export class BookQueryDto {
+  @ApiPropertyOptional({
+    type: Number,
+    default: 10,
+    description: 'Prices shown on each side',
+  })
+  @IsOptional()
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  @Max(50)
+  levels = 10;
+}
+
+// --- Responses ---
+
+export class BidCostDto {
+  @ApiProperty({
+    example: '30500.00',
+    description: 'Taka: the kg at the price',
+  })
+  total: string;
+
+  @ApiProperty({ example: '250.00', description: "The buyer's fee on it" })
+  fee: string;
+
+  @ApiProperty({
+    example: '30750.00',
+    description: 'What placing the bid holds from the available balance',
+  })
+  locked: string;
+}
+
+export class OrderDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ type: NamedCodeDto })
+  product: NamedCodeDto;
+
+  @ApiProperty({ enum: OrderSide, enumName: 'OrderSide' })
+  side: OrderSide;
+
+  @ApiProperty({
+    enum: OrderStatus,
+    enumName: 'OrderStatus',
+    description: 'open, filled, cancelled, expired (its end passed) or stopped',
+  })
+  status: OrderStatus;
+
+  @ApiPropertyOptional({
+    enum: StopReason,
+    enumName: 'StopReason',
+    nullable: true,
+    type: String,
+  })
+  stopReason: StopReason | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "An ask's receipt",
+  })
+  receiptId: string | null;
+
+  @ApiProperty({ example: '30.50', description: 'Taka per the price unit' })
+  price: string;
+
+  @ApiProperty({ example: 'kg', description: 'What the price is per' })
+  priceUnit: string;
+
+  @ApiProperty({ example: 1, description: 'Kilograms in the price unit' })
+  priceUnitSize: number;
+
+  @ApiProperty({ example: 1000, description: 'Kilograms' })
+  quantity: number;
+
+  @ApiProperty({ example: 400, description: 'Kilograms traded' })
+  filled: number;
+
+  @ApiProperty({ example: 600, description: 'Kilograms still to trade' })
+  remaining: number;
+
+  @ApiProperty({
+    example: 500,
+    description: "An ask's least to one buyer; 0 for a bid",
+  })
+  minQuantity: number;
+
+  @ApiProperty({
+    example: '18450.00',
+    description: "A bid's money still held, fee included; 0 for an ask",
+  })
+  locked: string;
+
+  @ApiProperty({ example: '2026-12-10', description: 'Its last day' })
+  endsOn: string;
+
+  @ApiProperty({ description: 'When it ends' })
+  expiresAt: Date;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  placedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  closedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  txHash: string | null;
+
+  @ApiPropertyOptional({
+    type: PersonRefDto,
+    nullable: true,
+    description: 'Whose it is: shown to the office only',
+  })
+  owner?: PersonRefDto | null;
+}
+
+/** One side of a trade: which, its order and receipt, and its fee. */
+export class TradeSideDto {
+  @ApiProperty({ format: 'uuid' })
+  orderId: string;
+
+  @ApiProperty({
+    description:
+      "The receipt: the seller's the kg came from, or the buyer's new one",
+  })
+  receiptId: string;
+
+  @ApiProperty({ example: '250.00' })
+  fee: string;
+
+  @ApiPropertyOptional({
+    type: PersonRefDto,
+    description: 'Shown to the office only',
+  })
+  person?: PersonRefDto;
+}
+
+export class TradeDto {
+  @ApiProperty({ example: 17, description: "The ledger's trade number" })
+  id: number;
+
+  @ApiProperty({ type: NamedCodeDto })
+  product: NamedCodeDto;
+
+  @ApiProperty({ example: 1000, description: 'Kilograms' })
+  quantity: number;
+
+  @ApiProperty({ example: '30.50', description: 'Taka per the price unit' })
+  price: string;
+
+  @ApiProperty({ example: 'kg' })
+  priceUnit: string;
+
+  @ApiProperty({ example: 1 })
+  priceUnitSize: number;
+
+  @ApiProperty({
+    example: '30500.00',
+    description: 'Taka: the kg at the price',
+  })
+  total: string;
+
+  @ApiProperty()
+  tradedAt: Date;
+
+  @ApiProperty()
+  txHash: string;
+
+  @ApiPropertyOptional({
+    enum: ['bought', 'sold'],
+    description:
+      "A trader's side of it. The other side is the exchange: never who",
+  })
+  mySide?: 'bought' | 'sold';
+
+  @ApiPropertyOptional({
+    example: '30750.00',
+    description:
+      'A trader’s money for it: paid with the fee (bought), or credited less the fee (sold)',
+  })
+  net?: string;
+
+  @ApiPropertyOptional({
+    type: TradeSideDto,
+    description: 'A trader sees their own side only',
+  })
+  buy?: TradeSideDto;
+
+  @ApiPropertyOptional({ type: TradeSideDto })
+  sell?: TradeSideDto;
+}
+
+export class BookLevelDto {
+  @ApiProperty({ example: '30.50', description: 'Taka per the price unit' })
+  price: string;
+
+  @ApiProperty({ example: 2400, description: 'Kilograms waiting at it' })
+  quantity: number;
+
+  @ApiProperty({ example: 3, description: 'Orders waiting at it' })
+  orders: number;
+}
+
+export class OrderBookDto {
+  @ApiProperty({ type: NamedCodeDto })
+  product: NamedCodeDto;
+
+  @ApiProperty({ example: 'kg' })
+  priceUnit: string;
+
+  @ApiProperty({ example: 1 })
+  priceUnitSize: number;
+
+  @ApiProperty({ example: '0.10', description: 'The smallest price step' })
+  tick: string;
+
+  @ApiProperty({ description: 'Whether it takes orders' })
+  active: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description:
+      "Today's limit is measured from it: the last price before today, or the opening price; none until an admin sets one",
+  })
+  referencePrice: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "Today's lowest price",
+  })
+  low: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "Today's highest price",
+  })
+  high: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  lastPrice: string | null;
+
+  @ApiProperty({
+    description:
+      'Whether it has traded; until then an admin may change the opening price',
+  })
+  traded: boolean;
+
+  @ApiProperty({ type: [BookLevelDto], description: 'Best (highest) first' })
+  bids: BookLevelDto[];
+
+  @ApiProperty({ type: [BookLevelDto], description: 'Best (lowest) first' })
+  asks: BookLevelDto[];
+}
+
+/** One product's market in a list: its prices, and the best on each side. */
+export class MarketDto {
+  @ApiProperty({ type: NamedCodeDto })
+  product: NamedCodeDto;
+
+  @ApiProperty({ example: 'kg' })
+  priceUnit: string;
+
+  @ApiProperty({ example: 1 })
+  priceUnitSize: number;
+
+  @ApiProperty({ description: 'Whether it takes orders' })
+  active: boolean;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "What today's limit is measured from; none until set",
+  })
+  referencePrice: string | null;
+
+  @ApiPropertyOptional({ nullable: true, type: String })
+  lastPrice: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'The highest bid waiting',
+  })
+  bestBid: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'The lowest ask waiting',
+  })
+  bestAsk: string | null;
+
+  @ApiProperty()
+  traded: boolean;
+}

@@ -72,6 +72,14 @@ export enum NotificationKind {
   WITHDRAWAL_REFUSED = 'withdrawal.refused',
   /** To the super admin and admins: the bank and the cash ledger differ. */
   RECONCILIATION_MISMATCH = 'reconciliation.mismatch',
+  /** To an order's owner: part of it traded, the rest still waits. */
+  ORDER_PART_FILLED = 'order.part-filled',
+  /** To an order's owner: all of it traded. */
+  ORDER_FILLED = 'order.filled',
+  /** To an order's owner: it reached its end with some left; that is released. */
+  ORDER_EXPIRED = 'order.expired',
+  /** To an order's owner: the ledger stopped it (fees short, or not verified). */
+  ORDER_STOPPED = 'order.stopped',
   OFFER_MADE = 'offer.made',
   OFFER_APPROVED = 'offer.approved',
   OFFER_REJECTED = 'offer.rejected',

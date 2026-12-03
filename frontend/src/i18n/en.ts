@@ -134,6 +134,10 @@ export const en = {
     delivered: 'delivered',
     seller_paid: 'paid to the seller',
     recorded: 'recorded',
+    filled: 'filled',
+    stopped: 'stopped',
+    short_of_money: 'not enough money for the fees',
+    owner_not_verified: 'the account is no longer verified',
     closed: 'closed',
     buyer: 'buyer',
     handler: 'one handing over',
@@ -250,6 +254,28 @@ export const en = {
         'The amount must be above zero and at most {{available, taka}}, what is available.',
       WITHDRAWAL_NOT_FOUND: 'This withdrawal could not be found.',
       WITHDRAWAL_WRONG_STATUS: 'This withdrawal is {{status, word}}.',
+      OPENING_PRICE_LOCKED:
+        'This product has traded, so its daily price limit now follows its trades.',
+      ORDER_BALANCE_SHORT:
+        'This buy order holds {{needed, taka}} with the fee; {{available, taka}} is available.',
+      ORDER_CROSSES_OWN:
+        'This would meet your own order at {{price, taka}}. Change the price or cancel that order.',
+      ORDER_END_INVALID:
+        'The order must end between {{earliest, date}} and {{latest, date}}.',
+      ORDER_MINIMUM_INVALID:
+        'The least to one buyer must be at most the {{quantity, number}} kg offered.',
+      ORDER_NOT_A_BUYER: 'Only a verified buyer can place a buy order.',
+      ORDER_NOT_FOUND: 'This order could not be found.',
+      ORDER_NOT_OPEN: 'This order is {{status, word}}.',
+      ORDER_NO_OPENING_PRICE:
+        'This product takes orders once an admin sets its opening price.',
+      ORDER_PRICE_OFF_TICK: 'The price must be in steps of {{tick, taka}}.',
+      ORDER_PRICE_OUTSIDE_LIMIT:
+        'Today the price must be from {{low, taka}} to {{high, taka}}.',
+      ORDER_PRODUCT_PAUSED: 'This product is not taking orders now.',
+      ORDER_RECEIPT_SHORT:
+        'Only {{free, number}} kg of this receipt is free to sell.',
+      TRADE_NOT_FOUND: 'This trade could not be found.',
       PROOF_ALREADY_DECIDED: 'This proof is already {{status, word}}.',
       PROOF_AMOUNT_INVALID:
         'The amount must be above zero and at most {{remaining, taka}}, what is left to pay.',
@@ -433,6 +459,27 @@ export const en = {
   },
   /** By notification kind: reservation.made -> reservation.made.title. */
   notifications: {
+    order: {
+      'part-filled': {
+        title:
+          '{{quantity, number}} kg of your {{product}} order traded at {{price, taka}}',
+        body: '{{remaining, number}} kg still waits in the order book',
+      },
+      filled: {
+        title:
+          'Your order for {{quantity, number}} kg of {{product}} is filled',
+      },
+      expired: {
+        title:
+          'Your order for {{product}} ended with {{remaining, number}} kg not traded',
+        body: 'What it held is released',
+      },
+      stopped: {
+        title:
+          'Your order for {{product}} was stopped with {{remaining, number}} kg not traded',
+        body: 'Reason: {{reason, word}}. What it held is released.',
+      },
+    },
     'deal-proof': {
       submitted: {
         title:
@@ -667,6 +714,7 @@ export const en = {
     receipts: 'Receipts',
     myReceipts: 'My Receipts',
     marketplace: 'Marketplace',
+    exchange: 'Exchange',
     cash: 'Cash',
     money: 'My Money',
     offers: 'My Offers',
@@ -701,6 +749,11 @@ export const en = {
       sellerPayouts: 'Seller Payouts',
       buyerRequests: 'Buyer Requests',
       platformFees: 'Platform Fees',
+      markets: 'Markets',
+      orders: 'Orders',
+      myOrders: 'My Orders',
+      trades: 'Trades',
+      myTrades: 'My Trades',
       ledgerActivity: 'Ledger Activity',
       ledgerChecks: 'Ledger Checks',
       requestLog: 'Request Log',
@@ -1266,6 +1319,10 @@ export const en = {
       'withdrawal-cancelled': 'Withdrawal Taken Back',
       'withdrawal-refused': 'Withdrawal Refused',
       'payout-confirmed': 'Paid Out to Your Bank',
+      'order-held': 'Set Aside for a Buy Order',
+      'order-released': 'Released from a Buy Order',
+      'trade-paid': 'Paid for a Trade',
+      'trade-credited': 'Received for a Sale',
     },
     after: 'Then {{available}} available, {{locked}} set aside',
     none: {
@@ -1398,6 +1455,130 @@ export const en = {
     ledgerTotal: 'Traders’ Balances on the Ledger',
     pendingPayIns: 'Pay-Ins Recorded, Not Yet Approved',
     unconfirmedPayouts: 'Payouts Paid, Not Yet Confirmed',
+  },
+  exchange: {
+    marketsIntro:
+      'Every product traded here, with its last price and the best buy and sell orders waiting.',
+    ordersIntro: 'Every order on the book, open or ended.',
+    myOrdersIntro:
+      'Your buy and sell orders. What an open order holds is released when it ends.',
+    tradesIntro: 'Every trade, with both sides.',
+    myTradesIntro:
+      'Your trades. The other side of each is always the exchange: no one learns who.',
+    searchProducts: 'Search by product name or code',
+    searchOffice: 'Search by product, or a trader’s name or mobile',
+    searchTrades: 'Search by product, or an amount in taka',
+    searchTradesOffice: 'Search by product, an amount, or a trader',
+    noMatch: 'Nothing matches your search',
+    noMarkets: 'No Products Traded Yet',
+    noOrders: { open: 'No Open Orders', closed: 'No Ended Orders' },
+    noTrades: 'No Trades Yet',
+    noTradesYet: 'Nothing has traded on this order yet.',
+    ordersTabs: 'Open or Ended',
+    ordersTab: { open: 'Open', closed: 'Ended' },
+    kg: '{{kg, number}} kg',
+    lastPrice: 'Last Price',
+    openingPrice: 'Opening Price',
+    bestBid: 'Best Buy',
+    bestAsk: 'Best Sell',
+    todayLimit: 'Today’s Price Limit',
+    tick: 'Price Step',
+    bids: 'Buy Orders',
+    asks: 'Sell Orders',
+    noBids: 'No buy orders waiting.',
+    noAsks: 'No sell orders waiting.',
+    price: 'Price',
+    pricePer: 'Price per {{unit}} (৳)',
+    quantity: 'Quantity (kg)',
+    orders: 'Orders',
+    paused: 'Paused',
+    pausedText: 'Trading in this product is paused: it takes no new orders.',
+    noOpening:
+      'This product takes orders once an admin sets its opening price.',
+    buy: 'Buy',
+    sell: 'Sell',
+    setOpening: 'Set Opening Price',
+    openingText:
+      'Until {{product}} first trades, today’s price limit is measured from this. It must be a whole number of steps of {{tick}}.',
+    openingSet: 'Opening price set',
+    place: { bid: 'Buy {{product}}', ask: 'Sell {{product}}' },
+    placeText: {
+      bid: 'Its cost and fee are set aside from your balance. It trades at once with any sell order at your price or lower; the rest waits in the book.',
+      ask: 'The kilograms are held on your receipt. It trades at once with any buy order at your price or higher; the rest waits in the book.',
+    },
+    receipt: 'Warehouse Receipt',
+    pickReceipt: 'Choose a receipt',
+    receiptOption: '{{id}} · {{kg}} · until {{ends}}',
+    noReceipt: 'You hold no receipt of this product that can be sold.',
+    receiptRule: 'Choose the receipt to sell from',
+    unitRule: 'In whole units of {{kg, number}} kg',
+    minimum: 'Least at Once',
+    minimumHint: 'No trade smaller than this, in whole units of 100 kg',
+    minimumRule: 'Whole units of 100 kg, no more than the quantity',
+    limitHint: 'Today: {{low}} to {{high}}, in steps of {{tick}}',
+    priceRule: 'Enter a price within today’s limit',
+    endsOn: 'Ends On',
+    endsHint: 'It ends at the end of this day if not filled before.',
+    endsRule: 'From today up to {{days, number}} days ahead',
+    cost: 'Cost {{total}} + fee {{fee}}: {{locked}} set aside',
+    available: 'Available in your balance: {{available}}',
+    short: 'Not enough in your balance: {{available}} available',
+    summary: {
+      bid: 'You are buying {{kg}} of {{product}}.',
+      ask: 'You are selling {{kg}} of {{product}}.',
+    },
+    confirm: { bid: 'Place Buy Order', ask: 'Place Sell Order' },
+    back: 'Back',
+    placedToast: {
+      submitted: 'Order sent to the ledger',
+      open: 'Order placed: it waits in the book',
+      filled: 'Order placed and filled',
+      cancelled: 'Order cancelled',
+      expired: 'Order ended',
+      stopped: 'Order stopped by the ledger',
+    },
+    orderTitle: {
+      bid: 'Buy {{quantity, number}} kg of {{product}}',
+      ask: 'Sell {{quantity, number}} kg of {{product}}',
+    },
+    placed: 'Placed {{at}}',
+    sending: 'Being sent to the ledger',
+    status: {
+      submitted: 'Sending',
+      open: 'Open',
+      filled: 'Filled',
+      cancelled: 'Cancelled',
+      expired: 'Ended',
+      stopped: 'Stopped',
+    },
+    traded: 'Traded',
+    held: 'Set Aside',
+    stopReason: {
+      short_of_money:
+        'Stopped: not enough money for the fees of a split trade. What was left is released.',
+      owner_not_verified:
+        'Stopped: the account is no longer verified. What was left is released.',
+    },
+    fromReceipt: 'From receipt',
+    cancel: 'Cancel Order',
+    cancelText: {
+      bid: 'The {{kg, number}} kg not yet bought are taken off the book, and the money set aside for them is released.',
+      ask: 'The {{kg, number}} kg not yet sold are taken off the book and released on your receipt.',
+    },
+    cancelled: 'Order cancelled',
+    itsTrades: 'Its Trades',
+    tradeTitle: {
+      bought: 'Trade #{{id}}: bought {{quantity, number}} kg of {{product}}',
+      sold: 'Trade #{{id}}: sold {{quantity, number}} kg of {{product}}',
+      office: 'Trade #{{id}}: {{quantity, number}} kg of {{product}}',
+    },
+    total: 'Total',
+    net: { bought: 'Paid with Fee', sold: 'Received after Fee' },
+    side: { buy: 'Buy Side', sell: 'Sell Side' },
+    theOrder: 'Order',
+    theReceipt: { buy: 'New receipt', sell: 'Receipt sold from' },
+    fee: 'Fee {{fee}}',
+    txHash: 'Ledger transaction',
   },
   catalog: {
     intro: {
@@ -2346,6 +2527,7 @@ export const en = {
       product: 'Product',
       'pay-in': 'Pay-In',
       withdrawal: 'Withdrawal',
+      order: 'Order',
     },
     verify: {
       title: 'Ledger Check',
@@ -2561,6 +2743,14 @@ export const en = {
       'indexer-watchdog': {
         title: 'Ledger Copy Watchdog',
         text: 'Tells the super admin and admins when the database stops keeping up with the ledger, and when it is fixed.',
+      },
+      'order-expiry': {
+        title: 'End Lapsed Orders',
+        text: 'Ends orders past their last day, releasing the money or kilograms they held.',
+      },
+      'order-matching': {
+        title: 'Carry On Matching',
+        text: 'Carries on matching orders that paused at the ledger’s limit on matches per transaction.',
       },
       reminders: {
         title: 'Reminders',

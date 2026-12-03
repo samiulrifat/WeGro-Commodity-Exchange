@@ -29,6 +29,7 @@ import { UsersModule } from './modules/users/users.module';
 import { WarehouseModule } from './modules/warehouse/warehouse.module';
 import { ProductsModule } from './modules/products/products.module';
 import { CashModule } from './modules/cash/cash.module';
+import { OrdersModule } from './modules/orders/orders.module';
 
 @Module({
   imports: [
@@ -68,6 +69,7 @@ import { CashModule } from './modules/cash/cash.module';
     WarehouseModule,
     ProductsModule,
     CashModule,
+    OrdersModule,
     TradeModule,
     BankListModule,
     PaymentAccountsModule,

@@ -118,6 +118,10 @@ export const bn: Translation = {
     delivered: 'সরবরাহ করা',
     seller_paid: 'বিক্রেতাকে পরিশোধিত',
     recorded: 'নথিভুক্ত',
+    filled: 'পূর্ণ',
+    stopped: 'থামানো',
+    short_of_money: 'ফি দেওয়ার মতো যথেষ্ট টাকা নেই',
+    owner_not_verified: 'অ্যাকাউন্টটি আর যাচাই করা নেই',
     closed: 'বন্ধ',
     buyer: 'ক্রেতা',
     handler: 'হস্তান্তরকারী',
@@ -242,6 +246,28 @@ export const bn: Translation = {
         'পরিমাণ শূন্যের বেশি এবং সর্বোচ্চ {{available, taka}} হতে হবে, যা ব্যবহারযোগ্য আছে।',
       WITHDRAWAL_NOT_FOUND: 'এই টাকা তোলাটি খুঁজে পাওয়া যায়নি।',
       WITHDRAWAL_WRONG_STATUS: 'এই টাকা তোলাটি {{status, word}}।',
+      OPENING_PRICE_LOCKED:
+        'এই পণ্যের লেনদেন হয়েছে, তাই এর দৈনিক দরসীমা এখন লেনদেনের দর মেনে চলে।',
+      ORDER_BALANCE_SHORT:
+        'এই ক্রয় অর্ডারে ফি সহ {{needed, taka}} আলাদা রাখা হয়; ব্যবহারযোগ্য আছে {{available, taka}}।',
+      ORDER_CROSSES_OWN:
+        'এটি {{price, taka}} দরে আপনার নিজের অর্ডারের সাথে মিলে যেত। দর বদলান বা সেই অর্ডারটি বাতিল করুন।',
+      ORDER_END_INVALID:
+        'অর্ডারটি {{earliest, date}} থেকে {{latest, date}}-এর মধ্যে শেষ হতে হবে।',
+      ORDER_MINIMUM_INVALID:
+        'একজন ক্রেতার কাছে সর্বনিম্ন পরিমাণ প্রস্তাবিত {{quantity, number}} কেজির বেশি হতে পারবে না।',
+      ORDER_NOT_A_BUYER: 'শুধু যাচাইকৃত ক্রেতা ক্রয় অর্ডার দিতে পারেন।',
+      ORDER_NOT_FOUND: 'অর্ডারটি খুঁজে পাওয়া যায়নি।',
+      ORDER_NOT_OPEN: 'এই অর্ডারটি {{status, word}}।',
+      ORDER_NO_OPENING_PRICE:
+        'অ্যাডমিন শুরুর দর ঠিক করলে তবেই এই পণ্যে অর্ডার নেওয়া হবে।',
+      ORDER_PRICE_OFF_TICK: 'দর {{tick, taka}}-এর ধাপে হতে হবে।',
+      ORDER_PRICE_OUTSIDE_LIMIT:
+        'আজ দর {{low, taka}} থেকে {{high, taka}}-এর মধ্যে হতে হবে।',
+      ORDER_PRODUCT_PAUSED: 'এই পণ্যে এখন অর্ডার নেওয়া হচ্ছে না।',
+      ORDER_RECEIPT_SHORT:
+        'এই রসিদের মাত্র {{free, number}} কেজি বিক্রির জন্য খালি আছে।',
+      TRADE_NOT_FOUND: 'লেনদেনটি খুঁজে পাওয়া যায়নি।',
       PROOF_ALREADY_DECIDED: 'এই প্রমাণ আগেই {{status, word}}।',
       PROOF_AMOUNT_INVALID:
         'অঙ্ক শূন্যের বেশি এবং সর্বোচ্চ {{remaining, taka}} হতে হবে, যা পরিশোধ বাকি।',
@@ -417,6 +443,27 @@ export const bn: Translation = {
   },
   /** By notification kind: reservation.made -> reservation.made.title. */
   notifications: {
+    order: {
+      'part-filled': {
+        title:
+          'আপনার {{product}} অর্ডারের {{quantity, number}} কেজি {{price, taka}} দরে লেনদেন হয়েছে',
+        body: '{{remaining, number}} কেজি এখনও অর্ডার বইয়ে অপেক্ষা করছে',
+      },
+      filled: {
+        title:
+          'আপনার {{quantity, number}} কেজি {{product}}-এর অর্ডার পূর্ণ হয়েছে',
+      },
+      expired: {
+        title:
+          'আপনার {{product}}-এর অর্ডারের মেয়াদ শেষ, {{remaining, number}} কেজির লেনদেন হয়নি',
+        body: 'এর জন্য আলাদা রাখা অংশ ফেরত দেওয়া হয়েছে',
+      },
+      stopped: {
+        title:
+          'আপনার {{product}}-এর অর্ডার থামানো হয়েছে, {{remaining, number}} কেজির লেনদেন হয়নি',
+        body: 'কারণ: {{reason, word}}। এর জন্য আলাদা রাখা অংশ ফেরত দেওয়া হয়েছে।',
+      },
+    },
     site: {
       assigned: { title: 'আপনাকে {{site}}-এ নিযুক্ত করা হয়েছে' },
       'inspection-assigned': { title: 'আপনি এখন {{site}}-এ পরিদর্শন করেন' },
@@ -659,6 +706,7 @@ export const bn: Translation = {
     receipts: 'রসিদ',
     myReceipts: 'আমার রসিদ',
     marketplace: 'বাজার',
+    exchange: 'এক্সচেঞ্জ',
     cash: 'ক্যাশ',
     money: 'আমার টাকা',
     offers: 'আমার প্রস্তাব',
@@ -693,6 +741,11 @@ export const bn: Translation = {
       sellerPayouts: 'বিক্রেতার পরিশোধ',
       buyerRequests: 'ক্রেতার চাহিদা',
       platformFees: 'প্ল্যাটফর্ম ফি',
+      markets: 'বাজারদর',
+      orders: 'অর্ডার',
+      myOrders: 'আমার অর্ডার',
+      trades: 'লেনদেন',
+      myTrades: 'আমার লেনদেন',
       ledgerActivity: 'লেজারের কার্যক্রম',
       ledgerChecks: 'লেজার যাচাই',
       requestLog: 'অনুরোধের লগ',
@@ -1252,6 +1305,10 @@ export const bn: Translation = {
       'withdrawal-cancelled': 'তোলার অনুরোধ ফিরিয়ে নেওয়া',
       'withdrawal-refused': 'তোলার অনুরোধ নাকচ',
       'payout-confirmed': 'আপনার ব্যাংকে পাঠানো হয়েছে',
+      'order-held': 'ক্রয় অর্ডারের জন্য আলাদা রাখা',
+      'order-released': 'ক্রয় অর্ডার থেকে ফেরত',
+      'trade-paid': 'লেনদেনের জন্য পরিশোধ',
+      'trade-credited': 'বিক্রির টাকা জমা',
     },
     after: 'তারপর {{available}} ব্যবহারযোগ্য, {{locked}} আলাদা রাখা',
     none: {
@@ -1383,6 +1440,132 @@ export const bn: Translation = {
     ledgerTotal: 'লেজারে ব্যবসায়ীদের ব্যালেন্স',
     pendingPayIns: 'লিপিবদ্ধ, এখনো অনুমোদিত নয় এমন জমা',
     unconfirmedPayouts: 'পরিশোধিত, এখনো নিশ্চিত নয় এমন তোলা',
+  },
+  exchange: {
+    marketsIntro:
+      'এখানে লেনদেন হওয়া প্রতিটি পণ্য, তার শেষ দর এবং অপেক্ষমাণ সেরা ক্রয় ও বিক্রয় অর্ডার।',
+    ordersIntro: 'অর্ডার বইয়ের সব অর্ডার, চালু বা শেষ।',
+    myOrdersIntro:
+      'আপনার ক্রয় ও বিক্রয় অর্ডার। চালু অর্ডারের জন্য আলাদা রাখা অংশ অর্ডার শেষ হলে ফেরত দেওয়া হয়।',
+    tradesIntro: 'সব লেনদেন, দুই পক্ষসহ।',
+    myTradesIntro:
+      'আপনার লেনদেন। প্রতিটির অপর পক্ষ সবসময় এক্সচেঞ্জ: কেউ জানে না কে।',
+    searchProducts: 'পণ্যের নাম বা কোড দিয়ে খুঁজুন',
+    searchOffice: 'পণ্য, অথবা ব্যবসায়ীর নাম বা মোবাইল দিয়ে খুঁজুন',
+    searchTrades: 'পণ্য, অথবা টাকার অঙ্ক দিয়ে খুঁজুন',
+    searchTradesOffice: 'পণ্য, টাকার অঙ্ক, অথবা ব্যবসায়ী দিয়ে খুঁজুন',
+    noMatch: 'আপনার খোঁজার সাথে কিছু মেলেনি',
+    noMarkets: 'এখনও কোনো পণ্যের লেনদেন নেই',
+    noOrders: {
+      open: 'কোনো চালু অর্ডার নেই',
+      closed: 'কোনো শেষ হওয়া অর্ডার নেই',
+    },
+    noTrades: 'এখনও কোনো লেনদেন নেই',
+    noTradesYet: 'এই অর্ডারে এখনও কোনো লেনদেন হয়নি।',
+    ordersTabs: 'চালু বা শেষ',
+    ordersTab: { open: 'চালু', closed: 'শেষ' },
+    kg: '{{kg, number}} কেজি',
+    lastPrice: 'শেষ দর',
+    openingPrice: 'শুরুর দর',
+    bestBid: 'সেরা ক্রয় দর',
+    bestAsk: 'সেরা বিক্রয় দর',
+    todayLimit: 'আজকের দরসীমা',
+    tick: 'দরের ধাপ',
+    bids: 'ক্রয় অর্ডার',
+    asks: 'বিক্রয় অর্ডার',
+    noBids: 'কোনো ক্রয় অর্ডার অপেক্ষায় নেই।',
+    noAsks: 'কোনো বিক্রয় অর্ডার অপেক্ষায় নেই।',
+    price: 'দর',
+    pricePer: 'প্রতি {{unit}} দর (৳)',
+    quantity: 'পরিমাণ (কেজি)',
+    orders: 'অর্ডার',
+    paused: 'স্থগিত',
+    pausedText: 'এই পণ্যের লেনদেন স্থগিত: নতুন অর্ডার নেওয়া হচ্ছে না।',
+    noOpening: 'অ্যাডমিন শুরুর দর ঠিক করলে এই পণ্যে অর্ডার নেওয়া হবে।',
+    buy: 'কিনুন',
+    sell: 'বিক্রি করুন',
+    setOpening: 'শুরুর দর ঠিক করুন',
+    openingText:
+      '{{product}}-এর প্রথম লেনদেন না হওয়া পর্যন্ত আজকের দরসীমা এটি থেকে মাপা হবে। এটি {{tick}}-এর পূর্ণ ধাপে হতে হবে।',
+    openingSet: 'শুরুর দর ঠিক করা হয়েছে',
+    place: { bid: '{{product}} কিনুন', ask: '{{product}} বিক্রি করুন' },
+    placeText: {
+      bid: 'এর দাম ও ফি আপনার ব্যালেন্স থেকে আলাদা রাখা হবে। আপনার দরে বা তার কমে যেকোনো বিক্রয় অর্ডারের সাথে সঙ্গে সঙ্গে লেনদেন হবে; বাকিটা অর্ডার বইয়ে অপেক্ষা করবে।',
+      ask: 'কেজিগুলো আপনার রসিদে আটকে রাখা হবে। আপনার দরে বা তার বেশিতে যেকোনো ক্রয় অর্ডারের সাথে সঙ্গে সঙ্গে লেনদেন হবে; বাকিটা অর্ডার বইয়ে অপেক্ষা করবে।',
+    },
+    receipt: 'গুদাম রসিদ',
+    pickReceipt: 'একটি রসিদ বেছে নিন',
+    receiptOption: '{{id}} · {{kg}} · {{ends}} পর্যন্ত',
+    noReceipt: 'এই পণ্যের বিক্রিযোগ্য কোনো রসিদ আপনার কাছে নেই।',
+    receiptRule: 'কোন রসিদ থেকে বিক্রি করবেন বেছে নিন',
+    unitRule: '{{kg, number}} কেজির পূর্ণ এককে',
+    minimum: 'একবারে সর্বনিম্ন',
+    minimumHint: 'এর চেয়ে ছোট কোনো লেনদেন নয়, ১০০ কেজির পূর্ণ এককে',
+    minimumRule: '১০০ কেজির পূর্ণ এককে, পরিমাণের বেশি নয়',
+    limitHint: 'আজ: {{low}} থেকে {{high}}, {{tick}}-এর ধাপে',
+    priceRule: 'আজকের দরসীমার মধ্যে একটি দর লিখুন',
+    endsOn: 'শেষ তারিখ',
+    endsHint: 'আগে পূর্ণ না হলে এই দিনের শেষে অর্ডারটি শেষ হবে।',
+    endsRule: 'আজ থেকে {{days, number}} দিন পর পর্যন্ত',
+    cost: 'দাম {{total}} + ফি {{fee}}: {{locked}} আলাদা রাখা হবে',
+    available: 'আপনার ব্যালেন্সে ব্যবহারযোগ্য: {{available}}',
+    short: 'আপনার ব্যালেন্সে যথেষ্ট টাকা নেই: {{available}} ব্যবহারযোগ্য',
+    summary: {
+      bid: 'আপনি {{kg}} {{product}} কিনছেন।',
+      ask: 'আপনি {{kg}} {{product}} বিক্রি করছেন।',
+    },
+    confirm: { bid: 'ক্রয় অর্ডার দিন', ask: 'বিক্রয় অর্ডার দিন' },
+    back: 'ফিরে যান',
+    placedToast: {
+      submitted: 'অর্ডার লেজারে পাঠানো হয়েছে',
+      open: 'অর্ডার দেওয়া হয়েছে: এটি অর্ডার বইয়ে অপেক্ষা করছে',
+      filled: 'অর্ডার দেওয়া হয়েছে এবং পূর্ণ হয়েছে',
+      cancelled: 'অর্ডার বাতিল হয়েছে',
+      expired: 'অর্ডার শেষ হয়েছে',
+      stopped: 'লেজার অর্ডারটি থামিয়েছে',
+    },
+    orderTitle: {
+      bid: '{{quantity, number}} কেজি {{product}} কিনুন',
+      ask: '{{quantity, number}} কেজি {{product}} বিক্রি করুন',
+    },
+    placed: '{{at}} দেওয়া',
+    sending: 'লেজারে পাঠানো হচ্ছে',
+    status: {
+      submitted: 'পাঠানো হচ্ছে',
+      open: 'চালু',
+      filled: 'পূর্ণ',
+      cancelled: 'বাতিল',
+      expired: 'শেষ',
+      stopped: 'থামানো',
+    },
+    traded: 'লেনদেন হয়েছে',
+    held: 'আলাদা রাখা',
+    stopReason: {
+      short_of_money:
+        'থামানো হয়েছে: ভাগ করা লেনদেনের ফি দেওয়ার মতো যথেষ্ট টাকা নেই। বাকিটা ফেরত দেওয়া হয়েছে।',
+      owner_not_verified:
+        'থামানো হয়েছে: অ্যাকাউন্টটি আর যাচাই করা নেই। বাকিটা ফেরত দেওয়া হয়েছে।',
+    },
+    fromReceipt: 'রসিদ থেকে',
+    cancel: 'অর্ডার বাতিল করুন',
+    cancelText: {
+      bid: 'এখনও না কেনা {{kg, number}} কেজি অর্ডার বই থেকে সরানো হবে, এবং এর জন্য আলাদা রাখা টাকা ফেরত দেওয়া হবে।',
+      ask: 'এখনও না বিক্রি হওয়া {{kg, number}} কেজি অর্ডার বই থেকে সরানো হবে এবং আপনার রসিদে ফেরত যাবে।',
+    },
+    cancelled: 'অর্ডার বাতিল হয়েছে',
+    itsTrades: 'এর লেনদেন',
+    tradeTitle: {
+      bought: 'লেনদেন #{{id}}: {{quantity, number}} কেজি {{product}} কেনা',
+      sold: 'লেনদেন #{{id}}: {{quantity, number}} কেজি {{product}} বিক্রি',
+      office: 'লেনদেন #{{id}}: {{quantity, number}} কেজি {{product}}',
+    },
+    total: 'মোট',
+    net: { bought: 'ফিসহ পরিশোধ', sold: 'ফি বাদে প্রাপ্তি' },
+    side: { buy: 'ক্রয় পক্ষ', sell: 'বিক্রয় পক্ষ' },
+    theOrder: 'অর্ডার',
+    theReceipt: { buy: 'নতুন রসিদ', sell: 'যে রসিদ থেকে বিক্রি' },
+    fee: 'ফি {{fee}}',
+    txHash: 'লেজার লেনদেন',
   },
   catalog: {
     intro: {
@@ -2324,6 +2507,7 @@ export const bn: Translation = {
       product: 'মানক পণ্য',
       'pay-in': 'টাকা জমা',
       withdrawal: 'টাকা তোলা',
+      order: 'অর্ডার',
     },
     verify: {
       title: 'লেজার যাচাই',
@@ -2537,6 +2721,14 @@ export const bn: Translation = {
       'indexer-watchdog': {
         title: 'লেজার কপির পাহারাদার',
         text: 'ডাটাবেস লেজারের সঙ্গে তাল রাখতে না পারলে, আর ঠিক হলে, সুপার অ্যাডমিন ও অ্যাডমিনদের জানায়।',
+      },
+      'order-expiry': {
+        title: 'মেয়াদ পেরোনো অর্ডার শেষ করা',
+        text: 'শেষ দিন পেরিয়ে যাওয়া অর্ডার শেষ করে, সেগুলোর আলাদা রাখা টাকা বা কেজি ফিরিয়ে দেয়।',
+      },
+      'order-matching': {
+        title: 'মেলানো চালিয়ে যাওয়া',
+        text: 'এক লেনদেনে মেলানোর সীমায় থেমে যাওয়া অর্ডারগুলো মেলানো চালিয়ে যায়।',
       },
       reminders: {
         title: 'অনুস্মারক',

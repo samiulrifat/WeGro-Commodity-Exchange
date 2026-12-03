@@ -16,6 +16,7 @@ const CONTRACTS = [
   ['trade', 'TradeLedger'],
   ['catalog', 'ProductRegistry'],
   ['cash', 'CashLedger'],
+  ['exchange', 'OrderBook'],
 ];
 
 if (!existsSync(source)) {

@@ -11,9 +11,11 @@ import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 /// people: an operator of an approved warehouse site records the intake of a
 /// standard product (pending), and a quality inspector of that site confirms it,
 /// which issues the receipt to the seller who deposited the crop, or rejects it.
-/// Ownership moves only through a sale in TradeLedger (a linked contract): a paid
-/// sale splits off a child receipt for the sold quantity, owned by the buyer; the
-/// listed receipt shrinks, and is SoldOut at 0. Extending a receipt's term takes two
+/// Ownership moves only through linked contracts: a paid sale in TradeLedger
+/// splits off a child receipt for the sold quantity, owned by the buyer, and the
+/// order book moves whole units to a new holder (`transferPart`) and holds
+/// kilograms for sell orders (`lockUnits`); the receipt shrinks, and is SoldOut
+/// at 0. Extending a receipt's term takes two
 /// people too: an operator of its site records a re-check, and an inspector of the
 /// site confirms it. An operator collects an unsold receipt; a sold one is collected
 /// through TradeLedger's delivery. Collected is final.
@@ -89,6 +91,10 @@ contract WarehouseReceipt is AccessGuarded {
     /// @notice Crop is stored in units of 100 kg (10 to a 1-tonne lot): intakes
     /// are whole units.
     uint256 public constant UNIT_SIZE = 100;
+    /// @notice Kilograms of a receipt held for open sell orders in the order
+    /// book (a linked contract): they can't be moved by anything else, and the
+    /// receipt can't be listed or collected while any are held.
+    mapping(bytes32 receiptId => uint256) public lockedQuantity;
 
     event SiteRegistered(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
@@ -129,6 +135,8 @@ contract WarehouseReceipt is AccessGuarded {
     /// that can be traded again or collected.
     event PartTransferred(bytes32 indexed parentId, bytes32 indexed childId, bytes32 indexed to, uint256 quantity);
     event ReceiptCollected(bytes32 indexed receiptId, bytes32 collectedBy);
+    event UnitsLocked(bytes32 indexed receiptId, uint256 quantity, address by);
+    event UnitsUnlocked(bytes32 indexed receiptId, uint256 quantity, address by);
 
     error ZeroValue();
     error SiteExists(bytes32 siteId);
@@ -155,6 +163,7 @@ contract WarehouseReceipt is AccessGuarded {
     error NotWholeUnits(uint256 quantity);
     error RecheckPending(bytes32 receiptId);
     error NoRecheckPending(bytes32 receiptId);
+    error ReceiptLocked(bytes32 receiptId, uint256 locked);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -352,6 +361,7 @@ contract WarehouseReceipt is AccessGuarded {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage r = listed ? _transferable(receiptId) : _existing(receiptId);
         if (!listed && r.status != Status.Listed) revert WrongStatus(receiptId, r.status);
+        if (listed) _requireUnlocked(receiptId);
         r.status = listed ? Status.Listed : Status.Issued;
         emit ReceiptListed(receiptId, listed);
     }
@@ -388,13 +398,34 @@ contract WarehouseReceipt is AccessGuarded {
     /// @notice A linked contract (the order book) moves `quantity`, in whole units,
     /// of an issued, unexpired receipt to `to`, a verified buyer or seller other
     /// than its holder: a new receipt of the same product, warehouse, intake and
-    /// term, held by `to`, issued like any other. The rest stays; at 0 the
-    /// receipt is SoldOut.
+    /// term, held by `to`, issued like any other. Only kilograms not held for
+    /// orders. The rest stays; at 0 the receipt is SoldOut.
     function transferPart(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage parent = _transferable(receiptId);
+        uint256 free = parent.quantity - lockedQuantity[receiptId];
+        if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
+        return _transfer(receiptId, parent, quantity, to);
+    }
+
+    /// @notice A linked contract (the order book) moves kilograms it held for a
+    /// sell order to the buyer, as `transferPart` does: the trade settles.
+    function transferLocked(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage parent = _transferable(receiptId);
+        uint256 held = lockedQuantity[receiptId];
+        if (quantity == 0 || quantity > held) revert InvalidQuantity(quantity, held);
+        lockedQuantity[receiptId] = held - quantity;
+        return _transfer(receiptId, parent, quantity, to);
+    }
+
+    /// @dev Splits `quantity` (whole units) off `parent` as a new issued receipt
+    /// held by `to`, a verified buyer or seller other than its holder.
+    function _transfer(bytes32 receiptId, Receipt storage parent, uint256 quantity, bytes32 to)
+        private
+        returns (bytes32 childId)
+    {
         if (to == parent.owner || !_isTrader(to)) revert InvalidRecipient(to);
-        if (quantity == 0 || quantity > parent.quantity) revert InvalidQuantity(quantity, parent.quantity);
         if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
 
         childId = keccak256(abi.encode(receiptId, ++splitCount[receiptId]));
@@ -417,6 +448,30 @@ contract WarehouseReceipt is AccessGuarded {
         emit ReceiptTransferred(childId, parent.owner, to, msg.sender);
     }
 
+    /// @notice A linked contract (the order book) holds `quantity` kg of an
+    /// issued, unexpired receipt for a sell order, in whole units, out of what
+    /// is not held already.
+    function lockUnits(bytes32 receiptId, uint256 quantity) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage r = _transferable(receiptId);
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        uint256 free = r.quantity - lockedQuantity[receiptId];
+        if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
+        lockedQuantity[receiptId] += quantity;
+        emit UnitsLocked(receiptId, quantity, msg.sender);
+    }
+
+    /// @notice A linked contract releases kilograms it held (an order
+    /// cancelled or ended), whatever the receipt's state now.
+    function unlockUnits(bytes32 receiptId, uint256 quantity) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        _existing(receiptId);
+        uint256 held = lockedQuantity[receiptId];
+        if (quantity == 0 || quantity > held) revert InvalidQuantity(quantity, held);
+        lockedQuantity[receiptId] = held - quantity;
+        emit UnitsUnlocked(receiptId, quantity, msg.sender);
+    }
+
     // --- Collection ---
 
     /// @notice Unsold goods left the warehouse (e.g. withdrawn by the owner). Final.
@@ -424,6 +479,7 @@ contract WarehouseReceipt is AccessGuarded {
         Receipt storage r = _existing(receiptId);
         bytes32 operatorId = _siteOperator(r.siteId);
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
+        _requireUnlocked(receiptId);
         r.status = Status.Collected;
         emit ReceiptCollected(receiptId, operatorId);
     }
@@ -512,6 +568,12 @@ contract WarehouseReceipt is AccessGuarded {
         r = _existing(receiptId);
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
         if (block.timestamp >= r.expiresAt) revert ReceiptExpired(receiptId);
+    }
+
+    /// @dev No kilograms held for orders.
+    function _requireUnlocked(bytes32 receiptId) private view {
+        uint256 held = lockedQuantity[receiptId];
+        if (held != 0) revert ReceiptLocked(receiptId, held);
     }
 
     function _existing(bytes32 receiptId) private view returns (Receipt storage r) {

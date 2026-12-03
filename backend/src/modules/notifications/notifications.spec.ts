@@ -1,6 +1,7 @@
 import {
   AccessRegistry__factory,
   CashLedger__factory,
+  OrderBook__factory,
   TradeLedger__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
@@ -14,6 +15,7 @@ const ABIS: Record<string, readonly { type: string; name?: string }[]> = {
   WarehouseReceipt: WarehouseReceipt__factory.abi,
   TradeLedger: TradeLedger__factory.abi,
   CashLedger: CashLedger__factory.abi,
+  OrderBook: OrderBook__factory.abi,
 };
 
 describe('notification rules', () => {
@@ -356,5 +358,127 @@ describe('notification rules', () => {
       quantity: 500n,
     });
     expect(sent.map((x) => x.to)).toEqual([[]]);
+  });
+
+  describe("an order's owner", () => {
+    const BID = '55555555-5555-4555-8555-555555555555';
+    const ASK = '66666666-6666-4666-8666-666666666666';
+    const BUYER = '77777777-7777-4777-8777-777777777777';
+    const SELLER = '88888888-8888-4888-8888-888888888888';
+    const row = (status: string) => [
+      /FROM orders o JOIN products/,
+      [
+        {
+          status,
+          quantity: 1000,
+          remaining: 600,
+          product: 'Maize',
+          product_bn: 'ভুট্টা',
+        },
+      ],
+    ];
+    const traded = (status: string) =>
+      notify(
+        'OrderBook',
+        'Traded',
+        {
+          bidId: uuidToBytes32(BID),
+          askId: uuidToBytes32(ASK),
+          buyer: uuidToBytes32(BUYER),
+          seller: uuidToBytes32(SELLER),
+          quantity: 400n,
+          price: 3000n,
+        },
+        [row(status) as [RegExp, unknown[]]],
+      );
+
+    it('hears of each part that trades while the rest still waits', async () => {
+      const sent = await traded('open');
+      expect(sent).toEqual([
+        expect.objectContaining({
+          to: [BUYER],
+          kind: 'order.part-filled',
+          title: '400 kg of your Maize order traded at ৳30.00',
+          params: {
+            quantity: '400',
+            price: '30.00',
+            remaining: '600',
+            product: 'Maize',
+            productBn: 'ভুট্টা',
+          },
+          subject: { type: 'order', id: BID },
+        }),
+        expect.objectContaining({
+          to: [SELLER],
+          subject: { type: 'order', id: ASK },
+        }),
+      ]);
+    });
+
+    it('is told once of an order that filled, stopped or ended in the same go', async () => {
+      for (const status of ['filled', 'stopped', 'expired']) {
+        expect(await traded(status)).toEqual([]);
+      }
+      expect(
+        await notify('OrderBook', 'Traded', {
+          bidId: uuidToBytes32(BID),
+          askId: uuidToBytes32(ASK),
+          buyer: uuidToBytes32(BUYER),
+          seller: uuidToBytes32(SELLER),
+          quantity: 400n,
+          price: 3000n,
+        }),
+      ).toEqual([]);
+    });
+
+    it('hears an order filled, ended or stopped, with what was left', async () => {
+      const ended = (name: string, args: Record<string, unknown>) =>
+        notify(
+          'OrderBook',
+          name,
+          { orderId: uuidToBytes32(BID), owner: uuidToBytes32(BUYER), ...args },
+          [row('closed') as [RegExp, unknown[]]],
+        );
+      expect(await ended('OrderFilled', { refund: 0n })).toEqual([
+        expect.objectContaining({
+          to: [BUYER],
+          kind: 'order.filled',
+          title: 'Your order for 1000 kg of Maize is filled',
+          params: expect.objectContaining({ quantity: '1000', remaining: '0' }),
+        }),
+      ]);
+      expect(
+        await ended('OrderExpired', { remaining: 300n, refund: 9000n }),
+      ).toEqual([
+        expect.objectContaining({
+          kind: 'order.expired',
+          title: 'Your order for Maize ended with 300 kg not traded',
+          params: expect.objectContaining({ remaining: '300' }),
+        }),
+      ]);
+      const stopped = (reason: bigint) =>
+        ended('OrderStopped', { remaining: 200n, refund: 0n, reason });
+      expect(await stopped(0n)).toEqual([
+        expect.objectContaining({
+          kind: 'order.stopped',
+          title: 'Your order for Maize was stopped with 200 kg not traded',
+          params: expect.objectContaining({ reason: 'short_of_money' }),
+        }),
+      ]);
+      expect((await stopped(1n))[0]?.params).toMatchObject({
+        reason: 'owner_not_verified',
+      });
+      expect((await stopped(9n))[0]?.params).toMatchObject({ reason: null });
+    });
+
+    it('hears nothing of an order the database does not have', async () => {
+      expect(
+        await notify('OrderBook', 'OrderFilled', {
+          orderId: uuidToBytes32(BID),
+          owner: uuidToBytes32(BUYER),
+          refund: 0n,
+        }),
+      ).toEqual([]);
+    });
   });
 });

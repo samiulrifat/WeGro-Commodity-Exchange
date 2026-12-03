@@ -393,12 +393,17 @@ export type StatementKind =
   | 'withdrawal-requested'
   | 'withdrawal-cancelled'
   | 'withdrawal-refused'
-  | 'payout-confirmed';
+  | 'payout-confirmed'
+  | 'order-held'
+  | 'order-released'
+  | 'trade-paid'
+  | 'trade-credited';
 export type StatementEntryDto = {
   kind: StatementKind;
   /** When the ledger recorded it */
   at: string;
-  recordType: 'pay-in' | 'withdrawal';
+  recordType: 'pay-in' | 'withdrawal' | 'order' | 'trade';
+  /** The record's id: a uuid, or a trade's number */
   recordId: string;
   /** Taka moved */
   amount: string;

@@ -57,13 +57,25 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Accounts (the team) | হিসাব বিভাগ | |
 | Auditor | নিরীক্ষক | |
 | Balance | ব্যালেন্স | A trader's money held by the exchange |
-| Available / set aside | ব্যবহারযোগ্য / আলাদা রাখা | Set aside: locked for a withdrawal (later, for orders) |
+| Available / set aside | ব্যবহারযোগ্য / আলাদা রাখা | Set aside: locked for a withdrawal or a buy order |
 | Pay-in | টাকা জমা | Money a trader pays into their balance |
 | Withdrawal | টাকা তোলা | Money taken out of the balance to the trader's bank. Not প্রত্যাহার, which is for taking back a permission or an offer |
 | Statement | বিবরণী | Both the trader's own and the bank's |
 | Record (a step for a second person to check) | লিপিবদ্ধ করা | |
 | Reconciliation | হিসাব মেলানো | Menu name; one count is গণনা |
 | Amount | অঙ্ক | |
+| Order | অর্ডার | An order in the order book |
+| Buy order (bid) / sell order (ask) | ক্রয় অর্ডার / বিক্রয় অর্ডার | |
+| Order book | অর্ডার বই | |
+| Trade | লেনদেন | One bid meeting one ask, settled at once |
+| Price (per unit) | দর | |
+| Opening price | শুরুর দর | Set by an admin before a product first trades |
+| Daily price limit | দৈনিক দরসীমা | |
+| Exchange (the menu section) | এক্সচেঞ্জ | As in ঢাকা স্টক এক্সচেঞ্জ |
+| Markets (the product price list) | বাজারদর | |
+| Last price | শেষ দর | |
+| Price step (tick) | দরের ধাপ | |
+| Least at once (an ask's minimum) | একবারে সর্বনিম্ন | |
 | Ledger | লেজার | The blockchain record |
 | Fingerprint (hash) | ফিঙ্গারপ্রিন্ট | |
 | Signing key | চাবি | Not কী, which also means "what" |

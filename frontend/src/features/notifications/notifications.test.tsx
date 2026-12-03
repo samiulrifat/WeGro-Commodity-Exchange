@@ -68,6 +68,15 @@ describe('where a notification leads', () => {
     expect(recordLink(count as never, user('admin'))).toBe(
       '/cash/reconciliation/r1',
     );
+    // An order's owner opens it in the exchange; a warehouse operator cannot.
+    const order = {
+      kind: 'order.part-filled',
+      subject: { type: 'order', id: 'o1' },
+    };
+    expect(recordLink(order as never, user('buyer'))).toBe(
+      '/exchange/orders/o1',
+    );
+    expect(recordLink(order as never, user('warehouse'))).toBeNull();
     // Their own registration: their account; someone else's: the person.
     const verified = {
       kind: 'participant.verified',

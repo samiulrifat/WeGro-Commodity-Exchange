@@ -424,6 +424,14 @@ export enum StatementKind {
   WITHDRAWAL_CANCELLED = 'withdrawal-cancelled',
   WITHDRAWAL_REFUSED = 'withdrawal-refused',
   PAYOUT_CONFIRMED = 'payout-confirmed',
+  /** Held for a buy order: its total and the buyer's fee. */
+  ORDER_HELD = 'order-held',
+  /** Released from a buy order: cancelled, ended, stopped, or not needed. */
+  ORDER_RELEASED = 'order-released',
+  /** Paid for a trade, out of what an order held and any more from available. */
+  TRADE_PAID = 'trade-paid',
+  /** Credited for a sale, less the seller's fee. */
+  TRADE_CREDITED = 'trade-credited',
 }
 
 export class StatementQueryDto extends PaginationQueryDto {
@@ -443,10 +451,12 @@ export class StatementEntryDto {
   @ApiProperty({ description: 'When the ledger recorded it' })
   at: Date;
 
-  @ApiProperty({ enum: ['pay-in', 'withdrawal'] })
-  recordType: 'pay-in' | 'withdrawal';
+  @ApiProperty({ enum: ['pay-in', 'withdrawal', 'order', 'trade'] })
+  recordType: 'pay-in' | 'withdrawal' | 'order' | 'trade';
 
-  @ApiProperty({ format: 'uuid' })
+  @ApiProperty({
+    description: "The record's id: a uuid, or a trade's number",
+  })
   recordId: string;
 
   @ApiProperty({ example: '5000.00', description: 'Taka moved' })
