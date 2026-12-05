@@ -26,22 +26,13 @@ import { Route as AppCashPaymentAccountsRouteImport } from './routes/_app/cash/p
 import { Route as AppCatalogIndexRouteImport } from './routes/_app/catalog/index'
 import { Route as AppDashboardIndexRouteImport } from './routes/_app/dashboard/index'
 import { Route as AppExchangeIndexRouteImport } from './routes/_app/exchange/index'
-import { Route as AppMarketplaceIndexRouteImport } from './routes/_app/marketplace/index'
-import { Route as AppMarketplaceApprovalsRouteImport } from './routes/_app/marketplace/approvals'
-import { Route as AppMarketplaceDeliveriesRouteImport } from './routes/_app/marketplace/deliveries'
-import { Route as AppMarketplaceFeesRouteImport } from './routes/_app/marketplace/fees'
-import { Route as AppMarketplaceMineRouteImport } from './routes/_app/marketplace/mine'
-import { Route as AppMarketplacePaymentsRouteImport } from './routes/_app/marketplace/payments'
-import { Route as AppMarketplacePayoutsRouteImport } from './routes/_app/marketplace/payouts'
-import { Route as AppMarketplaceRequestsRouteImport } from './routes/_app/marketplace/requests'
+import { Route as AppExchangeFeesRouteImport } from './routes/_app/exchange/fees'
 import { Route as AppMoneyIndexRouteImport } from './routes/_app/money/index'
-import { Route as AppOffersIndexRouteImport } from './routes/_app/offers/index'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
 import { Route as AppPeoplePersonIdRouteImport } from './routes/_app/people/$personId'
 import { Route as AppPeopleBankDetailsRouteImport } from './routes/_app/people/bank-details'
 import { Route as AppPeopleNewRouteImport } from './routes/_app/people/new'
 import { Route as AppPeoplePendingRouteImport } from './routes/_app/people/pending'
-import { Route as AppRequestsIndexRouteImport } from './routes/_app/requests/index'
 import { Route as AppSystemIndexRouteImport } from './routes/_app/system/index'
 import { Route as AppWarehouseIndexRouteImport } from './routes/_app/warehouse/index'
 import { Route as AppWarehouseLotsRouteImport } from './routes/_app/warehouse/lots'
@@ -65,9 +56,6 @@ import { Route as AppExchangeOrdersOrderIdRouteImport } from './routes/_app/exch
 import { Route as AppExchangeProductsCodeRouteImport } from './routes/_app/exchange/products/$code'
 import { Route as AppExchangeTradesIndexRouteImport } from './routes/_app/exchange/trades/index'
 import { Route as AppExchangeTradesTradeIdRouteImport } from './routes/_app/exchange/trades/$tradeId'
-import { Route as AppMarketplaceDealsIndexRouteImport } from './routes/_app/marketplace/deals/index'
-import { Route as AppMarketplaceDealsOfferIdRouteImport } from './routes/_app/marketplace/deals/$offerId'
-import { Route as AppMarketplaceListingsListingIdRouteImport } from './routes/_app/marketplace/listings/$listingId'
 import { Route as AppMoneyPayInsPayInIdRouteImport } from './routes/_app/money/pay-ins/$payInId'
 import { Route as AppMoneyWithdrawalsWithdrawalIdRouteImport } from './routes/_app/money/withdrawals/$withdrawalId'
 import { Route as AppPeopleChangesIndexRouteImport } from './routes/_app/people/changes/index'
@@ -161,55 +149,14 @@ const AppExchangeIndexRoute = AppExchangeIndexRouteImport.update({
   path: '/exchange/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppMarketplaceIndexRoute = AppMarketplaceIndexRouteImport.update({
-  id: '/marketplace/',
-  path: '/marketplace/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplaceApprovalsRoute = AppMarketplaceApprovalsRouteImport.update({
-  id: '/marketplace/approvals',
-  path: '/marketplace/approvals',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplaceDeliveriesRoute =
-  AppMarketplaceDeliveriesRouteImport.update({
-    id: '/marketplace/deliveries',
-    path: '/marketplace/deliveries',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppMarketplaceFeesRoute = AppMarketplaceFeesRouteImport.update({
-  id: '/marketplace/fees',
-  path: '/marketplace/fees',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplaceMineRoute = AppMarketplaceMineRouteImport.update({
-  id: '/marketplace/mine',
-  path: '/marketplace/mine',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplacePaymentsRoute = AppMarketplacePaymentsRouteImport.update({
-  id: '/marketplace/payments',
-  path: '/marketplace/payments',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplacePayoutsRoute = AppMarketplacePayoutsRouteImport.update({
-  id: '/marketplace/payouts',
-  path: '/marketplace/payouts',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMarketplaceRequestsRoute = AppMarketplaceRequestsRouteImport.update({
-  id: '/marketplace/requests',
-  path: '/marketplace/requests',
+const AppExchangeFeesRoute = AppExchangeFeesRouteImport.update({
+  id: '/exchange/fees',
+  path: '/exchange/fees',
   getParentRoute: () => AppRoute,
 } as any)
 const AppMoneyIndexRoute = AppMoneyIndexRouteImport.update({
   id: '/money/',
   path: '/money/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppOffersIndexRoute = AppOffersIndexRouteImport.update({
-  id: '/offers/',
-  path: '/offers/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPeopleIndexRoute = AppPeopleIndexRouteImport.update({
@@ -235,11 +182,6 @@ const AppPeopleNewRoute = AppPeopleNewRouteImport.update({
 const AppPeoplePendingRoute = AppPeoplePendingRouteImport.update({
   id: '/people/pending',
   path: '/people/pending',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppRequestsIndexRoute = AppRequestsIndexRouteImport.update({
-  id: '/requests/',
-  path: '/requests/',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSystemIndexRoute = AppSystemIndexRouteImport.update({
@@ -362,24 +304,6 @@ const AppExchangeTradesTradeIdRoute =
     path: '/exchange/trades/$tradeId',
     getParentRoute: () => AppRoute,
   } as any)
-const AppMarketplaceDealsIndexRoute =
-  AppMarketplaceDealsIndexRouteImport.update({
-    id: '/marketplace/deals/',
-    path: '/marketplace/deals/',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppMarketplaceDealsOfferIdRoute =
-  AppMarketplaceDealsOfferIdRouteImport.update({
-    id: '/marketplace/deals/$offerId',
-    path: '/marketplace/deals/$offerId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppMarketplaceListingsListingIdRoute =
-  AppMarketplaceListingsListingIdRouteImport.update({
-    id: '/marketplace/listings/$listingId',
-    path: '/marketplace/listings/$listingId',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppMoneyPayInsPayInIdRoute = AppMoneyPayInsPayInIdRouteImport.update({
   id: '/money/pay-ins/$payInId',
   path: '/money/pay-ins/$payInId',
@@ -436,13 +360,7 @@ export interface FileRoutesByFullPath {
   '/status': typeof AppStatusRoute
   '/audit/log': typeof AppAuditLogRoute
   '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/marketplace/approvals': typeof AppMarketplaceApprovalsRoute
-  '/marketplace/deliveries': typeof AppMarketplaceDeliveriesRoute
-  '/marketplace/fees': typeof AppMarketplaceFeesRoute
-  '/marketplace/mine': typeof AppMarketplaceMineRoute
-  '/marketplace/payments': typeof AppMarketplacePaymentsRoute
-  '/marketplace/payouts': typeof AppMarketplacePayoutsRoute
-  '/marketplace/requests': typeof AppMarketplaceRequestsRoute
+  '/exchange/fees': typeof AppExchangeFeesRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -455,11 +373,8 @@ export interface FileRoutesByFullPath {
   '/catalog/': typeof AppCatalogIndexRoute
   '/dashboard/': typeof AppDashboardIndexRoute
   '/exchange/': typeof AppExchangeIndexRoute
-  '/marketplace/': typeof AppMarketplaceIndexRoute
   '/money/': typeof AppMoneyIndexRoute
-  '/offers/': typeof AppOffersIndexRoute
   '/people/': typeof AppPeopleIndexRoute
-  '/requests/': typeof AppRequestsIndexRoute
   '/system/': typeof AppSystemIndexRoute
   '/warehouse/': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -472,8 +387,6 @@ export interface FileRoutesByFullPath {
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
-  '/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
   '/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
   '/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
@@ -487,7 +400,6 @@ export interface FileRoutesByFullPath {
   '/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades/': typeof AppExchangeTradesIndexRoute
-  '/marketplace/deals/': typeof AppMarketplaceDealsIndexRoute
   '/people/changes/': typeof AppPeopleChangesIndexRoute
   '/system/jobs/': typeof AppSystemJobsIndexRoute
   '/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
@@ -504,13 +416,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/audit/log': typeof AppAuditLogRoute
   '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/marketplace/approvals': typeof AppMarketplaceApprovalsRoute
-  '/marketplace/deliveries': typeof AppMarketplaceDeliveriesRoute
-  '/marketplace/fees': typeof AppMarketplaceFeesRoute
-  '/marketplace/mine': typeof AppMarketplaceMineRoute
-  '/marketplace/payments': typeof AppMarketplacePaymentsRoute
-  '/marketplace/payouts': typeof AppMarketplacePayoutsRoute
-  '/marketplace/requests': typeof AppMarketplaceRequestsRoute
+  '/exchange/fees': typeof AppExchangeFeesRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -523,11 +429,8 @@ export interface FileRoutesByTo {
   '/catalog': typeof AppCatalogIndexRoute
   '/dashboard': typeof AppDashboardIndexRoute
   '/exchange': typeof AppExchangeIndexRoute
-  '/marketplace': typeof AppMarketplaceIndexRoute
   '/money': typeof AppMoneyIndexRoute
-  '/offers': typeof AppOffersIndexRoute
   '/people': typeof AppPeopleIndexRoute
-  '/requests': typeof AppRequestsIndexRoute
   '/system': typeof AppSystemIndexRoute
   '/warehouse': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -540,8 +443,6 @@ export interface FileRoutesByTo {
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
-  '/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
   '/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
   '/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
@@ -555,7 +456,6 @@ export interface FileRoutesByTo {
   '/catalog/units': typeof AppCatalogUnitsIndexRoute
   '/exchange/orders': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades': typeof AppExchangeTradesIndexRoute
-  '/marketplace/deals': typeof AppMarketplaceDealsIndexRoute
   '/people/changes': typeof AppPeopleChangesIndexRoute
   '/system/jobs': typeof AppSystemJobsIndexRoute
   '/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
@@ -574,13 +474,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/audit/log': typeof AppAuditLogRoute
   '/_app/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/_app/marketplace/approvals': typeof AppMarketplaceApprovalsRoute
-  '/_app/marketplace/deliveries': typeof AppMarketplaceDeliveriesRoute
-  '/_app/marketplace/fees': typeof AppMarketplaceFeesRoute
-  '/_app/marketplace/mine': typeof AppMarketplaceMineRoute
-  '/_app/marketplace/payments': typeof AppMarketplacePaymentsRoute
-  '/_app/marketplace/payouts': typeof AppMarketplacePayoutsRoute
-  '/_app/marketplace/requests': typeof AppMarketplaceRequestsRoute
+  '/_app/exchange/fees': typeof AppExchangeFeesRoute
   '/_app/people/$personId': typeof AppPeoplePersonIdRoute
   '/_app/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/_app/people/new': typeof AppPeopleNewRoute
@@ -593,11 +487,8 @@ export interface FileRoutesById {
   '/_app/catalog/': typeof AppCatalogIndexRoute
   '/_app/dashboard/': typeof AppDashboardIndexRoute
   '/_app/exchange/': typeof AppExchangeIndexRoute
-  '/_app/marketplace/': typeof AppMarketplaceIndexRoute
   '/_app/money/': typeof AppMoneyIndexRoute
-  '/_app/offers/': typeof AppOffersIndexRoute
   '/_app/people/': typeof AppPeopleIndexRoute
-  '/_app/requests/': typeof AppRequestsIndexRoute
   '/_app/system/': typeof AppSystemIndexRoute
   '/_app/warehouse/': typeof AppWarehouseIndexRoute
   '/_app/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -610,8 +501,6 @@ export interface FileRoutesById {
   '/_app/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/_app/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/_app/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/_app/marketplace/deals/$offerId': typeof AppMarketplaceDealsOfferIdRoute
-  '/_app/marketplace/listings/$listingId': typeof AppMarketplaceListingsListingIdRoute
   '/_app/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
   '/_app/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/_app/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
@@ -625,7 +514,6 @@ export interface FileRoutesById {
   '/_app/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/_app/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/_app/exchange/trades/': typeof AppExchangeTradesIndexRoute
-  '/_app/marketplace/deals/': typeof AppMarketplaceDealsIndexRoute
   '/_app/people/changes/': typeof AppPeopleChangesIndexRoute
   '/_app/system/jobs/': typeof AppSystemJobsIndexRoute
   '/_app/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
@@ -644,13 +532,7 @@ export interface FileRouteTypes {
     | '/status'
     | '/audit/log'
     | '/cash/payment-accounts'
-    | '/marketplace/approvals'
-    | '/marketplace/deliveries'
-    | '/marketplace/fees'
-    | '/marketplace/mine'
-    | '/marketplace/payments'
-    | '/marketplace/payouts'
-    | '/marketplace/requests'
+    | '/exchange/fees'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -663,11 +545,8 @@ export interface FileRouteTypes {
     | '/catalog/'
     | '/dashboard/'
     | '/exchange/'
-    | '/marketplace/'
     | '/money/'
-    | '/offers/'
     | '/people/'
-    | '/requests/'
     | '/system/'
     | '/warehouse/'
     | '/audit/checks/$sweepId'
@@ -680,8 +559,6 @@ export interface FileRouteTypes {
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
-    | '/marketplace/deals/$offerId'
-    | '/marketplace/listings/$listingId'
     | '/money/pay-ins/$payInId'
     | '/money/withdrawals/$withdrawalId'
     | '/people/changes/$changeId'
@@ -695,7 +572,6 @@ export interface FileRouteTypes {
     | '/catalog/units/'
     | '/exchange/orders/'
     | '/exchange/trades/'
-    | '/marketplace/deals/'
     | '/people/changes/'
     | '/system/jobs/'
     | '/audit/history/$type/$id'
@@ -712,13 +588,7 @@ export interface FileRouteTypes {
     | '/'
     | '/audit/log'
     | '/cash/payment-accounts'
-    | '/marketplace/approvals'
-    | '/marketplace/deliveries'
-    | '/marketplace/fees'
-    | '/marketplace/mine'
-    | '/marketplace/payments'
-    | '/marketplace/payouts'
-    | '/marketplace/requests'
+    | '/exchange/fees'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -731,11 +601,8 @@ export interface FileRouteTypes {
     | '/catalog'
     | '/dashboard'
     | '/exchange'
-    | '/marketplace'
     | '/money'
-    | '/offers'
     | '/people'
-    | '/requests'
     | '/system'
     | '/warehouse'
     | '/audit/checks/$sweepId'
@@ -748,8 +615,6 @@ export interface FileRouteTypes {
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
-    | '/marketplace/deals/$offerId'
-    | '/marketplace/listings/$listingId'
     | '/money/pay-ins/$payInId'
     | '/money/withdrawals/$withdrawalId'
     | '/people/changes/$changeId'
@@ -763,7 +628,6 @@ export interface FileRouteTypes {
     | '/catalog/units'
     | '/exchange/orders'
     | '/exchange/trades'
-    | '/marketplace/deals'
     | '/people/changes'
     | '/system/jobs'
     | '/audit/history/$type/$id'
@@ -781,13 +645,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/audit/log'
     | '/_app/cash/payment-accounts'
-    | '/_app/marketplace/approvals'
-    | '/_app/marketplace/deliveries'
-    | '/_app/marketplace/fees'
-    | '/_app/marketplace/mine'
-    | '/_app/marketplace/payments'
-    | '/_app/marketplace/payouts'
-    | '/_app/marketplace/requests'
+    | '/_app/exchange/fees'
     | '/_app/people/$personId'
     | '/_app/people/bank-details'
     | '/_app/people/new'
@@ -800,11 +658,8 @@ export interface FileRouteTypes {
     | '/_app/catalog/'
     | '/_app/dashboard/'
     | '/_app/exchange/'
-    | '/_app/marketplace/'
     | '/_app/money/'
-    | '/_app/offers/'
     | '/_app/people/'
-    | '/_app/requests/'
     | '/_app/system/'
     | '/_app/warehouse/'
     | '/_app/audit/checks/$sweepId'
@@ -817,8 +672,6 @@ export interface FileRouteTypes {
     | '/_app/exchange/orders/$orderId'
     | '/_app/exchange/products/$code'
     | '/_app/exchange/trades/$tradeId'
-    | '/_app/marketplace/deals/$offerId'
-    | '/_app/marketplace/listings/$listingId'
     | '/_app/money/pay-ins/$payInId'
     | '/_app/money/withdrawals/$withdrawalId'
     | '/_app/people/changes/$changeId'
@@ -832,7 +685,6 @@ export interface FileRouteTypes {
     | '/_app/catalog/units/'
     | '/_app/exchange/orders/'
     | '/_app/exchange/trades/'
-    | '/_app/marketplace/deals/'
     | '/_app/people/changes/'
     | '/_app/system/jobs/'
     | '/_app/audit/history/$type/$id'
@@ -969,60 +821,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExchangeIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/marketplace/': {
-      id: '/_app/marketplace/'
-      path: '/marketplace'
-      fullPath: '/marketplace/'
-      preLoaderRoute: typeof AppMarketplaceIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/approvals': {
-      id: '/_app/marketplace/approvals'
-      path: '/marketplace/approvals'
-      fullPath: '/marketplace/approvals'
-      preLoaderRoute: typeof AppMarketplaceApprovalsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/deliveries': {
-      id: '/_app/marketplace/deliveries'
-      path: '/marketplace/deliveries'
-      fullPath: '/marketplace/deliveries'
-      preLoaderRoute: typeof AppMarketplaceDeliveriesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/fees': {
-      id: '/_app/marketplace/fees'
-      path: '/marketplace/fees'
-      fullPath: '/marketplace/fees'
-      preLoaderRoute: typeof AppMarketplaceFeesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/mine': {
-      id: '/_app/marketplace/mine'
-      path: '/marketplace/mine'
-      fullPath: '/marketplace/mine'
-      preLoaderRoute: typeof AppMarketplaceMineRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/payments': {
-      id: '/_app/marketplace/payments'
-      path: '/marketplace/payments'
-      fullPath: '/marketplace/payments'
-      preLoaderRoute: typeof AppMarketplacePaymentsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/payouts': {
-      id: '/_app/marketplace/payouts'
-      path: '/marketplace/payouts'
-      fullPath: '/marketplace/payouts'
-      preLoaderRoute: typeof AppMarketplacePayoutsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/requests': {
-      id: '/_app/marketplace/requests'
-      path: '/marketplace/requests'
-      fullPath: '/marketplace/requests'
-      preLoaderRoute: typeof AppMarketplaceRequestsRouteImport
+    '/_app/exchange/fees': {
+      id: '/_app/exchange/fees'
+      path: '/exchange/fees'
+      fullPath: '/exchange/fees'
+      preLoaderRoute: typeof AppExchangeFeesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/money/': {
@@ -1030,13 +833,6 @@ declare module '@tanstack/react-router' {
       path: '/money'
       fullPath: '/money/'
       preLoaderRoute: typeof AppMoneyIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/offers/': {
-      id: '/_app/offers/'
-      path: '/offers'
-      fullPath: '/offers/'
-      preLoaderRoute: typeof AppOffersIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/': {
@@ -1072,13 +868,6 @@ declare module '@tanstack/react-router' {
       path: '/people/pending'
       fullPath: '/people/pending'
       preLoaderRoute: typeof AppPeoplePendingRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/requests/': {
-      id: '/_app/requests/'
-      path: '/requests'
-      fullPath: '/requests/'
-      preLoaderRoute: typeof AppRequestsIndexRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/system/': {
@@ -1242,27 +1031,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExchangeTradesTradeIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/marketplace/deals/': {
-      id: '/_app/marketplace/deals/'
-      path: '/marketplace/deals'
-      fullPath: '/marketplace/deals/'
-      preLoaderRoute: typeof AppMarketplaceDealsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/deals/$offerId': {
-      id: '/_app/marketplace/deals/$offerId'
-      path: '/marketplace/deals/$offerId'
-      fullPath: '/marketplace/deals/$offerId'
-      preLoaderRoute: typeof AppMarketplaceDealsOfferIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/marketplace/listings/$listingId': {
-      id: '/_app/marketplace/listings/$listingId'
-      path: '/marketplace/listings/$listingId'
-      fullPath: '/marketplace/listings/$listingId'
-      preLoaderRoute: typeof AppMarketplaceListingsListingIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/money/pay-ins/$payInId': {
       id: '/_app/money/pay-ins/$payInId'
       path: '/money/pay-ins/$payInId'
@@ -1329,13 +1097,7 @@ interface AppRouteChildren {
   AppIndexRoute: typeof AppIndexRoute
   AppAuditLogRoute: typeof AppAuditLogRoute
   AppCashPaymentAccountsRoute: typeof AppCashPaymentAccountsRoute
-  AppMarketplaceApprovalsRoute: typeof AppMarketplaceApprovalsRoute
-  AppMarketplaceDeliveriesRoute: typeof AppMarketplaceDeliveriesRoute
-  AppMarketplaceFeesRoute: typeof AppMarketplaceFeesRoute
-  AppMarketplaceMineRoute: typeof AppMarketplaceMineRoute
-  AppMarketplacePaymentsRoute: typeof AppMarketplacePaymentsRoute
-  AppMarketplacePayoutsRoute: typeof AppMarketplacePayoutsRoute
-  AppMarketplaceRequestsRoute: typeof AppMarketplaceRequestsRoute
+  AppExchangeFeesRoute: typeof AppExchangeFeesRoute
   AppPeoplePersonIdRoute: typeof AppPeoplePersonIdRoute
   AppPeopleBankDetailsRoute: typeof AppPeopleBankDetailsRoute
   AppPeopleNewRoute: typeof AppPeopleNewRoute
@@ -1347,11 +1109,8 @@ interface AppRouteChildren {
   AppCatalogIndexRoute: typeof AppCatalogIndexRoute
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute
   AppExchangeIndexRoute: typeof AppExchangeIndexRoute
-  AppMarketplaceIndexRoute: typeof AppMarketplaceIndexRoute
   AppMoneyIndexRoute: typeof AppMoneyIndexRoute
-  AppOffersIndexRoute: typeof AppOffersIndexRoute
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
-  AppRequestsIndexRoute: typeof AppRequestsIndexRoute
   AppSystemIndexRoute: typeof AppSystemIndexRoute
   AppWarehouseIndexRoute: typeof AppWarehouseIndexRoute
   AppAuditChecksSweepIdRoute: typeof AppAuditChecksSweepIdRoute
@@ -1364,8 +1123,6 @@ interface AppRouteChildren {
   AppExchangeOrdersOrderIdRoute: typeof AppExchangeOrdersOrderIdRoute
   AppExchangeProductsCodeRoute: typeof AppExchangeProductsCodeRoute
   AppExchangeTradesTradeIdRoute: typeof AppExchangeTradesTradeIdRoute
-  AppMarketplaceDealsOfferIdRoute: typeof AppMarketplaceDealsOfferIdRoute
-  AppMarketplaceListingsListingIdRoute: typeof AppMarketplaceListingsListingIdRoute
   AppMoneyPayInsPayInIdRoute: typeof AppMoneyPayInsPayInIdRoute
   AppMoneyWithdrawalsWithdrawalIdRoute: typeof AppMoneyWithdrawalsWithdrawalIdRoute
   AppPeopleChangesChangeIdRoute: typeof AppPeopleChangesChangeIdRoute
@@ -1379,7 +1136,6 @@ interface AppRouteChildren {
   AppCatalogUnitsIndexRoute: typeof AppCatalogUnitsIndexRoute
   AppExchangeOrdersIndexRoute: typeof AppExchangeOrdersIndexRoute
   AppExchangeTradesIndexRoute: typeof AppExchangeTradesIndexRoute
-  AppMarketplaceDealsIndexRoute: typeof AppMarketplaceDealsIndexRoute
   AppPeopleChangesIndexRoute: typeof AppPeopleChangesIndexRoute
   AppSystemJobsIndexRoute: typeof AppSystemJobsIndexRoute
   AppAuditHistoryTypeIdRoute: typeof AppAuditHistoryTypeIdRoute
@@ -1392,13 +1148,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppIndexRoute: AppIndexRoute,
   AppAuditLogRoute: AppAuditLogRoute,
   AppCashPaymentAccountsRoute: AppCashPaymentAccountsRoute,
-  AppMarketplaceApprovalsRoute: AppMarketplaceApprovalsRoute,
-  AppMarketplaceDeliveriesRoute: AppMarketplaceDeliveriesRoute,
-  AppMarketplaceFeesRoute: AppMarketplaceFeesRoute,
-  AppMarketplaceMineRoute: AppMarketplaceMineRoute,
-  AppMarketplacePaymentsRoute: AppMarketplacePaymentsRoute,
-  AppMarketplacePayoutsRoute: AppMarketplacePayoutsRoute,
-  AppMarketplaceRequestsRoute: AppMarketplaceRequestsRoute,
+  AppExchangeFeesRoute: AppExchangeFeesRoute,
   AppPeoplePersonIdRoute: AppPeoplePersonIdRoute,
   AppPeopleBankDetailsRoute: AppPeopleBankDetailsRoute,
   AppPeopleNewRoute: AppPeopleNewRoute,
@@ -1410,11 +1160,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppCatalogIndexRoute: AppCatalogIndexRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
   AppExchangeIndexRoute: AppExchangeIndexRoute,
-  AppMarketplaceIndexRoute: AppMarketplaceIndexRoute,
   AppMoneyIndexRoute: AppMoneyIndexRoute,
-  AppOffersIndexRoute: AppOffersIndexRoute,
   AppPeopleIndexRoute: AppPeopleIndexRoute,
-  AppRequestsIndexRoute: AppRequestsIndexRoute,
   AppSystemIndexRoute: AppSystemIndexRoute,
   AppWarehouseIndexRoute: AppWarehouseIndexRoute,
   AppAuditChecksSweepIdRoute: AppAuditChecksSweepIdRoute,
@@ -1428,8 +1175,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppExchangeOrdersOrderIdRoute: AppExchangeOrdersOrderIdRoute,
   AppExchangeProductsCodeRoute: AppExchangeProductsCodeRoute,
   AppExchangeTradesTradeIdRoute: AppExchangeTradesTradeIdRoute,
-  AppMarketplaceDealsOfferIdRoute: AppMarketplaceDealsOfferIdRoute,
-  AppMarketplaceListingsListingIdRoute: AppMarketplaceListingsListingIdRoute,
   AppMoneyPayInsPayInIdRoute: AppMoneyPayInsPayInIdRoute,
   AppMoneyWithdrawalsWithdrawalIdRoute: AppMoneyWithdrawalsWithdrawalIdRoute,
   AppPeopleChangesChangeIdRoute: AppPeopleChangesChangeIdRoute,
@@ -1443,7 +1188,6 @@ const AppRouteChildren: AppRouteChildren = {
   AppCatalogUnitsIndexRoute: AppCatalogUnitsIndexRoute,
   AppExchangeOrdersIndexRoute: AppExchangeOrdersIndexRoute,
   AppExchangeTradesIndexRoute: AppExchangeTradesIndexRoute,
-  AppMarketplaceDealsIndexRoute: AppMarketplaceDealsIndexRoute,
   AppPeopleChangesIndexRoute: AppPeopleChangesIndexRoute,
   AppSystemJobsIndexRoute: AppSystemJobsIndexRoute,
   AppAuditHistoryTypeIdRoute: AppAuditHistoryTypeIdRoute,

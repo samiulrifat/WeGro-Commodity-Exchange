@@ -1,6 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { marketplaceApi } from '@/api/generated/marketplace';
-import type { TradeListListingsApiResponse } from '@/api/generated/marketplace';
+import { type OrdersListApiResponse, ordersApi } from '@/api/generated/orders';
 import { sessionStarted } from '@/store/session-slice';
 import { store } from '@/store/store';
 
@@ -12,7 +11,7 @@ describe('generated endpoints', () => {
   afterEach(() => vi.unstubAllGlobals());
 
   it('call the documented route with the query, and return { data, meta } as sent', async () => {
-    const page: TradeListListingsApiResponse = {
+    const page: OrdersListApiResponse = {
       data: [],
       meta: { page: 2, limit: 10, total: 11, totalPages: 2 },
     };
@@ -36,21 +35,21 @@ describe('generated endpoints', () => {
       }),
     );
     const result = await store.dispatch(
-      marketplaceApi.endpoints.tradeListListings.initiate({
+      ordersApi.endpoints.ordersList.initiate({
         page: 2,
         limit: 10,
-        produceCode: 'MAIZE',
+        side: 'bid',
       }),
     );
     expect(result.data).toEqual(page);
     const req = seen[0]!;
     const url = new URL(req.url, 'http://localhost');
     expect(req.method).toBe('GET');
-    expect(url.pathname).toBe('/api/listings');
+    expect(url.pathname).toBe('/api/orders');
     expect(Object.fromEntries(url.searchParams)).toEqual({
       page: '2',
       limit: '10',
-      produceCode: 'MAIZE',
+      side: 'bid',
     });
     expect(req.headers.get('Authorization')).toBe('Bearer t');
   });

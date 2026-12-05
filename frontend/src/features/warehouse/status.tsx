@@ -9,8 +9,6 @@ const TONE = {
   rejected: 'danger',
   issued: 'success',
   pending_handover: 'warning',
-  listed: 'neutral',
-  sold: 'neutral',
   collected: 'neutral',
   sold_out: 'neutral',
 } as const;

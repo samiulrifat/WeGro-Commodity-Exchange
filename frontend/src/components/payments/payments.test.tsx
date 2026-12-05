@@ -2,25 +2,16 @@
 import { cleanup, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { DealProofDto } from '@/api/generated/marketplace';
 import { fakeServer, renderPage, signedInAs } from '@/test/render';
 import { PayTo } from './payment-parts';
 import { ProofDialog } from './proof-dialog';
 import { ProofFileLink } from './proof-file-link';
-import { RefundDialog } from './refund-dialog';
-import { ReviewCard } from './review-card';
 
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
   vi.restoreAllMocks();
 });
-
-/** A refusal as the server sends it. */
-const refused = {
-  status: 409,
-  body: { statusCode: 409, code: 'X', message: 'Refused' },
-};
 
 describe('WeGro’s accounts to pay into', () => {
   it('copies each detail, saying so, or that it could not', async () => {
@@ -54,7 +45,7 @@ describe('WeGro’s accounts to pay into', () => {
           }
         : undefined,
     );
-    await renderPage(<PayTo amount="5000.00" />, '/marketplace');
+    await renderPage(<PayTo onPaid={() => undefined} />, '/money');
     const copy = (await screen.findAllByRole('button', { name: /^Copy / }))[0]!;
     await userEvent.click(copy);
     await waitFor(() => expect(ok).toHaveBeenCalled());
@@ -75,7 +66,7 @@ describe('WeGro’s accounts to pay into', () => {
         ? { body: { data: [] } }
         : undefined,
     );
-    await renderPage(<PayTo amount="5000.00" />, '/marketplace');
+    await renderPage(<PayTo onPaid={() => undefined} />, '/money');
     expect(
       await screen.findByText(/has not listed a payment account/),
     ).toBeTruthy();
@@ -91,11 +82,11 @@ describe('the proof dialog', () => {
     const onClose = vi.fn();
     await renderPage(
       <ProofDialog
-        remaining="5000.00"
+        text="Accounts checks it."
         onSubmit={() => Promise.resolve()}
         onClose={onClose}
       />,
-      '/marketplace',
+      '/money',
     );
     const dialog = await screen.findByRole('dialog');
     const pick = within(dialog).getByLabelText('Payment Proof');
@@ -125,103 +116,134 @@ describe('the proof dialog', () => {
   });
 });
 
-describe('recording a refund', () => {
-  it('asks for the reference, keeps the dialog when refused, and closes on Escape', async () => {
-    await signedInAs('accounts');
-    fakeServer(() => undefined);
+describe('sending a proof', () => {
+  const bankList = () =>
+    fakeServer(({ url }) => {
+      if (url.pathname === '/api/bank-list/banks')
+        return { body: { data: [{ code: 200, name: 'SONALI BANK LTD.' }] } };
+      if (url.pathname === '/api/bank-list/banks/200/districts')
+        return { body: { data: [{ code: 610, name: 'BOGRA' }] } };
+      if (url.pathname === '/api/bank-list/banks/200/districts/610/branches')
+        return {
+          body: { data: [{ routingNumber: '200100405', name: 'BOGRA BAZAR' }] },
+        };
+      return undefined;
+    });
+
+  it('asks a deposit’s bank, then district, then branch, and sends the routing number', async () => {
+    await signedInAs('buyer');
+    bankList();
+    const onSubmit = vi.fn(() => Promise.resolve());
     const onClose = vi.fn();
-    const onRecord = vi.fn(() => Promise.reject(refused));
     await renderPage(
-      <RefundDialog
-        amount="5000.00"
-        name="Nadia Foods"
+      <ProofDialog
+        text="Accounts checks it."
+        onSubmit={onSubmit}
         onClose={onClose}
-        onRecord={onRecord}
       />,
-      '/marketplace/payments',
+      '/money',
     );
     const dialog = await screen.findByRole('dialog');
-    const record = within(dialog).getByRole('button', { name: /Record/ });
-    await userEvent.click(record);
-    expect(onRecord).not.toHaveBeenCalled();
-    await userEvent.type(within(dialog).getByRole('textbox'), 'REF-9');
-    await userEvent.click(record);
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    expect(onRecord).toHaveBeenCalledWith('REF-9');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(onClose).toHaveBeenCalled());
-  });
-});
+    const send = within(dialog).getByRole('button', {
+      name: /Submit for Review/,
+    });
+    await userEvent.click(send);
+    expect(within(dialog).getByText('Choose the bank.')).toBeTruthy();
+    expect(within(dialog).getByText('Attach at least one file.')).toBeTruthy();
+    expect(onSubmit).not.toHaveBeenCalled();
 
-describe('reviewing a proof', () => {
-  const proof = {
-    id: 'p1',
-    amount: '5000.00',
-    status: 'pending',
-    method: 'bank_deposit',
-    bankName: 'SONALI BANK LTD.',
-    branchName: 'BOGRA BAZAR',
-    districtName: 'BOGRA',
-    routingNumber: '200100405',
-    transferredOn: '2026-10-20',
-    reference: 'DEP-1',
-    note: null,
-    files: [],
-    submittedAt: '2026-10-20T08:00:00Z',
-    decided: { by: null, at: null },
-    verifiedReference: null,
-    rejectionReason: null,
-  } as unknown as DealProofDto;
-
-  it('keeps each dialog when the server refuses, and closes them on Escape', async () => {
-    await signedInAs('accounts');
-    fakeServer(() => undefined);
-    const onAccept = vi.fn(() => Promise.reject(refused));
-    const onReject = vi.fn(() => Promise.reject(refused));
-    await renderPage(
-      <ReviewCard
-        proof={proof}
-        total="5020.00"
-        heading={<span>Deal #4</span>}
-        text={{ accept: 'Accept it', reject: 'Reject it', rejected: 'Done' }}
-        onAccept={onAccept}
-        onReject={onReject}
-      />,
-      '/marketplace/payments',
-    );
-    await userEvent.click(
-      await screen.findByRole('button', { name: /Accept/ }),
-    );
-    let dialog = screen.getByRole('dialog');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: /Accept/ }),
-    );
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    expect(onAccept).toHaveBeenCalledWith('DEP-1');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-
-    await userEvent.click(screen.getByRole('button', { name: /Reject/ }));
-    dialog = screen.getByRole('dialog');
+    const choose = async (label: string, typed: string, option: string) => {
+      const box = within(dialog).getByLabelText(label, { selector: 'input' });
+      await waitFor(() => expect(box.hasAttribute('disabled')).toBe(false));
+      await userEvent.type(box, typed);
+      await userEvent.click(
+        await screen.findByRole('option', { name: option }),
+      );
+    };
+    await choose('Bank Name', 'sona', 'SONALI BANK LTD.');
+    await choose('District', 'bog', 'BOGRA');
+    await choose('Branch', 'bazar', 'BOGRA BAZAR');
+    expect(
+      within(dialog).getByLabelText<HTMLInputElement>('Routing Number').value,
+    ).toBe('200100405');
     await userEvent.type(
-      within(dialog).getByRole('textbox'),
-      'Not on the statement',
+      within(dialog).getByLabelText('Amount Transferred'),
+      '5000',
+    );
+    await userEvent.upload(
+      within(dialog).getByLabelText('Payment Proof'),
+      new File(['%PDF-1.4'], 'slip.pdf', { type: 'application/pdf' }),
+    );
+    await userEvent.click(send);
+    await waitFor(() => expect(onClose).toHaveBeenCalled());
+    expect(onSubmit).toHaveBeenCalledWith(
+      expect.objectContaining({
+        amount: '5000',
+        method: 'bank_deposit',
+        routingNumber: '200100405',
+      }),
+    );
+  });
+
+  it('sends cash with its reference and note, and keeps the form open with the reason when refused', async () => {
+    await signedInAs('buyer');
+    fakeServer(() => undefined);
+    const onSubmit = vi.fn(() =>
+      Promise.reject({
+        status: 422,
+        data: {
+          statusCode: 422,
+          code: 'PROOF_AMOUNT_INVALID',
+          message: 'The amount must be above zero',
+        },
+      }),
+    );
+    const onClose = vi.fn();
+    await renderPage(
+      <ProofDialog
+        text="Accounts checks it."
+        onSubmit={onSubmit}
+        onClose={onClose}
+      />,
+      '/money',
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cash' }));
+    await userEvent.type(
+      within(dialog).getByLabelText('Amount Transferred'),
+      '250',
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText('Transaction or Cheque Number'),
+      'CASH-1',
+    );
+    await userEvent.type(within(dialog).getByLabelText('Note'), 'Counter');
+    await userEvent.upload(
+      within(dialog).getByLabelText('Payment Proof'),
+      new File(['%PDF-1.4'], 'slip.pdf', { type: 'application/pdf' }),
     );
     await userEvent.click(
-      within(dialog).getByRole('button', { name: /Reject/ }),
+      within(dialog).getByRole('button', { name: /Submit for Review/ }),
     );
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    const body = (onSubmit.mock.calls[0] as unknown[])[0];
+    expect(body).toMatchObject({
+      amount: '250',
+      method: 'cash',
+      reference: 'CASH-1',
+      note: 'Counter',
+    });
+    expect(body).not.toHaveProperty('routingNumber');
+    expect(onClose).not.toHaveBeenCalled();
   });
 });
 
 describe('a proof file link', () => {
   const file = {
     id: 'f1',
-    url: '/api/deal-proofs/files/f1',
+    url: '/api/pay-ins/files/f1',
     mimeType: 'application/pdf',
-    size: 3,
+    sizeBytes: 3,
   };
 
   it('opens the file in the tab it opened first, or here when pop-ups are blocked', async () => {

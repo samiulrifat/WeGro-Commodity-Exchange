@@ -5,9 +5,9 @@ import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
 import {
   type FeeSlabDto,
-  useTradeFeesQuery,
-  useTradeSetFeesMutation,
-} from '@/api/generated/marketplace';
+  useOrdersFeesQuery,
+  useOrdersSetFeesMutation,
+} from '@/api/generated/orders';
 import { FormError } from '@/app/auth/form-error';
 import { PageHeader } from '@/components/page-header';
 import { ErrorState, LoadingState } from '@/components/states';
@@ -32,33 +32,33 @@ import {
 import { toPoisha, toTaka, typedTaka } from '@/lib/money';
 import { useFormat } from '@/i18n/use-format';
 import { useAppSelector } from '@/store/hooks';
-import { feeFor } from './market-utils';
+import { feeFor } from './exchange-utils';
 
-/** As many slabs as the ledger keeps. */
+/** As many slabs as the order book keeps (as the backend). */
 const MAX_SLABS = 20;
 
 /**
- * The platform fee: a fixed amount per side, chosen by the deal total.
- * Buyers pay it on every deal, outside sellers on theirs. The super admin
- * changes the slabs; a deal keeps the fee from when it was approved.
+ * The trading fee: a fixed amount per side, chosen by the trade total. The
+ * buyer pays it on top, the seller's share is less it. Everyone trading or in
+ * the office reads it; the super admin changes the slabs, for trades from then on.
  */
 export function FeesPage() {
   const { t } = useTranslation();
   const role = useAppSelector((s) => s.session.user!.role);
-  const query = useTradeFeesQuery();
+  const query = useOrdersFeesQuery();
   const [editing, setEditing] = useState(false);
   const slabs = query.data?.data.slabs;
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={t('nav.sub.platformFees')}
-        description={t('market.feesIntro')}
+        title={t('nav.sub.fees')}
+        description={t('tradingFees.intro')}
         actions={
           role === 'super_admin' &&
           slabs &&
           !editing && (
             <Button onClick={() => setEditing(true)}>
-              <Pencil /> {t('market.editFees')}
+              <Pencil /> {t('tradingFees.edit')}
             </Button>
           )
         }
@@ -96,15 +96,15 @@ function useRange() {
     const before = i > 0 ? slabs[i - 1]!.upTo : null;
     if (s.upTo == null) {
       return before
-        ? t('market.feeAbove', { amount: fmt.taka(before) })
-        : t('market.feeAny');
+        ? t('tradingFees.above', { amount: fmt.taka(before) })
+        : t('tradingFees.any');
     }
     return before
-      ? t('market.feeBetween', {
+      ? t('tradingFees.between', {
           from: fmt.taka(toTaka(toPoisha(before) + 1n)),
           to: fmt.taka(s.upTo),
         })
-      : t('market.feeUpTo', { amount: fmt.taka(s.upTo) });
+      : t('tradingFees.upTo', { amount: fmt.taka(s.upTo) });
   };
 }
 
@@ -115,16 +115,16 @@ function SlabTable({ slabs }: { slabs: readonly FeeSlabDto[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{t('market.feeSlabs')}</CardTitle>
-        <CardDescription>{t('market.feeSlabsText')}</CardDescription>
+        <CardTitle className="text-lg">{t('tradingFees.slabs')}</CardTitle>
+        <CardDescription>{t('tradingFees.slabsText')}</CardDescription>
       </CardHeader>
       <CardContent>
         <Table>
           <TableHeader>
             <TableRow>
-              <TableHead>{t('market.dealTotal')}</TableHead>
+              <TableHead>{t('tradingFees.tradeTotal')}</TableHead>
               <TableHead className="text-right">
-                {t('market.feePerSide')}
+                {t('tradingFees.perSide')}
               </TableHead>
             </TableRow>
           </TableHeader>
@@ -149,17 +149,17 @@ function WhoPays() {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{t('market.whoPays')}</CardTitle>
+        <CardTitle className="text-lg">{t('tradingFees.whoPays')}</CardTitle>
       </CardHeader>
       <CardContent className="grid gap-2 text-sm">
-        <p>{t('market.whoPaysSeller')}</p>
-        <p className="text-muted-foreground">{t('market.whoPaysFixed')}</p>
+        <p>{t('tradingFees.whoPaysText')}</p>
+        <p className="text-muted-foreground">{t('tradingFees.whenText')}</p>
       </CardContent>
     </Card>
   );
 }
 
-/** What a deal of a given total would pay, by today's slabs. */
+/** What a trade of a given total would pay, by today's slabs. */
 function Calculator({ slabs }: { slabs: readonly FeeSlabDto[] }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -168,11 +168,13 @@ function Calculator({ slabs }: { slabs: readonly FeeSlabDto[] }) {
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{t('market.feeCalculator')}</CardTitle>
+        <CardTitle className="text-lg">{t('tradingFees.calculator')}</CardTitle>
       </CardHeader>
       <CardContent>
         <Field>
-          <FieldLabel htmlFor="fee-total">{t('market.dealTotal')}</FieldLabel>
+          <FieldLabel htmlFor="fee-total">
+            {t('tradingFees.tradeTotal')}
+          </FieldLabel>
           <Input
             id="fee-total"
             inputMode="decimal"
@@ -181,10 +183,10 @@ function Calculator({ slabs }: { slabs: readonly FeeSlabDto[] }) {
           />
           <FieldDescription>
             {amount
-              ? t('market.feeResult', {
+              ? t('tradingFees.result', {
                   fee: fmt.taka(feeFor(amount, slabs)),
                 })
-              : t('market.feeCalculatorHint')}
+              : t('tradingFees.calculatorHint')}
           </FieldDescription>
         </Field>
       </CardContent>
@@ -207,7 +209,7 @@ function EditSlabs({
   onDone: () => void;
 }) {
   const { t } = useTranslation();
-  const [save, saving] = useTradeSetFeesMutation();
+  const [save, saving] = useOrdersSetFeesMutation();
   const [rows, setRows] = useState<Draft[]>(() =>
     slabs.map((s, i) => ({
       key: i,
@@ -246,7 +248,7 @@ function EditSlabs({
           slabs: rows.map((_, i) => ({ upTo: caps[i] ?? null, fee: fees[i]! })),
         },
       }).unwrap();
-      toast.success(t('market.feesSaved'));
+      toast.success(t('tradingFees.saved'));
       onDone();
     } catch (err) {
       setError(toApiError(err as never));
@@ -256,8 +258,8 @@ function EditSlabs({
   return (
     <Card>
       <CardHeader>
-        <CardTitle className="text-lg">{t('market.editFees')}</CardTitle>
-        <CardDescription>{t('market.editFeesText')}</CardDescription>
+        <CardTitle className="text-lg">{t('tradingFees.edit')}</CardTitle>
+        <CardDescription>{t('tradingFees.editText')}</CardDescription>
       </CardHeader>
       <CardContent>
         <form
@@ -273,20 +275,22 @@ function EditSlabs({
               >
                 <Field data-invalid={(tried && badCap(i)) || undefined}>
                   <FieldLabel htmlFor={`slab-cap-${r.key}`}>
-                    {i === last ? t('market.slabLast') : t('market.slabUpTo')}
+                    {i === last
+                      ? t('tradingFees.slabLast')
+                      : t('tradingFees.slabUpTo')}
                   </FieldLabel>
                   <Input
                     id={`slab-cap-${r.key}`}
                     inputMode="decimal"
                     disabled={i === last}
-                    value={i === last ? t('market.noLimit') : r.upTo}
+                    value={i === last ? t('tradingFees.noLimit') : r.upTo}
                     onChange={(e) => update(r.key, { upTo: e.target.value })}
                     aria-invalid={(tried && badCap(i)) || undefined}
                   />
                 </Field>
                 <Field data-invalid={(tried && badFee(i)) || undefined}>
                   <FieldLabel htmlFor={`slab-fee-${r.key}`}>
-                    {t('market.feePerSide')}
+                    {t('tradingFees.perSide')}
                   </FieldLabel>
                   <Input
                     id={`slab-fee-${r.key}`}
@@ -300,7 +304,7 @@ function EditSlabs({
                   type="button"
                   variant="ghost"
                   size="icon"
-                  aria-label={t('market.removeSlab')}
+                  aria-label={t('tradingFees.removeSlab')}
                   disabled={rows.length === 1}
                   onClick={() =>
                     setRows((rs) => rs.filter((x) => x.key !== r.key))
@@ -312,7 +316,7 @@ function EditSlabs({
             ))}
           </ol>
           {tried && invalid && (
-            <p className="text-sm text-danger">{t('market.slabsInvalid')}</p>
+            <p className="text-sm text-danger">{t('tradingFees.invalid')}</p>
           )}
           <Button
             type="button"
@@ -329,7 +333,7 @@ function EditSlabs({
               setNext((n) => n + 1);
             }}
           >
-            <Plus /> {t('market.addSlab')}
+            <Plus /> {t('tradingFees.addSlab')}
           </Button>
           <FormError error={error} />
           <div className="flex flex-wrap justify-end gap-2">
@@ -339,7 +343,7 @@ function EditSlabs({
             <Button type="submit" disabled={saving.isLoading}>
               {saving.isLoading
                 ? t('people.actions.working')
-                : t('market.saveFees')}
+                : t('tradingFees.save')}
             </Button>
           </div>
         </form>

@@ -2,7 +2,6 @@
 import { boot } from './support/jobs-app';
 
 const JOBS = [
-  'deal-expiry',
   'indexer-watchdog',
   'order-expiry',
   'order-matching',
@@ -25,8 +24,10 @@ describe('Jobs (node + database)', () => {
     it('lists every job with its schedule, for staff who oversee them', async () => {
       const res = await app.as(app.t.admin).get('/jobs').expect(200);
       expect(res.body.data.map((j: { name: string }) => j.name)).toEqual(JOBS);
-      expect(res.body.data[0]).toMatchObject({
-        name: 'deal-expiry',
+      expect(
+        res.body.data.find((j: { name: string }) => j.name === 'order-expiry'),
+      ).toMatchObject({
+        name: 'order-expiry',
         everyMs: 60_000,
         enabled: false, // JOBS_ENABLED is off in tests
         running: false,
@@ -63,13 +64,13 @@ describe('Jobs (node + database)', () => {
     });
 
     it('lets only the super admin run a job now, and keeps the run', async () => {
-      const deal = await app.unpaidDeal();
-      await app.travel(7 * 24 * 3600 + 1);
-      await app.as(app.t.admin).post('/jobs/deal-expiry/run').expect(403);
-      await app.as(app.t.auditor).post('/jobs/deal-expiry/run').expect(403);
+      const order = await app.waitingAsk();
+      await app.travel(24 * 3600);
+      await app.as(app.t.admin).post('/jobs/order-expiry/run').expect(403);
+      await app.as(app.t.auditor).post('/jobs/order-expiry/run').expect(403);
       const res = await app
         .as(app.t.super_admin)
-        .post('/jobs/deal-expiry/run')
+        .post('/jobs/order-expiry/run')
         .expect(200);
       expect(res.body.data).toMatchObject({
         trigger: 'manual',
@@ -77,12 +78,12 @@ describe('Jobs (node + database)', () => {
         items: 1,
         error: null,
       });
-      const r = await app.as(app.t.accounts).get(`/offers/${deal}`).expect(200);
+      const r = await app.as(app.t.seller).get(`/orders/${order}`).expect(200);
       expect(r.body.data.status).toBe('expired');
 
       const history = await app
         .as(app.t.auditor)
-        .get('/jobs/deal-expiry/runs')
+        .get('/jobs/order-expiry/runs')
         .expect(200);
       expect(history.body.data[0]).toMatchObject({
         trigger: 'manual',
@@ -91,8 +92,9 @@ describe('Jobs (node + database)', () => {
       });
       const status = await app.as(app.t.admin).get('/jobs').expect(200);
       expect(
-        status.body.data.find((j: { name: string }) => j.name === 'deal-expiry')
-          .lastRun,
+        status.body.data.find(
+          (j: { name: string }) => j.name === 'order-expiry',
+        ).lastRun,
       ).toMatchObject({ trigger: 'manual', items: 1 });
     });
 

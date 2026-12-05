@@ -65,7 +65,12 @@ Goal: it builds, runs and passes its tests, with the marketplace working as in W
     - Order and trade pages, linked from the statement.
     - A public `GET /markets` list.
     - Notifications: part-filled, filled, ended and stopped.
-- [ ] 30. **Retire the old marketplace:** listings, offers, admin-approved deals, buyer requests and deal payments, across contracts, backend, frontend and tables. **Ask first**, since this removes forms and ledger parameters.
+- [x] 30. **Retire the old marketplace:** listings, offers, admin-approved deals, buyer requests and deal payments, across contracts, backend, frontend and tables. **Ask first**, since this removes forms and ledger parameters.
+  - Done 2026-12-05. The user chose to remove WarehouseReceipt's Listed and Sold states, move the fee page to Exchange → Fees (backed by OrderBook's slabs), and land buyers and sellers on Exchange → Markets.
+    - **Contracts:** TradeLedger is gone (five contracts deploy). WarehouseReceipt lost Listed and Sold; parts move only through `transferPart`. 157 tests, 100%.
+    - **Backend:** the listings, offers, deals, deliveries, buyer requests, deal payments and photos modules are gone, with their 31 error codes, 26 notification kinds and the `deal-expiry` job. Migration `RetireMarketplace` drops their eight tables, turns listed or sold receipts back to issued, and clears their notifications, findings, job runs and TradeLedger events. Trading fees: `GET /trading-fees` for traders and the office, `PUT` for the super admin. Audit gained the `order` record type. Open work counts open orders. Payment accounts are filtered `balances` or `other`. Dashboard figures are Traded, Fees Earned and Paid Out; the marketplace queues went. Sample data now trades through the order book (traded, part-sold and open-orders stories, buyers funded by approved pay-ins). A reset moves the chain clock to now before loading, so sample orders stay open.
+    - **Frontend:** the Marketplace, Offers and Requests sections, the photo picker and the deal payment screens are gone. Exchange → Fees reads the slabs; the super admin edits them. Audit words every order book event. English and Bengali text was trimmed to match. A new browser story has a seller cancel a sell order and a buyer read the fees.
+    - **Tests:** contracts 157 (100%); backend 539 unit, 17 e2e and 129 chain tests in the 11 touched suites; frontend 498 unit tests (every touched file 100% lines and functions; branches 93.9%) and the exchange browser story on desktop and phone. One slow products test now has 30 s, as it ran out of time under coverage.
 
 ## Phase 6: Collection
 

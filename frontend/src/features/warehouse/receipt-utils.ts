@@ -9,7 +9,7 @@ export type ReceiptStatus = ReceiptDto['status'];
 export const EXPIRING_DAYS = 14;
 
 /** Receipts whose goods are still at the site. */
-export const HELD: readonly ReceiptStatus[] = ['issued', 'listed', 'sold'];
+export const HELD: readonly ReceiptStatus[] = ['issued'];
 
 /** The number printed on a receipt: its ledger id's first eight characters. */
 export const receiptNumber = (id: string) =>
@@ -49,8 +49,6 @@ export type ReceiptTab =
   | 'rejected'
   | 'issued'
   | 'expiring'
-  | 'listed'
-  | 'sold'
   | 'collected'
   | 'sold_out';
 const TABS = new Set<string>([
@@ -59,8 +57,6 @@ const TABS = new Set<string>([
   'rejected',
   'issued',
   'expiring',
-  'listed',
-  'sold',
   'collected',
   'sold_out',
 ]);

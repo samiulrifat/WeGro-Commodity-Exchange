@@ -485,7 +485,7 @@ describe('the receipts list, further', () => {
     let calls = 0;
     const { sent } = await show(
       'admin',
-      <ReceiptsList search={{ tab: 'listed' }} />,
+      <ReceiptsList search={{ tab: 'collected' }} />,
       '/warehouse',
       () => (++calls > 1 ? { body: page([]) } : failure(500, 'X')),
     );
@@ -493,7 +493,7 @@ describe('the receipts list, further', () => {
       await screen.findByRole('button', { name: /Try Again/ }),
     );
     expect(await screen.findByText('No Receipts Here')).toBeTruthy();
-    expect(sent[0]!.url.searchParams.get('status')).toBe('listed');
+    expect(sent[0]!.url.searchParams.get('status')).toBe('collected');
   });
 });
 

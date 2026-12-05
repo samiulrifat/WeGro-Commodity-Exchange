@@ -13,12 +13,10 @@ const AREAS = {
   'Payment accounts': 'payment-accounts',
   Cash: 'cash',
   Orders: 'orders',
-  Photos: 'photos',
   Catalog: 'catalog',
   Products: 'products',
   Warehouse: 'warehouse',
   Verify: 'verify',
-  Marketplace: 'marketplace',
   Dashboard: 'dashboard',
   Notifications: 'notifications',
   Audit: 'audit',
@@ -27,9 +25,8 @@ const AREAS = {
 };
 
 /**
- * File responses (photos, QR codes, CSV) are fetched by src/api/files.ts,
- * never kept in the store. (The photo upload is generated for its types;
- * files.ts sends its body as multipart.)
+ * File responses (proof files, QR codes, CSV) are fetched by
+ * src/api/files.ts, never kept in the store.
  */
 const handledByHand = (operation) =>
   Object.entries(operation.responses ?? {}).some(

@@ -39,6 +39,21 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Orders'],
       }),
+      ordersFees: build.query<OrdersFeesApiResponse, OrdersFeesApiArg>({
+        query: () => ({ url: `/api/trading-fees` }),
+        providesTags: ['Orders'],
+      }),
+      ordersSetFees: build.mutation<
+        OrdersSetFeesApiResponse,
+        OrdersSetFeesApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trading-fees`,
+          method: 'PUT',
+          body: queryArg.setFeeSlabsDto,
+        }),
+        invalidatesTags: ['Orders'],
+      }),
       ordersBidCost: build.query<OrdersBidCostApiResponse, OrdersBidCostApiArg>(
         {
           query: (queryArg) => ({
@@ -153,6 +168,18 @@ export type OrdersSetOpeningPriceApiResponse =
 export type OrdersSetOpeningPriceApiArg = {
   code: string;
   setOpeningPriceDto: SetOpeningPriceDto;
+};
+export type OrdersFeesApiResponse =
+  /** status 200 The fee each side of a trade pays, by the trade total */ {
+    data: FeeScheduleDto;
+  };
+export type OrdersFeesApiArg = void;
+export type OrdersSetFeesApiResponse =
+  /** status 200 For trades from now on; orders waiting pay them too */ {
+    data: FeeScheduleDto;
+  };
+export type OrdersSetFeesApiArg = {
+  setFeeSlabsDto: SetFeeSlabsDto;
 };
 export type OrdersBidCostApiResponse =
   /** status 200 What a bid would hold: its total and the buyer's fee */ {
@@ -287,6 +314,24 @@ export type SetOpeningPriceDto = {
   /** Taka per the product's price unit, on its tick */
   price: string;
 };
+export type FeeSlabDto = {
+  upTo?: string | null;
+  fee: string;
+};
+export type FeeScheduleDto = {
+  /** Each side of a trade pays the fee of the first slab its total is within */
+  slabs: FeeSlabDto[];
+};
+export type FeeSlabInputDto = {
+  /** The largest trade total (taka) this fee covers; the last slab has none */
+  upTo?: string | null;
+  /** Fee per side, taka */
+  fee: string;
+};
+export type SetFeeSlabsDto = {
+  /** Rising caps; the last slab has none. Each trade pays the fees of when it happens */
+  slabs: FeeSlabInputDto[];
+};
 export type BidCostDto = {
   /** Taka: the kg at the price */
   total: string;
@@ -395,6 +440,9 @@ export const {
   useOrdersBookQuery,
   useLazyOrdersBookQuery,
   useOrdersSetOpeningPriceMutation,
+  useOrdersFeesQuery,
+  useLazyOrdersFeesQuery,
+  useOrdersSetFeesMutation,
   useOrdersBidCostQuery,
   useLazyOrdersBidCostQuery,
   useOrdersPlaceBidMutation,

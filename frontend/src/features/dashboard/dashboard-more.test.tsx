@@ -15,7 +15,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { DashboardDto, QueueItemDto } from '@/api/generated/dashboard';
 import { applyLanguage } from '@/i18n';
 import { store } from '@/store/store';
-import { fakeServer, type Reply, renderPage, signedInAs } from '@/test/render';
+import { fakeServer, renderPage, signedInAs } from '@/test/render';
 import { DashboardPage } from './dashboard-page';
 import { useItemText } from './item-text';
 import { itemPath, QUEUE_LIST, type QueueKey } from './queues';
@@ -26,65 +26,20 @@ afterEach(() => {
   vi.unstubAllGlobals();
 });
 
-const catalog: Reply = {
-  body: {
-    data: {
-      version: '1',
-      units: [
-        {
-          code: 'KG',
-          name: 'Kilogram',
-          nameBn: 'কিলোগ্রাম',
-          symbol: 'kg',
-          symbolBn: 'কেজি',
-          kind: 'mass',
-          active: true,
-          sortOrder: 1,
-        },
-      ],
-      produceTypes: [
-        {
-          code: 'MAIZE',
-          name: 'Maize',
-          nameBn: 'ভুট্টা',
-          unitCode: 'KG',
-          category: 'storable_crop',
-          active: true,
-          sortOrder: 1,
-        },
-      ],
-      districts: [],
-    },
-  },
-};
-
 const wrapper = ({ children }: { children: ReactNode }) => (
   <Provider store={store}>{children}</Provider>
 );
 
 async function words() {
   await signedInAs('admin');
-  fakeServer(({ url }) =>
-    url.pathname === '/api/catalog' ? catalog : undefined,
-  );
   const { result } = renderHook(() => useItemText(), { wrapper });
-  // Names and units come once the catalog is in.
-  await waitFor(() =>
-    expect(
-      result.current('deals.awaiting-payment', {
-        id: 1,
-        produce: 'MAIZE',
-        quantity: '5',
-      }),
-    ).toContain('kg'),
-  );
   // Amounts keep a no-break space after ৳: compared as a plain one.
   return (key: QueueKey, params: QueueItemDto['params']) =>
     result.current(key, params).replace(/\s/g, ' ');
 }
 
 describe('waiting items in words', () => {
-  it('words each queue from its values, with names and units from the catalog', async () => {
+  it('words each queue from its values', async () => {
     const say = await words();
     expect(say('participants.pending', { role: 'seller' })).toBe(
       'Registration as Seller',
@@ -104,49 +59,6 @@ describe('waiting items in words', () => {
     expect(say('bank-accounts.pending', { change: false })).toBe(
       'New bank details',
     );
-    expect(say('deal-proofs.pending', { id: 9, amount: '250.50' })).toMatch(
-      /^Deal #9: .*250\.50.* sent$/,
-    );
-    expect(
-      say('listings.pending', {
-        id: 5,
-        produce: 'MAIZE',
-        quantity: '1500',
-        unitPrice: '58.00',
-      }),
-    ).toBe('Listing #5: 1,500 kg Maize at ৳ 58/kg');
-    expect(
-      say('listings.pending', {
-        id: 6,
-        produce: 'JUTE',
-        quantity: '2',
-        unitPrice: '7',
-      }),
-    ).toBe('Listing #6: 2 JUTE at ৳ 7');
-    expect(
-      say('deals.awaiting-payment', {
-        id: 3,
-        produce: 'MAIZE',
-        quantity: '20',
-      }),
-    ).toBe('Deal #3: 20 kg Maize');
-    expect(
-      say('deliveries.discrepancy', {
-        id: 3,
-        produce: 'MAIZE',
-        quantity: '20',
-        buyer: '18',
-        handler: null,
-      }),
-    ).toBe('Deal #3: 20 kg sold; buyer confirmed 18 kg, handler nothing yet');
-    expect(
-      say('payouts.due', {
-        id: 3,
-        produce: 'MAIZE',
-        quantity: '20',
-        amount: '600.00',
-      }),
-    ).toBe('Deal #3: 20 kg Maize, ৳ 600 to pay');
     expect(say('pay-ins.to-record', { amount: '5000.00' })).toBe(
       '৳ 5,000 paid in',
     );
@@ -161,30 +73,19 @@ describe('waiting items in words', () => {
     );
   });
 
-  it('uses the Bengali names and symbols', async () => {
+  it('uses Bengali words and digits', async () => {
     await signedInAs('admin');
     await applyLanguage('bn');
-    fakeServer(({ url }) =>
-      url.pathname === '/api/catalog' ? catalog : undefined,
-    );
     const { result } = renderHook(() => useItemText(), { wrapper });
-    await waitFor(() =>
-      expect(
-        result.current('deals.awaiting-payment', {
-          id: 1,
-          produce: 'MAIZE',
-          quantity: '1',
-        }),
-      ).toContain('ভুট্টা'),
-    );
     expect(
-      result.current('payouts.due', {
-        id: 1,
-        produce: 'MAIZE',
-        quantity: '1',
-        amount: '10.00',
+      result.current('sites.no-inspector', {
+        site: 'Bogura Central',
+        district: 'BOGURA',
       }),
-    ).toContain('কেজি');
+    ).toBe('Bogura Central, বগুড়া');
+    expect(result.current('pay-ins.to-record', { amount: '10.00' })).toContain(
+      '১০',
+    );
     await applyLanguage('en');
   });
 });
@@ -208,23 +109,6 @@ describe('where a waiting item opens', () => {
     expect(QUEUE_LIST['sites.no-inspector']).toEqual({
       to: '/warehouse/sites',
     });
-    expect(itemPath('listings.pending', item())).toBe(
-      '/marketplace/listings/x1',
-    );
-    expect(itemPath('deal-proofs.pending', item())).toBe(
-      '/marketplace/payments',
-    );
-    // Each queue opens the list its number counts.
-    expect(QUEUE_LIST['listings.pending']).toEqual({
-      to: '/marketplace/approvals',
-    });
-    expect(QUEUE_LIST['deal-proofs.pending']).toEqual({
-      to: '/marketplace/payments',
-    });
-    expect(QUEUE_LIST['deals.awaiting-payment']).toEqual({
-      to: '/marketplace/payments',
-      search: { tab: 'deals' },
-    });
     // Traders' money: each step's queue, each item its own page.
     expect(QUEUE_LIST['pay-ins.to-approve']).toEqual({
       to: '/cash',
@@ -240,11 +124,6 @@ describe('where a waiting item opens', () => {
     expect(itemPath('withdrawals.to-confirm', item())).toBe(
       '/cash/withdrawals/x1',
     );
-    expect(QUEUE_LIST['payouts.due']).toEqual({ to: '/marketplace/payouts' });
-    expect(itemPath('deliveries.discrepancy', item())).toBe(
-      '/marketplace/deals/x1',
-    );
-    expect(itemPath('payouts.due', item())).toBe('/marketplace/deals/x1');
   });
 });
 
@@ -300,16 +179,16 @@ describe('the dashboard, further', () => {
       asOf: '2026-10-26T05:00:00.000Z',
       queues: [],
       figures: {
-        salesDelivered: '0.00',
+        traded: '0.00',
         feesEarned: '0.00',
-        sellerPayouts: '0.00',
+        paidOut: '0.00',
         receiptsStored: 0,
         participants: { seller: 3 },
       },
       trends: {
         months: ['2026-10'],
-        salesDelivered: ['0.00'],
-        sellerPayouts: ['0.00'],
+        traded: ['0.00'],
+        paidOut: ['0.00'],
         receiptsIssued: [0],
       },
       figuresAsOf: '2026-10-26T05:00:00.000Z',
@@ -324,9 +203,7 @@ describe('the dashboard, further', () => {
         ? ++calls === 1
           ? { status: 500, body: { statusCode: 500, code: 'X', message: 'x' } }
           : { body: { data: dashboard() } }
-        : url.pathname === '/api/catalog'
-          ? catalog
-          : undefined,
+        : undefined,
     );
     await renderPage(<DashboardPage />, '/dashboard');
     await userEvent.click(

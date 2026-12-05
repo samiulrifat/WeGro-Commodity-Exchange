@@ -23,8 +23,6 @@ import { HealthModule } from './modules/health/health.module';
 import { JobsModule } from './modules/jobs/jobs.module';
 import { NotificationsModule } from './modules/notifications/notifications.module';
 import { ParticipantsModule } from './modules/participants/participants.module';
-import { PhotosModule } from './modules/photos/photos.module';
-import { TradeModule } from './modules/trade/trade.module';
 import { UsersModule } from './modules/users/users.module';
 import { WarehouseModule } from './modules/warehouse/warehouse.module';
 import { ProductsModule } from './modules/products/products.module';
@@ -65,12 +63,10 @@ import { OrdersModule } from './modules/orders/orders.module';
     AuthModule,
     ParticipantsModule,
     CatalogModule,
-    PhotosModule,
     WarehouseModule,
     ProductsModule,
     CashModule,
     OrdersModule,
-    TradeModule,
     BankListModule,
     PaymentAccountsModule,
     BankAccountsModule,

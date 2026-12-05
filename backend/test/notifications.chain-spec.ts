@@ -6,7 +6,7 @@ import { ChainClock } from '../src/blockchain/chain-clock';
 import { EventIndexerService } from '../src/blockchain/indexer/event-indexer.service';
 import { bdDate } from '../src/common/time/bd-dates';
 import { ReminderJob } from '../src/modules/notifications/reminder.job';
-import { DealExpiryJob } from '../src/modules/trade/deal-expiry.job';
+import { OrderExpiryJob } from '../src/modules/orders/order-expiry.job';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Role } from '../src/modules/users/roles';
 import {
@@ -35,8 +35,7 @@ describe('Notifications (node + database)', () => {
   const t: Record<string, string> = {};
   const user: Record<string, User> = {};
   let m: ReturnType<typeof market>;
-  let listing: number;
-  let lapsing: number;
+  let receipt: string;
   let registered: string;
 
   const as = (token: string) => ({
@@ -58,6 +57,51 @@ describe('Notifications (node + database)', () => {
 
   async function travel(seconds: number) {
     return chainTravel(chain.app, seconds);
+  }
+
+  const day = async (offset = 0) =>
+    bdDate(
+      new Date(
+        (await chain.app.get(ChainClock).now()).getTime() + offset * 86_400_000,
+      ),
+    );
+
+  /** Money the demo buyer paid in, recorded and approved by Accounts. */
+  async function fundBuyer(amount: string) {
+    const account = (
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'EXCHANGE TRADERS ACCOUNT',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          holdsBalances: true,
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const slip = Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
+      Buffer.from(`slip-${randomInt(1e9)}`, 'latin1'),
+      Buffer.from([0xff, 0xd9]),
+    ]);
+    const id = (
+      await http
+        .post('/api/pay-ins')
+        .auth(t.buyer, { type: 'bearer' })
+        .field('paymentAccountId', account)
+        .field('amount', amount)
+        .field('transferredOn', bdDate(new Date()))
+        .field('method', 'cash')
+        .field('reference', 'Counter slip')
+        .attach('files', slip, 'slip.jpg')
+        .expect(201)
+    ).body.data.id as string;
+    await as(t.accounts)
+      .post(`/pay-ins/${id}/record`, {
+        statementReference: `NOTE-${randomInt(1e9)}`,
+        amount,
+      })
+      .expect(200);
+    await as(t.super_admin).post(`/pay-ins/${id}/approve`).expect(200);
   }
 
   beforeAll(async () => {
@@ -87,13 +131,7 @@ describe('Notifications (node + database)', () => {
         sellerId: user.seller.id,
         operatorId: user.warehouse.id,
       },
-      async (offset = 0) =>
-        bdDate(
-          new Date(
-            (await chain.app.get(ChainClock).now()).getTime() +
-              offset * 86_400_000,
-          ),
-        ),
+      day,
     );
   });
 
@@ -128,7 +166,7 @@ describe('Notifications (node + database)', () => {
   });
 
   it('tells the seller of a receipt, not the operator who issued it', async () => {
-    const receipt = await m.receipt({ quantity: 1000 });
+    receipt = await m.receipt({ quantity: 1000 });
     for (const token of [t.seller]) {
       expect(await ofKind(token, 'receipt.issued')).toMatchObject([
         {
@@ -139,65 +177,66 @@ describe('Notifications (node + database)', () => {
       ]);
     }
     expect(await ofKind(t.warehouse, 'receipt.issued')).toEqual([]);
-    listing = await m.listing(receipt, '20');
   });
 
-  it('puts an offer on a seller’s receipt in that seller’s inbox, then reminds the buyer once', async () => {
-    lapsing = await m.offer(listing, 10, '20');
-    expect(await ofKind(t.admin, 'offer.made')).toEqual([]);
-    const [made] = await ofKind(t.seller, 'offer.made');
-    expect(made).toMatchObject({
-      category: 'action',
-      title: `Offer #${lapsing} awaiting approval`,
-      params: { offerId: String(lapsing), quantity: '10' },
-      subject: { type: 'offer', id: String(lapsing) },
-    });
-    // The super admin only when the work is theirs alone.
-    expect(await ofKind(t.super_admin, 'offer.made')).toEqual([]);
-
-    await as(t.seller).post(`/offers/${lapsing}/approve`).expect(200);
-    expect(await ofKind(t.buyer, 'offer.approved')).toHaveLength(1);
-    expect(await ofKind(t.accounts, 'deal.awaiting-payment')).toMatchObject([
-      { category: 'action', subject: { type: 'offer', id: String(lapsing) } },
+  it('tells a waiting bid’s owner of the trade and the receipt it brings, not the seller who met it', async () => {
+    await fundBuyer('20000');
+    const product = await m.product('MAIZE');
+    await as(t.admin)
+      .put(`/products/${product}/opening-price`, { price: '30' })
+      .expect(200);
+    const bid = (
+      await as(t.buyer)
+        .post('/orders/bids', {
+          productCode: product,
+          quantity: 300,
+          price: '30',
+          endsOn: await day(7),
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const ask = (
+      await as(t.seller)
+        .post('/orders/asks', {
+          receiptId: receipt,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(),
+        })
+        .expect(201)
+    ).body.data.id as string;
+    expect(await ofKind(t.buyer, 'order.filled')).toMatchObject([
+      { category: 'outcome', subject: { type: 'order', id: bid } },
     ]);
+    expect(await ofKind(t.buyer, 'receipt.received')).toMatchObject([
+      { category: 'outcome', params: { quantity: '300' } },
+    ]);
+    // The seller's ask met the bid: their own doing, so not told.
+    expect(await ofKind(t.seller, 'order.part-filled')).toEqual([]);
 
-    const reminders = chain.app.get(ReminderJob);
-    await expect(reminders.run()).resolves.toBe(0); // not within 24 h yet
-    await travel(148 * 3600); // 20 h left of the 7-day deadline
-    await expect(reminders.run()).resolves.toBe(1);
-    await expect(reminders.run()).resolves.toBe(0); // never twice
-    const [reminder] = await ofKind(t.buyer, 'deal.payment-due');
-    expect(reminder).toMatchObject({
-      category: 'reminder',
-      title: `Payment for deal #${lapsing} is due soon`,
-      params: {
-        offerId: String(lapsing),
-        amount: '200.00',
-        paymentDueAt: expect.stringMatching(/^\d{4}-\d\d-\d\dT/) as string,
-      },
-      subject: { type: 'offer', id: String(lapsing) },
-    });
+    // What is left of the ask runs out at the end of the day.
+    await travel(24 * 3600);
+    await expect(chain.app.get(OrderExpiryJob).run()).resolves.toBe(1);
+    expect(await ofKind(t.seller, 'order.expired')).toMatchObject([
+      { category: 'outcome', subject: { type: 'order', id: ask } },
+    ]);
   });
 
-  it('tells the buyer and the seller when the deal lapses', async () => {
-    await travel(21 * 3600);
-    await expect(chain.app.get(DealExpiryJob).run()).resolves.toBe(1);
-    for (const token of [t.buyer, t.seller]) {
-      expect(await ofKind(token, 'deal.expired')).toMatchObject([
-        {
-          category: 'outcome',
-          title: 'Your deal lapsed: payment was not confirmed in time',
-        },
+  it('reminds whoever holds a receipt, and its warehouse, once before storage ends', async () => {
+    const reminders = chain.app.get(ReminderJob);
+    await expect(reminders.run()).resolves.toBe(0); // not within 7 days yet
+    await travel(174 * 24 * 3600);
+    // The seller's receipt and the buyer's part: each to its holder and the
+    // site's operator.
+    await expect(reminders.run()).resolves.toBe(4);
+    await expect(reminders.run()).resolves.toBe(0); // never twice
+    for (const token of [t.seller, t.buyer]) {
+      expect(await ofKind(token, 'receipt.expiring')).toMatchObject([
+        { category: 'reminder' },
       ]);
     }
-  });
-
-  it('tells the buyer when an offer is turned down', async () => {
-    const turned = await m.offer(listing, 5, '15');
-    await as(t.seller).post(`/offers/${turned}/reject`).expect(200);
-    expect(await ofKind(t.buyer, 'offer.rejected')).toMatchObject([
-      { category: 'outcome', subject: { type: 'offer', id: String(turned) } },
-    ]);
+    expect(await ofKind(t.warehouse, 'receipt.expiring')).toHaveLength(2);
   });
 
   it('notifies about bank details off the ledger too', async () => {

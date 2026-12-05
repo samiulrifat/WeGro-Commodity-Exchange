@@ -1,8 +1,8 @@
 /**
  * Someone who signs up as both buyer and seller holds
  * each of them, their permissions merged, on the ledger as in the API;
- * and being on both sides of the marketplace must not undo its rules: nobody
- * deals with themselves, and the other side of each deal stays unknown.
+ * and being on both sides of the order book must not undo its rules: nobody
+ * trades with themselves, and the other side of each trade stays unknown.
  */
 import { randomBytes, randomInt } from 'node:crypto';
 import request from 'supertest';
@@ -108,34 +108,46 @@ describe('Signing up with several roles (node + database)', () => {
     };
   };
 
-  /** An outside seller's listing, approved by an admin. */
-  const listing = async (token: string, produceCode = 'TOMATO') => {
-    const photo = await http
-      .post('/api/photos')
-      .auth(token, { type: 'bearer' })
-      .attach('file', jpeg(randomBytes(6).toString('hex')), 'goods.jpg')
-      .expect(201);
-    const made = await as(token)
-      .post('/listings/external', {
-        produceCode,
-        quantity: 1000,
-        askingUnitPrice: '20',
-        districtCode: 'MUNSHIGANJ',
-        description: 'Sorted and bagged',
-        photoIds: [photo.body.data.id],
-      })
-      .expect(201);
-    const id = made.body.data.id as number;
-    await as(t.admin).post(`/listings/${id}/approve`).expect(200);
-    return id;
-  };
+  const day = async (offset = 0) =>
+    bdDate(
+      new Date(
+        (await chain.app.get(ChainClock).now()).getTime() + offset * 86_400_000,
+      ),
+    );
 
-  const offer = async (token: string, id: number): Promise<number> =>
-    (
-      await as(token)
-        .post(`/listings/${id}/offers`, { quantity: 10, unitPrice: '20' })
+  /** Money paid in, recorded by Accounts and approved by the super admin. */
+  let balanceAccount = '';
+  const fund = async (token: string, amount: string) => {
+    balanceAccount ||= (
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'EXCHANGE TRADERS ACCOUNT',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          holdsBalances: true,
+        })
         .expect(201)
-    ).body.data.id;
+    ).body.data.id as string;
+    const id = (
+      await http
+        .post('/api/pay-ins')
+        .auth(token, { type: 'bearer' })
+        .field('paymentAccountId', balanceAccount)
+        .field('amount', amount)
+        .field('transferredOn', bdDate(new Date()))
+        .field('method', 'cash')
+        .field('reference', 'Counter slip')
+        .attach('files', jpeg(randomBytes(6).toString('hex')), 'slip.jpg')
+        .expect(201)
+    ).body.data.id as string;
+    await as(t.accounts)
+      .post(`/pay-ins/${id}/record`, {
+        statementReference: `MR-${RUN}-${randomInt(1e9)}`,
+        amount,
+      })
+      .expect(200);
+    await as(t.super_admin).post(`/pay-ins/${id}/approve`).expect(200);
+  };
 
   const holds = (account: string, role: ParticipantRole) =>
     contracts.get('AccessRegistry').hasRole(CHAIN_ROLE[role], account);
@@ -147,6 +159,7 @@ describe('Signing up with several roles (node + database)', () => {
     await waitForDemoAccounts(chain);
     const db = chain.app.get(DataSource);
     for (const r of [
+      Role.SUPER_ADMIN,
       Role.ADMIN,
       Role.BUYER,
       Role.SELLER,
@@ -280,35 +293,31 @@ describe('Signing up with several roles (node + database)', () => {
 
   describe('permissions merged', () => {
     it('opens to someone all that each of their roles may', async () => {
-      await as(both.token).get('/offers').expect(200);
+      await as(both.token).get('/orders').expect(200);
+      await as(both.token).get('/me/balance').expect(200);
       await as(both.token).get('/me/bank-account').expect(200);
-      await listing(both.token);
     });
 
     it('gives nothing they did not choose', async () => {
       // Nobody gets an office power by holding several.
       await as(both.token).post('/warehouse-sites', {}).expect(403);
-      await as(both.token).get('/deal-proofs').expect(403);
+      await as(both.token).get('/dashboard').expect(403);
       await as(both.token).get('/participants').expect(403);
+      await as(both.token).put('/trading-fees', { slabs: [] }).expect(403);
     });
 
     it('changes nothing for someone with one role', async () => {
-      const photo = await http
-        .post('/api/photos')
-        .auth(t.buyer, { type: 'bearer' })
-        .attach('file', jpeg(`b-${RUN}`), 'b.jpg');
-      await as(t.buyer)
-        .post('/listings/external', {
-          produceCode: 'TOMATO',
-          quantity: 1,
-          askingUnitPrice: '20',
-          districtCode: 'BOGURA',
-          description: 'x',
-          photoIds: [photo.body.data?.id],
+      // Only a buyer bids.
+      const bid = await as(t.seller)
+        .post('/orders/bids', {
+          productCode: 'MAIZE-NONE',
+          quantity: 100,
+          price: '30',
+          endsOn: await day(),
         })
         .expect(403);
-      await as(t.buyer).post('/listings/receipt', {}).expect(403);
-      await as(t.seller).get('/deal-proofs').expect(403);
+      expect(bid.body.code).toBe('ORDER_NOT_A_BUYER');
+      await as(t.buyer).post('/warehouse-sites', {}).expect(403);
     });
 
     it('lets a buyer who also sells keep bank details, as a seller', async () => {
@@ -316,222 +325,137 @@ describe('Signing up with several roles (node + database)', () => {
     });
   });
 
-  describe('on both sides of the marketplace', () => {
-    let own: number;
-    let others: number;
+  describe('on both sides of the order book', () => {
+    let product: string;
     let sale: number;
     let purchase: number;
-    let buyerPhone: string;
+    let othersReceipt: string;
 
-    beforeAll(async () => {
-      own = await listing(both.token);
-      others = await listing(t.seller);
-      sale = await offer(t.buyer, own);
-      purchase = await offer(both.token, others);
-      buyerPhone = (
-        await as(t.admin).get(`/participants/${demo.buyer.id}`).expect(200)
-      ).body.data.phone;
-    });
-
-    it('cannot buy from themselves', async () => {
-      const res = await as(both.token)
-        .post(`/listings/${own}/offers`, { quantity: 10, unitPrice: '20' })
-        .expect(409);
-      expect(res.body.code).toBe('OWN_LISTING');
-    });
-
-    it('never learns who buys from them', async () => {
-      const res = await as(both.token).get(`/offers/${sale}`).expect(200);
-      expect(res.body.data.buyer).toEqual({ id: null, name: null });
-      expect(res.body.data.seller.id).toBe(both.id);
-      const text = JSON.stringify(res.body);
-      expect(text).not.toContain(demo.buyer.id);
-      expect(text).not.toContain(buyerPhone);
-    });
-
-    it('never learns who sells to them', async () => {
-      const res = await as(both.token).get(`/offers/${purchase}`).expect(200);
-      expect(res.body.data.buyer.id).toBe(both.id);
-      expect(res.body.data.seller).toMatchObject({ id: null, name: null });
-      expect(JSON.stringify(res.body)).not.toContain(demo.seller.id);
-      const seen = await as(both.token).get(`/listings/${others}`).expect(200);
-      expect(seen.body.data.seller).toMatchObject({ id: null, name: null });
-    });
-
-    it('cannot find the other side by searching', async () => {
-      const res = await as(both.token)
-        .get(`/offers?q=${encodeURIComponent(buyerPhone)}`)
-        .expect(200);
-      expect(res.body.data).toEqual([]);
-    });
-
-    it('sees what was paid only on what they are buying', async () => {
-      const bought = await as(both.token)
-        .get(`/offers/${purchase}`)
-        .expect(200);
-      expect(bought.body.data).toHaveProperty('paid');
-      const sold = await as(both.token).get(`/offers/${sale}`).expect(200);
-      expect(sold.body.data).not.toHaveProperty('paid');
-      expect(sold.body.data).not.toHaveProperty('underReview');
-    });
-
-    it('sends payment proofs only for what they are buying', async () => {
-      await as(both.token).get(`/offers/${purchase}/proofs`).expect(200);
-      const res = await as(both.token)
-        .get(`/offers/${sale}/proofs`)
-        .expect(404);
-      expect(res.body.code).toBe('OFFER_NOT_FOUND');
-    });
-
-    it('decides offers only on their own listing', async () => {
-      const refused = await as(both.token)
-        .post(`/offers/${purchase}/approve`)
-        .expect(403);
-      expect(refused.body.code).toBe('OFFER_DECIDE_NOT_ALLOWED');
-      await as(both.token).post(`/offers/${sale}/approve`).expect(200);
-    });
-
-    it('withdraws only their own offers', async () => {
-      const someone = await offer(t.buyer, own);
-      await as(both.token).post(`/offers/${someone}/withdraw`).expect(404);
-    });
-
-    it('sees buying and selling apart, or together', async () => {
-      const ids = async (query: string) =>
-        (
-          (await as(both.token).get(`/offers?limit=100${query}`).expect(200))
-            .body.data as Array<{ id: number }>
-        ).map((o) => o.id);
-      const buying = await ids('&side=buying');
-      const selling = await ids('&side=selling');
-      expect(buying).toContain(purchase);
-      expect(buying).not.toContain(sale);
-      expect(selling).toContain(sale);
-      expect(selling).not.toContain(purchase);
-      expect(await ids('')).toEqual(expect.arrayContaining([sale, purchase]));
-      // Nobody else's.
-      const someoneElse = await offer(t.buyer, others);
-      expect(await ids('')).not.toContain(someoneElse);
-    });
-
-    it('shows people with one role nothing from a side they are not on', async () => {
-      const buyerSelling = await as(t.buyer)
-        .get('/offers?side=selling')
-        .expect(200);
-      expect(buyerSelling.body.data).toEqual([]);
-      const sellerBuying = await as(t.seller)
-        .get('/offers?side=buying')
-        .expect(200);
-      expect(sellerBuying.body.data).toEqual([]);
-      await as(t.admin).get('/offers?side=buying').expect(200);
-    });
-
-    it('counts and lists an outside seller’s deal on the dashboard alike', async () => {
-      const queues = (await as(t.admin).get('/dashboard').expect(200)).body.data
-        .queues as Array<{
-        key: string;
-        count: number;
-        oldest: Array<{ id: string }>;
-      }>;
-      const deals = queues.find((q) => q.key === 'deals.awaiting-payment')!;
-      expect(deals.count).toBeGreaterThan(0);
-      expect(deals.oldest).toContainEqual(
-        expect.objectContaining({ id: String(sale) }),
-      );
-    });
-
-    it('still lets the office find both sides', async () => {
-      const res = await as(t.admin).get(`/offers/${sale}`).expect(200);
-      expect(res.body.data.buyer.id).toBe(demo.buyer.id);
-      expect(res.body.data.seller.id).toBe(both.id);
-    });
-
-    it('is not told that their own new listing can fill their own request', async () => {
-      const validUntil = bdDate(
-        new Date(
-          (await chain.app.get(ChainClock).now()).getTime() + 10 * 86_400_000,
-        ),
-      );
-      const post = (token: string) =>
-        as(token)
-          .post('/buyer-requests', {
-            produceCode: 'POTATO',
-            quantity: 5,
-            maxUnitPrice: '30',
-            validUntil,
-          })
-          .expect(201);
-      await post(both.token);
-      await post(t.buyer);
-      const fresh = await listing(both.token, 'POTATO');
-      const told = async (token: string) => {
-        const res = await as(token).get('/notifications?limit=100').expect(200);
-        return (
-          res.body.data.items as Array<{
-            kind: string;
-            subject: { id: string } | null;
-          }>
-        ).some(
-          (n) =>
-            n.kind === 'request.listing-added' &&
-            n.subject?.id === String(fresh),
-        );
-      };
-      await expect(told(t.buyer)).resolves.toBe(true);
-      await expect(told(both.token)).resolves.toBe(false);
-
-      // Nor is it offered as a match for their own request.
-      const matches = async (token: string) => {
-        const res = await as(token)
-          .get('/buyer-requests?mine=true&produceCode=POTATO')
-          .expect(200);
-        return (
-          res.body.data as Array<{ matchingListings: Array<{ id: number }> }>
-        ).flatMap((r) => r.matchingListings.map((m) => m.id));
-      };
-      expect(await matches(t.buyer)).toContain(fresh);
-      expect(await matches(both.token)).not.toContain(fresh);
-    });
-  });
-
-  describe('another seller’s receipt, seen by someone of several roles', () => {
-    let receiptListing: number;
-    let receiptId: string;
+    const tradeOf = async (token: string, order: string) =>
+      (
+        (await as(token).get(`/orders/${order}/trades`).expect(200)).body
+          .data as Array<{ id: number }>
+      )[0].id;
 
     beforeAll(async () => {
       const m = market(
         as,
         { t, sellerId: demo.seller.id, operatorId: demo.warehouse.id },
-        async (offset = 0) =>
-          bdDate(
-            new Date(
-              (await chain.app.get(ChainClock).now()).getTime() +
-                offset * 86_400_000,
-            ),
-          ),
+        day,
       );
-      receiptId = await m.receipt({ quantity: 1000 });
-      receiptListing = await m.listing(receiptId, '20');
+      product = await m.product('MAIZE');
+      await as(t.admin)
+        .put(`/products/${product}/opening-price`, { price: '30' })
+        .expect(200);
+      await fund(both.token, '10000');
+      await fund(t.buyer, '10000');
+      // They sell their own crop; the demo buyer takes some.
+      const own = await m.receipt({ quantity: 1000, sellerId: both.id });
+      const ask = (
+        await as(both.token)
+          .post('/orders/asks', {
+            receiptId: own,
+            quantity: 1000,
+            minQuantity: 100,
+            price: '30',
+            endsOn: await day(7),
+          })
+          .expect(201)
+      ).body.data.id as string;
+      await as(t.buyer)
+        .post('/orders/bids', {
+          productCode: product,
+          quantity: 100,
+          price: '30',
+          endsOn: await day(7),
+        })
+        .expect(201);
+      sale = await tradeOf(both.token, ask);
+      // They buy from the demo seller, at a price their own ask is above.
+      othersReceipt = await m.receipt({ quantity: 1000 });
+      await as(t.seller)
+        .post('/orders/asks', {
+          receiptId: othersReceipt,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '29',
+          endsOn: await day(7),
+        })
+        .expect(201);
+      const bid = (
+        await as(both.token)
+          .post('/orders/bids', {
+            productCode: product,
+            quantity: 100,
+            price: '29',
+            endsOn: await day(7),
+          })
+          .expect(201)
+      ).body.data.id as string;
+      purchase = await tradeOf(both.token, bid);
     });
 
-    it('cannot tell which seller a listing comes from', async () => {
-      const seen = await as(both.token)
-        .get(`/listings/${receiptListing}`)
+    it('cannot trade with themselves', async () => {
+      // A bid that would meet their own waiting ask.
+      const res = await as(both.token)
+        .post('/orders/bids', {
+          productCode: product,
+          quantity: 100,
+          price: '30',
+          endsOn: await day(7),
+        })
+        .expect(409);
+      expect(res.body.code).toBe('ORDER_CROSSES_OWN');
+    });
+
+    it('never learns who buys from them', async () => {
+      const res = await as(both.token).get(`/trades/${sale}`).expect(200);
+      expect(res.body.data).toMatchObject({ mySide: 'sold' });
+      expect(res.body.data.buy).toBeUndefined();
+      expect(JSON.stringify(res.body)).not.toContain(demo.buyer.id);
+      expect(JSON.stringify(res.body)).not.toContain('Demo Buyer');
+    });
+
+    it('never learns who sells to them, even from the receipt they now hold', async () => {
+      const res = await as(both.token).get(`/trades/${purchase}`).expect(200);
+      expect(res.body.data).toMatchObject({ mySide: 'bought' });
+      expect(res.body.data.sell).toBeUndefined();
+      const bought = await as(both.token)
+        .get(`/warehouse-receipts/${res.body.data.buy.receiptId}`)
         .expect(200);
-      expect(seen.body.data.seller).toEqual({ id: null, name: null });
-      // Nor open the seller's receipt, or find it among their own.
-      await as(both.token).get(`/warehouse-receipts/${receiptId}`).expect(404);
-      const receipts = await as(both.token)
-        .get('/warehouse-receipts')
-        .expect(200);
-      expect(receipts.body.data.map((r: { id: string }) => r.id)).not.toContain(
-        receiptId,
+      for (const body of [res.body, bought.body]) {
+        expect(JSON.stringify(body)).not.toContain(demo.seller.id);
+        expect(JSON.stringify(body)).not.toContain('Demo Seller');
+      }
+      // Nor open the receipt it came from.
+      await as(both.token)
+        .get(`/warehouse-receipts/${othersReceipt}`)
+        .expect(404);
+    });
+
+    it('sees buying and selling apart, or together', async () => {
+      const sides = async (query: string) =>
+        (
+          (await as(both.token).get(`/orders?limit=100${query}`).expect(200))
+            .body.data as Array<{ side: string }>
+        ).map((o) => o.side);
+      expect(await sides('&status=closed&side=bid')).toEqual(['bid']);
+      expect(await sides('&status=open&side=ask')).toEqual(['ask']);
+      expect((await sides('')).sort()).toEqual(['ask', 'bid']);
+      const trades = (await as(both.token).get('/trades').expect(200)).body
+        .data as Array<{ id: number; mySide: string }>;
+      expect(trades.map((x) => [x.id, x.mySide])).toEqual(
+        expect.arrayContaining([
+          [sale, 'sold'],
+          [purchase, 'bought'],
+        ]),
       );
-      // The office can.
-      const office = await as(t.admin)
-        .get(`/listings/${receiptListing}`)
-        .expect(200);
-      expect(office.body.data.seller.id).toBe(demo.seller.id);
+    });
+
+    it('still lets the office find both sides', async () => {
+      const res = await as(t.admin).get(`/trades/${sale}`).expect(200);
+      expect(res.body.data.buy.person.id).toBe(demo.buyer.id);
+      expect(res.body.data.sell.person.id).toBe(both.id);
     });
   });
 
@@ -552,7 +476,7 @@ describe('Signing up with several roles (node + database)', () => {
         .expect(200);
       for (const r of roles)
         await expect(holds(account, r)).resolves.toBe(false);
-      await as(leaver.token).get('/offers').expect(401);
+      await as(leaver.token).get('/orders').expect(401);
 
       await as(t.admin)
         .post(`/participants/${leaver.id}/verify`, {})

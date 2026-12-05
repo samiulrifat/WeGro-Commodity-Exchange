@@ -10,7 +10,12 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { config } from '../../../test/support/unit';
 import { IdentityCryptoService } from '../../common/crypto/identity-crypto.service';
-import { MAX_PROOF_BYTES, MAX_PROOF_FILES, ProofFiles } from './proof-files';
+import {
+  MAX_PROOF_BYTES,
+  MAX_PROOF_FILES,
+  ProofFiles,
+  proofType,
+} from './proof-files';
 
 // The disk refuses the final rename, or the clean-up too, when a test asks.
 let renameFails = false;
@@ -31,6 +36,24 @@ jest.mock('node:fs/promises', () => {
         : actual.unlink(path),
     ),
   };
+});
+
+describe('proof file types', () => {
+  it('recognises a PDF, JPEG, PNG and WebP by content only', () => {
+    expect(proofType(Buffer.from('%PDF-1.7'))).toBe('application/pdf');
+    expect(proofType(Buffer.from([0xff, 0xd8, 0xff, 0xe0]))).toBe('image/jpeg');
+    expect(
+      proofType(
+        Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0]),
+      ),
+    ).toBe('image/png');
+    expect(proofType(Buffer.from('RIFF\0\0\0\0WEBPVP8 '))).toBe('image/webp');
+    expect(proofType(Buffer.from('RIFF\0\0\0\0WAVEfmt '))).toBeNull();
+    expect(proofType(Buffer.from('GIF89a...'))).toBeNull();
+    expect(proofType(Buffer.from('<svg/>'))).toBeNull();
+    expect(proofType(Buffer.from([0x89, 0x50, 0x4e, 0x47]))).toBeNull();
+    expect(proofType(Buffer.alloc(0))).toBeNull();
+  });
 });
 
 /** Payment proof files: checked whole first, sealed on disk, opened only for their row. */

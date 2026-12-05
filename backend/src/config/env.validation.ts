@@ -214,18 +214,18 @@ export class EnvironmentVariables {
   @Min(0)
   CHAIN_START_BLOCK?: number;
 
-  /** Run background jobs (expiring deals, ...). Off in tests that drive them by hand. */
+  /** Run background jobs (expiring orders, ...). Off in tests that drive them by hand. */
   @Transform(toBoolean)
   @IsBoolean()
   JOBS_ENABLED: boolean = true;
 
-  /** How often items past their ledger deadline (unpaid deals) are released. */
+  /** How often orders past their end are released, and crossed orders matched. */
   @Type(() => Number)
   @IsInt()
   @Min(1000)
   EXPIRY_SWEEP_MS: number = 60_000;
 
-  /** How often time-based reminders (deadlines, inactivity, expiring storage) are sent. */
+  /** How often time-based reminders (expiring storage) are sent. */
   @Type(() => Number)
   @IsInt()
   @Min(1000)
@@ -258,7 +258,7 @@ export class EnvironmentVariables {
   CONTRACTS_DEPLOYMENT_DIR: string =
     '../contracts/ignition/deployments/chain-31337';
 
-  /** Local folder for uploaded photos. */
+  /** Local folder for uploaded files (payment proofs). */
   @IsString()
   UPLOAD_DIR: string = './uploads';
 }

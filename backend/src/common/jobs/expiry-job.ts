@@ -9,8 +9,8 @@ import { PartialJobFailure, type ScheduledJobRunner } from './scheduled-job';
 const BATCH = 100;
 
 /**
- * Releases ledger items past their deadline (unpaid deals). Anyone may call the contracts' expire functions; the
- * operator key does it here. The scheduler runs it (@ScheduledJob on each
+ * Releases ledger items past their deadline (orders past their end). Anyone
+ * may call the contracts' expire functions; the operator key does it here. The scheduler runs it (@ScheduledJob on each
  * subclass).
  *
  * Due items come from one indexed query, judged by the chain's clock, and a

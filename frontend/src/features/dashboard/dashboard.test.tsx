@@ -31,16 +31,16 @@ const dashboard = (queues: QueueDto[]): DashboardDto => ({
   asOf: '2026-10-26T05:00:00.000Z',
   queues,
   figures: {
-    salesDelivered: '370000.00',
+    traded: '370000.00',
     feesEarned: '1200.00',
-    sellerPayouts: '156800.00',
+    paidOut: '156800.00',
     receiptsStored: 7,
     participants: { seller: 11, buyer: 21 },
   },
   trends: {
     months,
-    salesDelivered: zeros.map((z, i) => (i === 11 ? '370000.00' : z)),
-    sellerPayouts: zeros,
+    traded: zeros.map((z, i) => (i === 11 ? '370000.00' : z)),
+    paidOut: zeros,
     receiptsIssued: months.map(() => 0),
   },
   figuresAsOf: '2026-10-26T05:00:00.000Z',
@@ -58,7 +58,6 @@ describe('dashboard', () => {
       dashboard([
         queue({
           count: 3,
-          urgent: {},
           oldest: [
             {
               id: '4',
@@ -71,22 +70,21 @@ describe('dashboard', () => {
           ],
         }),
         queue({
-          key: 'deals.awaiting-payment',
+          key: 'withdrawals.to-pay',
           count: 1,
-          urgent: { overdue: 1 },
           oldest: [
             {
-              id: '3',
-              title: 'Deal #3',
+              id: 'w3',
+              title: 'Withdrawal',
               detail: null,
               person: null,
-              since: '2026-10-27T04:00:00.000Z',
-              params: { id: 3, quantity: '300', produce: 'TOMATO' },
+              since: '2026-10-25T04:00:00.000Z',
+              params: { amount: '2500.00' },
             },
           ],
         }),
-        queue({ key: 'listings.pending', count: 0 }),
-        queue({ key: 'payouts.due', count: 0 }),
+        queue({ key: 'sites.no-inspector', count: 0 }),
+        queue({ key: 'pay-ins.to-record', count: 0 }),
       ]),
     );
     await renderPage(<DashboardPage />, '/dashboard');
@@ -98,8 +96,11 @@ describe('dashboard', () => {
       name: 'New bank details',
     });
     expect(bank.getAttribute('href')).toBe('/people/b1');
-    expect(within(waiting).getByText('1 Overdue')).toBeTruthy();
-    expect(within(waiting).getByText(/^due /)).toBeTruthy();
+    expect(
+      within(waiting)
+        .getByRole('link', { name: /^৳\s?2,500 to take out$/ })
+        .getAttribute('href'),
+    ).toBe('/cash/withdrawals/w3');
     expect(
       within(waiting)
         .getAllByRole('link', { name: /Open the List/ })[0]!
@@ -110,7 +111,7 @@ describe('dashboard', () => {
     ).toBeTruthy();
     expect(
       within(waiting).getByText(
-        'Outside Sellers’ Listings Awaiting Approval · Delivered Deals Awaiting the Seller’s Payout',
+        'Open Sites Without a Quality Inspector · Pay-Ins to Check Against the Bank Statement',
       ),
     ).toBeTruthy();
     // Headline tiles: 4 items waiting across the queues.
@@ -121,7 +122,7 @@ describe('dashboard', () => {
 
   it('says so when nothing is waiting, and shows figures and trends', async () => {
     await signedInAs('accounts');
-    serve(dashboard([queue({ key: 'payouts.due' })]));
+    serve(dashboard([queue({ key: 'pay-ins.to-record' })]));
     await renderPage(<DashboardPage />, '/dashboard');
     expect(
       await screen.findByText('Nothing is waiting. Every queue is clear.'),
@@ -133,7 +134,7 @@ describe('dashboard', () => {
     expect(screen.getByText('11')).toBeTruthy();
     // Each chart has its figures as a table too.
     const sales = screen
-      .getAllByText('Sales Delivered')
+      .getAllByText('Traded')
       .map((el) => el.closest('figure'))
       .find(Boolean)!;
     expect(within(sales).getByText(/^৳\s?370,000 in all$/)).toBeTruthy();
@@ -148,11 +149,11 @@ describe('links only where the role may go', () => {
   it('follows the menu: section, then its pages', () => {
     expect(mayOpen(user('admin'), '/people/abc')).toBe(true);
     expect(mayOpen(user('accounts'), '/people/abc')).toBe(false);
-    expect(mayOpen(user('accounts'), '/marketplace/payouts')).toBe(true);
+    expect(mayOpen(user('accounts'), '/exchange/fees')).toBe(true);
     expect(mayOpen(user('admin'), '/cash/payment-accounts')).toBe(false);
     expect(mayOpen(user('accounts'), '/cash/pay-ins/4')).toBe(true);
     expect(mayOpen(user('auditor'), '/warehouse/receipts/0x1')).toBe(true);
-    expect(mayOpen(user('auditor'), '/marketplace/deals/4')).toBe(true);
+    expect(mayOpen(user('auditor'), '/exchange/trades/4')).toBe(true);
   });
 });
 

@@ -13,18 +13,6 @@ import { Product } from '../../products/entities/product.entity';
 import { ProductStatus } from '../../products/product.enums';
 import { productFingerprint } from '../../products/products.service';
 import { ParticipantsService } from '../../participants/participants.service';
-import { Photo } from '../../photos/entities/photo.entity';
-import { photoHash, PhotosService } from '../../photos/photos.service';
-import { BuyerRequest } from '../../trade/entities/buyer-request.entity';
-import { Delivery } from '../../trade/entities/delivery.entity';
-import { Listing } from '../../trade/entities/listing.entity';
-import { ListingDetails } from '../../trade/entities/listing-details.entity';
-import { Offer } from '../../trade/entities/offer.entity';
-import {
-  deliveryFingerprint,
-  listingFingerprint,
-} from '../../trade/trade.service';
-import { DeliverySide, RequestStatus } from '../../trade/trade.enums';
 import { WarehouseReceipt } from '../../warehouse/entities/warehouse-receipt.entity';
 import { WarehouseSite } from '../../warehouse/entities/warehouse-site.entity';
 import {
@@ -44,26 +32,6 @@ export interface Verification {
 }
 
 /** Chain enum index -> database status name, for the ledgers' status enums. */
-const LISTING_STATUS = [
-  'none',
-  'open',
-  'cancelled',
-  'sold_out',
-  'pending',
-  'rejected',
-];
-const OFFER_STATUS = [
-  'none',
-  'pending',
-  'withdrawn',
-  'rejected',
-  'approved',
-  'cancelled',
-  'paid',
-  'delivered',
-  'expired',
-  'seller_paid',
-];
 /** WarehouseReceipt.IntakeStatus; a confirmed intake is checked as its receipt. */
 const INTAKE_STATUS = ['none', 'pending', 'issued', 'rejected'];
 
@@ -80,14 +48,7 @@ const WITHDRAWAL_STATUS = [
 /** CashLedger.DepositStatus, as pay-ins name them. */
 const DEPOSIT_STATUS = ['none', 'recorded', 'approved', 'rejected'];
 
-const RECEIPT_STATUS = [
-  'none',
-  'issued',
-  'listed',
-  'sold',
-  'collected',
-  'sold_out',
-];
+const RECEIPT_STATUS = ['none', 'issued', 'collected', 'sold_out'];
 
 const ORDER_STATUS = [
   'none',
@@ -102,9 +63,6 @@ export const VERIFY_TYPES = [
   'participant',
   'warehouse-site',
   'receipt',
-  'listing',
-  'offer',
-  'buyer-request',
   'product',
   'pay-in',
   'withdrawal',
@@ -113,12 +71,11 @@ export const VERIFY_TYPES = [
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const NUMBER = /^\d{1,15}$/;
 const BYTES32 = /^0x[0-9a-f]{64}$/i;
 
 /**
  * Checks one record against the ledger: its fingerprint is recomputed from
- * the database (photos from the files on disk) and compared with what the
+ * the database and compared with what the
  * ledger holds, along with the figures and status the ledger keeps. Each
  * check is a handful of reads, so a sweep over everything is linear.
  */
@@ -127,7 +84,6 @@ export class VerifyService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly contracts: ContractsRegistry,
-    private readonly photos: PhotosService,
     private readonly participants: ParticipantsService,
   ) {}
 
@@ -142,12 +98,6 @@ export class VerifyService {
         return this.site(uuid(id));
       case 'receipt':
         return this.receipt(bytes32(id));
-      case 'listing':
-        return this.listing(num(id));
-      case 'offer':
-        return this.offer(num(id));
-      case 'buyer-request':
-        return this.request(num(id));
       case 'product':
         return this.product(code(id));
       case 'pay-in':
@@ -206,7 +156,7 @@ export class VerifyService {
     const c = await this.c('WarehouseReceipt').getReceipt(id);
     if (Number(c.status) === 0) return this.intake(r);
     const m = new Mismatches();
-    // A part split off for a buyer carries its original receipt's intake record.
+    // A part moved to a new holder carries its original receipt's intake record.
     let intake = r;
     while (intake.parentId) {
       intake = await this.row(WarehouseReceipt, { id: intake.parentId });
@@ -243,88 +193,8 @@ export class VerifyService {
     return m.done();
   }
 
-  // --- Marketplace ---
+  // --- Money and orders ---
 
-  private async listing(id: number): Promise<Verification> {
-    const l = await this.row(Listing, { id });
-    const c = await this.c('TradeLedger').getListing(id);
-    if (Number(c.status) === 0) return missing();
-    const m = new Mismatches();
-    m.check('status', l.status, LISTING_STATUS[Number(c.status)]);
-    m.check('receiptId', l.receiptId ?? ZERO_BYTES32, c.receiptId);
-    m.check('seller', uuidToBytes32(l.sellerId), c.seller);
-    if (l.receiptId === null) {
-      // An external seller's listing: what they wrote.
-      const d = l.detailsId
-        ? await this.dataSource
-            .getRepository(ListingDetails)
-            .findOneBy({ id: l.detailsId })
-        : null;
-      m.fingerprint(
-        d ? listingFingerprint(d) : ZERO_BYTES32,
-        d?.detailsHash ?? ZERO_BYTES32,
-        c.detailsHash,
-      );
-    }
-    m.check('quantity', BigInt(l.quantity), c.quantity);
-    m.check('available', BigInt(l.available), c.available);
-    m.check('askingUnitPrice', l.askingUnitPrice, c.askingUnitPrice);
-    m.check('unpaidDeals', l.unpaidDeals, Number(c.unpaidDeals));
-    return m.done();
-  }
-
-  private async offer(id: number): Promise<Verification> {
-    const o = await this.row(Offer, { id });
-    const trade = this.c('TradeLedger');
-    const [c, d, deliveries] = await Promise.all([
-      trade.getOffer(id),
-      trade.getDelivery(id),
-      this.dataSource
-        .getRepository(Delivery)
-        .findBy({ offerId: id, status: 'recorded' }),
-    ]);
-    if (Number(c.status) === 0) return missing();
-    const m = new Mismatches();
-    m.check('status', o.status, OFFER_STATUS[Number(c.status)]);
-    m.check('listingId', BigInt(o.listingId), c.listingId);
-    m.check('buyerId', uuidToBytes32(o.buyerId), c.buyerId);
-    m.check('quantity', BigInt(o.quantity), c.quantity);
-    m.check('unitPrice', o.unitPrice, c.unitPrice);
-    m.check('paymentRef', o.paymentRefHash ?? ZERO_BYTES32, c.paymentRefHash);
-    m.check('receiptPartId', o.receiptPartId ?? ZERO_BYTES32, c.receiptPartId);
-    m.check('buyerFee', o.buyerFee ?? 0n, c.buyerFee);
-    m.check('sellerFee', o.sellerFee ?? 0n, c.sellerFee);
-    for (const side of [DeliverySide.BUYER, DeliverySide.HANDLER]) {
-      const row = deliveries.find((x) => x.side === side);
-      const [ledgerQty, ledgerHash] =
-        side === DeliverySide.BUYER
-          ? [d.buyerQuantity, d.buyerQualityHash]
-          : [d.handlerQuantity, d.handlerQualityHash];
-      if (!row) {
-        m.check(`${side}Delivery`, ZERO_BYTES32, ledgerHash);
-        continue;
-      }
-      m.fingerprint(
-        deliveryFingerprint(row),
-        row.qualityHash,
-        ledgerHash,
-        `${side}Delivery`,
-      );
-      m.check(`${side}Quantity`, BigInt(row.quantity), ledgerQty);
-      if (row.photoId) {
-        m.check(
-          `${side}Photo`,
-          row.photoHash,
-          await this.diskPhotoHash(row.photoId),
-        );
-      }
-    }
-    return m.done();
-  }
-
-  // --- Cash ---
-
-  /** A pay-in recorded on the ledger: whose, how much, its reference, where it stands. */
   private async payIn(id: string): Promise<Verification> {
     const p = await this.row(PayIn, { id });
     const c = await this.c('CashLedger').getDeposit(uuidToBytes32(id));
@@ -370,20 +240,6 @@ export class VerifyService {
     return m.done();
   }
 
-  private async request(id: number): Promise<Verification> {
-    const r = await this.row(BuyerRequest, { id });
-    const c = await this.c('TradeLedger').getRequest(id);
-    if (c.buyerId === ZERO_BYTES32) return missing();
-    const m = new Mismatches();
-    m.check('buyerId', uuidToBytes32(r.buyerId), c.buyerId);
-    m.check('produceCode', codeToBytes32(r.produceCode), c.produceCode);
-    m.check('quantity', BigInt(r.quantity), c.quantity);
-    m.check('maxUnitPrice', r.maxUnitPrice, c.maxUnitPrice);
-    m.check('validUntil', BigInt(r.validUntil.getTime() / 1000), c.validUntil);
-    m.check('cancelled', r.status === RequestStatus.CANCELLED, c.cancelled);
-    return m.done();
-  }
-
   // --- Helpers ---
 
   private c<N extends Parameters<ContractsRegistry['get']>[0]>(name: N) {
@@ -404,28 +260,13 @@ export class VerifyService {
       });
     return row;
   }
-
-  /** The photo's hash as the ledger has it, from the file on disk; null if missing. */
-  private async diskPhotoHash(photoId: string): Promise<string | null> {
-    const photo = await this.dataSource
-      .getRepository(Photo)
-      .findOneBy({ id: photoId });
-    const sha = photo ? await this.photos.hashOnDisk(photo) : null;
-    return sha ? photoHash(sha) : null;
-  }
 }
 
 /** Collects what differs between the database and the ledger. */
 export class Mismatches {
   private readonly found: string[] = [];
 
-  check(
-    name: string,
-    database: unknown,
-    ledger: unknown,
-    opts: { onlyIf?: boolean } = {},
-  ): void {
-    if (opts.onlyIf === false) return;
+  check(name: string, database: unknown, ledger: unknown): void {
     if (normal(database) !== normal(ledger)) this.found.push(name);
   }
 
@@ -473,15 +314,6 @@ function uuid(id: string): string {
       code: ErrorCode.RECORD_NOT_FOUND,
     });
   return id.toLowerCase();
-}
-
-function num(id: string): number {
-  if (!NUMBER.test(id))
-    throw new NotFoundException({
-      message: 'Record not found',
-      code: ErrorCode.RECORD_NOT_FOUND,
-    });
-  return Number(id);
 }
 
 function code(id: string): string {

@@ -28,12 +28,12 @@ export interface ResetOptions {
 
 /**
  * Resets a local setup and loads it again; every failure throws. Uses the
- * database, node and photo folder the environment names.
+ * database, node and upload folder the environment names.
  *
  *   1. checks this is local (Hardhat node, NODE_ENV not production)
  *   2. redeploys the contracts (fresh ledger addresses)
  *   3. drops and recreates the database schema, runs every migration
- *   4. empties the photo folder
+ *   4. empties the upload folder
  *   5. creates the super admin
  *   6. imports a folder of WeGro CSVs and/or loads sample data
  */
@@ -102,15 +102,15 @@ export async function resetLocal(opts: ResetOptions): Promise<void> {
     await db.destroy();
   }
 
-  // 4. Photos belong to the old data.
+  // 4. Uploaded files belong to the old data.
   if (existsSync(uploads)) {
     for (const entry of readdirSync(uploads))
       rmSync(join(uploads, entry), { recursive: true, force: true });
   }
 
-  // Sample data runs from the chain's start and is brought up to now after;
-  // anything else is entered as of today.
-  if (!opts.seedScale) await bringClockToNow(log);
+  // Everything, sample data too, is entered as of today: orders end within
+  // 29 days, so the sample's would be over if it ran in the past.
+  await bringClockToNow(log);
 
   // 5 and 6. Through the app.
   const app = await appContext();
@@ -151,7 +151,6 @@ export async function resetLocal(opts: ResetOptions): Promise<void> {
       log(
         `Sample data loaded: ${summary.people} people, ${summary.receipts} warehouse receipts. Sign-in details: ${file}`,
       );
-      await bringClockToNow(log);
     }
   } finally {
     await app.close();

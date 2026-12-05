@@ -984,12 +984,12 @@ describe('WarehouseService', () => {
 
     it('collects only an issued receipt', async () => {
       await expect(
-        build({ receipt: { status: ReceiptStatus.LISTED } }).service.collect(
+        build({ receipt: { status: ReceiptStatus.COLLECTED } }).service.collect(
           operator,
           RECEIPT,
         ),
       ).rejects.toThrow(
-        'Only an issued receipt can be collected; this one is listed',
+        'Only an issued receipt can be collected; this one is collected',
       );
     });
   });

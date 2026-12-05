@@ -1,9 +1,8 @@
 /**
- * Builds marketplace records through the API for the chain suites, the way
+ * Builds warehouse records through the API for the chain suites, the way
  * people would: a warehouse site with the demo operator and inspector, a
  * standard product there, a seller's crop recorded by the operator and
- * confirmed by the inspector, the receipt listed by that seller, offers and
- * deals.
+ * confirmed by the inspector, and the seller's ask for it.
  */
 import { randomBytes } from 'node:crypto';
 import type request from 'supertest';
@@ -32,7 +31,6 @@ export function market(
   const run = randomBytes(4).toString('hex').toUpperCase();
   let site: string | null = null;
   const products = new Map<string, string>();
-  let refs = 0;
 
   /** A site the demo operator runs and the demo inspector covers, opened on first use. */
   const siteId = async (): Promise<string> => {
@@ -106,55 +104,28 @@ export function market(
     return id;
   };
 
-  /** The receipt listed by the seller who owns it; returns the listing id. */
-  const listing = async (
-    receiptId?: string,
-    askingUnitPrice = '30',
-    seller = t.seller,
-  ): Promise<number> =>
-    (
-      await as(seller)
-        .post('/listings/receipt', {
-          receiptId: receiptId ?? (await receipt()),
-          askingUnitPrice,
+  /**
+   * The seller asks for a tonne of a fresh receipt at the product's opening
+   * price (৳30), ending `endsIn` days from today; returns the order id.
+   */
+  const ask = async (endsIn = 0): Promise<string> => {
+    const productCode = await product('MAIZE');
+    await as(t.admin)
+      .put(`/products/${productCode}/opening-price`, { price: '30' })
+      .expect(200);
+    const receiptId = await receipt({ quantity: 1000 });
+    return (
+      await as(t.seller)
+        .post('/orders/asks', {
+          receiptId,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(endsIn),
         })
         .expect(201)
-    ).body.data.id as number;
-
-  /** A buyer's offer; returns its id. */
-  const offer = async (
-    listingId: number,
-    quantity: number,
-    unitPrice = '30',
-    buyer = t.buyer,
-  ): Promise<number> =>
-    (
-      await as(buyer)
-        .post(`/listings/${listingId}/offers`, { quantity, unitPrice })
-        .expect(201)
-    ).body.data.id as number;
-
-  /** An offer the listing's seller approved: a deal waiting for payment. */
-  const deal = async (
-    listingId: number,
-    quantity: number,
-    unitPrice = '30',
-    buyer = t.buyer,
-    seller = t.seller,
-  ): Promise<number> => {
-    const id = await offer(listingId, quantity, unitPrice, buyer);
-    await as(seller).post(`/offers/${id}/approve`).expect(200);
-    return id;
+    ).body.data.id as string;
   };
 
-  /** Accounts confirms the buyer paid, with a fresh reference. */
-  const pay = async (offerId: number): Promise<void> => {
-    await as(t.accounts)
-      .post(`/offers/${offerId}/payment`, {
-        paymentReference: `T-${run}-${++refs}`,
-      })
-      .expect(200);
-  };
-
-  return { siteId, product, receipt, listing, offer, deal, pay, run };
+  return { siteId, product, receipt, ask, run };
 }

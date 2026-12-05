@@ -30,7 +30,7 @@ const PAGED = 'x-paged';
  */
 export const ApiPaged = () => ApiExtension(PAGED, true);
 
-/** A file response (photo, QR code, CSV) sent as is, without the envelope. */
+/** A file response (proof file, QR code, CSV) sent as is, without the envelope. */
 export const ApiFile = (...types: string[]) =>
   applyDecorators(
     ApiProduces(...types),

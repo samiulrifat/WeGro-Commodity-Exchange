@@ -1,7 +1,10 @@
 import { useTranslation } from 'react-i18next';
-import type { District } from '@/api/generated/codes';
-import { knownDistrict } from '@/features/marketplace/market-utils';
+import { DISTRICTS, type District } from '@/api/generated/codes';
 import { en } from '@/i18n/en';
+
+/** A district code the app has words for (the API also sends its English name). */
+const knownDistrict = (code: string): code is District =>
+  (DISTRICTS as readonly string[]).includes(code);
 
 /** A district's code by its English name ("Bogura" → BOGURA), for answers that send only the name. */
 const CODE_BY_NAME = new Map(
@@ -23,8 +26,6 @@ export function useDistrictName() {
     const code =
       typeof d === 'string' ? CODE_BY_NAME.get(d.toLowerCase()) : d.code;
     const name = typeof d === 'string' ? d : d.name;
-    return code && knownDistrict(code)
-      ? t(`districts.${code as District}`)
-      : name;
+    return code && knownDistrict(code) ? t(`districts.${code}`) : name;
   };
 }

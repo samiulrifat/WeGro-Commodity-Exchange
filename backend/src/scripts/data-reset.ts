@@ -6,7 +6,7 @@
  *   1. checks this is local (Hardhat node, NODE_ENV not production)
  *   2. redeploys the contracts (fresh ledger addresses)
  *   3. drops and recreates the database schema, runs every migration
- *   4. empties the photo folder
+ *   4. empties the upload folder
  *   5. creates the super admin (password typed, or SUPER_ADMIN_PASSWORD)
  *   6. imports a folder of WeGro CSVs (--import) and/or loads sample data (--seed)
  *

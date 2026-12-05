@@ -105,13 +105,11 @@ export type AuditActivityApiArg = {
     | 'participant'
     | 'withdrawal'
     | 'pay-in'
+    | 'order'
     | 'warehouse-site'
     | 'product'
-    | 'receipt'
-    | 'listing'
-    | 'offer'
-    | 'buyer-request';
-  /** A record's number or id (uuid, or 0x… for a receipt): events naming it */
+    | 'receipt';
+  /** A record's id (a uuid, 0x… for a receipt, or a product's code): events naming it */
   q?: string;
 };
 export type AuditRecordHistoryApiResponse =
@@ -124,12 +122,10 @@ export type AuditRecordHistoryApiArg = {
     | 'participant'
     | 'withdrawal'
     | 'pay-in'
+    | 'order'
     | 'warehouse-site'
     | 'product'
-    | 'receipt'
-    | 'listing'
-    | 'offer'
-    | 'buyer-request';
+    | 'receipt';
   id: string;
   page?: number;
   limit?: number;
@@ -144,9 +140,6 @@ export type AuditVerifyApiArg = {
     | 'participant'
     | 'warehouse-site'
     | 'receipt'
-    | 'listing'
-    | 'offer'
-    | 'buyer-request'
     | 'product'
     | 'pay-in'
     | 'withdrawal'
@@ -209,12 +202,10 @@ export type RecordRefDto = {
     | 'participant'
     | 'withdrawal'
     | 'pay-in'
+    | 'order'
     | 'warehouse-site'
     | 'product'
-    | 'receipt'
-    | 'listing'
-    | 'offer'
-    | 'buyer-request';
+    | 'receipt';
   id: string;
 };
 export type ActivityEntryDto = {

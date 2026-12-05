@@ -297,7 +297,8 @@ describe('defining a product', () => {
     };
 
   it('asks for every part, then sends the product and opens it', async () => {
-    // About a hundred keys: typed without a pause, or a busy machine runs out of time.
+    // About a hundred keys: typed without a pause, and given longer, as a
+    // busy machine (coverage on, the dev stack running) runs out of time.
     const user = userEvent.setup({ delay: null });
     let refuse = true;
     const { sent, router } = await show(
@@ -414,7 +415,7 @@ describe('defining a product', () => {
       priceLimitPercent: '10',
       sortOrder: 0,
     });
-  });
+  }, 30_000);
 });
 
 describe('a product’s page', () => {

@@ -4,43 +4,38 @@ import { OpenWorkKind } from './revocation';
 
 /**
  * What each role can leave open, as counts over the person's id ($1). Read
- * straight from the tables, so this module needs none of the others.
+ * straight from the tables, so this module needs none of the others. A kind
+ * several roles share is counted once.
  */
-const QUERIES: Partial<Record<Role, [OpenWorkKind, string][]>> = {
-  [Role.ADMIN]: [
-    [
-      OpenWorkKind.BANK_DETAILS_ENTERED,
-      `SELECT count(*) FROM bank_accounts
-        WHERE entered_by_id = $1 AND status = 'pending' AND user_id <> $1`,
-    ],
+const QUERIES: Array<[OpenWorkKind, readonly Role[], string]> = [
+  [
+    OpenWorkKind.BANK_DETAILS_ENTERED,
+    [Role.ADMIN],
+    `SELECT count(*) FROM bank_accounts
+      WHERE entered_by_id = $1 AND status = 'pending' AND user_id <> $1`,
   ],
-  [Role.SELLER]: [
-    [
-      OpenWorkKind.RECEIPTS_HELD,
-      `SELECT count(*) FROM warehouse_receipts
-        WHERE owner_id = $1 AND status IN ('issued', 'listed')`,
-    ],
+  [
+    OpenWorkKind.RECEIPTS_HELD,
+    [Role.SELLER, Role.BUYER],
+    `SELECT count(*) FROM warehouse_receipts
+      WHERE owner_id = $1 AND status = 'issued'`,
   ],
-  [Role.BUYER]: [
-    [
-      OpenWorkKind.OFFERS_OPEN,
-      `SELECT count(*) FROM offers
-        WHERE buyer_id = $1 AND status IN ('pending', 'approved', 'paid')`,
-    ],
+  [
+    OpenWorkKind.ORDERS_OPEN,
+    [Role.SELLER, Role.BUYER],
+    `SELECT count(*) FROM orders WHERE participant_id = $1 AND status = 'open'`,
   ],
-  [Role.WAREHOUSE]: [
-    [
-      OpenWorkKind.SITE_ASSIGNED,
-      `SELECT count(*) FROM warehouse_operators WHERE operator_id = $1 AND site_id IS NOT NULL`,
-    ],
+  [
+    OpenWorkKind.SITE_ASSIGNED,
+    [Role.WAREHOUSE],
+    `SELECT count(*) FROM warehouse_operators WHERE operator_id = $1 AND site_id IS NOT NULL`,
   ],
-  [Role.INSPECTOR]: [
-    [
-      OpenWorkKind.SITES_INSPECTED,
-      `SELECT count(*) FROM warehouse_inspectors WHERE inspector_id = $1 AND assigned`,
-    ],
+  [
+    OpenWorkKind.SITES_INSPECTED,
+    [Role.INSPECTOR],
+    `SELECT count(*) FROM warehouse_inspectors WHERE inspector_id = $1 AND assigned`,
   ],
-};
+];
 
 export interface OpenWorkItem {
   kind: OpenWorkKind;
@@ -53,9 +48,11 @@ export async function openWorkOf(
   userId: string,
   roles: readonly Role[],
 ): Promise<OpenWorkItem[]> {
-  const queries = roles.flatMap((role) => QUERIES[role] ?? []);
+  const queries = QUERIES.filter(([, of]) =>
+    of.some((role) => roles.includes(role)),
+  );
   const counts = await Promise.all(
-    queries.map(async ([kind, sql]) => {
+    queries.map(async ([kind, , sql]) => {
       const rows: Array<{ count: string | number }> = await m.query(sql, [
         userId,
       ]);

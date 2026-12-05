@@ -2,14 +2,11 @@ import {
   Activity,
   BookOpen,
   ChartCandlestick,
-  HandCoins,
   History,
   Landmark,
   Hourglass,
   LayoutDashboard,
   type LucideIcon,
-  Megaphone,
-  Store,
   Users,
   Wallet,
   Warehouse,
@@ -71,12 +68,9 @@ export const AREAS = {
   dashboard: { to: '/dashboard', icon: LayoutDashboard },
   people: { to: '/people', icon: Users },
   warehouse: { to: '/warehouse', icon: Warehouse },
-  marketplace: { to: '/marketplace', icon: Store },
   exchange: { to: '/exchange', icon: ChartCandlestick },
   cash: { to: '/cash', icon: Landmark },
   money: { to: '/money', icon: Wallet },
-  offers: { to: '/offers', icon: HandCoins },
-  requests: { to: '/requests', icon: Megaphone },
   catalog: { to: '/catalog', icon: BookOpen },
   audit: { to: '/audit', icon: History },
   system: { to: '/system', icon: Activity },
@@ -92,12 +86,9 @@ export type NavLabel =
   | 'warehouse'
   | 'receipts'
   | 'myReceipts'
-  | 'marketplace'
   | 'exchange'
   | 'cash'
   | 'money'
-  | 'offers'
-  | 'requests'
   | 'catalog'
   | 'audit'
   | 'system'
@@ -118,20 +109,12 @@ export type SubLabel =
   | 'sites'
   | 'mySite'
   | 'mySites'
-  | 'listings'
-  | 'myListings'
-  | 'listingApprovals'
-  | 'deals'
-  | 'deliveries'
-  | 'dealPayments'
-  | 'sellerPayouts'
-  | 'buyerRequests'
-  | 'platformFees'
   | 'markets'
   | 'orders'
   | 'myOrders'
   | 'trades'
   | 'myTrades'
+  | 'fees'
   | 'paymentAccounts'
   | 'payIns'
   | 'withdrawals'
@@ -155,18 +138,10 @@ export type SubPath =
   | '/warehouse'
   | '/warehouse/lots'
   | '/warehouse/sites'
-  | '/marketplace'
-  | '/marketplace/mine'
-  | '/marketplace/approvals'
-  | '/marketplace/deals'
-  | '/marketplace/deliveries'
-  | '/marketplace/payments'
-  | '/marketplace/payouts'
-  | '/marketplace/requests'
-  | '/marketplace/fees'
   | '/exchange'
   | '/exchange/orders'
   | '/exchange/trades'
+  | '/exchange/fees'
   | '/cash'
   | '/cash/withdrawals'
   | '/cash/reconciliation'
@@ -218,16 +193,6 @@ const WAREHOUSE = item('warehouse', 'warehouse', [
   LOTS,
   sub('/warehouse/sites', 'sites'),
 ]);
-/** The marketplace: each role sees the pages its part in a sale uses. */
-const LISTINGS = sub('/marketplace', 'listings');
-const MY_LISTINGS = sub('/marketplace/mine', 'myListings');
-const APPROVALS = sub('/marketplace/approvals', 'listingApprovals');
-const DEALS = sub('/marketplace/deals', 'deals');
-const DELIVERIES = sub('/marketplace/deliveries', 'deliveries');
-const DEAL_PAYMENTS = sub('/marketplace/payments', 'dealPayments');
-const SELLER_PAYOUTS = sub('/marketplace/payouts', 'sellerPayouts');
-const BUYER_REQUESTS = sub('/marketplace/requests', 'buyerRequests');
-const FEES = sub('/marketplace/fees', 'platformFees');
 /** Traders' money: pay-ins, withdrawals and the daily count against the bank. */
 const CASH_PAGES = [
   sub('/cash', 'payIns'),
@@ -240,32 +205,24 @@ const CASH = item('cash', 'cash', CASH_PAGES);
 const CASH_KEPT = item('cash', 'cash', [...CASH_PAGES, PAYMENT_ACCOUNTS]);
 /** A trader's balance, pay-ins, withdrawals and statement. */
 const MONEY = item('money', 'money');
-const marketplace = (...pages: SubPage[]) =>
-  item('marketplace', 'marketplace', pages);
-const WHOLE_MARKETPLACE = [
-  LISTINGS,
-  APPROVALS,
-  DEALS,
-  DEAL_PAYMENTS,
-  DELIVERIES,
-  SELLER_PAYOUTS,
-  BUYER_REQUESTS,
-  FEES,
-];
 /**
  * The exchange: each product's order book, orders and the trades they make.
  * Traders see their own; the office sees everyone's.
  */
 const MARKETS = sub('/exchange', 'markets');
+/** The trading fee slabs: everyone here reads them, the super admin sets them. */
+const FEES = sub('/exchange/fees', 'fees');
 const EXCHANGE = item('exchange', 'exchange', [
   MARKETS,
   sub('/exchange/orders', 'orders'),
   sub('/exchange/trades', 'trades'),
+  FEES,
 ]);
 const MY_EXCHANGE = item('exchange', 'exchange', [
   MARKETS,
   sub('/exchange/orders', 'myOrders'),
   sub('/exchange/trades', 'myTrades'),
+  FEES,
 ]);
 const LEDGER_ACTIVITY = sub('/audit', 'ledgerActivity');
 const LEDGER_CHECKS = sub('/audit/checks', 'ledgerChecks');
@@ -285,7 +242,6 @@ const OFFICE: NavItem[] = [
     sub('/people/bank-details', 'bankDetails'),
   ]),
   WAREHOUSE,
-  marketplace(...WHOLE_MARKETPLACE),
   EXCHANGE,
   CASH,
   WHOLE_CATALOG,
@@ -311,14 +267,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   accounts: [
     item('dashboard', 'dashboard'),
     CASH_KEPT,
-    marketplace(
-      LISTINGS,
-      DEALS,
-      DEAL_PAYMENTS,
-      SELLER_PAYOUTS,
-      BUYER_REQUESTS,
-      FEES,
-    ),
     EXCHANGE,
     WAREHOUSE,
     PRODUCE_ONLY,
@@ -329,7 +277,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG]),
     item('people', 'people'),
     WAREHOUSE,
-    marketplace(...WHOLE_MARKETPLACE),
     EXCHANGE,
     CASH,
     WHOLE_CATALOG,
@@ -341,7 +288,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
       LOTS,
       sub('/warehouse/sites', 'mySite'),
     ]),
-    marketplace(LISTINGS, DEALS, DELIVERIES),
     PRODUCE_ONLY,
   ],
   // A quality inspector: what is stored at the sites they cover.
@@ -353,23 +299,9 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     ]),
     PRODUCE_ONLY,
   ],
-  buyer: [
-    marketplace(LISTINGS, FEES),
-    MY_EXCHANGE,
-    item('offers', 'offers'),
-    item('requests', 'requests'),
-    MONEY,
-    item('warehouse', 'myReceipts'),
-    PRODUCE_ONLY,
-  ],
-  // Sellers land on their own listings; their stored produce is on receipts.
-  seller: [
-    marketplace(MY_LISTINGS, LISTINGS, DEALS, DELIVERIES, BUYER_REQUESTS, FEES),
-    MY_EXCHANGE,
-    MONEY,
-    item('warehouse', 'myReceipts'),
-    PRODUCE_ONLY,
-  ],
+  // Traders land on the markets; their stored produce is on receipts.
+  buyer: [MY_EXCHANGE, MONEY, item('warehouse', 'myReceipts'), PRODUCE_ONLY],
+  seller: [MY_EXCHANGE, MONEY, item('warehouse', 'myReceipts'), PRODUCE_ONLY],
 };
 
 /** Someone not verified yet sees only where their registration stands. */
@@ -377,7 +309,7 @@ const PENDING: readonly NavItem[] = [item('status', 'status')];
 
 type User = NonNullable<SessionState['user']>;
 
-/** Whose menu comes first for someone with several: sellers land on their listings. */
+/** Whose menu comes first for someone with several. */
 const MERGE_ORDER: readonly Role[] = ['seller', 'buyer'];
 const merged = new Map<string, readonly NavItem[]>();
 
@@ -474,7 +406,7 @@ export function mayOpen(user: User, path: string): boolean {
   if (!area || !section) return false;
   // A section page (of any role) needs the role to have that page, as the
   // page itself checks; a record below one needs only the section, as its
-  // page checks (a buyer opens a deal without the Deals list).
+  // page checks.
   const page = ALL_PAGES.find((p) => p.to === path);
   if (!page) return true;
   if (!section.pages) return page.to === AREAS[area].to;

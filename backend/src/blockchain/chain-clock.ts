@@ -5,7 +5,7 @@ const CACHE_MS = 1000;
 
 /**
  * The chain's notion of now: the latest block's timestamp. Deadlines on the
- * ledger (deal payments, receipt storage) are judged by it, and so must the backend's
+ * ledger (order ends, receipt storage) are judged by it, and so must the backend's
  * checks be: the server clock can differ (time travel on Hardhat, drift).
  * Shared for a second, so a burst of checks costs one call.
  */

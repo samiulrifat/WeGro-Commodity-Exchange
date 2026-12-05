@@ -649,16 +649,17 @@ describe('ParticipantsService', () => {
       // A role with open work of its own, and a further role with more.
       w.users[0].role = Role.SELLER;
       w.users[0].extraRoles = [Role.BUYER];
-      w.dataSource.manager.query = jest.fn((sql: string) =>
-        Promise.resolve([{ count: sql.includes('FROM offers') ? 2 : 1 }]),
-      ) as never;
-      const work = await w.service.openWork(admin, id);
-      expect(work.items).toEqual(
-        expect.arrayContaining([
-          expect.objectContaining({ kind: 'receipts_held', count: 1 }),
-          expect.objectContaining({ kind: 'offers_open', count: 2 }),
-        ]),
+      const query = jest.fn((sql: string) =>
+        Promise.resolve([{ count: sql.includes('FROM orders') ? 2 : 1 }]),
       );
+      w.dataSource.manager.query = query as never;
+      const work = await w.service.openWork(admin, id);
+      // What both roles share is counted once.
+      expect(work.items).toEqual([
+        expect.objectContaining({ kind: 'receipts_held', count: 1 }),
+        expect.objectContaining({ kind: 'orders_open', count: 2 }),
+      ]);
+      expect(query).toHaveBeenCalledTimes(2);
     });
   });
 

@@ -2,7 +2,6 @@ import {
   AccessRegistry__factory,
   CashLedger__factory,
   OrderBook__factory,
-  TradeLedger__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
 import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
@@ -13,7 +12,6 @@ import type { NotificationWriter } from './notification-writer';
 const ABIS: Record<string, readonly { type: string; name?: string }[]> = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
-  TradeLedger: TradeLedger__factory.abi,
   CashLedger: CashLedger__factory.abi,
   OrderBook: OrderBook__factory.abi,
 };
@@ -37,12 +35,10 @@ describe('notification rules', () => {
     for (const [contract, name] of [
       ['AccessRegistry', 'ParticipantRegistered'],
       ['WarehouseReceipt', 'ReceiptIssued'],
-      ['TradeLedger', 'ExternalListingCreated'],
-      ['TradeLedger', 'OfferMade'],
-      ['TradeLedger', 'OfferApproved'],
-      ['TradeLedger', 'BuyerPaymentConfirmed'],
-      ['TradeLedger', 'DeliveryConfirmed'],
-      ['TradeLedger', 'DealDelivered'],
+      ['WarehouseReceipt', 'IntakeRecorded'],
+      ['WarehouseReceipt', 'RecheckRecorded'],
+      ['CashLedger', 'DepositRecorded'],
+      ['CashLedger', 'WithdrawalRequested'],
     ]) {
       expect(`${contract}.${name}: ${has(contract, name)}`).toBe(
         `${contract}.${name}: true`,
@@ -51,20 +47,14 @@ describe('notification rules', () => {
   });
 
   it('tell everyone connected but the person who did it', async () => {
-    const SELLER = '22222222-2222-4222-8222-222222222222';
-    const BUYER = '33333333-3333-4333-8333-333333333333';
-    // The buyer's own key sent the transaction (their delivery confirmation).
+    const ONE = '22222222-2222-4222-8222-222222222222';
+    const TWO = '33333333-3333-4333-8333-333333333333';
+    // An inspector at the site sent the re-check with their own key.
     const answers: Array<[RegExp, unknown[]]> = [
-      [/FROM users WHERE account/, [{ id: BUYER }]],
+      [/FROM users WHERE account/, [{ id: ONE }]],
       [
-        /FROM offers o JOIN listings/,
-        [
-          {
-            buyer_id: BUYER,
-            receipt_id: `0x${'ab'.repeat(32)}`,
-            seller_id: SELLER,
-          },
-        ],
+        /FROM warehouse_inspectors i/,
+        [{ inspector_id: ONE }, { inspector_id: TWO }],
       ],
     ];
     const m = {
@@ -80,13 +70,12 @@ describe('notification rules', () => {
           return Promise.resolve(0);
         },
       ),
-      withRole: jest.fn(() => Promise.resolve(['accounts'])),
     } as unknown as NotificationWriter;
     const live: Array<(e: ChainEvent, m: unknown) => Promise<void>> = [];
     new NotificationRules(
       {
         onLive: (contract: string, name: string, h: (typeof live)[number]) => {
-          if (contract === 'TradeLedger' && name === 'DealDelivered')
+          if (contract === 'WarehouseReceipt' && name === 'RecheckRecorded')
             live.push(h);
         },
       } as never,
@@ -96,15 +85,12 @@ describe('notification rules', () => {
       {
         blockNumber: 1,
         logIndex: 0,
-        txFrom: '0xbuyer',
-        args: { offerId: 9n, amount: 480000n },
+        txFrom: '0xinspector',
+        args: { receiptId: `0x${'ab'.repeat(32)}`, newExpiresAt: 0n },
       } as unknown as ChainEvent,
       m,
     );
-    expect(sent).toEqual([
-      { to: [SELLER], kind: 'deal.delivered' },
-      { to: ['accounts'], kind: 'seller.payout-due' },
-    ]);
+    expect(sent).toEqual([{ to: [TWO], kind: 'recheck.awaiting-inspection' }]);
   });
   /**
    * Runs one event through its rule against scripted database answers and
@@ -182,64 +168,6 @@ describe('notification rules', () => {
     return sent;
   }
 
-  describe('who decides an offer', () => {
-    const offered = (receiptId: string | null) =>
-      notify(
-        'TradeLedger',
-        'OfferMade',
-        { offerId: 4n, listingId: 3n, quantity: 10n, unitPrice: 2500n },
-        [
-          [
-            /FROM listings WHERE id/,
-            [{ seller_id: 'seller', receipt_id: receiptId }],
-          ],
-        ],
-      );
-
-    it('is the seller, on a receipt or on their own produce', async () => {
-      for (const receiptId of [`0x${'ab'.repeat(32)}`, null]) {
-        expect(await offered(receiptId)).toEqual([
-          expect.objectContaining({ to: ['seller'], kind: 'offer.made' }),
-        ]);
-      }
-    });
-  });
-
-  describe('a paid deal', () => {
-    const deal = (receiptId: string | null) =>
-      notify('TradeLedger', 'BuyerPaymentConfirmed', { offerId: 9n }, [
-        [
-          /FROM offers o JOIN listings/,
-          [
-            {
-              buyer_id: 'buyer',
-              receipt_id: receiptId,
-              seller_id: 'seller',
-            },
-          ],
-        ],
-        [/JOIN warehouse_operators w/, [{ operator_id: 'operator' }]],
-      ]);
-
-    it("asks the receipt's warehouse to hand over, and tells the seller", async () => {
-      expect(
-        (await deal(`0x${'ab'.repeat(32)}`)).map((x) => [x.to, x.kind]),
-      ).toEqual([
-        [['buyer'], 'deal.paid'],
-        [['operator'], 'deal.deliver'],
-        [['seller'], 'deal.buyer-paid'],
-      ]);
-    });
-
-    it('asks an outside seller to hand over, with WeGro arranging it', async () => {
-      expect((await deal(null)).map((x) => [x.to, x.kind])).toEqual([
-        [['buyer'], 'deal.paid'],
-        [['seller'], 'deal.deliver'],
-        [['admin'], 'deal.arrange-handover'],
-      ]);
-    });
-  });
-
   describe('a quality inspector', () => {
     const site = uuidToBytes32('11111111-1111-4111-8111-111111111111');
     const inspector = uuidToBytes32('22222222-2222-4222-8222-222222222222');
@@ -274,69 +202,6 @@ describe('notification rules', () => {
         title: 'You now inspect at a warehouse site',
         params: { site: null },
       });
-    });
-  });
-
-  describe('a listing that opens', () => {
-    const listing = (status: string): [RegExp, unknown[]] => [
-      /FROM listings/,
-      [
-        {
-          status,
-          seller_id: 'seller',
-          produce_code: 'MAIZE',
-          available: '500',
-          asking_unit_price: '2500',
-        },
-      ],
-    ];
-    const wanting: [RegExp, unknown[]] = [
-      /FROM buyer_requests/,
-      [{ buyer_id: 'buyer-1' }, { buyer_id: 'buyer-2' }],
-    ];
-
-    it('tells the buyers whose open requests it can fill, when created open', async () => {
-      const sent = await notify(
-        'TradeLedger',
-        'ListingCreated',
-        { listingId: 9n },
-        [listing('open'), wanting],
-      );
-      expect(sent.map((x) => [x.to, x.kind])).toEqual([
-        [['buyer-1', 'buyer-2'], 'request.listing-added'],
-      ]);
-      expect(sent[0].params).toMatchObject({
-        listingId: '9',
-        quantity: '500',
-        askingUnitPrice: '25.00',
-      });
-    });
-
-    it('tells nobody while it waits for an admin, or when no request fits', async () => {
-      expect(
-        await notify('TradeLedger', 'ListingCreated', { listingId: 9n }, [
-          listing('pending'),
-          wanting,
-        ]),
-      ).toEqual([]);
-      expect(
-        await notify('TradeLedger', 'ListingCreated', { listingId: 9n }, [
-          listing('open'),
-        ]),
-      ).toEqual([]);
-    });
-
-    it('tells them on approval, beside the seller', async () => {
-      const sent = await notify(
-        'TradeLedger',
-        'ListingApproved',
-        { listingId: 9n },
-        [listing('open'), wanting],
-      );
-      expect(sent.map((x) => x.kind)).toEqual([
-        'listing.approved',
-        'request.listing-added',
-      ]);
     });
   });
 

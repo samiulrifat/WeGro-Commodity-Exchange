@@ -110,7 +110,7 @@ export class ActivityQueryDto extends PaginationQueryDto {
 
   @ApiPropertyOptional({
     description:
-      "A record's number or id (uuid, or 0x… for a receipt): events naming it",
+      "A record's id (a uuid, 0x… for a receipt, or a product's code): events naming it",
   })
   @IsOptional()
   @IsString()

@@ -30,6 +30,7 @@ afterEach(() => {
 });
 
 const PERSON = '11111111-1111-4111-8111-111111111111';
+const ORDER = '22222222-2222-4222-8222-222222222222';
 const page = <T,>(data: T[]) => ({
   data,
   meta: { page: 1, limit: 20, total: data.length, totalPages: 1 },
@@ -40,9 +41,9 @@ const entry = (over: Partial<HistoryEntryDto> = {}): HistoryEntryDto => ({
   blockNumber: 40,
   logIndex: 1,
   txHash: '0xabc',
-  contract: 'TradeLedger',
-  event: 'OfferApproved',
-  title: 'Offer approved: deal made',
+  contract: 'OrderBook',
+  event: 'OrderPlaced',
+  title: 'Order placed',
   actor: {
     kind: 'participant',
     address: '0x1',
@@ -50,7 +51,7 @@ const entry = (over: Partial<HistoryEntryDto> = {}): HistoryEntryDto => ({
     name: 'Farhana Akter',
     role: 'accounts',
   },
-  details: { offerId: '7', quantity: '5' },
+  details: { orderId: ORDER, quantity: '500' },
   parties: {},
   ...over,
 });
@@ -62,7 +63,7 @@ describe('ledger activity', () => {
       ...entry(),
       records: [
         { type: 'participant', id: PERSON },
-        { type: 'offer', id: '7' },
+        { type: 'order', id: ORDER },
       ],
     };
     const sent = fakeServer(({ url }) =>
@@ -71,16 +72,14 @@ describe('ledger activity', () => {
         : undefined,
     );
     await renderPage(
-      <ActivityPage search={{ type: 'offer', q: '7' }} />,
+      <ActivityPage search={{ type: 'order', q: ORDER }} />,
       '/audit',
     );
-    expect(await screen.findByText('Offer Approved, Deal Made')).toBeTruthy();
+    expect(await screen.findByText('Order Placed')).toBeTruthy();
     expect(screen.getByText('Farhana Akter (Accounts)')).toBeTruthy();
     expect(
-      screen
-        .getByRole('link', { name: 'Offer or Deal #7' })
-        .getAttribute('href'),
-    ).toBe('/audit/history/offer/7');
+      screen.getByRole('link', { name: 'Order 22222222' }).getAttribute('href'),
+    ).toBe(`/audit/history/order/${ORDER}`);
     expect(
       screen
         .getByRole('link', { name: 'Person 11111111' })
@@ -88,8 +87,8 @@ describe('ledger activity', () => {
     ).toBe(`/audit/history/participant/${PERSON}`);
     const params = sent.find((s) => s.url.pathname === '/api/audit/events')!.url
       .searchParams;
-    expect(params.get('type')).toBe('offer');
-    expect(params.get('q')).toBe('7');
+    expect(params.get('type')).toBe('order');
+    expect(params.get('q')).toBe(ORDER);
   });
 });
 
@@ -280,7 +279,7 @@ describe('checks and the request log', () => {
                 at: '2026-10-26T05:00:00.000Z',
                 actor: { id: 'a1', name: 'Demo Admin', role: 'admin' },
                 method: 'POST',
-                route: '/api/listings/:id/approve',
+                route: '/api/orders/:id/cancel',
                 params: { id: PERSON },
                 statusCode: 403,
                 outcome: 'failed',
@@ -292,17 +291,17 @@ describe('checks and the request log', () => {
         : undefined,
     );
     await renderPage(
-      <LogPage search={{ q: 'api/listings', outcome: 'failed' }} />,
+      <LogPage search={{ q: 'api/orders', outcome: 'failed' }} />,
       '/audit/log',
     );
     const row = (
-      await screen.findByText(/POST \/api\/listings\/:id\/approve/)
+      await screen.findByText(/POST \/api\/orders\/:id\/cancel/)
     ).closest('div')!.parentElement!;
     expect(within(row).getByText(/Refused · 403/)).toBeTruthy();
     const params = sent.find((s) => s.url.pathname === '/api/audit/log')!.url
       .searchParams;
     // A route typed without its slash still finds it.
-    expect(params.get('route')).toBe('/api/listings');
+    expect(params.get('route')).toBe('/api/orders');
     expect(params.get('outcome')).toBe('failed');
   });
 });
@@ -329,17 +328,17 @@ describe('who reaches history', () => {
   it('shows History on a record only to those', async () => {
     await signedInAs('accounts');
     await renderPage(
-      <HistoryButton type="listing" id="3" />,
-      '/marketplace/listings/3',
+      <HistoryButton type="order" id={ORDER} />,
+      `/exchange/orders/${ORDER}`,
     );
     expect(
       screen.getByRole('link', { name: 'History' }).getAttribute('href'),
-    ).toBe('/audit/history/listing/3');
+    ).toBe(`/audit/history/order/${ORDER}`);
     cleanup();
     await signedInAs('seller');
     await renderPage(
-      <HistoryButton type="listing" id="3" />,
-      '/marketplace/listings/3',
+      <HistoryButton type="order" id={ORDER} />,
+      `/exchange/orders/${ORDER}`,
     );
     expect(screen.queryByRole('link', { name: 'History' })).toBeNull();
   });
@@ -360,9 +359,7 @@ describe('audit helpers', () => {
       participant: '/people/x',
       'warehouse-site': '/warehouse/sites',
       receipt: '/warehouse/receipts/x',
-      listing: '/marketplace/listings/x',
-      offer: '/marketplace/deals/x',
-      'buyer-request': '/marketplace/requests',
+      order: '/exchange/orders/x',
       product: '/catalog/products/x',
       'pay-in': '/cash/pay-ins/x',
       withdrawal: '/cash/withdrawals/x',
@@ -370,10 +367,10 @@ describe('audit helpers', () => {
     };
     for (const [type, path] of Object.entries(pagesBy))
       expect(recordPage(type, 'x')).toBe(path);
-    expect(shortId('offer', '12')).toBe('#12');
+    expect(shortId('product', 'MAIZE-BOGURA')).toBe('MAIZE-BOGURA');
     expect(shortId('receipt', '0x1234567890abcdef')).toBe('0x12345678…');
     expect(shortId('participant', PERSON)).toBe('11111111');
-    expect(humanize('ReceiptSplit')).toBe('Receipt Split');
+    expect(humanize('PartTransferred')).toBe('Part Transferred');
   });
 
   it('keeps only what each page understands from the address', () => {
@@ -577,7 +574,7 @@ describe('checks, further', () => {
           body: pages(
             [
               { type: 'participant', recordId: PERSON, mismatches: ['status'] },
-              { type: 'mystery', recordId: '42', mismatches: ['x'] },
+              { type: 'mystery', recordId: 'abcdef123456', mismatches: ['x'] },
             ],
             1,
           ),
@@ -592,7 +589,7 @@ describe('checks, further', () => {
     expect(
       screen.getByRole('link', { name: /11111111/ }).getAttribute('href'),
     ).toBe(`/audit/history/participant/${PERSON}`);
-    expect(screen.getByText(/#42/)).toBeTruthy();
+    expect(screen.getByText(/abcdef12/)).toBeTruthy();
   });
 
   it('says when a check found nothing different', async () => {
@@ -625,7 +622,7 @@ describe('the request log, further', () => {
                     at: '2026-10-26T05:00:00.000Z',
                     actor: { id: 'a1', name: 'Demo Admin', role: 'admin' },
                     method: 'PATCH',
-                    route: '/api/listings/:id',
+                    route: '/api/orders/:id',
                     params: {},
                     statusCode: 200,
                     outcome: 'ok',

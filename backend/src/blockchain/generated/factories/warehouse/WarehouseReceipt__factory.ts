@@ -654,56 +654,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "type": "bytes32"
       },
       {
-        "indexed": false,
-        "internalType": "bool",
-        "name": "listed",
-        "type": "bool"
-      }
-    ],
-    "name": "ReceiptListed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "parentId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "childId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "buyerId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "quantity",
-        "type": "uint256"
-      }
-    ],
-    "name": "ReceiptSplit",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
         "indexed": true,
         "internalType": "bytes32",
         "name": "from",
@@ -915,24 +865,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "assignOperator",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "operatorId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "collectSold",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -1183,30 +1115,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "owner",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "address",
-        "name": "caller",
-        "type": "address"
-      }
-    ],
-    "name": "isOwnerSide",
-    "outputs": [
-      {
-        "internalType": "bool",
-        "name": "",
-        "type": "bool"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "receiptId",
         "type": "bytes32"
       },
@@ -1417,35 +1325,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "uint256",
-        "name": "quantity",
-        "type": "uint256"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "buyerId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "sellPart",
-    "outputs": [
-      {
-        "internalType": "bytes32",
-        "name": "childId",
-        "type": "bytes32"
-      }
-    ],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "inspectorId",
         "type": "bytes32"
       },
@@ -1479,24 +1358,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "setLinkedContract",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bool",
-        "name": "listed",
-        "type": "bool"
-      }
-    ],
-    "name": "setListed",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

@@ -33,13 +33,13 @@ export class PaymentAccount extends BaseEntity {
   @Column({ type: 'boolean', default: true })
   active: boolean;
 
-  /** Order shown to buyers; ties by bank name. */
+  /** Order shown to traders; ties by bank name. */
   @Column({ type: 'smallint', default: 0 })
   sortOrder: number;
 
   /**
    * Holds traders' balances: pay-ins go only here, and only these are
-   * reconciled against the cash ledger. Deal payments go to the others.
+   * reconciled against the cash ledger. The others are the exchange's own.
    */
   @Column({ type: 'boolean', default: false })
   holdsBalances: boolean;

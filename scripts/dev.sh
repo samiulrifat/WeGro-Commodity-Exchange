@@ -23,10 +23,8 @@ LOGS="$HOME/.local/state/commodity-exchange-dev"
 STATE="$LOGS/chain-state.json"
 mkdir -p "$LOGS"
 
-# A new chain starts this far in the past (90 days and 5 minutes): the sample
-# data's stories need 90 days on the ledger, and the reset then brings the
-# clock up to now. A saved chain's clock moves up to real time when loaded.
-HEAD_START_SECONDS=$(( (90 * 24 * 60 + 5) * 60 ))
+# A new chain starts at real time, and the sample data is entered as of
+# today. A saved chain's clock moves up to real time when loaded.
 # A block at least this often, so the ledger's clock (the latest block's time)
 # stays close to real time; transactions are still mined at once.
 BLOCK_SECONDS=15
@@ -66,7 +64,6 @@ start_chain() {
   else
     echo "Starting a new chain…"
     NEW_CHAIN=1
-    args+=(--timestamp "$(( $(date +%s) - HEAD_START_SECONDS ))")
   fi
   start chain "$ROOT/contracts" npx anvil "${args[@]}"
   wait_port 8545

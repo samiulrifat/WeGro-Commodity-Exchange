@@ -8,8 +8,6 @@ export enum ReceiptStatus {
   PENDING = 'pending',
   REJECTED = 'rejected',
   ISSUED = 'issued',
-  LISTED = 'listed',
-  SOLD = 'sold',
   COLLECTED = 'collected',
   SOLD_OUT = 'sold_out',
 }

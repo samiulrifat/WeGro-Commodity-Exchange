@@ -44,14 +44,6 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
     `status = 'registered'`,
   ),
   receipt: keyset('warehouse_receipts', 'id', 'text', `status <> 'submitted'`),
-  listing: keyset('listings', 'id', 'bigint', 'status IS NOT NULL'),
-  offer: keyset('offers', 'id', 'bigint', 'status IS NOT NULL'),
-  'buyer-request': keyset(
-    'buyer_requests',
-    'id',
-    'bigint',
-    'status IS NOT NULL',
-  ),
   product: keyset('products', 'code', 'text', `chain_state = 'registered'`),
   'pay-in': keyset('pay_ins', 'id', 'uuid', `recorded_by_id IS NOT NULL`),
   withdrawal: keyset('withdrawals', 'id', 'uuid', `status <> 'submitted'`),
@@ -251,19 +243,14 @@ export class SweepService implements OnModuleInit, OnApplicationShutdown {
 function keyset(
   table: string,
   column: string,
-  type: 'uuid' | 'bigint' | 'text',
+  type: 'uuid' | 'text',
   where: string,
 ): { sql: string; start: string } {
   return {
     sql: `SELECT ${column}::text AS id FROM ${table}
            WHERE ${where} AND ${column} > $1::${type}
            ORDER BY ${column} LIMIT ${PAGE}`,
-    start:
-      type === 'uuid'
-        ? '00000000-0000-0000-0000-000000000000'
-        : type === 'bigint'
-          ? '-1'
-          : '',
+    start: type === 'uuid' ? '00000000-0000-0000-0000-000000000000' : '',
   };
 }
 

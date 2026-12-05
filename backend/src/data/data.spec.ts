@@ -89,7 +89,7 @@ describe('buildDataset', () => {
 
       const people = csv['people.csv'].rows.map((r) => r.values);
       const sellers = people.filter((p) => p.role === 'seller');
-      expect(sellers).toHaveLength(5 * scale + 2);
+      expect(sellers).toHaveLength(5 * scale);
       expect(people.filter((p) => p.role === 'buyer')).toHaveLength(3 * scale);
       expect(people.filter((p) => p.role === 'warehouse')).toHaveLength(2);
       for (const key of ['phone', 'nid']) {
@@ -107,16 +107,21 @@ describe('buildDataset', () => {
         expect(report.checks.filter((c) => c.result !== 'pass')).toEqual([]);
       }
 
-      // One deposit per depositing seller, every story `scale` times, both
-      // warehouses used; the two outside sellers deposit nothing.
-      const outside = new Set(data.outsideSellers);
-      expect(data.outsideSellers).toHaveLength(2);
+      // One deposit per seller, every story `scale` times, both warehouses
+      // used; each bid by a buyer of its own.
       expect(data.deposits.map((d) => d.sellerId).sort()).toEqual(
-        sellers
-          .map((f) => f.id)
-          .filter((id) => !outside.has(id))
-          .sort(),
+        sellers.map((f) => f.id).sort(),
       );
+      const bidders = data.deposits.flatMap((d) =>
+        d.buyerId ? [d.buyerId] : [],
+      );
+      expect(bidders).toHaveLength(3 * scale);
+      expect(new Set(bidders)).toEqual(new Set(data.people.buyer));
+      expect(
+        data.deposits.every(
+          (d) => !!d.buyerId === !['stored', 'rechecked'].includes(d.story),
+        ),
+      ).toBe(true);
       const stories = new Map<string, number>();
       for (const d of data.deposits) {
         stories.set(d.story, (stories.get(d.story) ?? 0) + 1);

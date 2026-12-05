@@ -7,9 +7,7 @@ export const HISTORY_TYPES = [
   'participant',
   'warehouse-site',
   'receipt',
-  'listing',
-  'offer',
-  'buyer-request',
+  'order',
   'product',
   'pay-in',
   'withdrawal',
@@ -37,12 +35,8 @@ export function recordPage(type: string, id: string): string | null {
       return '/warehouse/sites';
     case 'receipt':
       return `/warehouse/receipts/${id}`;
-    case 'listing':
-      return `/marketplace/listings/${id}`;
-    case 'offer':
-      return `/marketplace/deals/${id}`;
-    case 'buyer-request':
-      return '/marketplace/requests';
+    case 'order':
+      return `/exchange/orders/${id}`;
     case 'product':
       return `/catalog/products/${id}`;
     case 'pay-in':
@@ -54,9 +48,9 @@ export function recordPage(type: string, id: string): string | null {
   }
 }
 
-/** A record's number or id as people read it: #12, or the start of a long id. */
+/** A record's id as people read it: the start of a long id, a code whole. */
 export function shortId(type: string, id: string): string {
-  if (/^\d+$/.test(id)) return `#${id}`;
+  if (type === 'product') return id;
   if (type === 'receipt') return `${id.slice(0, 10)}…`;
   return id.slice(0, 8);
 }

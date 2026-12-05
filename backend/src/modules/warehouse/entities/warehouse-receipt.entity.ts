@@ -27,7 +27,7 @@ export interface LotPlacement {
  * operator records the intake of a standard product (readings against its
  * quality limits, the lots it went into: fingerprinted as detailsHash); an
  * inspector of the site confirms it, which issues the receipt, or rejects it.
- * Receipts split off to buyers by a sale (parentId set) copy their parent's
+ * Receipts split off to buyers by a trade (parentId set) copy their parent's
  * record. Status, owner, quantity and expiry mirror the ledger.
  */
 @Entity('warehouse_receipts')
@@ -36,14 +36,14 @@ export interface LotPlacement {
 @Index('ix_warehouse_receipts_parent', ['parentId'])
 @Check(
   'ck_warehouse_receipts_status',
-  `"status" IN ('submitted', 'pending', 'rejected', 'issued', 'listed', 'sold', 'collected', 'sold_out')`,
+  `"status" IN ('submitted', 'pending', 'rejected', 'issued', 'collected', 'sold_out')`,
 )
 @Check(
   'ck_warehouse_receipts_quantity',
   `"quantity" >= 0 AND "quantity" <= "original_quantity" AND ("quantity" > 0 OR "status" = 'sold_out')`,
 )
 @Index('ix_warehouse_receipts_expiring', ['expiresOn'], {
-  where: `"status" IN ('issued', 'listed')`,
+  where: `"status" = 'issued'`,
 })
 export class WarehouseReceipt {
   @PrimaryColumn({ type: 'char', length: 66 })

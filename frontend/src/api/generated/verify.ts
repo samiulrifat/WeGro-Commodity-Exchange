@@ -53,8 +53,6 @@ export type ReceiptVerificationDto = {
         | 'pending'
         | 'rejected'
         | 'issued'
-        | 'listed'
-        | 'sold'
         | 'collected'
         | 'sold_out'
       )

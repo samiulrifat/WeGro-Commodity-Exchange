@@ -1,5 +1,4 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
-import { deflateSync } from 'node:zlib';
 import { expect, type Page, test as base } from '@playwright/test';
 import { AREAS, NAV } from '../src/app/navigation';
 
@@ -120,12 +119,15 @@ const bdDay = (offset: number) =>
     .slice(0, 10);
 
 /**
- * A fresh receipt listing of the demo seller's, through the API: the demo
- * operator (put on a site if they have none) records their crop as a
- * product kept there, the demo inspector (put on the site too) confirms
- * it, and the seller lists the receipt. The seller is who decides its offers.
+ * A fresh sell order of the demo seller's, through the API: the demo
+ * operator (put on a site if they have none) records 100 kg of their crop as
+ * a product kept there, the demo inspector (put on the site too) confirms it,
+ * and the seller asks for it at the top of today's price limit, so it waits
+ * on the book rather than trading. Gives the order's id and the product.
  */
-export async function demoSellerListing(page: Page): Promise<number> {
+export async function demoSellerAsk(
+  page: Page,
+): Promise<{ order: string; product: string }> {
   const operator = await apiAs(page, 'warehouse');
   const admin = await apiAs(page, 'admin');
   let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
@@ -143,6 +145,7 @@ export async function demoSellerListing(page: Page): Promise<number> {
   const [product] = await operator<
     Array<{ code: string; qualityLimits: Array<{ measure: string }> }>
   >('GET', `/products?siteId=${site!.id}&status=active`);
+  const code = product!.code;
   const seller = await apiAs(page, 'seller');
   const { id: sellerId } = await seller<{ id: string }>('GET', '/auth/me');
   const receipt = await operator<{ id: string }>(
@@ -150,7 +153,7 @@ export async function demoSellerListing(page: Page): Promise<number> {
     '/warehouse-receipts',
     {
       sellerId,
-      productCode: product!.code,
+      productCode: code,
       // Nothing found: within any limit.
       readings: product!.qualityLimits.map((l) => ({
         measure: l.measure,
@@ -163,13 +166,22 @@ export async function demoSellerListing(page: Page): Promise<number> {
     },
   );
   await inspector('POST', `/warehouse-receipts/${receipt.id}/confirm`);
-  const listing = await seller<{ id: number }>('POST', '/listings/receipt', {
+  type Book = { referencePrice?: string | null; high?: string | null };
+  let book = await seller<Book>('GET', `/products/${code}/book`);
+  if (!book.referencePrice) {
+    await admin('PUT', `/products/${code}/opening-price`, { price: '30' });
+    book = await seller<Book>('GET', `/products/${code}/book`);
+  }
+  const ask = await seller<{ id: string }>('POST', '/orders/asks', {
     receiptId: receipt.id,
-    askingUnitPrice: '30',
+    quantity: 100,
+    minQuantity: 100,
+    price: book.high ?? book.referencePrice,
+    endsOn: bdDay(7),
   });
   // The API sign-ins left their session cookie: the story signs in afresh.
   await page.context().clearCookies();
-  return listing.id;
+  return { order: ask.id, product: code };
 }
 
 /**
@@ -202,42 +214,6 @@ export async function signOut(page: Page) {
   await page.getByRole('button', { name: /^Account/ }).click();
   await page.getByRole('menuitem', { name: 'Sign Out' }).click();
   await page.waitForURL((u) => u.pathname.startsWith('/sign-in'));
-}
-
-/** A plain green photo, as a phone would send (a real PNG the app can shrink). */
-export function photo(name = 'photo.png', size = 64) {
-  const chunk = (type: string, data: Buffer) => {
-    const out = Buffer.alloc(12 + data.length);
-    out.writeUInt32BE(data.length, 0);
-    out.write(type, 4, 'ascii');
-    data.copy(out, 8);
-    out.writeUInt32BE(crc32(out.subarray(4, 8 + data.length)), 8 + data.length);
-    return out;
-  };
-  const header = Buffer.alloc(13);
-  header.writeUInt32BE(size, 0);
-  header.writeUInt32BE(size, 4);
-  header.set([8, 2, 0, 0, 0], 8); // 8-bit RGB
-  const row = Buffer.concat([
-    Buffer.from([0]),
-    Buffer.alloc(size * 3, Buffer.from([0x43, 0x6d, 0x08])),
-  ]);
-  const buffer = Buffer.concat([
-    Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]),
-    chunk('IHDR', header),
-    chunk('IDAT', deflateSync(Buffer.concat(Array(size).fill(row)))),
-    chunk('IEND', Buffer.alloc(0)),
-  ]);
-  return { name, mimeType: 'image/png', buffer };
-}
-
-function crc32(bytes: Buffer): number {
-  let c = ~0;
-  for (const b of bytes) {
-    c ^= b;
-    for (let k = 0; k < 8; k++) c = c & 1 ? (c >>> 1) ^ 0xedb88320 : c >>> 1;
-  }
-  return ~c >>> 0;
 }
 
 /** A short tag that keeps each run's records apart in the shared data. */

@@ -21,10 +21,10 @@ export enum RevocationReason {
 export enum OpenWorkKind {
   /** Bank details they entered for payees, waiting for verification. */
   BANK_DETAILS_ENTERED = 'bank_details_entered',
-  /** Receipts (a seller's) whose goods are still stored, unsold. */
+  /** Receipts (a trader's) whose goods are still stored, unsold. */
   RECEIPTS_HELD = 'receipts_held',
-  /** Offers or deals (a buyer's) not finished. */
-  OFFERS_OPEN = 'offers_open',
+  /** Orders (a trader's) still waiting on the book. */
+  ORDERS_OPEN = 'orders_open',
   /** The warehouse site they (an operator) run. */
   SITE_ASSIGNED = 'site_assigned',
   /** Warehouse sites they (a quality inspector) cover. */

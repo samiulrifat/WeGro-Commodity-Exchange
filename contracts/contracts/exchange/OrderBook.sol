@@ -208,7 +208,7 @@ contract OrderBook is AccessGuarded {
         cash = cash_;
         warehouse = warehouse_;
         products = products_;
-        // The agreed starting slabs, per side (poisha), as on the marketplace:
+        // The agreed starting slabs, per side (poisha):
         // up to Tk 5,000 pays Tk 20; to 25,000, Tk 75; to 1,00,000, Tk 250; to
         // 5,00,000, Tk 750; above, Tk 1,500.
         uint256[] memory caps = new uint256[](4);

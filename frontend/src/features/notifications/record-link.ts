@@ -9,8 +9,8 @@ const OPEN = new Set(['/account']);
 
 /**
  * Where a notification's record is, for this reader: the first of its
- * places they may open (a buyer sees a deal where an admin does; a
- * warehouse operator their own site). Null when none.
+ * places they may open (a trader sees their pay-in in My Money, Accounts
+ * in Cash; a warehouse operator their own site). Null when none.
  */
 export function recordLink(
   n: Pick<NotificationDto, 'kind' | 'subject'>,
@@ -32,9 +32,6 @@ export function recordLink(
               : ['/account'],
           receipt: [`/warehouse/receipts/${s.id}`],
           site: ['/warehouse/sites', '/warehouse'],
-          listing: [`/marketplace/listings/${s.id}`],
-          offer: [`/marketplace/deals/${s.id}`, '/offers'],
-          request: ['/marketplace/requests', '/requests'],
           // Accounts works it in Cash; the trader sees their own.
           'pay-in': [`/cash/pay-ins/${s.id}`, `/money/pay-ins/${s.id}`],
           withdrawal: [

@@ -1,7 +1,6 @@
 import { getMetadataArgsStorage } from 'typeorm';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { Product } from '../modules/products/entities/product.entity';
-import { ListingDetails } from '../modules/trade/entities/listing-details.entity';
 import { ReceiptRecheck } from '../modules/warehouse/entities/receipt-recheck.entity';
 import { WarehouseReceipt } from '../modules/warehouse/entities/warehouse-receipt.entity';
 
@@ -22,7 +21,6 @@ describe('column defaults', () => {
 
   it('stamps the time a row is written', () => {
     expect(defaults(AuditLog)).toMatchObject({ at: 'now()' });
-    expect(defaults(ListingDetails)).toMatchObject({ createdAt: 'now()' });
   });
 
   it('starts objects and lists empty, never null', () => {

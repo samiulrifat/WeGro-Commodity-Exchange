@@ -31,7 +31,6 @@ function jpeg(label: string): Buffer {
 interface Queue {
   key: string;
   count: number;
-  urgent?: Record<string, number>;
   oldest: Array<{
     id: string;
     title: string;
@@ -44,11 +43,6 @@ const ALL_QUEUES = [
   'participants.pending',
   'bank-accounts.pending',
   'sites.no-inspector',
-  'listings.pending',
-  'deal-proofs.pending',
-  'deals.awaiting-payment',
-  'deliveries.discrepancy',
-  'payouts.due',
   'pay-ins.to-record',
   'pay-ins.to-approve',
   'withdrawals.to-pay',
@@ -62,12 +56,12 @@ describe('Dashboard (node + database)', () => {
   const t: Record<string, string> = {};
   const user: Record<string, User> = {};
   let newcomer: string;
-  let pendingListing: number;
-  let deal: number;
-  let delivered: number;
-  let short: number;
   let siteId: string;
   let storeName: string;
+  let sent: string;
+  let waiting: string;
+  let fees: number;
+  let refs = 0;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -81,6 +75,7 @@ describe('Dashboard (node + database)', () => {
     (await as(token).get('/dashboard').expect(200)).body.data;
   const queue = (d: { queues: Queue[] }, key: string) =>
     d.queues.find((q) => q.key === key)!;
+  const ref = (what: string) => `DSH-${what}-${RUN}-${++refs}`;
 
   async function day(offset = 0): Promise<string> {
     const now = await chain.app.get(ChainClock).now();
@@ -126,7 +121,7 @@ describe('Dashboard (node + database)', () => {
       .expect(201);
     newcomer = reg.body.data.participant.id;
 
-    // Bank details waiting for an admin.
+    // Bank details waiting for an admin; the buyer's verified.
     await as(t.seller)
       .put('/me/bank-account', {
         holderName: 'Demo Seller',
@@ -134,27 +129,52 @@ describe('Dashboard (node + database)', () => {
         routingNumber: '200100405',
       })
       .expect(200);
+    await as(t.buyer)
+      .put('/me/bank-account', {
+        holderName: 'Demo Buyer',
+        accountNumber: String(randomInt(1e9, 1e10)),
+        routingNumber: '200100405',
+      })
+      .expect(200);
+    await as(t.admin)
+      .post(`/participants/${user.buyer.id}/bank-account/verify`)
+      .expect(200);
 
-    // An outside seller's listing waiting for approval.
-    const photo = await http
-      .post('/api/photos')
-      .auth(t.seller, { type: 'bearer' })
-      .attach('file', jpeg(`dash-${RUN}`), 'goods.jpg')
-      .expect(201);
-    pendingListing = (
-      await as(t.seller)
-        .post('/listings/external', {
-          produceCode: 'TOMATO',
-          quantity: 500,
-          askingUnitPrice: '25',
-          districtCode: 'MUNSHIGANJ',
-          description: 'Sorted and crated',
-          photoIds: [photo.body.data.id],
+    // The buyer pays in twice: one approved, one just sent.
+    const account = (
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'EXCHANGE TRADERS ACCOUNT',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          holdsBalances: true,
         })
         .expect(201)
-    ).body.data.id;
+    ).body.data.id as string;
+    const payIn = async (amount: string) =>
+      (
+        await http
+          .post('/api/pay-ins')
+          .auth(t.buyer, { type: 'bearer' })
+          .field('paymentAccountId', account)
+          .field('amount', amount)
+          .field('transferredOn', bdDate(new Date()))
+          .field('method', 'cash')
+          .field('reference', 'Counter slip')
+          .attach('files', jpeg(`dash-${RUN}-${amount}`), 'slip.jpg')
+          .expect(201)
+      ).body.data.id as string;
+    const approved = await payIn('20000');
+    await as(t.accounts)
+      .post(`/pay-ins/${approved}/record`, {
+        statementReference: ref('STMT'),
+        amount: '20000',
+      })
+      .expect(200);
+    await as(t.super_admin).post(`/pay-ins/${approved}/approve`).expect(200);
+    sent = await payIn('500');
 
-    // The seller's maize in store: an unpaid deal.
+    // The seller's maize in store; the buyer's bid takes 100 kg of it.
     const m = market(
       as,
       { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
@@ -174,23 +194,33 @@ describe('Dashboard (node + database)', () => {
         })
         .expect(201)
     ).body.data.id;
-    const listing = await m.listing(await m.receipt({ quantity: 3000 }), '42');
-    deal = await m.deal(listing, 200, '41');
+    await m.ask(7);
+    const placed = await as(t.buyer)
+      .post('/orders/bids', {
+        productCode: await m.product('MAIZE'),
+        quantity: 100,
+        price: '30',
+        endsOn: await day(7),
+      })
+      .expect(201);
+    expect(placed.body.data.status).toBe('filled');
+    const [trade] = (await as(t.admin).get('/trades').expect(200)).body
+      .data as Array<{ id: number }>;
+    const both = (await as(t.admin).get(`/trades/${trade.id}`).expect(200)).body
+      .data as { buy: { fee: string }; sell: { fee: string } };
+    fees = Number(both.buy.fee) + Number(both.sell.fee);
 
-    // Another receipt: one deal delivered in full, one delivered short.
-    const sold = await m.listing(await m.receipt({ quantity: 1000 }), '30');
-    delivered = await m.deal(sold, 100, '30');
-    await m.pay(delivered);
-    for (const token of [t.buyer, t.warehouse]) {
-      await as(token)
-        .post(`/offers/${delivered}/delivery`, { quantity: 100 })
-        .expect(200);
-    }
-    short = await m.deal(sold, 50, '30');
-    await m.pay(short);
-    await as(t.buyer)
-      .post(`/offers/${short}/delivery`, { quantity: 45 })
+    // The buyer takes money out: once paid and confirmed, once waiting.
+    const out = (
+      await as(t.buyer).post('/withdrawals', { amount: '1000' }).expect(201)
+    ).body.data.id as string;
+    await as(t.accounts)
+      .post(`/withdrawals/${out}/pay`, { paymentReference: ref('OUT') })
       .expect(200);
+    await as(t.super_admin).post(`/withdrawals/${out}/confirm`).expect(200);
+    waiting = (
+      await as(t.buyer).post('/withdrawals', { amount: '250' }).expect(201)
+    ).body.data.id as string;
   });
 
   afterAll(async () => {
@@ -207,11 +237,16 @@ describe('Dashboard (node + database)', () => {
       person: { id: newcomer, name: 'Waiting Buyer' },
       params: { role: 'buyer' },
     });
-    expect(queue(d, 'bank-accounts.pending').oldest[0]).toMatchObject({
-      person: { id: user.seller.id, name: 'Demo Seller' },
-      params: { change: false },
+    expect(queue(d, 'bank-accounts.pending')).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          person: { id: user.seller.id, name: 'Demo Seller' },
+          params: { change: false },
+        },
+      ],
     });
-    // The site no inspector covers (the deals' site has one).
+    // The site no inspector covers (the trading site has one).
     expect(queue(d, 'sites.no-inspector')).toMatchObject({
       count: 1,
       oldest: [
@@ -222,44 +257,25 @@ describe('Dashboard (node + database)', () => {
         },
       ],
     });
-    expect(queue(d, 'listings.pending')).toMatchObject({
+    // Money in taka, with whose it is.
+    expect(queue(d, 'pay-ins.to-record')).toMatchObject({
       count: 1,
       oldest: [
         {
-          id: String(pendingListing),
-          person: { id: user.seller.id },
-          params: { produce: 'TOMATO', quantity: '500', unitPrice: '25.00' },
+          id: sent,
+          title: 'Pay-in',
+          person: { id: user.buyer.id, name: 'Demo Buyer' },
+          params: { amount: '500.00' },
         },
       ],
     });
-    expect(queue(d, 'deals.awaiting-payment')).toMatchObject({
-      count: 1,
-      urgent: { overdue: 0 },
-      oldest: [{ id: String(deal), params: { id: deal } }],
-    });
-    expect(queue(d, 'deliveries.discrepancy')).toMatchObject({
-      count: 1,
-      oldest: [
-        {
-          id: String(short),
-          params: { quantity: '50', buyer: '45', handler: null },
-        },
-      ],
-    });
-    // The seller is paid the deal less the Tk 20 seller fee.
-    expect(queue(d, 'payouts.due')).toMatchObject({
-      count: 1,
-      oldest: [
-        {
-          id: String(delivered),
-          person: { id: user.seller.id, name: 'Demo Seller' },
-          params: { amount: '2980.00' },
-        },
-      ],
-    });
-    expect(queue(d, 'deal-proofs.pending')).toMatchObject({
+    expect(queue(d, 'pay-ins.to-approve')).toMatchObject({
       count: 0,
       oldest: [],
+    });
+    expect(queue(d, 'withdrawals.to-pay')).toMatchObject({
+      count: 1,
+      oldest: [{ id: waiting, params: { amount: '250.00' } }],
     });
   });
 
@@ -267,9 +283,6 @@ describe('Dashboard (node + database)', () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
     expect(await keys(t.accounts)).toEqual([
-      'deal-proofs.pending',
-      'deals.awaiting-payment',
-      'payouts.due',
       'pay-ins.to-record',
       'pay-ins.to-approve',
       'withdrawals.to-pay',
@@ -285,38 +298,33 @@ describe('Dashboard (node + database)', () => {
   it('gives all-time figures and twelve months of trends', async () => {
     const d = await dashboard(t.super_admin);
     expect(d.figures).toMatchObject({
-      salesDelivered: '3000.00',
-      // Buyer fees once paid: Tk 20 on each paid deal.
-      feesEarned: '40.00',
-      sellerPayouts: '0.00',
-      receiptsStored: 3,
+      traded: '3000.00',
+      feesEarned: fees.toFixed(2),
+      paidOut: '1000.00',
+      // The seller's receipt, and the buyer's 100 kg of it.
+      receiptsStored: 2,
     });
+    expect(fees).toBeGreaterThan(0);
     expect(d.figures.participants.seller).toBeGreaterThan(0);
     expect(d.trends.months).toHaveLength(12);
     expect(d.trends.months[11]).toBe((await day()).slice(0, 7));
-    expect(d.trends.salesDelivered[11]).toBe('3000.00');
-    expect(d.trends.receiptsIssued[11]).toBe(2);
+    expect(d.trends.traded[11]).toBe('3000.00');
+    expect(d.trends.paidOut[11]).toBe('1000.00');
+    expect(d.trends.receiptsIssued[11]).toBe(1);
     expect(Date.parse(d.figuresAsOf)).toBeLessThanOrEqual(Date.parse(d.asOf));
   });
 
-  it('flags what becomes urgent by the ledger clock, and counts the payout', async () => {
+  it('works the figures out again once the ledger clock moves on a minute', async () => {
     await as(t.accounts)
-      .post(`/offers/${delivered}/seller-payout`, {
-        paymentReference: `DSH-PAYOUT-${RUN}`,
-      })
+      .post(`/withdrawals/${waiting}/pay`, { paymentReference: ref('OUT') })
       .expect(200);
-    // A deal holds for 7 days (168 h): 20 h left.
-    await travel(148 * 3600);
+    await as(t.super_admin).post(`/withdrawals/${waiting}/confirm`).expect(200);
     let d = await dashboard(t.accounts);
-    expect(queue(d, 'deals.awaiting-payment').urgent).toEqual({ overdue: 0 });
-    expect(queue(d, 'payouts.due').count).toBe(0);
-    await travel(3 * 86_400);
+    // The queue is live; the figures are a minute old at most.
+    expect(queue(d, 'withdrawals.to-pay').count).toBe(0);
+    expect(d.figures.paidOut).toBe('1000.00');
+    await travel(61);
     d = await dashboard(t.accounts);
-    expect(queue(d, 'deals.awaiting-payment').urgent).toEqual({ overdue: 1 });
-    // The figures were worked out again: the ledger clock moved on.
-    expect(d.figures).toMatchObject({
-      sellerPayouts: '2980.00',
-      feesEarned: '60.00',
-    });
+    expect(d.figures.paidOut).toBe('1250.00');
   });
 });

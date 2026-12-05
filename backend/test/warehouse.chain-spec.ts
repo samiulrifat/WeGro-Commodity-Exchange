@@ -749,48 +749,43 @@ describe('Warehouse (node + database)', () => {
   });
 
   describe('sale', () => {
-    let listingId: number;
-    const sell = async (quantity: number, ref: string) => {
-      const offer = (
-        await as(t.buyer)
-          .post(`/listings/${listingId}/offers`, { quantity, unitPrice: '31' })
-          .expect(201)
-      ).body.data.id;
-      await as(t.seller).post(`/offers/${offer}/approve`).expect(200);
-      return (
-        await as(t.accounts)
-          .post(`/offers/${offer}/payment`, {
-            paymentReference: `${ref}-${RUN}`,
-          })
-          .expect(200)
-      ).body.data.receiptPartId as string;
-    };
+    /** A key standing in for the order book: moves part of a receipt to a new holder. */
+    let move: (id: string, kg: number, to: string) => Promise<unknown>;
+    beforeAll(async () => {
+      const tx = chain.app.get(TransactionService);
+      const book = randomInt(1_000_000, 2 ** 31 - 1);
+      await tx.send(KeyService.OPERATOR_INDEX, 'WarehouseReceipt', (c) =>
+        c.setLinkedContract.populateTransaction(
+          chain.app.get(KeyService).addressOf(book),
+          true,
+        ),
+      );
+      const applier = chain.app.get(ReceiptApplier);
+      move = async (id, kg, to) =>
+        applier.apply(
+          await tx.send(book, 'WarehouseReceipt', (c) =>
+            c.transferPart.populateTransaction(id, kg, uuidToBytes32(to)),
+          ),
+        );
+    });
 
-    it('mirrors a sale: the buyer gets a split-off receipt and the rest stays listed', async () => {
-      listingId = (
-        await as(t.seller)
-          .post('/listings/receipt', {
-            receiptId: receiptA,
-            askingUnitPrice: '30',
-          })
-          .expect(201)
-      ).body.data.id;
-      const childId = await sell(2000, 'SALE');
-
+    it('mirrors a sale: the buyer gets a split-off receipt and the rest stays issued', async () => {
+      await move(receiptA, 2000, user.buyer.id);
       const parent = (
         await as(t.admin).get(`/warehouse-receipts/${receiptA}`).expect(200)
       ).body.data;
       expect(parent).toMatchObject({
-        status: 'listed',
+        status: 'issued',
         quantity: 3000,
         originalQuantity: 5000,
-        children: [childId],
       });
+      expect(parent.children).toHaveLength(1);
+      const childId = parent.children[0] as string;
       const child = (
         await as(t.buyer).get(`/warehouse-receipts/${childId}`).expect(200)
       ).body.data;
       expect(child).toMatchObject({
-        status: 'sold',
+        status: 'issued',
         quantity: 2000,
         parentId: receiptA,
         owner: { kind: 'buyer', id: user.buyer.id, name: 'Demo Buyer' },
@@ -804,30 +799,36 @@ describe('Warehouse (node + database)', () => {
         genuine: true,
         partOfLargerReceipt: true,
         quantity: 2000,
-        status: 'sold',
+        status: 'issued',
       });
     });
 
     it('stays sold out when the ledger is replayed over it', async () => {
-      // The rest sells too: a split empties the receipt after it was listed.
-      await sell(3000, 'SALE-REST');
+      // The rest goes too: the receipt is emptied.
+      await move(receiptA, 3000, user.buyer.id);
       const parent = async () =>
         (await as(t.admin).get(`/warehouse-receipts/${receiptA}`).expect(200))
           .body.data as { status: string; quantity: number };
       expect(await parent()).toMatchObject({ status: 'sold_out', quantity: 0 });
 
-      // The indexer then meets the older listing event: it must not undo the sale.
+      // The indexer then meets the same events: it must not undo the sale.
       await chain.app.get(EventIndexerService).catchUp();
       expect(await parent()).toMatchObject({ status: 'sold_out', quantity: 0 });
     });
 
-    it('refuses to list a receipt once it has expired by the chain clock', async () => {
-      const c = await issued({ quantity: 100, expiresOn: await day() });
+    it('refuses to offer a receipt for sale once it has expired by the chain clock', async () => {
+      const c = await issued({ quantity: 1000, expiresOn: await day() });
       await travel(chain.app, 2 * 86_400);
       const res = await as(t.seller)
-        .post('/listings/receipt', { receiptId: c, askingUnitPrice: '30' })
+        .post('/orders/asks', {
+          receiptId: c,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(1),
+        })
         .expect(409);
-      expect(res.body.message).toMatch(/expired/);
+      expect(res.body.code).toBe('RECEIPT_EXPIRED');
       expect(
         (await as(t.warehouse).get(`/warehouse-receipts/${c}`).expect(200)).body
           .data.expired,

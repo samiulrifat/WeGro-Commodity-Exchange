@@ -5,7 +5,6 @@ import {
 } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { ParticipantsModule } from '../participants/participants.module';
-import { PhotosModule } from '../photos/photos.module';
 import { UsersModule } from '../users/users.module';
 import { AuditController } from './audit.controller';
 import { AuditLog } from './entities/audit-log.entity';
@@ -23,7 +22,6 @@ import { VerifyService } from './verify/verify.service';
     TypeOrmModule.forFeature([AuditLog, VerificationRun, VerificationFinding]),
     UsersModule,
     ParticipantsModule,
-    PhotosModule,
   ],
   controllers: [AuditController],
   providers: [

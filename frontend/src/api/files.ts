@@ -4,38 +4,15 @@ import {
   type BankListImportApiResponse,
   bankListApi,
 } from '@/api/generated/bank-list';
-import {
-  type PhotosUploadApiArg,
-  type PhotosUploadApiResponse,
-  photosApi,
-} from '@/api/generated/photos';
 import { apiFetch, apiUrl } from './http';
 
 /**
- * What the generated endpoints cannot do on their own: send the photo and
- * bank list uploads as multipart, and fetch file responses (photos, QR codes, CSV). Files are
+ * What the generated endpoints cannot do on their own: send the bank list
+ * upload as multipart, and fetch file responses (QR codes, CSV). Files are
  * never kept in the store; they are fetched with the session's token.
  */
 
-export const filesApi = photosApi.injectEndpoints({
-  // The generated photosUpload would send its body as JSON: same endpoint
-  // and types, body as multipart form data.
-  overrideExisting: true,
-  endpoints: (build) => ({
-    photosUpload: build.mutation<PhotosUploadApiResponse, PhotosUploadApiArg>({
-      query: ({ body }) => {
-        const form = new FormData();
-        if (body.file) form.append('file', body.file);
-        return { url: '/api/photos', method: 'POST', body: form };
-      },
-    }),
-  }),
-});
-
-/** Uploads a photo; use the returned id in a listing or a delivery. */
-export const { usePhotosUploadMutation: usePhotoUploadMutation } = filesApi;
-
-// The same for the bank list's files.
+// The bank list's files go as multipart: the generated endpoint would send JSON.
 const bankListFiles = bankListApi.injectEndpoints({
   overrideExisting: true,
   endpoints: (build) => ({
@@ -57,7 +34,7 @@ const bankListFiles = bankListApi.injectEndpoints({
 /** Replaces the bank list with the official files an admin chose. */
 export const { useBankListImportMutation } = bankListFiles;
 
-/** Fetches an API file (photo, QR code) and gives an object URL to show it. */
+/** Fetches an API file (a QR code) and gives an object URL to show it. */
 export function useApiFile(path: string | null | undefined): {
   url: string | null;
   error: boolean;

@@ -66,7 +66,7 @@ import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { ReadingFields } from './readings';
 
 type Move = 'collect';
-const RECHECKABLE = new Set(['issued', 'listed', 'sold']);
+const RECHECKABLE = new Set(['issued']);
 
 /**
  * One warehouse receipt: what is stored and where, its intake and

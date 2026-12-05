@@ -25,13 +25,14 @@ export async function main(
   if (!scale) fail('--size must be showcase or large');
   loadEnv();
   await assertLocal().catch((e: Error) => fail(e.message));
+  // As of today: the sample's orders end within 29 days.
+  await bringClockToNow((m) => console.log(m));
   const app = await appContext();
   try {
     const summary = await new Seeder(app, {
       scale,
       log: (m) => console.log(m),
     }).run();
-    await bringClockToNow((m) => console.log(m));
     const file = writeCredentials(
       process.cwd(),
       'sample-credentials',

@@ -6,7 +6,6 @@ import {
   CashLedger__factory,
   OrderBook__factory,
   ProductRegistry__factory,
-  TradeLedger__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
 import { codeToBytes32, uuidToBytes32 } from '../../blockchain/utils/ids';
@@ -23,7 +22,6 @@ import { AuditLogService } from './log/audit-log.service';
 const ABIS = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
-  TradeLedger: TradeLedger__factory.abi,
   ProductRegistry: ProductRegistry__factory.abi,
   CashLedger: CashLedger__factory.abi,
   OrderBook: OrderBook__factory.abi,
@@ -76,13 +74,13 @@ describe('readable event arguments', () => {
     expect(
       readableArgs('WarehouseReceipt', {
         siteId: uuidToBytes32(SITE),
-        askingUnitPrice: '1000000',
+        price: '1000000',
         expiresAt: '1800000000',
         detailsHash: `0x${'ab'.repeat(32)}`,
       }),
     ).toEqual({
       siteId: SITE,
-      askingUnitPrice: '10000.00',
+      price: '10000.00',
       expiresAt: '2027-01-15T08:00:00.000Z',
       detailsHash: `0x${'ab'.repeat(32)}`,
     });
@@ -96,7 +94,7 @@ describe('readable event arguments', () => {
       }),
     ).toEqual({ role: 'seller', newStatus: 'verified' });
     expect(
-      readableArgs('TradeLedger', {
+      readableArgs('WarehouseReceipt', {
         receiptId: `0x${'0'.repeat(64)}`,
         produceCode: codeToBytes32('MAIZE'),
       }),
@@ -125,7 +123,7 @@ describe('readable event arguments', () => {
     });
     // An unknown value stays as it is; elsewhere the names mean nothing.
     expect(readableArgs('OrderBook', { reason: '7' })).toEqual({ reason: '7' });
-    expect(readableArgs('TradeLedger', { side: '1' })).toEqual({ side: '1' });
+    expect(readableArgs('CashLedger', { side: '1' })).toEqual({ side: '1' });
   });
 });
 

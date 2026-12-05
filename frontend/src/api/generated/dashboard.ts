@@ -30,7 +30,7 @@ export type QueueItemDto = {
   detail?: string | null;
   /** Who it concerns */
   person?: DashRefDto | null;
-  /** Waiting since (or due at, for deadlines) */
+  /** Waiting since */
   since: string;
   /** The item's values, by queue key, for wording it in any language (money in taka) */
   params: {
@@ -44,20 +44,16 @@ export type QueueDto = {
   /** Who acts on it */
   actionBy: string;
   count: number;
-  /** Urgent subsets: overdue, expiringSoon (24 h) */
-  urgent?: {
-    [key: string]: number;
-  };
   /** The 5 waiting longest */
   oldest: QueueItemDto[];
 };
 export type FiguresDto = {
-  /** Delivered deals, all time */
-  salesDelivered: string;
-  /** Platform fees: buyers’ on payment, sellers’ on payout */
+  /** The value of every trade, all time */
+  traded: string;
+  /** Trading fees, both sides, all time */
   feesEarned: string;
-  /** Paid to sellers, less their fees */
-  sellerPayouts: string;
+  /** Withdrawals paid to traders and confirmed */
+  paidOut: string;
   /** Receipts whose goods are still stored */
   receiptsStored: number;
   /** Verified participants by role */
@@ -68,8 +64,8 @@ export type FiguresDto = {
 export type TrendsDto = {
   /** Bangladesh calendar months */
   months: string[];
-  salesDelivered: string[];
-  sellerPayouts: string[];
+  traded: string[];
+  paidOut: string[];
   receiptsIssued: number[];
 };
 export type DashboardDto = {

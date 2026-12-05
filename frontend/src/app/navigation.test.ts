@@ -46,21 +46,20 @@ describe('navigation', () => {
       auditor: '/dashboard',
       warehouse: '/warehouse',
       inspector: '/warehouse',
-      buyer: '/marketplace',
-      seller: '/marketplace/mine',
+      buyer: '/exchange',
+      seller: '/exchange',
     });
   });
 
   it('follows the agreed map, with each role’s own words', () => {
     const labels = (role: Role) => NAV[role].map((n) => n.label);
     expect(labels('seller')).toEqual([
-      'marketplace',
       'exchange',
       'money',
       'myReceipts',
       'catalog',
     ]);
-    expect(labels('warehouse')).toEqual(['receipts', 'marketplace', 'catalog']);
+    expect(labels('warehouse')).toEqual(['receipts', 'catalog']);
     expect(labels('inspector')).toEqual(['receipts', 'catalog']);
     expect(NAV.inspector[0]!.pages!.map((page) => page.label)).toEqual([
       'allReceipts',
@@ -68,10 +67,7 @@ describe('navigation', () => {
       'mySites',
     ]);
     expect(labels('buyer')).toEqual([
-      'marketplace',
       'exchange',
-      'offers',
-      'requests',
       'money',
       'myReceipts',
       'catalog',
@@ -84,12 +80,18 @@ describe('navigation', () => {
     expect(labels('accounts').slice(0, 2)).toEqual(['dashboard', 'cash']);
     expect(labels('warehouse')).not.toContain('cash');
     // Traders see their own orders and trades; the office sees everyone's.
+    // Everyone here reads the trading fees.
     const exchange = (role: Role) =>
       NAV[role]
         .find((n) => n.area === 'exchange')
         ?.pages?.map((page) => page.label);
     for (const role of ['buyer', 'seller'] as const) {
-      expect(exchange(role)).toEqual(['markets', 'myOrders', 'myTrades']);
+      expect(exchange(role)).toEqual([
+        'markets',
+        'myOrders',
+        'myTrades',
+        'fees',
+      ]);
     }
     for (const role of [
       'super_admin',
@@ -97,7 +99,7 @@ describe('navigation', () => {
       'accounts',
       'auditor',
     ] as const) {
-      expect(exchange(role)).toEqual(['markets', 'orders', 'trades']);
+      expect(exchange(role)).toEqual(['markets', 'orders', 'trades', 'fees']);
     }
     for (const role of ['warehouse', 'inspector'] as const) {
       expect(exchange(role)).toBeUndefined();
@@ -144,7 +146,7 @@ describe('access', () => {
 
   it('treats an offline session like a signed-in one', () => {
     expect(
-      access(session({ status: 'offline', accessToken: null }), 'offers'),
+      access(session({ status: 'offline', accessToken: null }), 'money'),
     ).toBe('no-access');
     const operator = session({
       status: 'offline',
@@ -156,7 +158,9 @@ describe('access', () => {
 
   it('opens a role’s own areas and pages for everyone, and nothing else', () => {
     const buyer = session({ user: user('buyer') });
-    expect(access(buyer, 'offers')).toBe('ok');
+    expect(access(buyer, 'money')).toBe('ok');
+    expect(access(buyer, 'exchange', '/exchange/fees')).toBe('ok');
+    expect(access(buyer, 'exchange', '/exchange/orders')).toBe('ok');
     expect(access(buyer, undefined)).toBe('ok');
     expect(access(buyer, 'dashboard')).toBe('no-access');
     expect(access(buyer, 'catalog')).toBe('ok');
@@ -179,8 +183,8 @@ describe('access', () => {
 describe('after signing in', () => {
   it('returns to the page asked for, if this person may open it', () => {
     const operator = user('warehouse');
-    expect(landingFor(operator, '/marketplace?tab=warehouse')).toBe(
-      '/marketplace?tab=warehouse',
+    expect(landingFor(operator, '/warehouse?tab=issued')).toBe(
+      '/warehouse?tab=issued',
     );
     expect(landingFor(operator, '/warehouse/receipts/0x1')).toBe(
       '/warehouse/receipts/0x1',
@@ -191,7 +195,7 @@ describe('after signing in', () => {
 
   it('goes home instead of to another role’s page', () => {
     const buyer = user('buyer');
-    expect(landingFor(buyer, '/people')).toBe('/marketplace');
+    expect(landingFor(buyer, '/people')).toBe('/exchange');
     // A prefix of an area's path is not that area.
     expect(landingFor(buyer, '/peoplex')).toBe('/peoplex');
     expect(landingFor(user('seller', 'pending'), '/warehouse')).toBe('/status');
@@ -285,27 +289,17 @@ describe('someone with several roles', () => {
 
   it('gets all the sections of all their roles, each once, the catalog last', () => {
     const both = person('buyer', ['seller']);
-    expect(areas(both)).toEqual([
-      'marketplace',
-      'exchange',
-      'money',
-      'warehouse',
-      'offers',
-      'requests',
-      'catalog',
-    ]);
+    expect(areas(both)).toEqual(['exchange', 'money', 'warehouse', 'catalog']);
     expect(new Set(areas(both)).size).toBe(areas(both).length);
   });
 
   it('gets every page of a section they share, each once', () => {
     const both = person('buyer', ['seller']);
-    expect(pages(both, 'marketplace')).toEqual([
-      '/marketplace/mine',
-      '/marketplace',
-      '/marketplace/deals',
-      '/marketplace/deliveries',
-      '/marketplace/requests',
-      '/marketplace/fees',
+    expect(pages(both, 'exchange')).toEqual([
+      '/exchange',
+      '/exchange/orders',
+      '/exchange/trades',
+      '/exchange/fees',
     ]);
     expect(pages(both, 'catalog')).toEqual([
       '/catalog/produce',
@@ -320,18 +314,16 @@ describe('someone with several roles', () => {
   });
 
   it('lands on a section of theirs', () => {
-    expect(homeOf(person('buyer', ['seller']))).toBe('/marketplace/mine');
-    expect(homeOf(person('seller', ['buyer']))).toBe('/marketplace/mine');
+    expect(homeOf(person('buyer', ['seller']))).toBe('/exchange');
+    expect(homeOf(person('seller', ['buyer']))).toBe('/exchange');
   });
 
   it('opens what each role opens, and nothing else', () => {
     const both = signedIn(person('buyer', ['seller']));
-    expect(access(both, 'offers')).toBe('ok');
-    expect(access(both, 'marketplace', '/marketplace/mine')).toBe('ok');
+    expect(access(both, 'money')).toBe('ok');
+    expect(access(both, 'exchange', '/exchange/fees')).toBe('ok');
     expect(access(both, 'dashboard')).toBe('no-access');
-    expect(access(both, 'marketplace', '/marketplace/approvals')).toBe(
-      'no-access',
-    );
+    expect(access(both, 'cash', '/cash/withdrawals')).toBe('no-access');
     expect(access(both, 'catalog', '/catalog/produce')).toBe('ok');
     expect(access(both, 'warehouse')).toBe('ok');
     expect(access(both, 'people')).toBe('no-access');

@@ -637,7 +637,7 @@ export type RejectParticipantDto = {
 export type OpenWorkKind =
   | 'bank_details_entered'
   | 'receipts_held'
-  | 'offers_open'
+  | 'orders_open'
   | 'site_assigned'
   | 'sites_inspected';
 export type OpenWorkItemDto = {

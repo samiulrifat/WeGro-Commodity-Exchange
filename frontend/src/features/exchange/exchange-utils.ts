@@ -1,6 +1,11 @@
 import { useTranslation } from 'react-i18next';
-import type { NamedCodeDto, OrderStatus } from '@/api/generated/orders';
+import type {
+  FeeSlabDto,
+  NamedCodeDto,
+  OrderStatus,
+} from '@/api/generated/orders';
 import { useFormat } from '@/i18n/use-format';
+import { toPoisha } from '@/lib/money';
 import { useUnit } from '@/i18n/use-unit';
 
 type Tone = 'success' | 'neutral' | 'warning' | 'danger';
@@ -53,4 +58,14 @@ export function wholeUnits(text: string): number | null {
   return /^\d+$/.test(text.trim()) && n >= UNIT_KG && n % UNIT_KG === 0
     ? n
     : null;
+}
+
+/**
+ * The fixed fee per side for a trade of `amount` taka: the first slab whose
+ * upper limit it does not pass; the last has none (as the order book's feeFor).
+ */
+export function feeFor(amount: string, slabs: readonly FeeSlabDto[]): string {
+  const total = toPoisha(amount);
+  const slab = slabs.find((s) => s.upTo == null || total <= toPoisha(s.upTo));
+  return slab?.fee ?? '0.00';
 }

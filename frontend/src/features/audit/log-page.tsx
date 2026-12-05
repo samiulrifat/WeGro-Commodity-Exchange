@@ -28,7 +28,7 @@ import { useAuditWords } from './words';
 const PAGE_SIZE = 25;
 
 export interface LogSearch {
-  /** Route pattern, such as /api/listings/:id/approve. */
+  /** Route pattern, such as /api/orders/:id/cancel. */
   q?: string;
   outcome?: Outcome;
   from?: string;

@@ -474,27 +474,29 @@ describe('Data tools (node + database)', () => {
       expect(summary.stories).toEqual({
         stored: 1,
         rechecked: 1,
-        'sold-and-paid-out': 1,
+        traded: 1,
         'part-sold': 1,
-        'open-offers': 1,
+        'open-orders': 1,
       });
       expect(summary.receipts).toBe(5);
       const count = async (sql: string) => Number((await db.query(sql))[0].n);
-      const offers = Object.fromEntries(
+      const orders = Object.fromEntries(
         (
           await db.query(
-            `SELECT status, COUNT(*)::int AS n FROM offers GROUP BY 1`,
+            `SELECT side || ' ' || status AS k, COUNT(*)::int AS n FROM orders GROUP BY 1`,
           )
-        ).map((r: { status: string; n: number }) => [r.status, r.n]),
+        ).map((r: { k: string; n: number }) => [r.k, r.n]),
       );
-      // Two waiting for a seller's decision (on a receipt, on own produce), one
-      // waiting for payment, one paid, one paid out.
-      expect(offers).toEqual({
-        pending: 2,
-        approved: 1,
-        paid: 1,
-        seller_paid: 1,
+      // Traded: both filled. Part sold: the bid filled, the ask's rest
+      // waiting. Open orders: an ask and a bid that do not meet.
+      expect(orders).toEqual({
+        'bid filled': 2,
+        'ask filled': 1,
+        'ask open': 2,
+        'bid open': 1,
       });
+      expect(await count(`SELECT COUNT(*) AS n FROM trades`)).toBe(2);
+      // Five deposits, and a receipt for each buyer's part.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
@@ -502,10 +504,9 @@ describe('Data tools (node + database)', () => {
       ).toBe(5);
       expect(
         await count(
-          `SELECT COUNT(*) AS n FROM listings WHERE status = 'pending'`,
+          `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NOT NULL`,
         ),
-      ).toBe(1);
-      expect(await count(`SELECT COUNT(*) AS n FROM buyer_requests`)).toBe(1);
+      ).toBe(2);
 
       expect(await ledgerDisagreements(chain)).toEqual([]);
       await expect(seeder.run()).rejects.toThrow(/already loaded/);

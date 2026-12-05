@@ -13,7 +13,6 @@ const target = join(backend, 'src', 'blockchain', 'generated');
 const CONTRACTS = [
   ['access', 'AccessRegistry'],
   ['warehouse', 'WarehouseReceipt'],
-  ['trade', 'TradeLedger'],
   ['catalog', 'ProductRegistry'],
   ['cash', 'CashLedger'],
   ['exchange', 'OrderBook'],

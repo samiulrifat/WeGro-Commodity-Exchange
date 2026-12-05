@@ -26,6 +26,7 @@ import {
   BidCostDto,
   BidCostQueryDto,
   BookQueryDto,
+  FeeScheduleDto,
   ListMarketsQueryDto,
   ListOrdersQueryDto,
   ListTradesQueryDto,
@@ -34,6 +35,7 @@ import {
   OrderDto,
   PlaceAskDto,
   PlaceBidDto,
+  SetFeeSlabsDto,
   SetOpeningPriceDto,
   TradeDto,
 } from './dto/orders.dto';
@@ -102,6 +104,29 @@ export class OrdersController {
     @Body() dto: SetOpeningPriceDto,
   ): Promise<OrderBookDto> {
     return this.market.setOpeningPrice(actor, code, dto.price);
+  }
+
+  @Get('trading-fees')
+  @Roles(...TRADERS, ...OFFICE)
+  @ApiOkResponse({
+    type: FeeScheduleDto,
+    description: 'The fee each side of a trade pays, by the trade total',
+  })
+  fees(): Promise<FeeScheduleDto> {
+    return this.market.feeSchedule();
+  }
+
+  @Put('trading-fees')
+  @Roles(Role.SUPER_ADMIN)
+  @ApiOkResponse({
+    type: FeeScheduleDto,
+    description: 'For trades from now on; orders waiting pay them too',
+  })
+  setFees(
+    @CurrentUser() actor: AuthUser,
+    @Body() dto: SetFeeSlabsDto,
+  ): Promise<FeeScheduleDto> {
+    return this.market.setFeeSchedule(actor, dto);
   }
 
   @Get('orders/bid-cost')

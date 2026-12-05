@@ -3,8 +3,6 @@ export type { AccessRegistry } from './access/AccessRegistry.js';
 export { AccessRegistry__factory } from './factories/access/AccessRegistry__factory.js';
 export type { WarehouseReceipt } from './warehouse/WarehouseReceipt.js';
 export { WarehouseReceipt__factory } from './factories/warehouse/WarehouseReceipt__factory.js';
-export type { TradeLedger } from './trade/TradeLedger.js';
-export { TradeLedger__factory } from './factories/trade/TradeLedger__factory.js';
 export type { ProductRegistry } from './catalog/ProductRegistry.js';
 export { ProductRegistry__factory } from './factories/catalog/ProductRegistry__factory.js';
 export type { CashLedger } from './cash/CashLedger.js';

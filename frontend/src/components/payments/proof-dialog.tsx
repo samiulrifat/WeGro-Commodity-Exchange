@@ -3,7 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
-import type { DealProofsSubmitApiArg } from '@/api/generated/marketplace';
+import type { CashSubmitPayInApiArg } from '@/api/generated/cash';
 import { FormError } from '@/app/auth/form-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -21,7 +21,6 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { useFormat } from '@/i18n/use-format';
 import {
   BranchPicker,
   type Choice,
@@ -44,26 +43,25 @@ const TYPES = new Set([
 /**
  * Sending proof of a transfer: how much (at most what is left), when, how,
  * from which bank branch (bank, then district, then branch, its routing
- * number shown as the list has it), and 1 to 3 photos or PDFs. The clock of
- * the deal it pays for stops while Accounts checks it.
+ * number shown as the list has it), and 1 to 3 photos or PDFs, for Accounts
+ * to check against the bank statement.
  */
 export function ProofDialog({
-  remaining,
   text,
   onSubmit,
   onClose,
 }: {
-  /** What is left to pay; absent, any amount above zero (a pay-in). */
-  remaining?: string;
-  /** What happens once it is sent, when not a clock stopping. */
-  text?: string;
-  onSubmit: (body: DealProofsSubmitApiArg['body']) => Promise<unknown>;
+  /** What happens once it is sent. */
+  text: string;
+  /** The proof; the caller adds which account it was paid into. */
+  onSubmit: (
+    body: Omit<CashSubmitPayInApiArg['body'], 'paymentAccountId'>,
+  ) => Promise<unknown>;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const fmt = useFormat();
   const [busy, setBusy] = useState(false);
-  const [amount, setAmount] = useState(remaining?.replace(/\.00$/, '') ?? '');
+  const [amount, setAmount] = useState('');
   const [date, setDate] = useState(todayBd());
   const [method, setMethod] = useState<Method>('bank_deposit');
   const [paidFrom, setPaidFrom] = useState<Choice>({
@@ -76,12 +74,11 @@ export function ProofDialog({
   const [files, setFiles] = useState<File[]>([]);
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const left = remaining === undefined ? null : toPoisha(remaining);
   const typed = typedTaka(amount);
   const value = typed ? toPoisha(typed) : null;
   const banked = method !== 'cash';
   const problems = {
-    amount: value === null || value <= 0n || (left !== null && value > left),
+    amount: value === null || value <= 0n,
     date: !date || date > todayBd(),
     bank: banked && paidFrom.bankCode === null,
     district: banked && paidFrom.districtCode === null,
@@ -133,9 +130,7 @@ export function ProofDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <DialogHeader>
           <DialogTitle>{t('booking.upload')}</DialogTitle>
-          <DialogDescription>
-            {text ?? t('booking.uploadText')}
-          </DialogDescription>
+          <DialogDescription>{text}</DialogDescription>
         </DialogHeader>
         <form noValidate onSubmit={(e) => void send(e)} className="grid gap-5">
           <Field data-invalid={show('amount') || undefined}>
@@ -151,24 +146,9 @@ export function ProofDialog({
                 onChange={(e) => setAmount(e.target.value)}
                 className="pr-16 text-lg font-bold"
               />
-              {left !== null && value === left && (
-                <span className="absolute top-1/2 right-3 -translate-y-1/2 rounded-full bg-success-soft px-2 py-0.5 text-xs font-bold text-success">
-                  {t('booking.full')}
-                </span>
-              )}
             </div>
-            {remaining === undefined ? (
-              show('amount') && (
-                <FieldError>{t('booking.amountAny')}</FieldError>
-              )
-            ) : show('amount') ? (
-              <FieldError>
-                {t('booking.amountRule', { left: fmt.taka(remaining) })}
-              </FieldError>
-            ) : (
-              <FieldDescription>
-                {t('booking.leftToPay', { left: fmt.taka(remaining) })}
-              </FieldDescription>
+            {show('amount') && (
+              <FieldError>{t('booking.amountAny')}</FieldError>
             )}
           </Field>
 

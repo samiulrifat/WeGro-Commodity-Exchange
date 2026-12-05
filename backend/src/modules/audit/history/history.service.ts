@@ -37,7 +37,6 @@ import { ErrorCode } from '../../../common/errors/error-code';
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 const BYTES32 = /^0x[0-9a-f]{64}$/i;
-const NUMBER = /^\d{1,20}$/;
 
 interface Row {
   block_number: string;
@@ -100,7 +99,7 @@ export class HistoryService {
 
   /**
    * Ledger activity, newest first: every indexed event, or those naming a
-   * kind of record, or naming one record by its number or id (of any kind
+   * kind of record, or naming one record by its id (of any kind
    * when no kind is given). Each with the records it names, to open their
    * histories. The same GIN index serves every filter.
    */
@@ -277,13 +276,6 @@ function ledgerValue(kind: IdKind, id: string): string {
           code: ErrorCode.RECORD_NOT_FOUND,
         });
       return uuidToBytes32(id);
-    case 'number':
-      if (!NUMBER.test(id))
-        throw new NotFoundException({
-          message: 'Record not found',
-          code: ErrorCode.RECORD_NOT_FOUND,
-        });
-      return BigInt(id).toString();
     case 'bytes32':
       if (!BYTES32.test(id))
         throw new NotFoundException({
@@ -320,10 +312,9 @@ function asLedgerValue(kind: IdKind, id: string): string | null {
 
 /** A ledger argument back as the record id the API uses. */
 function recordId(kind: IdKind, value: unknown): string | null {
-  if (typeof value !== 'string' && typeof value !== 'number') return null;
+  if (typeof value !== 'string') return null;
   const v = String(value);
   if (kind === 'uuid') return bytes32ToUuidOrNull(v);
-  if (kind === 'number') return NUMBER.test(v) && v !== '0' ? v : null;
   if (!BYTES32.test(v) || /^0x0{64}$/.test(v)) return null;
   if (kind === 'code') {
     try {

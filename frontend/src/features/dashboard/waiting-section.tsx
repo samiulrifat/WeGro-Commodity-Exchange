@@ -3,17 +3,10 @@ import { ArrowRight, CircleCheck } from 'lucide-react';
 import { useTranslation } from 'react-i18next';
 import type { QueueDto, QueueItemDto } from '@/api/generated/dashboard';
 import { mayOpen } from '@/app/navigation';
-import { StatusPill } from '@/components/status-pill';
 import { useFormat } from '@/i18n/use-format';
 import { useAppSelector } from '@/store/hooks';
 import { useItemText } from './item-text';
-import {
-  DEADLINE_QUEUES,
-  isKnownQueue,
-  itemPath,
-  QUEUE_LIST,
-  type QueueKey,
-} from './queues';
+import { isKnownQueue, itemPath, QUEUE_LIST, type QueueKey } from './queues';
 
 type Known = QueueDto & { key: QueueKey };
 
@@ -81,20 +74,6 @@ function QueueCard({ queue: q }: { queue: Known }) {
           {fmt.number(q.count)}
         </span>
       </header>
-      {q.urgent && Object.values(q.urgent).some((n) => n > 0) && (
-        <span className="flex flex-wrap gap-1.5">
-          {Object.entries(q.urgent)
-            .filter(([, n]) => n > 0)
-            .map(([kind, n]) => (
-              <StatusPill key={kind} tone="danger" appearance="soft">
-                {t('dashboard.urgent.overdue', {
-                  count: n,
-                  n: fmt.number(n),
-                })}
-              </StatusPill>
-            ))}
-        </span>
-      )}
       <ul className="divide-y">
         {q.oldest.map((item) => (
           <li key={item.id} className="py-1">
@@ -131,9 +110,7 @@ function QueueItem({
   const text = useItemText();
   const path = itemPath(queueKey, item);
   const line = text(queueKey, item.params);
-  const when = DEADLINE_QUEUES.has(queueKey)
-    ? t('dashboard.dueWhen', { when: fmt.relative(item.since) })
-    : t('dashboard.waitingWhen', { when: fmt.relative(item.since) });
+  const when = t('dashboard.waitingWhen', { when: fmt.relative(item.since) });
   return (
     <div className="grid gap-0.5 text-sm">
       {path && mayOpen(user, path) ? (

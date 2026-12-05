@@ -34,8 +34,6 @@ const TABS: ReceiptTab[] = [
   'recheck',
   'issued',
   'expiring',
-  'listed',
-  'sold',
   'collected',
   'sold_out',
   'rejected',

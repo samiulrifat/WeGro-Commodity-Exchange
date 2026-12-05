@@ -5,7 +5,6 @@ import { NotificationKind } from './notification.enums';
 import { ReminderJob } from './reminder.job';
 
 const NOW = new Date('2026-10-14T06:00:00Z');
-const HOUR = 3_600_000;
 
 /**
  * Who is reminded of what, from rows as the database returns them. The
@@ -38,31 +37,6 @@ describe('ReminderJob', () => {
     jest.spyOn(Logger.prototype, 'log').mockImplementation(() => undefined);
   });
   afterEach(() => jest.restoreAllMocks());
-
-  it('reminds a buyer of an approved deal’s payment before it lapses', async () => {
-    const due = new Date(NOW.getTime() + 2 * HOUR);
-    const { job, sent } = setup({
-      offers: [
-        { id: '9', buyer_id: 'buyer-1', amount: '480000', payment_due_at: due },
-      ],
-    });
-    await expect(job.run()).resolves.toBe(1);
-    expect(sent).toEqual([
-      {
-        userId: 'buyer-1',
-        note: expect.objectContaining({
-          kind: NotificationKind.DEAL_PAYMENT_DUE,
-          title: 'Payment for deal #9 is due soon',
-          params: {
-            offerId: '9',
-            amount: '4800.00',
-            paymentDueAt: due.toISOString(),
-          },
-          subject: { type: 'offer', id: '9' },
-        }),
-      },
-    ]);
-  });
 
   it('tells whoever holds an expiring receipt, and its warehouse', async () => {
     const receipt = (id: string, over: object) => ({

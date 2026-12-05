@@ -1,6 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
+  ArrayMaxSize,
+  ArrayMinSize,
+  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
@@ -11,6 +14,7 @@ import {
   MaxLength,
   Min,
   IsDivisibleBy,
+  ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { NamedCodeDto, PersonRefDto } from '../../../common/dto/refs.dto';
@@ -108,6 +112,40 @@ export class SetOpeningPriceDto {
   price: string;
 }
 
+/** The most fee slabs the order book keeps (its MAX_FEE_SLABS). */
+export const MAX_FEE_SLABS = 20;
+
+export class FeeSlabInputDto {
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '50000.00',
+    description:
+      'The largest trade total (taka) this fee covers; the last slab has none',
+  })
+  @IsOptional()
+  @Matches(TAKA, { message: 'upTo must be taka, e.g. "50000"' })
+  upTo?: string | null;
+
+  @ApiProperty({ example: '20.00', description: 'Fee per side, taka' })
+  @Matches(TAKA, { message: 'fee must be taka, e.g. "20" or "20.50"' })
+  fee: string;
+}
+
+export class SetFeeSlabsDto {
+  @ApiProperty({
+    type: [FeeSlabInputDto],
+    description:
+      'Rising caps; the last slab has none. Each trade pays the fees of when it happens',
+  })
+  @IsArray()
+  @ArrayMinSize(1)
+  @ArrayMaxSize(MAX_FEE_SLABS)
+  @ValidateNested({ each: true })
+  @Type(() => FeeSlabInputDto)
+  slabs: FeeSlabInputDto[];
+}
+
 /** Open orders, or those that ended. */
 export enum OrderListStatus {
   OPEN = 'open',
@@ -171,6 +209,23 @@ export class BookQueryDto {
 }
 
 // --- Responses ---
+
+export class FeeSlabDto {
+  @ApiPropertyOptional({ nullable: true, type: String, example: '50000.00' })
+  upTo: string | null;
+
+  @ApiProperty({ example: '20.00' })
+  fee: string;
+}
+
+export class FeeScheduleDto {
+  @ApiProperty({
+    type: [FeeSlabDto],
+    description:
+      'Each side of a trade pays the fee of the first slab its total is within',
+  })
+  slabs: FeeSlabDto[];
+}
 
 export class BidCostDto {
   @ApiProperty({

@@ -8,6 +8,7 @@ import { HistoryService } from './history.service';
 
 const SITE = randomUUID();
 const BUYER = randomUUID();
+const WITHDRAWAL = randomUUID();
 const OPERATOR = '0x' + '0f'.repeat(20);
 const CURRENT_KEY = '0x' + '11'.repeat(20);
 const OLD_KEY = '0x' + '22'.repeat(20);
@@ -19,14 +20,12 @@ const event = (over: Record<string, unknown>) => ({
   block_time: new Date('2026-10-01T00:00:00Z'),
   tx_hash: '0xabc   ', // char(66) padding from the database
   tx_from: CURRENT_KEY,
-  contract: 'TradeLedger',
-  event_name: 'OfferMade',
+  contract: 'CashLedger',
+  event_name: 'WithdrawalRequested',
   args: {
-    offerId: '4',
-    listingId: '3',
-    buyerId: uuidToBytes32(BUYER),
-    quantity: '200',
-    unitPrice: '2400',
+    withdrawalId: uuidToBytes32(WITHDRAWAL),
+    participantId: uuidToBytes32(BUYER),
+    amount: '240000',
   },
   ...over,
 });
@@ -89,7 +88,7 @@ describe('HistoryService', () => {
     expect(sql).toContain(
       'WHERE (contract = $2 AND args @> $1::jsonb) OR (contract = $4 AND args @> $3::jsonb)',
     );
-    expect(sql).toContain('OR (contract = $10 AND args @> $9::jsonb)');
+    expect(sql).toContain('OR (contract = $6 AND args @> $5::jsonb)');
     expect(sql).toContain('ORDER BY block_number ASC, log_index ASC');
     expect(params).toEqual([
       JSON.stringify({ receiptId: value }),
@@ -98,22 +97,18 @@ describe('HistoryService', () => {
       'WarehouseReceipt',
       JSON.stringify({ childId: value }),
       'WarehouseReceipt',
-      JSON.stringify({ receiptId: value }),
-      'TradeLedger',
-      JSON.stringify({ receiptPartId: value }),
-      'TradeLedger',
     ]);
   });
 
   it('turns each id kind into its ledger form, and 404s an id that cannot be one', async () => {
     const { service, query } = build([]);
-    await service.history('offer', '0004', {
+    await service.history('withdrawal', WITHDRAWAL.toUpperCase(), {
       limit: 5,
       skip: 0,
     } as never);
     expect(query.mock.calls[0][1]).toEqual([
-      JSON.stringify({ offerId: '4' }),
-      'TradeLedger',
+      JSON.stringify({ withdrawalId: uuidToBytes32(WITHDRAWAL) }),
+      'CashLedger',
     ]);
     await service.history('warehouse-site', SITE.toUpperCase(), {
       limit: 5,
@@ -149,7 +144,7 @@ describe('HistoryService', () => {
       } as never),
     ).rejects.toThrow(NotFoundException);
     await expect(
-      service.history('offer', '-1', { limit: 5, skip: 0 } as never),
+      service.history('receipt', '0x12', { limit: 5, skip: 0 } as never),
     ).rejects.toThrow(NotFoundException);
   });
 
@@ -158,7 +153,7 @@ describe('HistoryService', () => {
       event({}),
       event({ tx_from: OLD_KEY, log_index: 1 }),
     ]);
-    const page = await service.history('offer', '4', {
+    const page = await service.history('withdrawal', WITHDRAWAL, {
       limit: 20,
       skip: 0,
     } as never);
@@ -176,11 +171,11 @@ describe('HistoryService', () => {
 
   it('calls the operator’s expiries the system, and leaves unknown senders unnamed', async () => {
     const { service } = build([
-      event({ tx_from: OPERATOR, event_name: 'DealExpired' }),
+      event({ tx_from: OPERATOR, event_name: 'OrderExpired' }),
       event({ tx_from: STRANGER }),
       event({ tx_from: null }),
     ]);
-    const page = await service.history('offer', '4', {
+    const page = await service.history('withdrawal', WITHDRAWAL, {
       limit: 20,
       skip: 0,
     } as never);
@@ -194,22 +189,28 @@ describe('HistoryService', () => {
   it('shows the people an event names, with readable arguments', async () => {
     const { service } = build([event({})]);
     const [entry] = (
-      await service.history('offer', '4', { limit: 20, skip: 0 } as never)
+      await service.history('withdrawal', WITHDRAWAL, {
+        limit: 20,
+        skip: 0,
+      } as never)
     ).items;
     expect(entry.parties).toEqual({
       [BUYER]: `name-${BUYER.slice(0, 4)}`,
     });
     expect(entry.details).toMatchObject({
-      offerId: '4',
-      buyerId: BUYER,
-      unitPrice: '24.00',
+      withdrawalId: WITHDRAWAL,
+      participantId: BUYER,
+      amount: '2400.00',
     });
     expect(entry.title).toEqual(expect.any(String));
   });
 
   it('looks up past keys only for addresses the users table does not know', async () => {
     const { service, query } = build([event({})]);
-    await service.history('offer', '4', { limit: 20, skip: 0 } as never);
+    await service.history('withdrawal', WITHDRAWAL, {
+      limit: 20,
+      skip: 0,
+    } as never);
     expect(
       query.mock.calls.some(([sql]) =>
         String(sql).includes('CROSS JOIN LATERAL'),
@@ -229,12 +230,19 @@ describe('HistoryService', () => {
         event_name: 'SiteUpdated',
         args: { siteId: uuidToBytes32(SITE) },
       }),
+      event({
+        contract: 'WarehouseReceipt',
+        event_name: 'SiteUpdated',
+        // Not text: no id at all.
+        args: { siteId: 7 },
+      }),
     ]);
-    const [stray, site] = (
+    const [stray, site, number] = (
       await service.activity({ limit: 20, skip: 0 } as never)
     ).items;
     expect(stray.records).toEqual([]);
     expect(site.records).toEqual([{ type: 'warehouse-site', id: SITE }]);
+    expect(number.records).toEqual([]);
   });
 
   it('opens a product by its code, and never bytes that are not one', async () => {
@@ -264,7 +272,7 @@ describe('HistoryService', () => {
     const { service } = build([
       event({
         contract: 'WarehouseReceipt',
-        event_name: 'ReceiptSplit',
+        event_name: 'PartTransferred',
         args: { parentId: receipt, childId: `0x${'0'.repeat(64)}` },
       }),
     ]);
@@ -278,7 +286,7 @@ describe('HistoryService', () => {
   it('reads short texts the ledger keeps as words, and leaves hashes as they are', () => {
     const hash = `0x${'ab'.repeat(32)}`;
     expect(
-      readableArgs('TradeLedger', {
+      readableArgs('WarehouseReceipt', {
         bagMark: codeToBytes32('BAG-12'),
         detailsHash: hash,
       }),

@@ -50,10 +50,10 @@ export async function boot(env: Record<string, string>) {
     },
     day,
   );
-  /** A deal the seller approved that the buyer never pays; returns its id. */
-  const unpaidDeal = async () => m.deal(await m.listing(), 100);
+  /** An ask ending today that nobody meets; returns its id. */
+  const waitingAsk = () => m.ask();
   const travel = async (seconds: number) => {
     return chainTravel(chain.app, seconds);
   };
-  return { chain, t, as, unpaidDeal, travel };
+  return { chain, t, as, waitingAsk, travel };
 }

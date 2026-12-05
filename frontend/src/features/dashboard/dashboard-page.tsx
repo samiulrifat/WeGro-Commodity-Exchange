@@ -28,7 +28,7 @@ const PEOPLE_ORDER = [
 /**
  * The office's dashboard, work first: headline figures, what is waiting
  * for this role, then the stock in store, the people by role and 12-month
- * trends of the marketplace. Fetched afresh on every visit.
+ * trends of the exchange. Fetched afresh on every visit.
  */
 export function DashboardPage() {
   const { t } = useTranslation();
@@ -86,8 +86,8 @@ function Dashboard({ d }: { d: DashboardDto }) {
         />
         <StatCard
           tone="positive"
-          value={fmt.takaShort(f.salesDelivered)}
-          label={t('dashboard.figures.salesDelivered')}
+          value={fmt.takaShort(f.traded)}
+          label={t('dashboard.figures.traded')}
         />
         <StatCard
           tone="positive"
@@ -96,8 +96,8 @@ function Dashboard({ d }: { d: DashboardDto }) {
         />
         <StatCard
           tone="total"
-          value={fmt.takaShort(f.sellerPayouts)}
-          label={t('dashboard.figures.sellerPayouts')}
+          value={fmt.takaShort(f.paidOut)}
+          label={t('dashboard.figures.paidOut')}
         />
       </div>
       <WaitingSection queues={d.queues} />
@@ -201,8 +201,8 @@ function Trends({ d }: { d: DashboardDto }) {
     whole: true,
   };
   const charts = [
-    { key: 'salesDelivered', values: tr.salesDelivered.map(Number), ...money },
-    { key: 'sellerPayouts', values: tr.sellerPayouts.map(Number), ...money },
+    { key: 'traded', values: tr.traded.map(Number), ...money },
+    { key: 'paidOut', values: tr.paidOut.map(Number), ...money },
     { key: 'receiptsIssued', values: tr.receiptsIssued, ...counts },
   ] as const;
   return (

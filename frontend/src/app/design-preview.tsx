@@ -313,11 +313,15 @@ function FormatsPreview() {
   const [now] = useState(Date.now);
   const note = notificationText(
     {
-      kind: 'offer.approved',
-      title: 'Your offer was approved',
-      body: 'Pay by tomorrow, or the deal lapses',
+      kind: 'order.part-filled',
+      title: '300 kg of your Maize order traded at ৳30.00',
+      body: '700 kg still waits in the order book',
       params: {
-        paymentDueAt: new Date(now + 86_400_000).toISOString(),
+        quantity: '300',
+        product: 'Maize',
+        productBn: 'ভুট্টা',
+        price: '30.00',
+        remaining: '700',
       },
     },
     i18n,

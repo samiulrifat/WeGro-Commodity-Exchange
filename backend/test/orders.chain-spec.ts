@@ -655,6 +655,66 @@ describe('The order book (node + database)', () => {
     });
   });
 
+  describe('trading fees', () => {
+    it('shows the slabs to everyone in the exchange; only the super admin changes them', async () => {
+      type Slab = { upTo: string | null; fee: string };
+      const before = (await as(t.buyer).get('/trading-fees').expect(200)).body
+        .data.slabs as Slab[];
+      expect(before.at(-1)!.upTo).toBeNull();
+      await as(t.seller).get('/trading-fees').expect(200);
+      await as(t.auditor).get('/trading-fees').expect(200);
+      await as(t.warehouse).get('/trading-fees').expect(403);
+
+      const slabs = [
+        { upTo: '1000', fee: '5' },
+        { upTo: '100000', fee: '50' },
+        { fee: '200' },
+      ];
+      await as(t.admin).put('/trading-fees', { slabs }).expect(403);
+      // Caps that do not rise, a zero cap, a capped last slab: refused
+      // before the ledger is asked.
+      for (const bad of [
+        [{ upTo: '1000', fee: '5' }, { upTo: '1000', fee: '6' }, { fee: '7' }],
+        [{ upTo: '0', fee: '5' }, { fee: '7' }],
+        [
+          { upTo: '1000', fee: '5' },
+          { upTo: '5000', fee: '7' },
+        ],
+      ]) {
+        const refused = await as(t.super_admin)
+          .put('/trading-fees', { slabs: bad })
+          .expect(422);
+        expect(refused.body.code).toBe('FEE_SLABS_INVALID');
+      }
+      await as(t.super_admin).put('/trading-fees', { slabs: [] }).expect(400);
+      await as(t.super_admin)
+        .put('/trading-fees', { slabs: [{ fee: 'free' }] })
+        .expect(400);
+
+      const set = await as(t.super_admin)
+        .put('/trading-fees', { slabs })
+        .expect(200);
+      expect(set.body.data.slabs).toEqual([
+        { upTo: '1000.00', fee: '5.00' },
+        { upTo: '100000.00', fee: '50.00' },
+        { upTo: null, fee: '200.00' },
+      ]);
+      // A bid's cost follows at once: ৳3,000 is in the second slab.
+      const cost = await as(t.buyer)
+        .get(`/orders/bid-cost?productCode=${product}&quantity=100&price=30`)
+        .expect(200);
+      expect(cost.body.data).toMatchObject({ total: '3000.00', fee: '50.00' });
+
+      // Back as they were, for what follows.
+      await as(t.super_admin)
+        .put('/trading-fees', { slabs: before })
+        .expect(200);
+      expect(
+        (await as(t.buyer).get('/trading-fees').expect(200)).body.data.slabs,
+      ).toEqual(before);
+    });
+  });
+
   describe('the ledger', () => {
     it('agrees with every order', async () => {
       expect(

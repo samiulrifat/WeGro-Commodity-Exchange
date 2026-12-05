@@ -222,7 +222,7 @@ describe('the payment accounts page', () => {
     );
     expect(await screen.findByText('No payment accounts yet')).toBeTruthy();
     expect(
-      screen.getByText('Add one so buyers know where to pay.'),
+      screen.getByText('Add one so traders know where to pay in.'),
     ).toBeTruthy();
   });
 

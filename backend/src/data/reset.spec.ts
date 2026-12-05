@@ -181,9 +181,9 @@ describe('resetLocal', () => {
         ),
       ]),
     );
-    // Sample data runs from the chain's start; only then is it brought to now.
+    // The clock is brought to now first: the sample's orders are today's.
     expect(bringClockToNow).toHaveBeenCalledTimes(1);
-    expect(bringClockToNow.mock.invocationCallOrder[0]).toBeGreaterThan(
+    expect(bringClockToNow.mock.invocationCallOrder[0]).toBeLessThan(
       seederRun.mock.invocationCallOrder[0]!,
     );
   });

@@ -19,11 +19,11 @@ const user = (role: string, id = 'me') =>
 const note = (over: Partial<NotificationDto> = {}): NotificationDto => ({
   id: 9,
   category: 'action',
-  kind: 'offer.made',
-  title: 'Offer #4 awaiting approval',
+  kind: 'pay-in.submitted',
+  title: 'A pay-in of ৳5,000.00 waits to be checked against the bank statement',
   body: null,
-  params: { offerId: '4', quantity: '200', unitPrice: '41.00', listingId: '2' },
-  subject: { type: 'offer', id: '4' },
+  params: { amount: '5000.00' },
+  subject: { type: 'pay-in', id: 'p4' },
   createdAt: new Date().toISOString(),
   readAt: null,
   ...over,
@@ -31,13 +31,9 @@ const note = (over: Partial<NotificationDto> = {}): NotificationDto => ({
 
 describe('where a notification leads', () => {
   it('to the record, where this reader may open it', () => {
+    // A record of a retired kind leads nowhere.
     const offer = { kind: 'offer.made', subject: { type: 'offer', id: '4' } };
-    expect(recordLink(offer as never, user('admin'))).toBe(
-      '/marketplace/deals/4',
-    );
-    expect(recordLink(offer as never, user('buyer'))).toBe(
-      '/marketplace/deals/4',
-    );
+    expect(recordLink(offer as never, user('admin'))).toBeNull();
     // An office reader sees the sites list; a seller their receipts.
     const site = { kind: 'site.assigned', subject: { type: 'site', id: 's1' } };
     expect(recordLink(site as never, user('admin'))).toBe('/warehouse/sites');
@@ -135,10 +131,10 @@ describe('inbox', () => {
       return undefined;
     });
     await renderPage(<InboxPage />, '/notifications');
-    const offer = await screen.findByRole('link', {
-      name: /Offer #4 awaiting approval/,
+    const payIn = await screen.findByRole('link', {
+      name: /A pay-in of ৳\s?5,000 waits to be checked/,
     });
-    expect(offer.getAttribute('href')).toBe('/marketplace/deals/4');
+    expect(payIn.getAttribute('href')).toBe('/cash/pay-ins/p4');
     expect(screen.getByText('Needs Your Action')).toBeTruthy();
     expect(
       screen
@@ -147,7 +143,7 @@ describe('inbox', () => {
     ).toBe('/warehouse/receipts/0xabc');
     expect(screen.getByRole('tab', { name: 'Unread (1)' })).toBeTruthy();
 
-    await userEvent.click(offer);
+    await userEvent.click(payIn);
     await waitFor(() =>
       expect(
         sent.some(
@@ -168,9 +164,7 @@ describe('inbox', () => {
           body: {
             data: before
               ? {
-                  items: [
-                    note({ id: 3, params: { ...note().params, offerId: '3' } }),
-                  ],
+                  items: [note({ id: 3, params: { amount: '300.00' } })],
                   nextBefore: null,
                 }
               : { items: [note()], nextBefore: 9 },
@@ -187,7 +181,9 @@ describe('inbox', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: 'Show Older' }),
     );
-    expect(await screen.findByText('Offer #3 awaiting approval')).toBeTruthy();
+    expect(
+      await screen.findByText(/A pay-in of ৳\s?300 waits to be checked/),
+    ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show Older' })).toBeNull();
 
     await userEvent.click(screen.getByRole('tab', { name: 'Unread (2)' }));

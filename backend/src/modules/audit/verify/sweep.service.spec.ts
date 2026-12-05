@@ -99,11 +99,11 @@ describe('SweepService', () => {
     const { service, runs, findings } = build(
       {
         warehouse_sites: [uuid(1), uuid(2)],
-        offers: ['3', '4'],
+        orders: [uuid(3), uuid(4)],
         warehouse_receipts: ['0x' + 'ab'.repeat(32) + '  '],
       },
       (type, id) =>
-        Promise.resolve(type === 'offer' && id === '4' ? ['status'] : []),
+        Promise.resolve(type === 'order' && id === uuid(4) ? ['status'] : []),
     );
     const run = await service.start(auditor);
     expect(run.status).toBe('running');
@@ -114,7 +114,12 @@ describe('SweepService', () => {
       mismatched: 1,
     });
     expect(findings).toEqual([
-      { runId: run.id, type: 'offer', recordId: '4', mismatches: ['status'] },
+      {
+        runId: run.id,
+        type: 'order',
+        recordId: uuid(4),
+        mismatches: ['status'],
+      },
     ]);
   });
 

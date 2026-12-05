@@ -31,8 +31,6 @@ const TITLES: Readonly<Record<string, string>> = {
   ExpiryExtended: 'Storage term extended after re-check',
   RecheckRecorded: 'Re-check recorded, awaiting inspection',
   RecheckRejected: 'Re-check rejected by the inspector',
-  ReceiptListed: 'Receipt listing changed',
-  ReceiptSplit: 'Receipt split for a buyer',
   PartTransferred: 'Part of the receipt moved to a new holder',
   ReceiptCollected: 'Goods collected from the warehouse',
   UnitsLocked: 'Kilograms held for a sell order',
@@ -65,33 +63,11 @@ const TITLES: Readonly<Record<string, string>> = {
   Traded: 'Trade made',
   MatchingPaused: 'Matching paused at the limit, to carry on',
   MaxMatchesSet: 'Matches per transaction changed',
-  // TradeLedger
-  ListingCreated: 'Listed for sale',
-  ExternalListingCreated: 'Listed by an outside seller',
-  ListingApproved: 'Listing approved',
-  ListingRejected: 'Listing turned down',
-  SellerPaid: 'Seller paid',
-  FeeSlabsSet: 'Platform fees changed',
-  ListingCancelled: 'Listing cancelled',
-  ListingSoldOut: 'Listing sold out',
-  OfferMade: 'Offer made',
-  OfferWithdrawn: 'Offer withdrawn',
-  OfferRejected: 'Offer rejected',
-  OfferApproved: 'Offer approved: deal made',
-  DealCancelled: 'Deal cancelled',
-  DealExpired: 'Deal expired unpaid',
-  DealPaused: 'Payment proof received; deal clock stopped',
-  DealResumed: 'Deal clock running again',
-  DealTtlUpdated: 'Deal payment time limit changed',
-  BuyerPaymentConfirmed: 'Buyer payment confirmed',
-  DeliveryConfirmed: 'Delivery confirmed',
-  DealDelivered: 'Deal delivered',
-  RequestPosted: 'Buyer request posted',
-  RequestCancelled: 'Buyer request cancelled',
+  FeeSlabsSet: 'Trading fees changed',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */
-export const SYSTEM_EVENTS: ReadonlySet<string> = new Set(['DealExpired']);
+export const SYSTEM_EVENTS: ReadonlySet<string> = new Set(['OrderExpired']);
 
 /** Amounts in poisha, shown as taka. */
 const MONEY = new Set([
@@ -104,23 +80,16 @@ const MONEY = new Set([
   'sellerFee',
   'fromLocked',
   'fromAvailable',
-  'unitPrice',
-  'askingUnitPrice',
-  'maxUnitPrice',
+  'caps',
+  'fees',
 ]);
 /** Ledger seconds, shown as ISO times. */
-const TIMES = new Set([
-  'expiresAt',
-  'paymentDueAt',
-  'newExpiresAt',
-  'validUntil',
-]);
+const TIMES = new Set(['expiresAt', 'newExpiresAt']);
 /** Short readable codes kept as bytes32. */
 const CODES = new Set(['produceCode']);
 /** Participant ids: their names are looked up. */
 export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'participantId',
-  'buyerId',
   'operatorId',
   'inspectorId',
   'owner',

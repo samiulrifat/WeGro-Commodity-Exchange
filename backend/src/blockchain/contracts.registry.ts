@@ -19,8 +19,6 @@ import {
   OrderBook__factory,
   type ProductRegistry,
   ProductRegistry__factory,
-  type TradeLedger,
-  TradeLedger__factory,
   type WarehouseReceipt,
   WarehouseReceipt__factory,
 } from './generated';
@@ -29,7 +27,6 @@ import {
 export interface PlatformContracts {
   AccessRegistry: AccessRegistry;
   WarehouseReceipt: WarehouseReceipt;
-  TradeLedger: TradeLedger;
   ProductRegistry: ProductRegistry;
   CashLedger: CashLedger;
   OrderBook: OrderBook;
@@ -45,7 +42,6 @@ export const FACTORIES: {
 } = {
   AccessRegistry: AccessRegistry__factory,
   WarehouseReceipt: WarehouseReceipt__factory,
-  TradeLedger: TradeLedger__factory,
   ProductRegistry: ProductRegistry__factory,
   CashLedger: CashLedger__factory,
   OrderBook: OrderBook__factory,
@@ -164,29 +160,20 @@ export class ContractsRegistry implements OnModuleInit {
   private async verifyDeployment(): Promise<void> {
     const access = this.info('AccessRegistry').address;
     const orderBook = this.info('OrderBook').address;
-    const [
-      network,
-      codes,
-      registries,
-      tradeLinked,
-      receiptsLinked,
-      cashLinked,
-    ] = await Promise.all([
-      this.provider.getNetwork(),
-      Promise.all(this.all().map((c) => this.provider.getCode(c.address))),
-      Promise.all(
-        GUARDED.map((n) =>
-          (
-            this.contracts[n] as unknown as { registry(): Promise<string> }
-          ).registry(),
+    const [network, codes, registries, receiptsLinked, cashLinked] =
+      await Promise.all([
+        this.provider.getNetwork(),
+        Promise.all(this.all().map((c) => this.provider.getCode(c.address))),
+        Promise.all(
+          GUARDED.map((n) =>
+            (
+              this.contracts[n] as unknown as { registry(): Promise<string> }
+            ).registry(),
+          ),
         ),
-      ),
-      this.contracts.WarehouseReceipt.isLinkedContract(
-        this.info('TradeLedger').address,
-      ),
-      this.contracts.WarehouseReceipt.isLinkedContract(orderBook),
-      this.contracts.CashLedger.isLinkedContract(orderBook),
-    ]);
+        this.contracts.WarehouseReceipt.isLinkedContract(orderBook),
+        this.contracts.CashLedger.isLinkedContract(orderBook),
+      ]);
 
     const problems: string[] = [];
     if (Number(network.chainId) !== this.chainId) {
@@ -205,8 +192,6 @@ export class ContractsRegistry implements OnModuleInit {
         );
       }
     });
-    if (!tradeLinked)
-      problems.push('TradeLedger is not linked in WarehouseReceipt');
     if (!receiptsLinked)
       problems.push('OrderBook is not linked in WarehouseReceipt');
     if (!cashLinked) problems.push('OrderBook is not linked in CashLedger');

@@ -17,8 +17,8 @@ import type {
 import { PaymentAccount } from './entities/payment-account.entity';
 
 /**
- * WeGro's bank accounts that buyers pay into: kept by the super admin
- * and Accounts, shown to buyers with their deal.
+ * WeGro's bank accounts: those holding traders' balances, which traders pay
+ * into, and the exchange's others. Kept by the super admin and Accounts.
  */
 @Injectable()
 export class PaymentAccountsService {
@@ -29,12 +29,12 @@ export class PaymentAccountsService {
   ) {}
 
   /**
-   * In use, in the order payers see them (only those for balances or for
-   * deals, when asked); or every one, retired too.
+   * In use, in the order payers see them (only those holding balances, or
+   * only the others, when asked); or every one, retired too.
    */
   async list(
     includeRetired = false,
-    use?: 'balances' | 'deals',
+    use?: 'balances' | 'other',
   ): Promise<PaymentAccountDto[]> {
     const rows = await this.accounts.find({
       where: {

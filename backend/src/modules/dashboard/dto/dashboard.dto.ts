@@ -12,13 +12,13 @@ export class QueueItemDto {
   @ApiProperty({ description: 'The record id, for linking' })
   id: string;
 
-  @ApiProperty({ example: 'Offer #12 on Maize Bogura' })
+  @ApiProperty({ example: 'Pay-in' })
   title: string;
 
   @ApiPropertyOptional({
     nullable: true,
     type: String,
-    example: '2000 kg at 31.00',
+    example: 'BOGURA',
   })
   detail: string | null;
 
@@ -29,7 +29,7 @@ export class QueueItemDto {
   })
   person: DashRefDto | null;
 
-  @ApiProperty({ description: 'Waiting since (or due at, for deadlines)' })
+  @ApiProperty({ description: 'Waiting since' })
   since: Date;
 
   @ApiProperty({
@@ -38,7 +38,7 @@ export class QueueItemDto {
       oneOf: [{ type: 'string' }, { type: 'number' }, { type: 'boolean' }],
       nullable: true,
     },
-    example: { id: 12, quantity: '2000', produce: 'MAIZE', unitPrice: '31.00' },
+    example: { amount: '5000.00' },
     description:
       "The item's values, by queue key, for wording it in any language (money in taka)",
   })
@@ -46,10 +46,12 @@ export class QueueItemDto {
 }
 
 export class QueueDto {
-  @ApiProperty({ example: 'offers.pending' })
+  @ApiProperty({ example: 'pay-ins.to-record' })
   key: string;
 
-  @ApiProperty({ example: 'Offers awaiting approval' })
+  @ApiProperty({
+    example: 'Traders’ pay-ins to check against the bank statement',
+  })
   title: string;
 
   @ApiProperty({ example: 'admin', description: 'Who acts on it' })
@@ -58,29 +60,19 @@ export class QueueDto {
   @ApiProperty()
   count: number;
 
-  @ApiPropertyOptional({
-    type: 'object',
-    additionalProperties: { type: 'number' },
-    example: { overdue: 2 },
-    description: 'Urgent subsets: overdue, expiringSoon (24 h)',
-  })
-  urgent?: Record<string, number>;
-
   @ApiProperty({ type: [QueueItemDto], description: 'The 5 waiting longest' })
   oldest: QueueItemDto[];
 }
 
 export class FiguresDto {
-  @ApiProperty({ description: 'Delivered deals, all time' })
-  salesDelivered: string;
+  @ApiProperty({ description: 'The value of every trade, all time' })
+  traded: string;
 
-  @ApiProperty({
-    description: 'Platform fees: buyers’ on payment, sellers’ on payout',
-  })
+  @ApiProperty({ description: 'Trading fees, both sides, all time' })
   feesEarned: string;
 
-  @ApiProperty({ description: 'Paid to sellers, less their fees' })
-  sellerPayouts: string;
+  @ApiProperty({ description: 'Withdrawals paid to traders and confirmed' })
+  paidOut: string;
 
   @ApiProperty({ description: 'Receipts whose goods are still stored' })
   receiptsStored: number;
@@ -103,10 +95,10 @@ export class TrendsDto {
   months: string[];
 
   @ApiProperty({ type: [String] })
-  salesDelivered: string[];
+  traded: string[];
 
   @ApiProperty({ type: [String] })
-  sellerPayouts: string[];
+  paidOut: string[];
 
   @ApiProperty({ type: [Number] })
   receiptsIssued: number[];

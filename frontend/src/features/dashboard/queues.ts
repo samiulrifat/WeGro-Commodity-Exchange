@@ -5,11 +5,6 @@ export const QUEUE_KEYS = [
   'participants.pending',
   'bank-accounts.pending',
   'sites.no-inspector',
-  'listings.pending',
-  'deal-proofs.pending',
-  'deals.awaiting-payment',
-  'deliveries.discrepancy',
-  'payouts.due',
   'pay-ins.to-record',
   'pay-ins.to-approve',
   'withdrawals.to-pay',
@@ -35,17 +30,6 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
   'sites.no-inspector': { to: '/warehouse/sites' },
-  'listings.pending': { to: '/marketplace/approvals' },
-  'deal-proofs.pending': { to: '/marketplace/payments' },
-  'deals.awaiting-payment': {
-    to: '/marketplace/payments',
-    search: { tab: 'deals' },
-  },
-  'deliveries.discrepancy': {
-    to: '/marketplace/deliveries',
-    search: { tab: 'mismatch' },
-  },
-  'payouts.due': { to: '/marketplace/payouts' },
   'pay-ins.to-record': { to: '/cash' },
   'pay-ins.to-approve': { to: '/cash', search: { tab: 'recorded' } },
   'withdrawals.to-pay': { to: '/cash/withdrawals' },
@@ -63,14 +47,6 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
       return item.person ? `/people/${item.person.id}` : null;
     case 'sites.no-inspector':
       return '/warehouse/sites';
-    case 'listings.pending':
-      return `/marketplace/listings/${item.id}`;
-    case 'deal-proofs.pending':
-      return '/marketplace/payments';
-    case 'deals.awaiting-payment':
-    case 'deliveries.discrepancy':
-    case 'payouts.due':
-      return `/marketplace/deals/${item.id}`;
     case 'pay-ins.to-record':
     case 'pay-ins.to-approve':
       return `/cash/pay-ins/${item.id}`;
@@ -79,6 +55,3 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
       return `/cash/withdrawals/${item.id}`;
   }
 }
-
-/** Queues whose item time is a deadline (due at), not when it began waiting. */
-export const DEADLINE_QUEUES = new Set<QueueKey>(['deals.awaiting-payment']);

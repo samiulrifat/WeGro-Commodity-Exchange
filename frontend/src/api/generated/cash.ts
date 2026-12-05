@@ -439,7 +439,7 @@ export type PaymentAccountDto = {
   accountNumber: string;
   active: boolean;
   sortOrder: number;
-  /** Holds traders’ balances (pay-ins); otherwise deal payments */
+  /** Holds traders’ balances (pay-ins); otherwise one of the exchange’s own */
   holdsBalances: boolean;
   updatedAt: string;
 };

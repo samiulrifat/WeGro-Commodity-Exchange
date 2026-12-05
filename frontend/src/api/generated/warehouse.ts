@@ -322,14 +322,7 @@ export type WarehouseListApiArg = {
   limit?: number;
   siteId?: string;
   status?:
-    | 'submitted'
-    | 'pending'
-    | 'rejected'
-    | 'issued'
-    | 'listed'
-    | 'sold'
-    | 'collected'
-    | 'sold_out';
+    'submitted' | 'pending' | 'rejected' | 'issued' | 'collected' | 'sold_out';
   /** Only receipts with a re-check waiting for an inspector */
   recheckPending?: 'true';
   /** Only receipts still held that expire on or before this day (a re-check is due) */
@@ -605,14 +598,7 @@ export type ReceiptDetailDto = {
   quantity: number;
   originalQuantity: number;
   status:
-    | 'submitted'
-    | 'pending'
-    | 'rejected'
-    | 'issued'
-    | 'listed'
-    | 'sold'
-    | 'collected'
-    | 'sold_out';
+    'submitted' | 'pending' | 'rejected' | 'issued' | 'collected' | 'sold_out';
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;
@@ -669,14 +655,7 @@ export type ReceiptDto = {
   quantity: number;
   originalQuantity: number;
   status:
-    | 'submitted'
-    | 'pending'
-    | 'rejected'
-    | 'issued'
-    | 'listed'
-    | 'sold'
-    | 'collected'
-    | 'sold_out';
+    'submitted' | 'pending' | 'rejected' | 'issued' | 'collected' | 'sold_out';
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;

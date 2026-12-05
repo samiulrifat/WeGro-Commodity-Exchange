@@ -33,10 +33,10 @@ interface Cached {
 
 /**
  * The staff dashboard: the queues the caller's role acts on, and all-time
- * marketplace figures with 12-month trends. Everything comes from the database in one round of parallel,
- * index-backed queries, plus one query for every name on the page. Figures
- * and trends are cached for a minute and computed once however many
- * requests arrive together.
+ * exchange figures with 12-month trends. Everything comes from the database
+ * in one round of parallel, index-backed queries, plus one query for every
+ * name on the page. Figures and trends are cached for a minute and computed
+ * once however many requests arrive together.
  */
 @Injectable()
 export class DashboardService {
@@ -52,7 +52,7 @@ export class DashboardService {
   async dashboard(actor: AuthUser): Promise<DashboardDto> {
     const now = await this.clock.now();
     const [queues, cached] = await Promise.all([
-      Promise.all(queuesFor(actor.role).map((q) => this.queue(q, now))),
+      Promise.all(queuesFor(actor.role).map((q) => this.queue(q))),
       this.figures(now),
     ]);
     const names = await this.people.names(
@@ -62,12 +62,11 @@ export class DashboardService {
     );
     return {
       asOf: now,
-      queues: queues.map(({ def, count, urgent, rows }): QueueDto => ({
+      queues: queues.map(({ def, count, rows }): QueueDto => ({
         key: def.key,
         title: def.title,
         actionBy: def.actionBy,
         count,
-        ...(urgent && { urgent }),
         oldest: rows.map((r) => ({
           id: r.id.trim(),
           title: r.title,
@@ -87,25 +86,12 @@ export class DashboardService {
 
   // --- Live parts ---
 
-  private async queue(def: QueueDef, now: Date) {
-    const run = <T>(sql: string) =>
-      this.dataSource.query<T[]>(sql, sql.includes('$1') ? [now] : []);
-    const urgentKeys = Object.keys(def.urgent ?? {});
-    const [[{ n }], rows, ...urgentCounts] = await Promise.all([
-      run<{ n: string }>(def.count),
-      run<QueueRow>(def.items),
-      ...urgentKeys.map((k) => run<{ n: string }>(def.urgent![k])),
+  private async queue(def: QueueDef) {
+    const [[{ n }], rows] = await Promise.all([
+      this.dataSource.query<Array<{ n: string }>>(def.count),
+      this.dataSource.query<QueueRow[]>(def.items),
     ]);
-    return {
-      def,
-      count: Number(n),
-      rows,
-      urgent: def.urgent
-        ? Object.fromEntries(
-            urgentKeys.map((k, i) => [k, Number(urgentCounts[i][0].n)]),
-          )
-        : undefined,
-    };
+    return { def, count: Number(n), rows };
   }
 
   // --- Cached figures and trends ---
@@ -132,21 +118,17 @@ export class DashboardService {
     const series = (sql: string) =>
       this.dataSource.query<Array<{ m: string; v: string }>>(sql, [from, to]);
 
-    const [[totals], roles, sales, payouts, receipts] = await Promise.all([
+    const [[totals], roles, traded, paidOut, receipts] = await Promise.all([
       this.dataSource.query<
-        Array<Record<'sales' | 'fees' | 'payouts' | 'stored', string>>
+        Array<Record<'traded' | 'fees' | 'paid_out' | 'stored', string>>
       >(
         `SELECT
-           (SELECT COALESCE(SUM(unit_price * quantity), 0) FROM offers
-             WHERE status IN ('delivered', 'seller_paid'))::text AS sales,
-           ((SELECT COALESCE(SUM(buyer_fee), 0) FROM offers
-              WHERE status IN ('paid', 'delivered', 'seller_paid'))
-            + (SELECT COALESCE(SUM(seller_fee), 0) FROM offers
-              WHERE status = 'seller_paid'))::text AS fees,
-           (SELECT COALESCE(SUM(unit_price * quantity - COALESCE(seller_fee, 0)), 0) FROM offers
-             WHERE status = 'seller_paid')::text AS payouts,
+           (SELECT COALESCE(SUM(total), 0) FROM trades)::text AS traded,
+           (SELECT COALESCE(SUM(buyer_fee + seller_fee), 0) FROM trades)::text AS fees,
+           (SELECT COALESCE(SUM(amount), 0) FROM withdrawals
+             WHERE status = 'confirmed')::text AS paid_out,
            (SELECT COUNT(*) FROM warehouse_receipts
-             WHERE status IN ('issued', 'listed', 'sold'))::text AS stored`,
+             WHERE status = 'issued')::text AS stored`,
       ),
       this.dataSource.query<Array<{ role: string; n: string }>>(
         // Someone with several roles counts once in each.
@@ -155,15 +137,13 @@ export class DashboardService {
           WHERE u.status = 'verified' AND u.role <> 'super_admin' GROUP BY r.role`,
       ),
       series(
-        `SELECT ${month('delivered_at')} AS m, SUM(unit_price * quantity)::text AS v
-           FROM offers WHERE status IN ('delivered', 'seller_paid')
-            AND delivered_at >= $1 AND delivered_at < $2 GROUP BY 1`,
+        `SELECT ${month('traded_at')} AS m, SUM(total)::text AS v
+           FROM trades WHERE traded_at >= $1 AND traded_at < $2 GROUP BY 1`,
       ),
       series(
-        `SELECT ${month('seller_paid_at')} AS m,
-                SUM(unit_price * quantity - COALESCE(seller_fee, 0))::text AS v
-           FROM offers WHERE status = 'seller_paid'
-            AND seller_paid_at >= $1 AND seller_paid_at < $2 GROUP BY 1`,
+        `SELECT ${month('decided_at')} AS m, SUM(amount)::text AS v
+           FROM withdrawals WHERE status = 'confirmed'
+            AND decided_at >= $1 AND decided_at < $2 GROUP BY 1`,
       ),
       series(
         `SELECT ${month('issued_at')} AS m, COUNT(*)::text AS v FROM warehouse_receipts
@@ -181,9 +161,9 @@ export class DashboardService {
     this.cached = {
       at: now,
       figures: {
-        salesDelivered: poishaToTaka(BigInt(totals.sales)),
+        traded: poishaToTaka(BigInt(totals.traded)),
         feesEarned: poishaToTaka(BigInt(totals.fees)),
-        sellerPayouts: poishaToTaka(BigInt(totals.payouts)),
+        paidOut: poishaToTaka(BigInt(totals.paid_out)),
         receiptsStored: Number(totals.stored),
         participants: Object.fromEntries(
           roles.map((r) => [r.role, Number(r.n)]),
@@ -191,8 +171,8 @@ export class DashboardService {
       },
       trends: {
         months,
-        salesDelivered: taka(sales),
-        sellerPayouts: taka(payouts),
+        traded: taka(traded),
+        paidOut: taka(paidOut),
         receiptsIssued: count(receipts),
       },
     };

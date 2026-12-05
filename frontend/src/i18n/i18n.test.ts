@@ -90,14 +90,8 @@ describe('numbers put into sentences', () => {
       values?: Record<string, unknown>,
     ) => string;
     await applyLanguage('bn');
-    // A record number sent as text, and one as a number.
-    expect(
-      t('dashboard.item.dealUnpaid', {
-        id: '12',
-        quantity: '200 kg',
-        produce: 'টমেটো',
-      }),
-    ).toBe('চুক্তি #১২: 200 kg টমেটো');
+    // A number sent as text, and one as a number.
+    expect(t('audit.block', { n: '12' })).toBe('ব্লক ১২');
     expect(t('audit.block', { n: 4815 })).toBe('ব্লক ৪৮১৫');
     // Mixed text (a name with digits, an id) is someone's own: unchanged.
     expect(t('warehouse.sellerFound', { name: 'Seller 2' })).toBe(
@@ -160,25 +154,25 @@ describe('server text in the reader’s language', () => {
   });
 
   it('words a status inside the sentence, and a missing one', async () => {
-    const offer: ApiError = {
+    const payIn: ApiError = {
       kind: 'conflict',
       status: 409,
-      messages: ['This offer is paid'],
-      code: 'OFFER_WRONG_STATUS',
-      details: { status: 'paid' },
+      messages: ['This pay-in is approved'],
+      code: 'PAY_IN_WRONG_STATUS',
+      details: { status: 'approved' },
     };
     await applyLanguage('bn');
-    expect(errorText(offer, i18n)).toBe('এই প্রস্তাবটি পরিশোধিত।');
+    expect(errorText(payIn, i18n)).toBe('এই টাকা জমাটি অনুমোদিত।');
     expect(
       errorText(
         {
-          ...offer,
-          code: 'LISTING_WRONG_STATUS',
+          ...payIn,
+          code: 'ORDER_NOT_OPEN',
           details: { status: null },
         },
         i18n,
       ),
-    ).toBe('এই তালিকাটি আর চালু নেই।');
+    ).toBe('এই অর্ডারটি আর চালু নেই।');
   });
 
   it('lists each field an input check refused, and gives forms one per field', async () => {
@@ -246,11 +240,11 @@ describe('server text in the reader’s language', () => {
     const ledger: ApiError = {
       kind: 'conflict',
       status: 409,
-      messages: ['Wrong offer status'],
-      code: 'WrongOfferStatus',
+      messages: ['Wrong order status'],
+      code: 'OrderNotOpen',
     };
     await applyLanguage('en');
-    expect(errorText(ledger, i18n)).toBe('Wrong offer status');
+    expect(errorText(ledger, i18n)).toBe('Wrong order status');
     expect(
       errorText({ kind: 'network', status: null, messages: [] }, i18n),
     ).toBe('Can’t reach WeGro. Check your internet connection and try again.');

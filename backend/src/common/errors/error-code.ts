@@ -81,28 +81,10 @@ export enum ErrorCode {
   CODE_WRONG = 'CODE_WRONG',
   /** Not possible in the current state */
   CONFLICT = 'CONFLICT',
-  /** Remove phone numbers, email addresses and links: WeGro arranges every handover */
-  CONTACT_DETAILS_NOT_ALLOWED = 'CONTACT_DETAILS_NOT_ALLOWED',
   /** Standard products are only for crops counted in kg */
   CROP_NOT_IN_KG = 'CROP_NOT_IN_KG',
   /** Database unavailable */
   DATABASE_UNAVAILABLE = 'DATABASE_UNAVAILABLE',
-  /** {unpaidDeals} approved deal(s) are waiting for payment */
-  DEALS_PENDING = 'DEALS_PENDING',
-  /** This deal is already being confirmed */
-  DEAL_CONFIRMING = 'DEAL_CONFIRMING',
-  /** This deal has payment proofs: review them instead */
-  DEAL_PROOFS_TO_REVIEW = 'DEAL_PROOFS_TO_REVIEW',
-  /** This payment is already refunded */
-  DEAL_PROOF_ALREADY_REFUNDED = 'DEAL_PROOF_ALREADY_REFUNDED',
-  /** Only money accepted for a deal that ended unpaid is refunded */
-  DEAL_PROOF_NOT_REFUNDABLE = 'DEAL_PROOF_NOT_REFUNDABLE',
-  /** The {side} has already confirmed this delivery */
-  DELIVERY_ALREADY_CONFIRMED = 'DELIVERY_ALREADY_CONFIRMED',
-  /** Only the buyer or the handler confirms delivery */
-  DELIVERY_CONFIRM_NOT_ALLOWED = 'DELIVERY_CONFIRM_NOT_ALLOWED',
-  /** No photo for this delivery */
-  DELIVERY_HAS_NO_PHOTO = 'DELIVERY_HAS_NO_PHOTO',
   /** Stored details do not match the ledger; cannot verify */
   DETAILS_MISMATCH = 'DETAILS_MISMATCH',
   /** Nothing in these details is different from the current ones */
@@ -113,8 +95,6 @@ export enum ErrorCode {
   EMAIL_NOT_SET = 'EMAIL_NOT_SET',
   /** This is already your email address */
   EMAIL_UNCHANGED = 'EMAIL_UNCHANGED',
-  /** Only {available} still available */
-  EXCEEDS_AVAILABLE = 'EXCEEDS_AVAILABLE',
   /** expiresOn cannot be before intakeDate */
   EXPIRES_BEFORE_INTAKE = 'EXPIRES_BEFORE_INTAKE',
   /** The expiry date cannot be in the past */
@@ -153,12 +133,6 @@ export enum ErrorCode {
   LEDGER_MISMATCH = 'LEDGER_MISMATCH',
   /** Blockchain node unavailable */
   LEDGER_UNAVAILABLE = 'LEDGER_UNAVAILABLE',
-  /** Only the seller side or an admin can cancel this listing */
-  LISTING_CANCEL_NOT_ALLOWED = 'LISTING_CANCEL_NOT_ALLOWED',
-  /** Listing not found */
-  LISTING_NOT_FOUND = 'LISTING_NOT_FOUND',
-  /** This listing is {status} */
-  LISTING_WRONG_STATUS = 'LISTING_WRONG_STATUS',
   /** Lot {highest} still holds crop: the site needs at least {highest} lots */
   LOTS_IN_USE = 'LOTS_IN_USE',
   /** A lot must be a whole number of price units */
@@ -191,8 +165,6 @@ export enum ErrorCode {
   NOT_FOUND = 'NOT_FOUND',
   /** Only an operator of the issuing site can do this */
   NOT_ISSUING_SITE_OPERATOR = 'NOT_ISSUING_SITE_OPERATOR',
-  /** Only the receipt owner's side can list it */
-  NOT_RECEIPT_OWNER = 'NOT_RECEIPT_OWNER',
   /** You do not inspect at the site of this receipt */
   NOT_SITE_INSPECTOR = 'NOT_SITE_INSPECTOR',
   /** You are not assigned to a warehouse site */
@@ -209,12 +181,6 @@ export enum ErrorCode {
   NO_RECHECK_PENDING = 'NO_RECHECK_PENDING',
   /** Add your bank account, and have it verified, to take money out */
   NO_VERIFIED_BANK_ACCOUNT = 'NO_VERIFIED_BANK_ACCOUNT',
-  /** Offers are decided by WeGro's admins, or by the seller on their own listing */
-  OFFER_DECIDE_NOT_ALLOWED = 'OFFER_DECIDE_NOT_ALLOWED',
-  /** Offer not found */
-  OFFER_NOT_FOUND = 'OFFER_NOT_FOUND',
-  /** This offer is {status} */
-  OFFER_WRONG_STATUS = 'OFFER_WRONG_STATUS',
   /** This product has traded: its daily limit now follows its trades */
   OPENING_PRICE_LOCKED = 'OPENING_PRICE_LOCKED',
   /** This bid holds {needed} with the fee; {available} is available */
@@ -241,7 +207,6 @@ export enum ErrorCode {
   ORDER_PRODUCT_PAUSED = 'ORDER_PRODUCT_PAUSED',
   /** Only {free} kg of this receipt is free to sell */
   ORDER_RECEIPT_SHORT = 'ORDER_RECEIPT_SHORT',
-  OWN_LISTING = 'OWN_LISTING',
   /** Only admins manage participants */
   PARTICIPANTS_MANAGED_BY_ADMINS = 'PARTICIPANTS_MANAGED_BY_ADMINS',
   /** Participant not found */
@@ -256,8 +221,6 @@ export enum ErrorCode {
   PAYMENT_ACCOUNT_EXISTS = 'PAYMENT_ACCOUNT_EXISTS',
   /** Payment account not found */
   PAYMENT_ACCOUNT_NOT_FOUND = 'PAYMENT_ACCOUNT_NOT_FOUND',
-  /** The payment deadline for this deal has passed */
-  PAYMENT_OVERDUE = 'PAYMENT_OVERDUE',
   /** This payment reference was already used */
   PAYMENT_REF_ALREADY_USED = 'PAYMENT_REF_ALREADY_USED',
   /** A payment reference must be 1-128 characters */
@@ -274,20 +237,6 @@ export enum ErrorCode {
   PHONE_NOT_CONFIRMED = 'PHONE_NOT_CONFIRMED',
   /** This is already your number */
   PHONE_UNCHANGED = 'PHONE_UNCHANGED',
-  /** The image file is damaged */
-  PHOTO_DAMAGED = 'PHOTO_DAMAGED',
-  /** Send the photo as the "file" field */
-  PHOTO_FIELD_MISSING = 'PHOTO_FIELD_MISSING',
-  /** The photo file is missing */
-  PHOTO_FILE_MISSING = 'PHOTO_FILE_MISSING',
-  /** Photo not found */
-  PHOTO_NOT_FOUND = 'PHOTO_NOT_FOUND',
-  /** The photo must be one you uploaded */
-  PHOTO_NOT_YOURS = 'PHOTO_NOT_YOURS',
-  /** A photo must be 1 byte to {maxMb} MB */
-  PHOTO_SIZE = 'PHOTO_SIZE',
-  /** Photos must be JPEG, PNG or WebP */
-  PHOTO_TYPE = 'PHOTO_TYPE',
   /** Prices must be per a unit of the same kind as the crop */
   PRICE_UNIT_KIND_MISMATCH = 'PRICE_UNIT_KIND_MISMATCH',
   /** Product {product} is not of crop {produce} */
@@ -296,8 +245,6 @@ export enum ErrorCode {
   PRODUCT_NOT_AT_SITE = 'PRODUCT_NOT_AT_SITE',
   /** Product not found */
   PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND',
-  /** This proof is already {status} */
-  PROOF_ALREADY_DECIDED = 'PROOF_ALREADY_DECIDED',
   /** The amount must be above zero and at most {remaining}, what is left to pay */
   PROOF_AMOUNT_INVALID = 'PROOF_AMOUNT_INVALID',
   /** Choose the bank the money was paid from */
@@ -314,8 +261,6 @@ export enum ErrorCode {
   PROOF_FILE_SIZE = 'PROOF_FILE_SIZE',
   /** Proofs must be photos (JPEG, PNG, WebP) or PDFs */
   PROOF_FILE_TYPE = 'PROOF_FILE_TYPE',
-  /** Payment proof not found */
-  PROOF_NOT_FOUND = 'PROOF_NOT_FOUND',
   /** A quality measure is limited more than once */
   QUALITY_LIMIT_REPEATED = 'QUALITY_LIMIT_REPEATED',
   /** The quantity must be a multiple of {unit} kg */
@@ -354,10 +299,6 @@ export enum ErrorCode {
   REGISTRATION_UNCONFIRMED = 'REGISTRATION_UNCONFIRMED',
   /** This person is verified: revoke their access instead */
   REJECT_VERIFIED = 'REJECT_VERIFIED',
-  /** This request is already cancelled */
-  REQUEST_ALREADY_CANCELLED = 'REQUEST_ALREADY_CANCELLED',
-  /** Request not found */
-  REQUEST_NOT_FOUND = 'REQUEST_NOT_FOUND',
   /** The request or file is too large */
   REQUEST_TOO_LARGE = 'REQUEST_TOO_LARGE',
   /** Write a note saying why when the reason is other */
@@ -404,8 +345,6 @@ export enum ErrorCode {
   UNKNOWN_RECORD_TYPE = 'UNKNOWN_RECORD_TYPE',
   /** This kind of content is not accepted */
   UNSUPPORTED_MEDIA_TYPE = 'UNSUPPORTED_MEDIA_TYPE',
-  /** validUntil cannot be in the past */
-  VALID_UNTIL_IN_PAST = 'VALID_UNTIL_IN_PAST',
   /** The site has room for only {freeKg} kg more */
   WAREHOUSE_FULL = 'WAREHOUSE_FULL',
   /** Only a verified warehouse operator can be assigned */

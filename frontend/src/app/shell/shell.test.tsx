@@ -93,7 +93,7 @@ describe('the account menu', () => {
 
 describe('the frame around every page', () => {
   it('goes to sign in when the session ends elsewhere, to come back after', async () => {
-    const { router } = await inApp('admin', '/marketplace');
+    const { router } = await inApp('admin', '/dashboard');
     await screen.findByRole('main');
     act(() => {
       store.dispatch(sessionEnded('expired'));
@@ -160,7 +160,7 @@ describe('the frame around every page', () => {
 
 describe('installing from the account menu', () => {
   it('offers it there when the browser can install the app', async () => {
-    await inApp('buyer', '/marketplace');
+    await inApp('buyer', '/exchange');
     const prompt = vi.fn(() => Promise.resolve());
     act(() => {
       window.dispatchEvent(

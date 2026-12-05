@@ -6,12 +6,12 @@ export type Story =
   | 'stored'
   /** Issued, then re-checked and its storage extended. */
   | 'rechecked'
-  /** Listed, bought whole, paid, delivered, and the seller paid out. */
-  | 'sold-and-paid-out'
-  /** Listed; one deal paid and waiting for delivery, the rest still offered. */
+  /** Part of it asked for and bought whole at the opening price. */
+  | 'traded'
+  /** An ask partly filled by a bid; the rest still waiting. */
   | 'part-sold'
-  /** Listed; one deal waiting for the buyer's payment, one offer for the seller to decide. */
-  | 'open-offers';
+  /** An ask above the price and a bid below it, both waiting. */
+  | 'open-orders';
 
 export interface DatasetDeposit {
   story: Story;
@@ -24,6 +24,8 @@ export interface DatasetDeposit {
   quantity: number;
   /** Which of the sample warehouses takes it (0 or 1): the product's. */
   site: 0 | 1;
+  /** WeGro id of the buyer who bids on it, in the stories with a bid. */
+  buyerId?: string;
 }
 
 export interface Dataset {
@@ -32,8 +34,6 @@ export interface Dataset {
   deposits: DatasetDeposit[];
   /** WeGro ids by role, in order. */
   people: Record<string, string[]>;
-  /** The two sellers who list produce of their own (no deposit). */
-  outsideSellers: string[];
 }
 
 const FIRST = [
@@ -81,7 +81,6 @@ const LAST = [
 ];
 const DISTRICTS = ['BOGURA', 'RANGPUR', 'DINAJPUR', 'RAJSHAHI', 'NAOGAON'];
 
-/** Every story, with the stored crop it uses. */
 /**
  * Each story's product, crop, kilograms (whole 100 kg units) and warehouse
  * (0 Bogura, 1 Rangpur). Deposits that are not whole lots share lots: at
@@ -91,9 +90,9 @@ const DISTRICTS = ['BOGURA', 'RANGPUR', 'DINAJPUR', 'RAJSHAHI', 'NAOGAON'];
 const STORIES: Array<[Story, string, string, number, 0 | 1]> = [
   ['stored', 'PADDY-BRRI28-BOG', 'PADDY', 4300, 0],
   ['rechecked', 'WHEAT-RNG', 'WHEAT', 2400, 1],
-  ['sold-and-paid-out', 'MAIZE-BOG', 'MAIZE', 3300, 0],
+  ['traded', 'MAIZE-BOG', 'MAIZE', 3300, 0],
   ['part-sold', 'WHEAT-RNG', 'WHEAT', 4900, 1],
-  ['open-offers', 'MAIZE-BOG', 'MAIZE', 1700, 0],
+  ['open-orders', 'MAIZE-BOG', 'MAIZE', 1700, 0],
 ];
 
 /** Small deterministic generator (mulberry32): the same data every run. */
@@ -108,10 +107,12 @@ function random(seed: number) {
   };
 }
 
+/** The stories with a bid: each takes the next buyer, three per showcase. */
+const BIDDING = new Set<Story>(['traded', 'part-sold', 'open-orders']);
+
 /**
- * The sample world: staff, sellers who deposit crop, buyers, two sellers of
- * their own produce, an operator for each of two warehouses and a quality
- * inspector covering both; and one
+ * The sample world: staff, sellers who deposit crop, buyers, an operator for
+ * each of two warehouses and a quality inspector covering both; and one
  * deposit per depositing seller, cycling through the stories. `scale`
  * multiplies depositors, buyers and deposits (1 = showcase, 5 = large).
  */
@@ -151,17 +152,28 @@ export function buildDataset(scale: number): Dataset {
   const depositors = Array.from({ length: STORIES.length * scale }, () =>
     person('seller'),
   );
-  for (let i = 0; i < 3 * scale; i++) person('buyer');
-  const outsideSellers = [person('seller'), person('seller')];
+  for (let i = 0; i < BIDDING.size * scale; i++) person('buyer');
   for (const role of ['warehouse', 'warehouse']) person(role);
   // Last, so everyone before keeps the same made-up details.
   person('inspector');
 
-  // One deposit per depositing seller, the stories in turn.
+  // One deposit per depositing seller, the stories in turn; each bid by a
+  // buyer of its own.
+  let bidders = 0;
   const deposits = depositors.map((sellerId, i): DatasetDeposit => {
     const [story, productCode, produceCode, quantity, site] =
       STORIES[i % STORIES.length];
-    return { story, sellerId, productCode, produceCode, quantity, site };
+    const deposit = {
+      story,
+      sellerId,
+      productCode,
+      produceCode,
+      quantity,
+      site,
+    };
+    return BIDDING.has(story)
+      ? { ...deposit, buyerId: byRole.buyer[bidders++] }
+      : deposit;
   });
 
   return {
@@ -183,6 +195,5 @@ export function buildDataset(scale: number): Dataset {
     },
     deposits,
     people: byRole,
-    outsideSellers,
   };
 }

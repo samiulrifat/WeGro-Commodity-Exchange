@@ -22,7 +22,7 @@ contract WarehouseReceiptTest is Test {
     address floating = makeAddr("floating"); // operator with no site
     address sabbir = makeAddr("sabbir"); // buyer
     address mitu = makeAddr("mitu"); // buyer
-    address trade = makeAddr("tradeLedger"); // stands in for TradeLedger
+    address trade = makeAddr("orderBook"); // stands in for the order book
     address nasrin = makeAddr("nasrin"); // quality inspector
     address shapla = makeAddr("shapla"); // quality inspector, not yet verified
 
@@ -551,16 +551,6 @@ contract WarehouseReceiptTest is Test {
         assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
     }
 
-    function test_IsOwnerSide() public view {
-        // The owner themselves, as a seller; nobody else.
-        assertTrue(receipts.isOwnerSide(RAHIM, rahim));
-        assertFalse(receipts.isOwnerSide(RAHIM, karimAcc));
-        assertFalse(receipts.isOwnerSide(RAHIM, admin));
-        assertFalse(receipts.isOwnerSide(RAHIM, superAdmin));
-        // A buyer owns only sold parts, which are not theirs to list.
-        assertFalse(receipts.isOwnerSide(SABBIR, sabbir));
-    }
-
     // --- expiry -----------------------------------------------------------------------------
 
     function test_ExpiredReceiptCannotMove() public {
@@ -569,7 +559,7 @@ contract WarehouseReceiptTest is Test {
 
         vm.prank(trade);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
-        receipts.setListed(R1, true);
+        receipts.lockUnits(R1, 100);
 
         // Still collectable.
         vm.prank(habib);
@@ -600,8 +590,8 @@ contract WarehouseReceiptTest is Test {
 
         vm.warp(block.timestamp + 200 days); // past the original expiry
         vm.prank(trade); // still sellable
-        receipts.setListed(R1, true);
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Listed));
+        receipts.lockUnits(R1, 100);
+        assertEq(receipts.lockedQuantity(R1), 100);
     }
 
     function test_AnExpiredReceiptCannotTradeUntilRecheckedAndExtended() public {
@@ -610,7 +600,7 @@ contract WarehouseReceiptTest is Test {
         vm.warp(first);
         vm.startPrank(trade);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
-        receipts.setListed(R1, true);
+        receipts.lockUnits(R1, 100);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
         receipts.transferPart(R1, 100, SABBIR);
         vm.stopPrank();
@@ -708,128 +698,8 @@ contract WarehouseReceiptTest is Test {
         receipts.confirmRecheck(R1);
     }
 
-    // --- listing and sale (TradeLedger hooks) -------------------------------------------------
-
-    function test_ListedReceiptIsLocked() public {
-        _issue(R1);
-        vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.ReceiptListed(R1, true);
-        vm.prank(trade);
-        receipts.setListed(R1, true);
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Listed));
-
-        vm.prank(trade);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Listed));
-        receipts.setListed(R1, true); // cannot be listed twice
-        vm.prank(habib);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Listed));
-        receipts.markCollected(R1);
-
-        vm.prank(trade);
-        receipts.setListed(R1, false); // listing withdrawn
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
-    }
-
-    function test_PartialSaleSplitsReceipt() public {
-        _issue(R1);
-        vm.prank(trade);
-        receipts.setListed(R1, true);
-
-        bytes32 expectedChild = keccak256(abi.encode(R1, uint256(1)));
-        vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.ReceiptSplit(R1, expectedChild, SABBIR, 2_000);
-        vm.prank(trade);
-        bytes32 child = receipts.sellPart(R1, 2_000, SABBIR);
-        assertEq(child, expectedChild);
-
-        WarehouseReceipt.Receipt memory c = receipts.getReceipt(child);
-        assertEq(c.owner, SABBIR);
-        assertEq(c.quantity, 2_000);
-        assertEq(c.parentId, R1);
-        assertEq(c.productId, MAIZE_BOG);
-        assertEq(c.siteId, BOGURA);
-        assertEq(uint8(c.status), uint8(WarehouseReceipt.Status.Sold));
-        assertEq(c.produceCode, bytes32("MAIZE"));
-        assertEq(c.expiresAt, receipts.getReceipt(R1).expiresAt);
-
-        // The parent keeps the rest, still Rahim's and still listed.
-        WarehouseReceipt.Receipt memory p = receipts.getReceipt(R1);
-        assertEq(p.quantity, 3_000);
-        assertEq(p.owner, RAHIM);
-        assertEq(uint8(p.status), uint8(WarehouseReceipt.Status.Listed));
-        assertEq(receipts.splitCount(R1), 1);
-    }
-
-    function test_SellingEverythingSoldOut() public {
-        _issue(R1);
-        vm.startPrank(trade);
-        receipts.setListed(R1, true);
-        receipts.sellPart(R1, 2_000, SABBIR);
-        bytes32 last = receipts.sellPart(R1, 3_000, MITU);
-        vm.stopPrank();
-
-        assertEq(receipts.getReceipt(R1).quantity, 0);
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.SoldOut));
-        assertEq(receipts.ownerOf(last), MITU);
-
-        vm.prank(trade); // nothing left to relist
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.SoldOut));
-        receipts.setListed(R1, true);
-        vm.prank(habib); // or to extend
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.SoldOut));
-        receipts.recordRecheck(R1, uint64(block.timestamp + 400 days), keccak256("x"));
-    }
-
-    function test_SoldPartIsCollectedThroughTrade() public {
-        _issue(R1);
-        vm.startPrank(trade);
-        receipts.setListed(R1, true);
-        bytes32 child = receipts.sellPart(R1, 2_000, SABBIR);
-        vm.stopPrank();
-
-        // Sold: no relisting, no direct collection by the operator.
-        vm.prank(trade);
-        vm.expectRevert(_err(child, WarehouseReceipt.Status.Sold));
-        receipts.setListed(child, true);
-        vm.prank(habib);
-        vm.expectRevert(_err(child, WarehouseReceipt.Status.Sold));
-        receipts.markCollected(child);
-
-        vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.ReceiptCollected(child, HABIB);
-        vm.prank(trade);
-        receipts.collectSold(child, HABIB);
-        assertEq(_status(child), uint8(WarehouseReceipt.Status.Collected));
-    }
-
-    function test_UnsoldRemainderReturnsToOwner() public {
-        _issue(R1);
-        vm.startPrank(trade);
-        receipts.setListed(R1, true);
-        receipts.sellPart(R1, 1_500, SABBIR);
-        receipts.setListed(R1, false); // listing cancelled
-        vm.stopPrank();
-
-        WarehouseReceipt.Receipt memory p = receipts.getReceipt(R1);
-        assertEq(p.owner, RAHIM);
-        assertEq(p.quantity, 3_500);
-        assertEq(uint8(p.status), uint8(WarehouseReceipt.Status.Issued));
-        vm.prank(habib); // Rahim can take the rest out of the warehouse
-        receipts.markCollected(R1);
-    }
-
     function test_UnknownReceipt() public {
         bytes memory notFound = abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R1);
-        vm.startPrank(trade);
-        vm.expectRevert(notFound);
-        receipts.setListed(R1, true);
-        vm.expectRevert(notFound);
-        receipts.setListed(R1, false);
-        vm.expectRevert(notFound);
-        receipts.sellPart(R1, 1, SABBIR);
-        vm.expectRevert(notFound);
-        receipts.collectSold(R1, HABIB);
-        vm.stopPrank();
         vm.startPrank(habib);
         vm.expectRevert(notFound);
         receipts.markCollected(R1);
@@ -837,43 +707,6 @@ contract WarehouseReceiptTest is Test {
         receipts.recordRecheck(R1, uint64(block.timestamp + 1 days), keccak256("x"));
         vm.stopPrank();
         assertEq(receipts.ownerOf(R1), bytes32(0));
-    }
-
-    function test_CollectSoldGuards() public {
-        _issue(R1);
-        vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, admin));
-        receipts.collectSold(R1, HABIB);
-        vm.prank(trade);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Issued));
-        receipts.collectSold(R1, HABIB); // not sold
-    }
-
-    function test_SaleHookGuards() public {
-        _issue(R1);
-        vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, admin));
-        receipts.setListed(R1, true);
-        vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotAuthorized.selector, admin));
-        receipts.sellPart(R1, 1, SABBIR);
-
-        vm.startPrank(trade);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Issued));
-        receipts.setListed(R1, false); // not listed
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Issued));
-        receipts.sellPart(R1, 1, SABBIR); // must be listed first
-
-        receipts.setListed(R1, true);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidRecipient.selector, bytes32(0)));
-        receipts.sellPart(R1, 1, bytes32(0));
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidRecipient.selector, RAHIM));
-        receipts.sellPart(R1, 1, RAHIM); // current owner
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 5_000));
-        receipts.sellPart(R1, 0, SABBIR);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 5_001, 5_000));
-        receipts.sellPart(R1, 5_001, SABBIR);
-        vm.stopPrank();
     }
 
     // --- kilograms held for orders (order book hooks) ------------------------------------------
@@ -899,7 +732,7 @@ contract WarehouseReceiptTest is Test {
         assertEq(receipts.lockedQuantity(R1), 4_000);
     }
 
-    function test_HeldKilogramsCantBeMovedListedOrCollected() public {
+    function test_HeldKilogramsCantBeMovedOrCollected() public {
         _issue(R1);
         vm.prank(trade);
         receipts.lockUnits(R1, 3_000);
@@ -909,10 +742,7 @@ contract WarehouseReceiptTest is Test {
         receipts.transferPart(R1, 2_100, SABBIR);
         vm.prank(trade);
         receipts.transferPart(R1, 2_000, SABBIR);
-        // Not listed on the marketplace, nor collected, while any are held.
-        vm.prank(trade);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptLocked.selector, R1, 3_000));
-        receipts.setListed(R1, true);
+        // Not collected while any are held.
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptLocked.selector, R1, 3_000));
         receipts.markCollected(R1);
@@ -951,12 +781,14 @@ contract WarehouseReceiptTest is Test {
         receipts.lockUnits(R1, 500);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 600, 500));
         receipts.unlockUnits(R1, 600);
-        // A listed receipt takes no hold.
+        // A collected receipt takes no hold.
         receipts.unlockUnits(R1, 500);
-        receipts.setListed(R1, true);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R1, WarehouseReceipt.Status.Listed));
-        receipts.lockUnits(R1, 100);
         vm.stopPrank();
+        vm.prank(habib);
+        receipts.markCollected(R1);
+        vm.prank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R1, WarehouseReceipt.Status.Collected));
+        receipts.lockUnits(R1, 100);
     }
 
     function test_AnExpiredReceiptTakesNoHoldButReleasesOne() public {
@@ -1110,17 +942,15 @@ contract WarehouseReceiptTest is Test {
             receipts.transferPart(R1, 100, wrong[i]);
         }
 
-        // Not while listed, not once expired.
-        vm.prank(trade);
-        receipts.setListed(R1, true);
-        vm.prank(trade);
-        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Listed));
-        receipts.transferPart(R1, 100, SABBIR);
-        vm.prank(trade);
-        receipts.setListed(R1, false);
+        // Not once expired, nor once collected.
         vm.warp(receipts.getReceipt(R1).expiresAt);
         vm.prank(trade);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
+        receipts.transferPart(R1, 100, SABBIR);
+        vm.prank(habib);
+        receipts.markCollected(R1);
+        vm.prank(trade);
+        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
         receipts.transferPart(R1, 100, SABBIR);
     }
 
@@ -1134,7 +964,7 @@ contract WarehouseReceiptTest is Test {
         receipts.markCollected(R1);
         vm.prank(trade);
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
-        receipts.setListed(R1, true);
+        receipts.lockUnits(R1, 100);
     }
 
     function test_OnlyIssuingSiteCollects() public {

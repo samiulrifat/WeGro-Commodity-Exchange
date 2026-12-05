@@ -128,7 +128,7 @@ export function PaymentAccountsPage({ search }: { search: CashSearch }) {
               <dd className="text-sm text-muted-foreground">
                 {a.holdsBalances
                   ? t('paymentAccounts.forBalances')
-                  : t('paymentAccounts.forDeals')}
+                  : t('paymentAccounts.forOther')}
               </dd>
             </dl>
             <div>

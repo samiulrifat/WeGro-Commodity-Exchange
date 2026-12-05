@@ -152,7 +152,6 @@ function Balance() {
               <DialogDescription>{t('cash.payInText')}</DialogDescription>
             </DialogHeader>
             <PayTo
-              use="balances"
               onPaid={(a) => {
                 setPaying(false);
                 setInto(a);

@@ -25,8 +25,6 @@ const EVENTS = [
   'ExpiryExtended',
   'RecheckRecorded',
   'RecheckRejected',
-  'ReceiptListed',
-  'ReceiptSplit',
   'PartTransferred',
   'ReceiptCollected',
 ] as const;
@@ -257,18 +255,9 @@ export class WarehouseLedgerSync implements OnModuleInit {
           expiresOn: bdLastDay(Number(a.newExpiresAt)),
         });
 
-      case 'ReceiptListed':
-        return this.patch(m, event, {
-          status: a.listed ? ReceiptStatus.LISTED : ReceiptStatus.ISSUED,
-        });
-
-      case 'ReceiptSplit':
-        // Today's Marketplace: the buyer's part, sold for delivery.
-        return this.split(m, event, a.buyerId, ReceiptStatus.SOLD);
-
       case 'PartTransferred':
         // A receipt of its own for its new holder, to trade again or collect.
-        return this.split(m, event, a.to, ReceiptStatus.ISSUED);
+        return this.split(m, event, a.to);
 
       case 'ReceiptCollected':
         // The crop has left: its units are free.
@@ -290,7 +279,6 @@ export class WarehouseLedgerSync implements OnModuleInit {
     m: EntityManager,
     event: ChainEvent,
     holderArg: unknown,
-    status: ReceiptStatus,
   ): Promise<void> {
     const a = event.args;
     const holder = bytes32ToUuidOrNull(holderArg);
@@ -304,7 +292,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
          "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
          "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
        SELECT $2, p."site_id", $3,
-              p."produce_code", p."product_code", p."readings", $4, $4, $8, p."id",
+              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', p."id",
               NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
               p."expires_on", p."issued_by_id", $5, $6, $7
          FROM "warehouse_receipts" p
@@ -319,13 +307,11 @@ export class WarehouseLedgerSync implements OnModuleInit {
         when,
         event.blockNumber,
         event.logIndex,
-        status,
       ],
     );
     if (inserted.length !== 1) return;
     // The parent also records this event's position (only ever moving
-    // forward), so an older event replayed later, such as its listing,
-    // cannot undo the split.
+    // forward), so an older event replayed later cannot undo the split.
     await m.query(
       `UPDATE "warehouse_receipts"
           SET "quantity" = "quantity" - $2,
@@ -337,8 +323,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
         WHERE "id" = $1`,
       [String(a.parentId), quantity, event.blockNumber, event.logIndex],
     );
-    // Whole units only: today's Marketplace may sell part of one, which
-    // stays with the parent until that marketplace is replaced.
+    // Orders trade whole units: the parent's last ones move.
     await m.query(
       `UPDATE "lot_units" SET "receipt_id" = $2
         WHERE ("site_id", "lot", "unit") IN (

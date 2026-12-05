@@ -133,7 +133,8 @@ export class PaymentAccountDto {
   sortOrder: number;
 
   @ApiProperty({
-    description: 'Holds traders’ balances (pay-ins); otherwise deal payments',
+    description:
+      'Holds traders’ balances (pay-ins); otherwise one of the exchange’s own',
   })
   holdsBalances: boolean;
 
@@ -143,11 +144,11 @@ export class PaymentAccountDto {
 
 export class PaymentAccountsQueryDto {
   @ApiPropertyOptional({
-    enum: ['balances', 'deals'],
+    enum: ['balances', 'other'],
     description:
-      'Only those holding traders’ balances (pay-ins), or only those for deal payments',
+      'Only those holding traders’ balances (pay-ins), or only the exchange’s others',
   })
   @IsOptional()
-  @IsIn(['balances', 'deals'])
-  for?: 'balances' | 'deals';
+  @IsIn(['balances', 'other'])
+  for?: 'balances' | 'other';
 }

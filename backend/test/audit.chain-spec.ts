@@ -6,7 +6,7 @@ import { ChainClock } from '../src/blockchain/chain-clock';
 import { EventIndexerService } from '../src/blockchain/indexer/event-indexer.service';
 import { bdDate } from '../src/common/time/bd-dates';
 import { SweepService } from '../src/modules/audit/verify/sweep.service';
-import { DealExpiryJob } from '../src/modules/trade/deal-expiry.job';
+import { OrderExpiryJob } from '../src/modules/orders/order-expiry.job';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Role } from '../src/modules/users/roles';
 import {
@@ -34,9 +34,10 @@ describe('Audit (node + database)', () => {
   const user: Record<string, User> = {};
   let siteId: string;
   let receipt: string;
-  let listing: number;
-  let paid: number;
-  let expired: number;
+  let payIn: string;
+  let ask: string;
+  let bid: string;
+  let expired: string;
   let newcomer: { id: string; token: string };
 
   const as = (token: string) => ({
@@ -58,6 +59,23 @@ describe('Audit (node + database)', () => {
   async function travel(seconds: number) {
     return chainTravel(chain.app, seconds);
   }
+
+  const day = async (offset = 0) =>
+    bdDate(
+      new Date(
+        (await chain.app.get(ChainClock).now()).getTime() + offset * 86_400_000,
+      ),
+    );
+
+  /** A minimal JPEG (structure only): a paying-in slip. */
+  const slip = (label: string) =>
+    Buffer.concat([
+      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
+      Buffer.from('JFIF\0', 'latin1'),
+      Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
+      Buffer.from(label, 'latin1'),
+      Buffer.from([0xff, 0xd9]),
+    ]);
 
   /** Audit rows are written once the response has gone; wait for them. */
   async function auditRows(where: string, params: unknown[], atLeast = 1) {
@@ -125,26 +143,78 @@ describe('Audit (node + database)', () => {
       ).body.data.accessToken,
     };
 
-    // A seller's maize in store, listed; one deal paid, one left to lapse.
+    // The newcomer pays in: recorded by Accounts, approved by the super admin.
+    const account = (
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'EXCHANGE TRADERS ACCOUNT',
+          accountNumber: String(randomInt(1e9, 1e10)),
+          holdsBalances: true,
+        })
+        .expect(201)
+    ).body.data.id as string;
+    payIn = (
+      await http
+        .post('/api/pay-ins')
+        .auth(newcomer.token, { type: 'bearer' })
+        .field('paymentAccountId', account)
+        .field('amount', '20000')
+        .field('transferredOn', bdDate(new Date()))
+        .field('method', 'cash')
+        .field('reference', 'Counter slip')
+        .attach('files', slip(`slip-${randomInt(1e9)}`), 'slip.jpg')
+        .expect(201)
+    ).body.data.id as string;
+    await as(t.accounts)
+      .post(`/pay-ins/${payIn}/record`, {
+        statementReference: `AUD-${randomInt(1e9)}`,
+        amount: '20000',
+      })
+      .expect(200);
+    await as(t.super_admin).post(`/pay-ins/${payIn}/approve`).expect(200);
+
+    // A seller's maize in store, asked for; the newcomer's bid takes part
+    // of it, and a second bid is left to run out.
     const m = market(
       as,
       { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
-      async (offset = 0) =>
-        bdDate(
-          new Date(
-            (await chain.app.get(ChainClock).now()).getTime() +
-              offset * 86_400_000,
-          ),
-        ),
+      day,
     );
     siteId = await m.siteId();
+    const product = await m.product('MAIZE');
+    await as(t.admin)
+      .put(`/products/${product}/opening-price`, { price: '30' })
+      .expect(200);
     receipt = await m.receipt({ quantity: 1000 });
-    listing = await m.listing(receipt, '20');
-    paid = await m.deal(listing, 30, '20', newcomer.token);
-    await m.pay(paid);
-    expired = await m.deal(listing, 10, '20');
-    await travel(7 * 24 * 3600 + 1);
-    await chain.app.get(DealExpiryJob).run();
+    ask = (
+      await as(t.seller)
+        .post('/orders/asks', {
+          receiptId: receipt,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(7),
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const placeBid = async (quantity: number, price: string, endsOn: string) =>
+      (
+        await as(newcomer.token)
+          .post('/orders/bids', {
+            productCode: product,
+            quantity,
+            price,
+            endsOn,
+          })
+          .expect(201)
+      ).body.data.id as string;
+    bid = await placeBid(300, '30', await day(7));
+    expired = await placeBid(100, '29', await day());
+    // The seller takes back what is left.
+    await as(t.seller).post(`/orders/${ask}/cancel`).expect(200);
+    await travel(24 * 3600);
+    await chain.app.get(OrderExpiryJob).run();
     await as(t.admin)
       .post(`/participants/${newcomer.id}/replace-key`)
       .expect(200);
@@ -176,38 +246,47 @@ describe('Audit (node + database)', () => {
   });
 
   describe('history', () => {
-    it("tells a deal's story, with who did what", async () => {
-      const { data } = await history('offer', paid);
+    it("tells an order's story, with who did what", async () => {
+      const { data } = await history('order', bid);
       expect(data.map((e) => e.event)).toEqual([
-        'OfferMade',
-        'OfferApproved',
-        'BuyerPaymentConfirmed',
+        'OrderPlaced',
+        'Traded',
+        'OrderFilled',
       ]);
-      const [made, approved, confirmed] = data;
-      expect(made).toMatchObject({
-        title: 'Offer made',
-        details: {
-          offerId: String(paid),
-          listingId: String(listing),
-          quantity: '30',
-        },
+      const [placed, traded] = data;
+      expect(placed).toMatchObject({
+        title: expect.any(String),
+        details: { orderId: bid, owner: newcomer.id, quantity: '300' },
       });
-      expect(made.parties[newcomer.id]).toBe('Newcomer Buyer');
-      expect(approved.actor).toMatchObject({
+      expect(placed.parties[newcomer.id]).toBe('Newcomer Buyer');
+      // Signed with a key since replaced: still the same person.
+      expect(placed.actor).toMatchObject({
+        kind: 'participant',
+        id: newcomer.id,
+        role: 'buyer',
+      });
+      expect(traded.details).toMatchObject({ bidId: bid, askId: ask });
+      // The ask's story: placed and cancelled by the seller, the trade between.
+      const asked = (await history('order', ask)).data;
+      expect(asked.map((e) => e.event)).toEqual([
+        'OrderPlaced',
+        'Traded',
+        'OrderCancelled',
+      ]);
+      expect(asked[0].actor).toMatchObject({
         kind: 'participant',
         id: user.seller.id,
         role: 'seller',
       });
-      expect(confirmed.actor).toMatchObject({ id: user.accounts.id });
-      // Lapsed by the clock, nobody's doing.
-      const lapsed = (await history('offer', expired)).data.at(-1)!;
+      // Ended by the clock, nobody's doing.
+      const lapsed = (await history('order', expired)).data.at(-1)!;
       expect(lapsed).toMatchObject({
-        event: 'DealExpired',
+        event: 'OrderExpired',
         actor: { kind: 'system' },
       });
     });
 
-    it('follows a receipt across the warehouse and the marketplace', async () => {
+    it('follows a receipt across the warehouse and the order book', async () => {
       const { data } = await history('receipt', receipt);
       const events = data.map((e) => e.event);
       // Recorded by the operator, confirmed (and so issued) by the inspector.
@@ -217,11 +296,7 @@ describe('Audit (node + database)', () => {
         'ReceiptIssued',
       ]);
       expect(events).toEqual(
-        expect.arrayContaining([
-          'ReceiptListed',
-          'ListingCreated',
-          'ReceiptSplit',
-        ]),
+        expect.arrayContaining(['UnitsLocked', 'PartTransferred']),
       );
       expect(data[0]).toMatchObject({
         actor: { kind: 'participant', id: user.warehouse.id },
@@ -231,27 +306,29 @@ describe('Audit (node + database)', () => {
 
     it('pages either way and covers each kind of record', async () => {
       const page = await as(t.auditor)
-        .get(`/audit/history/offer/${paid}?limit=2&order=desc`)
+        .get(`/audit/history/order/${bid}?limit=2&order=desc`)
         .expect(200);
       expect(page.body.meta).toMatchObject({ total: 3, totalPages: 2 });
-      expect(page.body.data[0].event).toBe('BuyerPaymentConfirmed');
+      expect(page.body.data[0].event).toBe('OrderFilled');
 
-      const l = await history('listing', listing);
-      expect(l.data[0].event).toBe('ListingCreated');
+      const paidIn = await history('pay-in', payIn);
+      expect(paidIn.data.map((e) => e.event)).toEqual([
+        'DepositRecorded',
+        'DepositApproved',
+      ]);
       const p = await history('participant', newcomer.id);
-      expect(p.data.map((e) => e.event)).toEqual([
+      expect(p.data.slice(0, 2).map((e) => e.event)).toEqual([
         'ParticipantRegistered',
         'ParticipantStatusChanged',
-        'ParticipantAccountChanged',
       ]);
       expect(p.data[1].details).toMatchObject({ newStatus: 'verified' });
-      // Signed with a key since replaced: still the same person.
-      const [made] = (await history('offer', paid)).data;
-      expect(made.actor).toMatchObject({
-        kind: 'participant',
-        id: newcomer.id,
-        role: 'buyer',
-      });
+      // Their money's moves are theirs too.
+      expect(p.data.map((e) => e.event)).toEqual(
+        expect.arrayContaining([
+          'ParticipantAccountChanged',
+          'DepositApproved',
+        ]),
+      );
     });
 
     it('lists ledger activity newest first, by kind of record or one record', async () => {
@@ -279,33 +356,38 @@ describe('Audit (node + database)', () => {
         ),
       ).toBe(true);
       // Each event names its records, to open their histories.
-      const created = one.body.data.find(
-        (e: Event) => e.event === 'ListingCreated',
+      const moved = one.body.data.find(
+        (e: Event) => e.event === 'PartTransferred',
       );
-      expect(created.records).toEqual(
-        expect.arrayContaining([
-          { type: 'receipt', id: receipt },
-          { type: 'listing', id: String(listing) },
-        ]),
-      );
+      expect(moved.records).toEqual([
+        { type: 'receipt', id: receipt },
+        { type: 'receipt', id: moved.details.childId },
+      ]);
 
-      // By kind: only offer events; a number finds that offer.
+      // By kind: only order events; an id finds that order's.
       const kind = await as(t.auditor)
-        .get('/audit/events?type=offer&limit=50')
+        .get('/audit/events?type=order&limit=50')
         .expect(200);
       expect(
         kind.body.data.every((e: Event) =>
-          e.records.some((r) => r.type === 'offer'),
+          e.records.some((r) => r.type === 'order'),
         ),
       ).toBe(true);
-      const byNumber = await as(t.auditor)
-        .get(`/audit/events?type=offer&q=${paid}`)
+      const byId = await as(t.auditor)
+        .get(`/audit/events?type=order&q=${bid}`)
         .expect(200);
-      expect(byNumber.body.data.map((e: Event) => e.event)).toEqual([
-        'BuyerPaymentConfirmed',
-        'OfferApproved',
-        'OfferMade',
+      expect(byId.body.data.map((e: Event) => e.event)).toEqual([
+        'OrderFilled',
+        'Traded',
+        'OrderPlaced',
       ]);
+      // A trade names both its orders.
+      expect(byId.body.data[1].records).toEqual(
+        expect.arrayContaining([
+          { type: 'order', id: bid },
+          { type: 'order', id: ask },
+        ]),
+      );
       // Text no record id can be: nothing.
       const none = await as(t.auditor).get('/audit/events?q=maize').expect(200);
       expect(none.body.meta.total).toBe(0);
@@ -313,18 +395,18 @@ describe('Audit (node + database)', () => {
     });
 
     it('is for staff, and only for record types it knows', async () => {
-      await as(t.auditor).get(`/audit/history/spaceship/${paid}`).expect(404);
+      await as(t.auditor).get(`/audit/history/spaceship/${bid}`).expect(404);
       await as(t.auditor)
         .get('/audit/history/participant/not-a-uuid')
         .expect(404);
-      await as(t.auditor).get('/audit/history/offer/12x').expect(404);
+      await as(t.auditor).get('/audit/history/order/12x').expect(404);
       await as(t.auditor).get('/audit/history/receipt/0x12').expect(404);
       // Receipt ids are matched in lower case, however they are typed.
       await as(t.auditor)
         .get(`/audit/history/receipt/0x${'AB'.repeat(32)}`)
         .expect(200);
-      await as(t.seller).get(`/audit/history/offer/${paid}`).expect(403);
-      const none = await history('offer', 999999999);
+      await as(t.seller).get(`/audit/history/order/${bid}`).expect(403);
+      const none = await history('order', randomUUID());
       expect(none.data).toEqual([]);
     });
   });
@@ -333,9 +415,10 @@ describe('Audit (node + database)', () => {
     it('confirms records the ledger agrees with', async () => {
       for (const [type, id] of [
         ['receipt', receipt],
-        ['listing', String(listing)],
-        ['offer', String(paid)],
-        ['offer', String(expired)],
+        ['order', bid],
+        ['order', ask],
+        ['order', expired],
+        ['pay-in', payIn],
         ['participant', newcomer.id],
         ['warehouse-site', siteId],
       ] as const) {
@@ -349,14 +432,14 @@ describe('Audit (node + database)', () => {
           mismatches: [],
         });
       }
-      await as(t.seller).get(`/audit/verify/offer/${paid}`).expect(403);
-      await as(t.auditor).get('/audit/verify/offer/nope').expect(404);
+      await as(t.seller).get(`/audit/verify/order/${bid}`).expect(403);
+      await as(t.auditor).get('/audit/verify/order/nope').expect(404);
     });
 
     it('says exactly what was changed behind the ledger', async () => {
-      await db.query('UPDATE offers SET quantity = 31 WHERE id = $1', [paid]);
+      await db.query('UPDATE orders SET quantity = 400 WHERE id = $1', [bid]);
       const res = await as(t.auditor)
-        .get(`/audit/verify/offer/${paid}`)
+        .get(`/audit/verify/order/${bid}`)
         .expect(200);
       expect(res.body.data).toMatchObject({
         matches: false,
@@ -385,9 +468,9 @@ describe('Audit (node + database)', () => {
         .expect(200);
       // Exactly the change made behind the ledger, nothing else.
       expect(findings.body.data).toEqual([
-        { type: 'offer', recordId: String(paid), mismatches: ['quantity'] },
+        { type: 'order', recordId: bid, mismatches: ['quantity'] },
       ]);
-      await db.query('UPDATE offers SET quantity = 30 WHERE id = $1', [paid]);
+      await db.query('UPDATE orders SET quantity = 300 WHERE id = $1', [bid]);
       const missing = await as(t.auditor)
         .get(`/audit/sweeps/${randomUUID()}`)
         .expect(404);
@@ -411,8 +494,8 @@ describe('Audit (node + database)', () => {
       });
       expect(JSON.stringify(denied)).not.toContain('Not allowed');
 
-      const route = '/api/offers/:id/approve';
-      await auditRows(`route = $1 AND outcome = 'ok'`, [route], 2);
+      const route = '/api/orders/:id/cancel';
+      await auditRows(`route = $1 AND outcome = 'ok'`, [route]);
       const res = await as(t.auditor)
         .get(`/audit/log?actorId=${user.seller.id}&route=${route}`)
         .expect(200);
@@ -423,7 +506,7 @@ describe('Audit (node + database)', () => {
             role: 'seller',
           }),
           method: 'POST',
-          params: { id: String(paid) },
+          params: { id: ask },
           statusCode: 200,
           outcome: 'ok',
         }),
@@ -446,11 +529,12 @@ describe('Audit (node + database)', () => {
       expect(before.body.data).toEqual([]);
       // A route's start finds every route under it.
       const under = await as(t.auditor)
-        .get(`/audit/log?actorId=${user.seller.id}&route=/api/offers&limit=100`)
+        .get(`/audit/log?actorId=${user.seller.id}&route=/api/orders&limit=100`)
         .expect(200);
       const routes = under.body.data.map((r: { route: string }) => r.route);
       expect(routes).toContain(route);
-      expect(routes.every((r: string) => r.startsWith('/api/offers'))).toBe(
+      expect(routes).toContain('/api/orders/asks');
+      expect(routes.every((r: string) => r.startsWith('/api/orders'))).toBe(
         true,
       );
       const failed = await as(t.super_admin)

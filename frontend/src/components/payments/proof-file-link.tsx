@@ -3,7 +3,7 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
 import { apiFetch, apiUrl } from '@/api/http';
-import type { ProofFileDto } from '@/api/generated/marketplace';
+import type { PayInFileDto } from '@/api/generated/cash';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/i18n/text';
 
@@ -15,7 +15,7 @@ export function ProofFileLink({
   file,
   children,
 }: {
-  file: ProofFileDto;
+  file: PayInFileDto;
   index: number;
   children: ReactNode;
 }) {

@@ -95,7 +95,7 @@ describe('ContractsRegistry', () => {
   it('names a contract with no code, one wired to another registry, and every missing link', async () => {
     const stray = '0x00000000000000000000000000000000000000ff';
     const err = (await build({
-      noCode: ADDRESSES['PlatformModule#TradeLedger'],
+      noCode: ADDRESSES['PlatformModule#OrderBook'],
       registry: stray,
       linked: false,
     })
@@ -104,11 +104,10 @@ describe('ContractsRegistry', () => {
     expect(err).toBeInstanceOf(DeploymentMismatchError);
     expect(err.problems).toEqual(
       expect.arrayContaining([
-        `no contract code at TradeLedger (${ADDRESSES['PlatformModule#TradeLedger']})`,
+        `no contract code at OrderBook (${ADDRESSES['PlatformModule#OrderBook']})`,
         expect.stringMatching(
           /^WarehouseReceipt points at AccessRegistry 0x0+ff/,
         ),
-        'TradeLedger is not linked in WarehouseReceipt',
         'OrderBook is not linked in WarehouseReceipt',
         'OrderBook is not linked in CashLedger',
       ]),
@@ -129,9 +128,9 @@ describe('ContractsRegistry', () => {
 
   it('finds a platform contract by its address in any case, and nothing else', () => {
     const registry = build();
-    const address = ADDRESSES['PlatformModule#TradeLedger'];
+    const address = ADDRESSES['PlatformModule#OrderBook'];
     expect(registry.byContractAddress(address.toUpperCase())?.name).toBe(
-      'TradeLedger',
+      'OrderBook',
     );
     expect(registry.byContractAddress(`0x${'9'.repeat(40)}`)).toBeUndefined();
   });
@@ -155,8 +154,8 @@ describe('ContractsRegistry', () => {
   });
   it('gives a contract that sends as the signer it is asked for', () => {
     const signer = { address: '0x1' };
-    expect(build().connect('TradeLedger', signer as never)).toEqual({
-      name: 'TradeLedger',
+    expect(build().connect('OrderBook', signer as never)).toEqual({
+      name: 'OrderBook',
       signer,
     });
   });

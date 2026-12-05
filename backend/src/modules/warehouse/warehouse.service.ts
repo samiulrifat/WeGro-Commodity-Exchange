@@ -823,7 +823,8 @@ export class WarehouseService {
       );
     }
     if (q.expiresBy) {
-      qb.andWhere('r.status IN (:...held)', { held: HELD }).andWhere(
+      // Receipts that still hold goods at the site (a re-check can be due).
+      qb.andWhere('r.status = :held', { held: ReceiptStatus.ISSUED }).andWhere(
         'r.expires_on <= :by',
         { by: q.expiresBy },
       );
@@ -1581,9 +1582,6 @@ export async function placeInUnits(
   }
   return placed;
 }
-
-/** Receipts that still hold goods at the site (a re-check can be due). */
-const HELD = [ReceiptStatus.ISSUED, ReceiptStatus.LISTED, ReceiptStatus.SOLD];
 
 /**
  * The ids a typed receipt number stands for: "WR-3F9A2C1B", "0x3f9a2c1b"

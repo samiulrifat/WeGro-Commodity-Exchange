@@ -55,8 +55,8 @@ export type PaymentAccountsInUseApiResponse = /** status 200 Those in use */ {
   data: PaymentAccountDto[];
 };
 export type PaymentAccountsInUseApiArg = {
-  /** Only those holding traders’ balances (pay-ins), or only those for deal payments */
-  for?: 'balances' | 'deals';
+  /** Only those holding traders’ balances (pay-ins), or only the exchange’s others */
+  for?: 'balances' | 'other';
 };
 export type PaymentAccountsCreateApiResponse = /** status 201  */ {
   data: PaymentAccountDto;
@@ -85,7 +85,7 @@ export type PaymentAccountDto = {
   accountNumber: string;
   active: boolean;
   sortOrder: number;
-  /** Holds traders’ balances (pay-ins); otherwise deal payments */
+  /** Holds traders’ balances (pay-ins); otherwise one of the exchange’s own */
   holdsBalances: boolean;
   updatedAt: string;
 };

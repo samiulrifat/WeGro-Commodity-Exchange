@@ -40,7 +40,7 @@ describe('Cash accounts (node + database)', () => {
   const t: Record<string, string> = {};
   const user: Record<string, User> = {};
   let balanceAccount: string;
-  let dealAccount: string;
+  let ownAccount: string;
   const cash = () => chain.app.get(ContractsRegistry).get('CashLedger');
 
   const as = (token: string) => ({
@@ -107,7 +107,7 @@ describe('Cash accounts (node + database)', () => {
           .expect(201)
       ).body.data.id as string;
     balanceAccount = await account(true);
-    dealAccount = await account(false);
+    ownAccount = await account(false);
   });
 
   afterAll(async () => {
@@ -122,9 +122,9 @@ describe('Cash accounts (node + database)', () => {
             .body.data as Array<{ id: string; holdsBalances: boolean }>
         ).map((a) => a.id);
       expect(await ids('balances')).toContain(balanceAccount);
-      expect(await ids('balances')).not.toContain(dealAccount);
-      expect(await ids('deals')).toContain(dealAccount);
-      expect(await ids('deals')).not.toContain(balanceAccount);
+      expect(await ids('balances')).not.toContain(ownAccount);
+      expect(await ids('other')).toContain(ownAccount);
+      expect(await ids('other')).not.toContain(balanceAccount);
     });
   });
 
@@ -279,7 +279,7 @@ describe('Cash accounts (node + database)', () => {
       expect(
         await code(
           payIn({
-            paymentAccountId: dealAccount,
+            paymentAccountId: ownAccount,
             amount: '10',
             transferredOn: today(),
             method: 'cash',
@@ -730,12 +730,12 @@ describe('Cash accounts (node + database)', () => {
       });
       const extra = await as(t.accounts)
         .post('/reconciliations', {
-          balances: [...all, { paymentAccountId: dealAccount, balance: '1' }],
+          balances: [...all, { paymentAccountId: ownAccount, balance: '1' }],
         })
         .expect(422);
       expect(extra.body.details).toEqual({
         missing: [],
-        unknown: [dealAccount],
+        unknown: [ownAccount],
       });
       await as(t.accounts)
         .post('/reconciliations', {

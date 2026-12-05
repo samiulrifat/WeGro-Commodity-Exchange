@@ -228,9 +228,10 @@ describe('command-line tools', () => {
         });
       });
       const r = await run('data-seed');
-      expect(r.logs[0]).toBe('Story open: S-PROJECT-002');
+      // The clock first: the sample is entered as of today.
       expect(bringClockToNow).toHaveBeenCalled();
-      expect(r.logs[1]).toBe('Clock moved to now');
+      expect(r.logs[0]).toBe('Clock moved to now');
+      expect(r.logs[1]).toBe('Story open: S-PROJECT-002');
       expect(r.logs[2]).toBe(
         'Sample data loaded: 46 people, 9 warehouse receipts.',
       );
