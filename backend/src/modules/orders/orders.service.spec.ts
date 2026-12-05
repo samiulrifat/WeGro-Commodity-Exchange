@@ -201,6 +201,17 @@ describe('OrdersService', () => {
     );
   });
 
+  it('refuses an order on a product that takes none now', async () => {
+    const s = setup();
+    s.market.product.mockResolvedValueOnce({
+      ...(await s.market.product()),
+      status: 'paused',
+    });
+    await expect(s.service.placeBid(s.me, bid)).rejects.toMatchObject({
+      response: { code: 'ORDER_PRODUCT_PAUSED' },
+    });
+  });
+
   it('refuses a bid from someone who is not a verified buyer', async () => {
     const seller = setup({ roles: [Role.SELLER] });
     await expect(seller.service.placeBid(seller.me, bid)).rejects.toMatchObject(

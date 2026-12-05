@@ -35,8 +35,8 @@ If a term below is wrong, change it here first; a test then lists every string s
 
 - **WeGro**, the name.
 - **File and data formats people handle:** CSV, JSON, PDF, JPEG, PNG, WebP, SMS, QR, A4. The same goes for file and column names they must match exactly: `bank_branches.json`, `payment_reference`, `payee_id`.
-- **The ledger's own error names**, shown only to staff (for example `WrongOfferStatus`), and the raw ledger values under "লেজারের বিবরণ".
-- **Routes in the request log**, such as `/api/listings`.
+- **The ledger's own error names**, shown only to staff (for example `OrderNotOpen`), and the raw ledger values under "লেজারের বিবরণ".
+- **Routes in the request log**, such as `/api/orders/bids`.
 
 ## Terms
 
@@ -44,22 +44,18 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 
 | English | Bengali | Notes |
 |---|---|---|
-| Booking | বুকিং † | Not রিজার্ভেশন. English says "booking", never "reservation". |
+| Booking | বুকিং † | Not রিজার্ভেশন. English says "booking", never "reservation". Not in use now; the test still rejects both |
 | Payment proof | পরিশোধের প্রমাণ | |
-| Offer | প্রস্তাব † | Not অফার |
-| Deal | চুক্তি | An offer once approved |
-| Listing | তালিকা | |
-| Delivery | সরবরাহ † | Not ডেলিভারি |
-| Buyer request | চাহিদা | Menu name; the pages also say ক্রেতার অনুরোধ |
-| Marketplace | বাজার | |
-| Fee | ফি | |
+| Offer | প্রস্তাব † | Not অফার. The marketplace that used it is gone; the test still rejects অফার |
+| Delivery | সরবরাহ † | Not ডেলিভারি. Not in use since the marketplace went; the test still rejects ডেলিভারি |
+| Fee | ফি | The trading fee each side of a trade pays |
 | Warehouse, receipt | গুদাম, রসিদ | |
 | Accounts (the team) | হিসাব বিভাগ | |
 | Auditor | নিরীক্ষক | |
 | Balance | ব্যালেন্স | A trader's money held by the exchange |
 | Available / set aside | ব্যবহারযোগ্য / আলাদা রাখা | Set aside: locked for a withdrawal or a buy order |
 | Pay-in | টাকা জমা | Money a trader pays into their balance |
-| Withdrawal | টাকা তোলা | Money taken out of the balance to the trader's bank. Not প্রত্যাহার, which is for taking back a permission or an offer |
+| Withdrawal | টাকা তোলা | Money taken out of the balance to the trader's bank. Not প্রত্যাহার, which is for taking back a permission or a role |
 | Statement | বিবরণী | Both the trader's own and the bank's |
 | Record (a step for a second person to check) | লিপিবদ্ধ করা | |
 | Reconciliation | হিসাব মেলানো | Menu name; one count is গণনা |
@@ -80,11 +76,11 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Fingerprint (hash) | ফিঙ্গারপ্রিন্ট | |
 | Signing key | চাবি | Not কী, which also means "what" |
 | Verify / verified | যাচাই / যাচাইকৃত | |
-| Withdraw (permission, offer) | প্রত্যাহার | |
+| Withdraw (a permission or role) | প্রত্যাহার | |
 | Notification | বিজ্ঞপ্তি † | Not নোটিফিকেশন |
 | Sign in | সাইন ইন | |
 
 ## Open questions for the reviewer
 
-1. **পেমেন্ট and পরিশোধ** both appear: পেমেন্ট mostly for the money as a thing ("ক্রেতার পেমেন্ট") and পরিশোধ for the act of paying ("পরিশোধিত", "পরিশোধের প্রমাণ"). Is that split natural, or should one word win?
+1. **পেমেন্ট and পরিশোধ** both appear: পেমেন্ট now only in "পেমেন্ট রেফারেন্স", and পরিশোধ for the act of paying ("পরিশোধিত", "পরিশোধের প্রমাণ"). Is "পেমেন্ট রেফারেন্স" natural, or should it be "পরিশোধের রেফারেন্স"?
 2. **Loanwords:** ড্যাশবোর্ড, ক্যাটালগ, সিস্টেম, অ্যাডমিন and অপারেশনস are kept as office staff say them. Are there Bengali words people would recognise better?

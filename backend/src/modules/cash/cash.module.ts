@@ -10,6 +10,7 @@ import { CashController } from './cash.controller';
 import { CashLedgerSync } from './cash-ledger.sync';
 import { CashService } from './cash.service';
 import { CashBalance } from './entities/cash-balance.entity';
+import { CashMove } from './entities/cash-move.entity';
 import { PayIn } from './entities/pay-in.entity';
 import { PayInFile } from './entities/pay-in-file.entity';
 import { Withdrawal } from './entities/withdrawal.entity';
@@ -27,6 +28,7 @@ import { BankAccountsModule } from '../bank-accounts/bank-accounts.module';
       PayIn,
       PayInFile,
       CashBalance,
+      CashMove,
       Withdrawal,
       Reconciliation,
       ReconciliationLine,

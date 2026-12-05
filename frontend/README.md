@@ -48,26 +48,28 @@ src/
   store/        Redux store; session and language slices and their listeners
   components/   shadcn/ui primitives (ui/) and shared pieces
   i18n/         en.ts, bn.ts, formatting of values inside sentences
-  lib/          formats (taka, dates, digits), money in poisha, photo helpers
+  lib/          formats (taka, dates, digits), money in poisha, search params
   test/         page-test helpers (store, memory router, fake server)
 e2e/            Playwright tests
 docs/           Bengali glossary and the translation review sheet
 ```
 
-Business areas in `src/features/`: account, people, sign-up, bank-details, catalog, products, warehouse, marketplace, dashboard, notifications, audit, system. The payment parts the marketplace's screens share (WeGro's accounts to pay into, the proof dialog, a proof's review card, the refund dialog) are in `src/components/payments`.
+Business areas in `src/features/`: account, people, sign-up, bank-details, catalog, products, warehouse, exchange, cash, dashboard, notifications, audit, system. The payment parts money screens share (WeGro's accounts to pay into, the proof dialog, a proof file link) are in `src/components/payments`.
 
 ## Roles and pages
 
 [src/app/navigation.ts](src/app/navigation.ts) is the one map of who sees what: each of the 8 roles' menu in order (the first entry is where the role lands), and each section's pages. The same map guards every page, and the backend checks every request again.
 
-- A route names its area and, inside a section, its page: `staticData: { area: 'marketplace', page: '/marketplace/payments' }`. A role without them sees "not available for your role", and the page's data is never requested.
-- A record page below a list (`/marketplace/deals/:offerId`) needs only the section. `mayOpen(user, path)` answers the same question for links, so a link appears only where the reader may follow it.
+- A route names its area and, inside a section, its page: `staticData: { area: 'cash', page: '/cash/withdrawals' }`. A role without them sees "not available for your role", and the page's data is never requested.
+- A record page below a list (`/exchange/orders/:orderId`) needs only the section. `mayOpen(user, path)` answers the same question for links, so a link appears only where the reader may follow it.
 - Desktop: a sidebar where a section with several pages opens as a dropdown. Phone: a top bar, a bottom bar (four places and More) and the section's pages as tabs under the title.
 - The super admin has every office power (admin, Accounts, auditor) but does not act as people outside the office; `actsAs(role, 'accounts')` is how code asks.
 
 Adding a page: a file under `src/routes/_app/…` with its `staticData`, the page component in its feature folder, an entry in `navigation.ts` if it belongs in a menu, its words in `en.ts` and `bn.ts`, and a page test. The router regenerates `routeTree.gen.ts` on `npm run dev` or `build`.
 
 Warehouse pages: the receipts list with its queues as tabs (Awaiting Inspection, Re-Checks to Confirm, Expiring Soon), My Receipts for holders, the Lot Register (each lot's ten units and whose crop each holds) for operators, inspectors and the office, and the sites.
+
+Exchange pages, for traders and the office: Markets (every product traded, its last price and best bid and ask; where buyers and sellers land), each product's order book with the buy and sell forms (a bid shows what it holds, fee included; an admin sets an opening price until the product first trades), Orders and Trades (My Orders and My Trades for traders, who only ever see the exchange on the other side; the office sees both sides), and Fees (the trading fee slabs, with a calculator; only the super admin edits them).
 
 Money pages: My Money for buyers and sellers (the balance, Pay In into one of the exchange's balance accounts with proof, Withdraw to their verified bank account, and tabs for the Statement, each move with the balance after it, and their pay-ins and withdrawals), and the Cash section for the office: Pay-Ins and Withdrawals with their queues as tabs (each step needs a second Accounts person, so a step's buttons are hidden from whoever did the first), Reconciliation (the day's counts against what the bank should hold, and each count's workings) and Payment Accounts. A pay-in or withdrawal opens at `/cash/…` for the office and `/money/…` for its trader.
 
@@ -78,18 +80,18 @@ Every list has a search box with a Find button ([search-box.tsx](src/components/
 Every backend route has a generated, typed RTK Query hook:
 
 ```ts
-import { useTradeListListingsQuery } from '@/api/generated/marketplace';
+import { useOrdersListQuery } from '@/api/generated/orders';
 
-const { data } = useTradeListListingsQuery({ page: 1, produceCode: 'MAIZE' });
-data?.data; // ListingDto[]
+const { data } = useOrdersListQuery({ page: 1, status: 'open', side: 'bid' });
+data?.data; // OrderDto[]
 data?.meta; // { page, limit, total, totalPages }
 ```
 
 - Responses are exactly what the backend sends: `{ data }`, or `{ data, meta }` for pages. After changing the backend's API, run `npm run api:generate` with the backend running; `api:check` fails while `src/api/generated/` is out of date.
 - [src/api/http.ts](src/api/http.ts) sends every request with the access token (kept in memory only). On a 401 it renews the session once through the httpOnly refresh cookie, shared by every request that failed together, and repeats the request. Only a 401 from the renewal ends the session: too many requests, a server error or no connection keep it.
 - [src/api/errors.ts](src/api/errors.ts): `toApiError(error)` gives one shape for any failure (kind, messages, the server's `code`, `details`, `requestId`); show it with `errorText()` or `ErrorState`.
-- [src/api/files.ts](src/api/files.ts): photo upload, and `useApiFile(path)` for photos and QR codes.
-- Pages where several people act (deals, listings) fetch afresh when opened.
+- [src/api/files.ts](src/api/files.ts): the bank list upload, and `useApiFile(path)` for QR codes.
+- Pages that change without the reader acting (the dashboard, notifications, audit and system pages) fetch afresh when opened.
 
 ## Language
 
@@ -109,7 +111,7 @@ The theme is in [src/index.css](src/index.css): WeGro's palette as `--wegro-*` c
 
 - Type: Manrope, with Noto Sans Bengali for Bengali letters.
 - Touch: every control is at least 44 px each way on a phone, links inside running text excepted. A link that opens a card covers the whole card (`after:absolute after:inset-0`).
-- Pieces in [src/components](src/components): `PageHeader`, `StatCard`, `StatusPill` (always a word with the colour), `StepIcon`, `PersonCell`, `SearchBox`, `Pager`, `PhotoPicker`, `LoadingState`, `EmptyState`, `ErrorState`, `Logo`. `/design` shows them in development.
+- Pieces in [src/components](src/components): `PageHeader`, `StatCard`, `StatusPill` (always a word with the colour), `StepIcon`, `PersonCell`, `SearchBox`, `Pager`, `LoadingState`, `EmptyState`, `ErrorState`, `Logo`. `/design` shows them in development.
 
 ## Offline and installable
 
@@ -139,7 +141,7 @@ What keeps it fast, and should be kept:
 | File | What it checks |
 |---|---|
 | `onboard.spec.ts` | An admin registers a seller and verifies them |
-| `market.spec.ts` | A buyer offers on the demo seller's receipt listing (set up through the API); the seller approves; Accounts confirms the payment. Then a buyer pays by bank deposit and sends proof; Accounts accepts it |
+| `exchange.spec.ts` | The demo seller's sell order (a fresh receipt and ask, set up through the API) waits on the product's book; the seller lands on the markets, opens the order and cancels it. A buyer reads the Fees page, without the super admin's Edit Fees |
 | `cash.spec.ts` | A buyer pays into a balance account and sends proof; Accounts records it and the super admin, as a second Accounts person, approves it; it shows on the buyer's statement. The buyer then takes part out to their bank account (bank details set up and verified through the API if missing); it is paid, the payout confirmed, and that shows too. Needs the super admin's password |
 | `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali: no English sentence or English dictionary string shows, nothing scrolls sideways |
@@ -147,17 +149,17 @@ What keeps it fast, and should be kept:
 
 Before running them:
 
-1. The dev stack running (chain, backend, and `npm run dev`), with `DEMO_MODE=true` and the sample data loaded (`npm run data:reset … --seed`): the tests sign in as each role's demo account and use the sample listings.
+1. The dev stack running (chain, backend, and `npm run dev`), with `DEMO_MODE=true` and the sample data loaded (`npm run data:reset … --seed`): the tests sign in as each role's demo account and use the sample products, receipts and orders.
 2. The Playwright browser, once: `npx playwright install chromium`. On Ubuntu 26.04, which Playwright does not list yet, use `PLAYWRIGHT_HOST_PLATFORM_OVERRIDE=ubuntu24.04-x64 npx playwright install chromium`.
 3. To include the super admin, export `E2E_SUPER_ADMIN_PASSWORD` (and `E2E_SUPER_ADMIN_PHONE` if not `01711000000`); without it those tests are skipped. Keep it out of the repository.
 
 Notes:
 
 - Sign-ins are paced under the backend's limit of 10 a minute, so runs take a while; that is why there is one worker.
-- Each run adds its own records (offers, payment references and people tagged with the run), so the tests can run again on the same data.
+- Each run adds its own records (receipts, orders, pay-ins and people tagged with the run), so the tests can run again on the same data.
 - Demo accounts remember their language; the tests set the one they expect at each sign-in.
 - A failure leaves a screenshot, the page as text and a trace in `e2e-results/`; the HTML report is in `e2e-report/` (`npx playwright show-report e2e-report`). Both are ignored by git and by the dev server's reload.
-- Run part: `npx playwright test e2e/market.spec.ts --project=phone`, or `-g "seller"`.
+- Run part: `npx playwright test e2e/exchange.spec.ts --project=phone`, or `-g "seller"`.
 
 ### Coverage
 

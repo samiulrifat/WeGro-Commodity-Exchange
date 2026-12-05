@@ -4,7 +4,7 @@ import type { EnvironmentVariables } from '../../config/env.validation';
 export const SCHEDULED_JOB = 'jobs:scheduled';
 
 export interface ScheduledJobMeta {
-  /** Stable name, used in URLs and history: e.g. reservation-expiry. */
+  /** Stable name, used in URLs and history: e.g. order-expiry. */
   name: string;
   description: string;
   /** The setting that holds the interval in milliseconds. */

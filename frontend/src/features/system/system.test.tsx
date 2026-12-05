@@ -105,8 +105,8 @@ describe('system status', () => {
 
 describe('scheduled jobs', () => {
   const job = (over: Partial<JobStatusDto> = {}): JobStatusDto => ({
-    name: 'reservation-expiry',
-    description: 'Releases unpaid reservations past their deadline',
+    name: 'order-expiry',
+    description: 'Ends orders past their last day',
     everyMs: 60_000,
     enabled: true,
     running: false,
@@ -154,7 +154,7 @@ describe('scheduled jobs', () => {
       return undefined;
     });
     await renderPage(<JobsPage />, '/system/jobs');
-    expect(await screen.findByText('Lapse Unpaid Bookings')).toBeTruthy();
+    expect(await screen.findByText('End Lapsed Orders')).toBeTruthy();
     expect(screen.getByText('Every 5 minutes')).toBeTruthy();
     expect(screen.getByText('Not since the server started.')).toBeTruthy();
     expect(
@@ -181,7 +181,7 @@ describe('scheduled jobs', () => {
     await signedInAs('admin');
     fakeServer(({ url }) => {
       if (url.pathname === '/api/jobs') return { body: { data: [job()] } };
-      if (url.pathname === '/api/jobs/reservation-expiry/runs')
+      if (url.pathname === '/api/jobs/order-expiry/runs')
         return {
           body: {
             data: [
@@ -199,13 +199,13 @@ describe('scheduled jobs', () => {
       return undefined;
     });
     await renderPage(<JobsPage />, '/system/jobs');
-    expect(await screen.findByText('Lapse Unpaid Bookings')).toBeTruthy();
+    expect(await screen.findByText('End Lapsed Orders')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Run Now' })).toBeNull();
     cleanup();
     await signedInAs('admin');
     fakeServer(({ url }) => {
       if (url.pathname === '/api/jobs') return { body: { data: [job()] } };
-      if (url.pathname === '/api/jobs/reservation-expiry/runs')
+      if (url.pathname === '/api/jobs/order-expiry/runs')
         return {
           body: {
             data: [
@@ -223,8 +223,8 @@ describe('scheduled jobs', () => {
       return undefined;
     });
     await renderPage(
-      <JobRunsPage name="reservation-expiry" />,
-      '/system/jobs/reservation-expiry',
+      <JobRunsPage name="order-expiry" />,
+      '/system/jobs/order-expiry',
     );
     expect(await screen.findByText('Failed')).toBeTruthy();
     expect(screen.getByText(/run by Super Admin/)).toBeTruthy();
@@ -269,7 +269,7 @@ describe('scheduled jobs', () => {
 
     let tries = 0;
     fakeServer(({ url }) =>
-      url.pathname === '/api/jobs/reservation-expiry/runs'
+      url.pathname === '/api/jobs/order-expiry/runs'
         ? ++tries === 1
           ? { status: 500, body: { statusCode: 500, code: 'X', message: 'x' } }
           : {
@@ -283,8 +283,8 @@ describe('scheduled jobs', () => {
           : undefined,
     );
     await renderPage(
-      <JobRunsPage name="reservation-expiry" />,
-      '/system/jobs/reservation-expiry',
+      <JobRunsPage name="order-expiry" />,
+      '/system/jobs/order-expiry',
     );
     await userEvent.click(
       await screen.findByRole('button', { name: /Try Again/ }),

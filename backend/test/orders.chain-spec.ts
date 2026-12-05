@@ -227,6 +227,8 @@ describe('The order book (node + database)', () => {
         lastPrice: '30.00',
       });
       await http.get('/api/products/NO-SUCH-PRODUCT/book').expect(404);
+      await http.get(`/api/products/${product}/book?levels=3`).expect(200);
+      await http.get(`/api/products/${product}/book?levels=51`).expect(400);
       const none = await http.get('/api/markets?q=Nosuchcrop').expect(200);
       expect(none.body).toMatchObject({ data: [], meta: { total: 0 } });
     });

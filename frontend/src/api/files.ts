@@ -35,7 +35,7 @@ const bankListFiles = bankListApi.injectEndpoints({
 export const { useBankListImportMutation } = bankListFiles;
 
 /** Fetches an API file (a QR code) and gives an object URL to show it. */
-export function useApiFile(path: string | null | undefined): {
+export function useApiFile(path: string): {
   url: string | null;
   error: boolean;
 } {
@@ -44,7 +44,6 @@ export function useApiFile(path: string | null | undefined): {
     error: false,
   });
   useEffect(() => {
-    if (!path) return;
     let objectUrl: string | null = null;
     let cancelled = false;
     apiFetch(apiUrl(path))
@@ -61,5 +60,5 @@ export function useApiFile(path: string | null | undefined): {
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
   }, [path]);
-  return path ? state : { url: null, error: false };
+  return state;
 }

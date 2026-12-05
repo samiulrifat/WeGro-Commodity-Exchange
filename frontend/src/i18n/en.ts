@@ -2177,10 +2177,6 @@ export const en = {
         title: 'Reminders',
         text: 'Sends reminders before the end of storage.',
       },
-      'reservation-expiry': {
-        title: 'Lapse Unpaid Bookings',
-        text: 'Releases unpaid bookings past their deadline, returning their units.',
-      },
       'sign-up-retry': {
         title: 'Retry Sign-Ups',
         text: 'Sends again the sign-ups the ledger has not confirmed, so those people can sign in.',

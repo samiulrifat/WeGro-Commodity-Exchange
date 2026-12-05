@@ -30,7 +30,7 @@ export class JobRunDto {
 }
 
 export class JobStatusDto {
-  @ApiProperty({ example: 'reservation-expiry' })
+  @ApiProperty({ example: 'order-expiry' })
   name: string;
 
   @ApiProperty()
