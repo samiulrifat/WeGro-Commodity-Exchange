@@ -26,7 +26,6 @@ const EVENTS = [
   'RecheckRecorded',
   'RecheckRejected',
   'PartTransferred',
-  'ReceiptCollected',
 ] as const;
 
 /**
@@ -50,7 +49,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
       await m.delete(WarehouseReceipt, { parentId: Not(IsNull()) });
       // The lot register is rebuilt in ledger order: each intake takes its
       // units again as it is replayed, then splits, rejections and
-      // collections move or free them, as they did the first time.
+      // collections (releases) move or free them, as they did the first time.
       await m.query('DELETE FROM "lot_units"');
       await m.query(
         `UPDATE "warehouse_receipts"
@@ -258,14 +257,6 @@ export class WarehouseLedgerSync implements OnModuleInit {
       case 'PartTransferred':
         // A receipt of its own for its new holder, to trade again or collect.
         return this.split(m, event, a.to);
-
-      case 'ReceiptCollected':
-        // The crop has left: its units are free.
-        await m.delete(LotUnit, { receiptId: String(a.receiptId) });
-        return this.patch(m, event, {
-          status: ReceiptStatus.COLLECTED,
-          collectedAt: when,
-        });
     }
   }
 

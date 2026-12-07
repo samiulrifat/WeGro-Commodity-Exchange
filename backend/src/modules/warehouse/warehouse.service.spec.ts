@@ -981,17 +981,6 @@ describe('WarehouseService', () => {
         ),
       ).rejects.toMatchObject({ response: { code: 'NO_RECHECK_PENDING' } });
     });
-
-    it('collects only an issued receipt', async () => {
-      await expect(
-        build({ receipt: { status: ReceiptStatus.COLLECTED } }).service.collect(
-          operator,
-          RECEIPT,
-        ),
-      ).rejects.toThrow(
-        'Only an issued receipt can be collected; this one is collected',
-      );
-    });
   });
 
   describe('the public QR check', () => {

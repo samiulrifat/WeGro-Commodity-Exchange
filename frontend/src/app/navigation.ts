@@ -109,6 +109,8 @@ export type SubLabel =
   | 'sites'
   | 'mySite'
   | 'mySites'
+  | 'collections'
+  | 'myCollections'
   | 'markets'
   | 'orders'
   | 'myOrders'
@@ -138,6 +140,7 @@ export type SubPath =
   | '/warehouse'
   | '/warehouse/lots'
   | '/warehouse/sites'
+  | '/warehouse/collections'
   | '/exchange'
   | '/exchange/orders'
   | '/exchange/trades'
@@ -188,10 +191,22 @@ const PRODUCE_ONLY = catalog(PRODUCE, PRODUCTS);
 const RECEIPTS = sub('/warehouse', 'allReceipts');
 /** Which receipt's crop each 100 kg unit of each lot holds. */
 const LOTS = sub('/warehouse/lots', 'lotRegister');
+/** Requests to collect crop: the site hands it over, an admin settles disputes. */
+const COLLECTIONS = sub('/warehouse/collections', 'collections');
 const WAREHOUSE = item('warehouse', 'warehouse', [
   RECEIPTS,
   LOTS,
   sub('/warehouse/sites', 'sites'),
+]);
+/** The office's, with the collections (Accounts has no part in them). */
+const WAREHOUSE_OFFICE = item('warehouse', 'warehouse', [
+  ...WAREHOUSE.pages!,
+  COLLECTIONS,
+]);
+/** A trader's receipts and the collections they asked for. */
+const MY_WAREHOUSE = item('warehouse', 'myReceipts', [
+  RECEIPTS,
+  sub('/warehouse/collections', 'myCollections'),
 ]);
 /** Traders' money: pay-ins, withdrawals and the daily count against the bank. */
 const CASH_PAGES = [
@@ -241,7 +256,7 @@ const OFFICE: NavItem[] = [
     sub('/people/changes', 'detailChanges'),
     sub('/people/bank-details', 'bankDetails'),
   ]),
-  WAREHOUSE,
+  WAREHOUSE_OFFICE,
   EXCHANGE,
   CASH,
   WHOLE_CATALOG,
@@ -276,7 +291,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('dashboard', 'dashboard'),
     item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG]),
     item('people', 'people'),
-    WAREHOUSE,
+    WAREHOUSE_OFFICE,
     EXCHANGE,
     CASH,
     WHOLE_CATALOG,
@@ -285,6 +300,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   warehouse: [
     item('warehouse', 'receipts', [
       RECEIPTS,
+      COLLECTIONS,
       LOTS,
       sub('/warehouse/sites', 'mySite'),
     ]),
@@ -300,8 +316,8 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     PRODUCE_ONLY,
   ],
   // Traders land on the markets; their stored produce is on receipts.
-  buyer: [MY_EXCHANGE, MONEY, item('warehouse', 'myReceipts'), PRODUCE_ONLY],
-  seller: [MY_EXCHANGE, MONEY, item('warehouse', 'myReceipts'), PRODUCE_ONLY],
+  buyer: [MY_EXCHANGE, MONEY, MY_WAREHOUSE, PRODUCE_ONLY],
+  seller: [MY_EXCHANGE, MONEY, MY_WAREHOUSE, PRODUCE_ONLY],
 };
 
 /** Someone not verified yet sees only where their registration stands. */

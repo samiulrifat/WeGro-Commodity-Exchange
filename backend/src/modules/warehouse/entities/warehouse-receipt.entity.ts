@@ -40,7 +40,7 @@ export interface LotPlacement {
 )
 @Check(
   'ck_warehouse_receipts_quantity',
-  `"quantity" >= 0 AND "quantity" <= "original_quantity" AND ("quantity" > 0 OR "status" = 'sold_out')`,
+  `"quantity" >= 0 AND "quantity" <= "original_quantity" AND ("quantity" > 0 OR "status" IN ('sold_out', 'collected'))`,
 )
 @Index('ix_warehouse_receipts_expiring', ['expiresOn'], {
   where: `"status" = 'issued'`,

@@ -496,6 +496,16 @@ describe('Data tools (node + database)', () => {
         'bid open': 1,
       });
       expect(await count(`SELECT COUNT(*) AS n FROM trades`)).toBe(2);
+      // Collections: one waiting at the gate, one collected, one disputed.
+      expect(
+        await db.query(
+          `SELECT status, quantity, handed_over FROM releases ORDER BY status`,
+        ),
+      ).toEqual([
+        { status: 'closed', quantity: 400, handed_over: 400 },
+        { status: 'disputed', quantity: 500, handed_over: null },
+        { status: 'requested', quantity: 1000, handed_over: null },
+      ]);
       // Five deposits, and a receipt for each buyer's part.
       expect(
         await count(

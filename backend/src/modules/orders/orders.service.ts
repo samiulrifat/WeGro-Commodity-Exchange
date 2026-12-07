@@ -533,11 +533,14 @@ export class OrdersService {
     }
   }
 
-  /** Kilograms of a receipt its open asks hold. */
+  /** Kilograms of a receipt its open asks hold, or set aside for its collection. */
   private async heldOn(receiptId: string): Promise<number> {
     const rows = await this.orders.query<Array<{ held: string | null }>>(
-      `SELECT SUM("remaining") AS "held" FROM "orders"
-        WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')`,
+      `SELECT COALESCE((SELECT SUM("remaining") FROM "orders"
+                WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')), 0)
+            + COALESCE((SELECT SUM("quantity") FROM "releases"
+                WHERE "receipt_id" = $1
+                  AND "status" IN ('submitted', 'requested', 'handed_over', 'disputed')), 0) AS "held"`,
       [receiptId],
     );
     return Number(rows[0]?.held ?? 0);

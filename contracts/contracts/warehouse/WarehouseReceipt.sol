@@ -16,8 +16,11 @@ import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 /// holder (`transferLocked`, `transferPart`); the receipt shrinks, and is
 /// SoldOut at 0. Extending a receipt's term takes two people too: an operator
 /// of its site records a re-check, and an inspector of the site confirms it.
-/// An operator collects a receipt with nothing held for orders. Collected is
-/// final.
+/// Collecting takes two people as well: the holder asks for some or all of the
+/// kilograms not held for orders (set aside at once), an operator of the site
+/// records what was handed over, and the holder confirms it; only then do those
+/// kilograms leave the receipt, which is Collected at 0. A disputed release is
+/// settled by an admin. Collected and SoldOut are final.
 contract WarehouseReceipt is AccessGuarded {
     enum Status {
         None,
@@ -68,6 +71,28 @@ contract WarehouseReceipt is AccessGuarded {
         IntakeStatus status;
     }
 
+    enum ReleaseStatus {
+        None,
+        Requested, // kilograms set aside, waiting for the operator
+        HandedOver, // the operator recorded the hand-over; the holder confirms
+        Disputed, // waiting for an admin
+        Closed, // the kilograms left the receipt
+        Cancelled // taken back by the holder, or by an admin: nothing left
+    }
+
+    /// @notice A holder's request to collect kilograms of a receipt. Its id is
+    /// chosen by the caller.
+    struct Release {
+        bytes32 receiptId;
+        bytes32 holder; // the receipt's holder, who asked
+        uint256 quantity; // asked for, whole units
+        bytes32 collectorHash; // who collects (the holder or someone named), kept off the ledger
+        uint256 handedOver; // recorded by the operator; what left, once Closed
+        bytes32 handoverHash; // the operator's record: weighing, vehicle, bags
+        bytes32 operatorId;
+        ReleaseStatus status;
+    }
+
     /// @notice Contracts allowed to hold and move receipts' kilograms (the order book).
     mapping(address => bool) public isLinkedContract;
     mapping(bytes32 siteId => bytes32 detailsHash) public siteDetails;
@@ -89,9 +114,15 @@ contract WarehouseReceipt is AccessGuarded {
     /// are whole units.
     uint256 public constant UNIT_SIZE = 100;
     /// @notice Kilograms of a receipt held for open sell orders in the order
-    /// book (a linked contract): they can't be moved by anything else, and the
-    /// receipt can't be collected while any are held.
+    /// book (a linked contract): they can't be moved by anything else or
+    /// asked to be collected.
     mapping(bytes32 receiptId => uint256) public lockedQuantity;
+    /// @notice Kilograms of a receipt set aside for its open release: they
+    /// can't be held for orders or moved.
+    mapping(bytes32 receiptId => uint256) public releasingQuantity;
+    /// @notice A receipt's open release (requested, handed over or disputed), or zero.
+    mapping(bytes32 receiptId => bytes32 releaseId) public openRelease;
+    mapping(bytes32 releaseId => Release) private _releases;
 
     event SiteRegistered(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
@@ -129,7 +160,19 @@ contract WarehouseReceipt is AccessGuarded {
     /// @notice Part of a receipt now held by someone else, as a receipt of its own
     /// that can be traded again or collected.
     event PartTransferred(bytes32 indexed parentId, bytes32 indexed childId, bytes32 indexed to, uint256 quantity);
-    event ReceiptCollected(bytes32 indexed receiptId, bytes32 collectedBy);
+    event ReleaseRequested(
+        bytes32 indexed releaseId, bytes32 indexed receiptId, bytes32 indexed holder, uint256 quantity, bytes32 collectorHash
+    );
+    event HandoverRecorded(
+        bytes32 indexed releaseId, bytes32 indexed receiptId, uint256 quantity, bytes32 handoverHash, bytes32 operatorId
+    );
+    event ReleaseDisputed(bytes32 indexed releaseId, bytes32 indexed receiptId, bytes32 reasonHash, bytes32 raisedBy);
+    /// @dev `by` is the holder confirming, or the admin settling a dispute (with a reason).
+    event ReleaseClosed(
+        bytes32 indexed releaseId, bytes32 indexed receiptId, uint256 quantity, bytes32 by, bytes32 reasonHash
+    );
+    /// @dev `by` is the holder taking it back (no reason), or the admin settling a dispute.
+    event ReleaseCancelled(bytes32 indexed releaseId, bytes32 indexed receiptId, bytes32 by, bytes32 reasonHash);
     event UnitsLocked(bytes32 indexed receiptId, uint256 quantity, address by);
     event UnitsUnlocked(bytes32 indexed receiptId, uint256 quantity, address by);
 
@@ -158,7 +201,10 @@ contract WarehouseReceipt is AccessGuarded {
     error NotWholeUnits(uint256 quantity);
     error RecheckPending(bytes32 receiptId);
     error NoRecheckPending(bytes32 receiptId);
-    error ReceiptLocked(bytes32 receiptId, uint256 locked);
+    error NotHolder(address account);
+    error ReleaseExists(bytes32 releaseId);
+    error ReleaseOpen(bytes32 receiptId, bytes32 releaseId);
+    error WrongReleaseStatus(bytes32 releaseId, ReleaseStatus status);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -355,11 +401,11 @@ contract WarehouseReceipt is AccessGuarded {
     /// of an issued, unexpired receipt to `to`, a verified buyer or seller other
     /// than its holder: a new receipt of the same product, warehouse, intake and
     /// term, held by `to`, issued like any other. Only kilograms not held for
-    /// orders. The rest stays; at 0 the receipt is SoldOut.
+    /// orders or set aside for collection. The rest stays; at 0 the receipt is SoldOut.
     function transferPart(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage parent = _transferable(receiptId);
-        uint256 free = parent.quantity - lockedQuantity[receiptId];
+        uint256 free = _free(receiptId, parent);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
         return _transfer(receiptId, parent, quantity, to);
     }
@@ -406,12 +452,12 @@ contract WarehouseReceipt is AccessGuarded {
 
     /// @notice A linked contract (the order book) holds `quantity` kg of an
     /// issued, unexpired receipt for a sell order, in whole units, out of what
-    /// is not held already.
+    /// is neither held already nor set aside for collection.
     function lockUnits(bytes32 receiptId, uint256 quantity) external {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage r = _transferable(receiptId);
         if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
-        uint256 free = r.quantity - lockedQuantity[receiptId];
+        uint256 free = _free(receiptId, r);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
         lockedQuantity[receiptId] += quantity;
         emit UnitsLocked(receiptId, quantity, msg.sender);
@@ -430,14 +476,97 @@ contract WarehouseReceipt is AccessGuarded {
 
     // --- Collection ---
 
-    /// @notice The goods left the warehouse (taken out by the holder). Final.
-    function markCollected(bytes32 receiptId) external {
+    /// @notice The holder asks to collect `quantity` kg (whole units) of an
+    /// issued receipt, past its term or not, out of what is not held for
+    /// orders; they are set aside at once. `collectorHash` fingerprints who will
+    /// collect. One open release per receipt.
+    function requestRelease(bytes32 releaseId, bytes32 receiptId, uint256 quantity, bytes32 collectorHash) external {
         Receipt storage r = _existing(receiptId);
-        bytes32 operatorId = _siteOperator(r.siteId);
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
-        _requireUnlocked(receiptId);
-        r.status = Status.Collected;
-        emit ReceiptCollected(receiptId, operatorId);
+        bytes32 holder = _callerId();
+        if (holder != r.owner || !_isTrader(holder)) revert NotHolder(msg.sender);
+        if (releaseId == bytes32(0) || collectorHash == bytes32(0)) revert ZeroValue();
+        if (_releases[releaseId].status != ReleaseStatus.None) revert ReleaseExists(releaseId);
+        bytes32 open = openRelease[receiptId];
+        if (open != bytes32(0)) revert ReleaseOpen(receiptId, open);
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        uint256 free = _free(receiptId, r);
+        if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
+
+        _releases[releaseId] = Release({
+            receiptId: receiptId,
+            holder: holder,
+            quantity: quantity,
+            collectorHash: collectorHash,
+            handedOver: 0,
+            handoverHash: bytes32(0),
+            operatorId: bytes32(0),
+            status: ReleaseStatus.Requested
+        });
+        releasingQuantity[receiptId] = quantity;
+        openRelease[receiptId] = releaseId;
+        emit ReleaseRequested(releaseId, receiptId, holder, quantity, collectorHash);
+    }
+
+    /// @notice The holder takes back a release nothing was handed over for yet.
+    function cancelRelease(bytes32 releaseId) external {
+        Release storage rel = _release(releaseId, ReleaseStatus.Requested);
+        _requireHolder(rel);
+        _end(rel, ReleaseStatus.Cancelled);
+        emit ReleaseCancelled(releaseId, rel.receiptId, rel.holder, bytes32(0));
+    }
+
+    /// @notice An operator of the receipt's site records what was handed over:
+    /// whole units, at most what was asked for. The holder then confirms it.
+    function recordHandover(bytes32 releaseId, uint256 quantity, bytes32 handoverHash) external {
+        Release storage rel = _release(releaseId, ReleaseStatus.Requested);
+        bytes32 operatorId = _siteOperator(_receipts[rel.receiptId].siteId);
+        if (handoverHash == bytes32(0)) revert ZeroValue();
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity == 0 || quantity > rel.quantity) revert InvalidQuantity(quantity, rel.quantity);
+        rel.handedOver = quantity;
+        rel.handoverHash = handoverHash;
+        rel.operatorId = operatorId;
+        rel.status = ReleaseStatus.HandedOver;
+        emit HandoverRecorded(releaseId, rel.receiptId, quantity, handoverHash, operatorId);
+    }
+
+    /// @notice The holder confirms the hand-over: the kilograms leave the
+    /// receipt, and what was asked for but not handed over is free again.
+    function confirmRelease(bytes32 releaseId) external {
+        Release storage rel = _release(releaseId, ReleaseStatus.HandedOver);
+        _requireHolder(rel);
+        _close(releaseId, rel, rel.handedOver, rel.holder, bytes32(0));
+    }
+
+    /// @notice The holder or an operator of the site disputes an open release
+    /// (before or after the hand-over is recorded); an admin settles it.
+    function disputeRelease(bytes32 releaseId, bytes32 reasonHash) external {
+        Release storage rel = _releases[releaseId];
+        if (rel.status != ReleaseStatus.Requested && rel.status != ReleaseStatus.HandedOver) {
+            revert WrongReleaseStatus(releaseId, rel.status);
+        }
+        bytes32 by = _callerId();
+        if (by != rel.holder) _siteOperator(_receipts[rel.receiptId].siteId);
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        rel.status = ReleaseStatus.Disputed;
+        emit ReleaseDisputed(releaseId, rel.receiptId, reasonHash, by);
+    }
+
+    /// @notice An admin settles a dispute: `quantity` kg (whole units, at most
+    /// what was asked for) left the warehouse, or 0 for none (cancelled).
+    function resolveRelease(bytes32 releaseId, uint256 quantity, bytes32 reasonHash) external onlyRole(Roles.ADMIN) {
+        Release storage rel = _release(releaseId, ReleaseStatus.Disputed);
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity > rel.quantity) revert InvalidQuantity(quantity, rel.quantity);
+        bytes32 adminId = _callerId();
+        if (quantity == 0) {
+            _end(rel, ReleaseStatus.Cancelled);
+            emit ReleaseCancelled(releaseId, rel.receiptId, adminId, reasonHash);
+        } else {
+            _close(releaseId, rel, quantity, adminId, reasonHash);
+        }
     }
 
     // --- Views ---
@@ -448,6 +577,10 @@ contract WarehouseReceipt is AccessGuarded {
 
     function getRecheck(bytes32 receiptId) external view returns (Recheck memory) {
         return _rechecks[receiptId];
+    }
+
+    function getRelease(bytes32 releaseId) external view returns (Release memory) {
+        return _releases[releaseId];
     }
 
     function getIntake(bytes32 receiptId) external view returns (Intake memory) {
@@ -510,10 +643,36 @@ contract WarehouseReceipt is AccessGuarded {
         if (block.timestamp >= r.expiresAt) revert ReceiptExpired(receiptId);
     }
 
-    /// @dev No kilograms held for orders.
-    function _requireUnlocked(bytes32 receiptId) private view {
-        uint256 held = lockedQuantity[receiptId];
-        if (held != 0) revert ReceiptLocked(receiptId, held);
+    /// @dev Kilograms neither held for orders nor set aside for collection.
+    function _free(bytes32 receiptId, Receipt storage r) private view returns (uint256) {
+        return r.quantity - lockedQuantity[receiptId] - releasingQuantity[receiptId];
+    }
+
+    function _release(bytes32 releaseId, ReleaseStatus status) private view returns (Release storage rel) {
+        rel = _releases[releaseId];
+        if (rel.status != status) revert WrongReleaseStatus(releaseId, rel.status);
+    }
+
+    /// @dev The caller must be the release's holder.
+    function _requireHolder(Release storage rel) private view {
+        if (_callerId() != rel.holder) revert NotHolder(msg.sender);
+    }
+
+    /// @dev The release is over: its kilograms are no longer set aside.
+    function _end(Release storage rel, ReleaseStatus status) private {
+        rel.status = status;
+        delete releasingQuantity[rel.receiptId];
+        delete openRelease[rel.receiptId];
+    }
+
+    /// @dev `quantity` kg left the warehouse: the receipt shrinks, Collected at 0.
+    function _close(bytes32 releaseId, Release storage rel, uint256 quantity, bytes32 by, bytes32 reasonHash) private {
+        _end(rel, ReleaseStatus.Closed);
+        rel.handedOver = quantity;
+        Receipt storage r = _receipts[rel.receiptId];
+        r.quantity -= quantity;
+        if (r.quantity == 0) r.status = Status.Collected;
+        emit ReleaseClosed(releaseId, rel.receiptId, quantity, by, reasonHash);
     }
 
     function _existing(bytes32 receiptId) private view returns (Receipt storage r) {

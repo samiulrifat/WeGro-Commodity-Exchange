@@ -793,20 +793,6 @@ export class WarehouseService {
     return this.findOne(actor, id);
   }
 
-  /** Unsold goods left the warehouse. Final. */
-  async collect(actor: AuthUser, id: string): Promise<ReceiptDetailDto> {
-    const receipt = await this.siteReceipt(actor, id);
-    if (receipt.status !== ReceiptStatus.ISSUED) {
-      throw new ConflictException({
-        message: `Only an issued receipt can be collected; this one is ${receipt.status}`,
-        code: ErrorCode.RECEIPT_NOT_ISSUED,
-        details: { status: receipt.status },
-      });
-    }
-    await this.send(actor, (c) => c.markCollected.populateTransaction(id));
-    return this.findOne(actor, id);
-  }
-
   async list(
     actor: AuthUser,
     q: ListReceiptsQueryDto,
@@ -1356,6 +1342,26 @@ export class WarehouseService {
         )
       ).map((c) => c.receipt_id),
     );
+    // Kilograms held for sell orders, and the open collection request.
+    const ids = rows.map((r) => r.id);
+    const [held, releases] = await Promise.all([
+      this.receipts.manager.query<Array<{ receipt_id: string; kg: string }>>(
+        `SELECT "receipt_id", SUM("remaining") AS "kg" FROM "orders"
+          WHERE "receipt_id" = ANY($1) AND "status" IN ('submitted', 'open')
+          GROUP BY "receipt_id"`,
+        [ids],
+      ),
+      this.receipts.manager.query<
+        Array<{ receipt_id: string; id: string; quantity: number }>
+      >(
+        `SELECT "receipt_id", "id", "quantity" FROM "releases"
+          WHERE "receipt_id" = ANY($1)
+            AND "status" IN ('requested', 'handed_over', 'disputed')`,
+        [ids],
+      ),
+    ]);
+    const heldOf = new Map(held.map((h) => [h.receipt_id, Number(h.kg)]));
+    const releaseOf = new Map(releases.map((r) => [r.receipt_id, r]));
     const heldIn = new Map<string, LotPlacement[]>();
     for (const u of units) {
       const places = heldIn.get(u.receipt_id) ?? [];
@@ -1412,6 +1418,9 @@ export class WarehouseService {
           notes: r.notes,
         },
         heldIn: heldIn.get(r.id) ?? [],
+        heldForOrders: heldOf.get(r.id) ?? 0,
+        releasing: releaseOf.get(r.id)?.quantity ?? 0,
+        openReleaseId: releaseOf.get(r.id)?.id ?? null,
         expiresOn: r.expiresOn,
         recheckPending: waiting.has(r.id),
         expired: isPastDay(r.expiresOn, now),

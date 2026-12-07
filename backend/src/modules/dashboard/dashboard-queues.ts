@@ -99,6 +99,19 @@ const QUEUES: QueueDef[] = [
                    json_build_object('site', s.name, 'district', s.district_code) AS params
               FROM warehouse_sites s WHERE ${NO_INSPECTOR} ORDER BY s.created_at LIMIT 5`,
   },
+  {
+    // The holder and the site disagree on what left the gate.
+    key: 'releases.disputed',
+    title: 'Disputed collections awaiting an admin',
+    actionBy: 'admin',
+    roles: ADMIN,
+    count: `SELECT COUNT(*) AS n FROM releases WHERE status = 'disputed'`,
+    items: `SELECT r.id::text AS id, s.name AS title, r.dispute_reason AS detail,
+                   r.holder_id AS person_id, r.disputed_at AS since,
+                   json_build_object('quantity', r.quantity, 'site', s.name) AS params
+              FROM releases r JOIN warehouse_sites s ON s.id = r.site_id
+             WHERE r.status = 'disputed' ORDER BY r.disputed_at LIMIT 5`,
+  },
   cashQueue(
     'pay-ins.to-record',
     'Traders’ pay-ins to check against the bank statement',

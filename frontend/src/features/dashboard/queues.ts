@@ -5,6 +5,7 @@ export const QUEUE_KEYS = [
   'participants.pending',
   'bank-accounts.pending',
   'sites.no-inspector',
+  'releases.disputed',
   'pay-ins.to-record',
   'pay-ins.to-approve',
   'withdrawals.to-pay',
@@ -30,6 +31,10 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
   'sites.no-inspector': { to: '/warehouse/sites' },
+  'releases.disputed': {
+    to: '/warehouse/collections',
+    search: { tab: 'disputed' },
+  },
   'pay-ins.to-record': { to: '/cash' },
   'pay-ins.to-approve': { to: '/cash', search: { tab: 'recorded' } },
   'withdrawals.to-pay': { to: '/cash/withdrawals' },
@@ -47,6 +52,8 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
       return item.person ? `/people/${item.person.id}` : null;
     case 'sites.no-inspector':
       return '/warehouse/sites';
+    case 'releases.disputed':
+      return `/warehouse/collections/${item.id}`;
     case 'pay-ins.to-record':
     case 'pay-ins.to-approve':
       return `/cash/pay-ins/${item.id}`;

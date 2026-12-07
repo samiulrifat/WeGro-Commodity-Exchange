@@ -108,6 +108,7 @@ export type AuditActivityApiArg = {
     | 'order'
     | 'warehouse-site'
     | 'product'
+    | 'release'
     | 'receipt';
   /** A record's id (a uuid, 0x… for a receipt, or a product's code): events naming it */
   q?: string;
@@ -118,6 +119,10 @@ export type AuditRecordHistoryApiResponse =
     meta: PageMetaDto;
   };
 export type AuditRecordHistoryApiArg = {
+  id: string;
+  page?: number;
+  limit?: number;
+  order?: 'asc' | 'desc';
   type:
     | 'participant'
     | 'withdrawal'
@@ -125,17 +130,15 @@ export type AuditRecordHistoryApiArg = {
     | 'order'
     | 'warehouse-site'
     | 'product'
+    | 'release'
     | 'receipt';
-  id: string;
-  page?: number;
-  limit?: number;
-  order?: 'asc' | 'desc';
 };
 export type AuditVerifyApiResponse =
   /** status 200 Recomputes the fingerprint from the database and compares it, with the figures and status, to the ledger */ {
     data: VerificationDto;
   };
 export type AuditVerifyApiArg = {
+  id: string;
   type:
     | 'participant'
     | 'warehouse-site'
@@ -143,8 +146,8 @@ export type AuditVerifyApiArg = {
     | 'product'
     | 'pay-in'
     | 'withdrawal'
-    | 'order';
-  id: string;
+    | 'order'
+    | 'release';
 };
 export type AuditStartSweepApiResponse =
   /** status 202 Checks every ledger record in the background */ {
@@ -205,6 +208,7 @@ export type RecordRefDto = {
     | 'order'
     | 'warehouse-site'
     | 'product'
+    | 'release'
     | 'receipt';
   id: string;
 };

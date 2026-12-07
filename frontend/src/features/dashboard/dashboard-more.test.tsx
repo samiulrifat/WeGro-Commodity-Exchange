@@ -53,6 +53,9 @@ describe('waiting items in words', () => {
     expect(
       say('sites.no-inspector', { site: 'Far Store', district: 'NOWHERE' }),
     ).toBe('Far Store, NOWHERE');
+    expect(
+      say('releases.disputed', { quantity: 1500, site: 'Bogura Central' }),
+    ).toBe('1,500 kg at Bogura Central');
     expect(say('bank-accounts.pending', { change: true })).toBe(
       'Changed bank details',
     );
@@ -106,6 +109,9 @@ describe('where a waiting item opens', () => {
     );
     expect(itemPath('bank-accounts.pending', item())).toBeNull();
     expect(itemPath('sites.no-inspector', item())).toBe('/warehouse/sites');
+    expect(itemPath('releases.disputed', item())).toBe(
+      `/warehouse/collections/${item().id}`,
+    );
     expect(QUEUE_LIST['sites.no-inspector']).toEqual({
       to: '/warehouse/sites',
     });

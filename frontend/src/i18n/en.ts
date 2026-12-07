@@ -134,6 +134,8 @@ export const en = {
     short_of_money: 'not enough money for the fees',
     owner_not_verified: 'the account is no longer verified',
     closed: 'closed',
+    handed_over: 'handed over',
+    disputed: 'disputed',
     buyer: 'buyer',
     handler: 'one handing over',
     'node-unreachable': 'the blockchain node could not be reached',
@@ -334,6 +336,18 @@ export const en = {
         'Only an issued receipt can be used for this; this one is {{status, word}}.',
       RECEIPT_EXPIRED:
         'This receipt has expired. The site must re-check and extend it first.',
+      RELEASE_CODE_LOCKED:
+        'This collection code was entered wrong too many times. The holder must ask for a new one.',
+      RELEASE_CODE_TOO_SOON:
+        'Wait {{seconds, number}} seconds before asking for another collection code.',
+      RELEASE_CODE_WRONG:
+        'That collection code is not right. $t(units.try, {"count": {{triesLeft}} }) left.',
+      RELEASE_NOT_FOUND: 'This collection could not be found.',
+      RELEASE_OPEN:
+        'This receipt already has a collection under way. Finish or cancel it first.',
+      RELEASE_QUANTITY_INVALID:
+        'Collect whole 100 kg units, up to the {{available, number}} kg free on this receipt.',
+      RELEASE_WRONG_STATUS: 'This collection is {{status, word}}.',
       INTAKE_IN_FUTURE: 'The intake date can’t be in the future.',
       EXPIRY_IN_PAST: 'The end date can’t be in the past.',
       EXPIRES_BEFORE_INTAKE: 'The end date can’t be before the intake date.',
@@ -414,6 +428,31 @@ export const en = {
   },
   /** By notification kind: reservation.made -> reservation.made.title. */
   notifications: {
+    release: {
+      requested: {
+        title:
+          '{{quantity, number}} kg of {{product}} to hand over at {{site}}',
+        body: 'The collector brings the code the holder was sent',
+      },
+      disputed: {
+        title:
+          'A collection of {{quantity, number}} kg at {{site}} is disputed',
+        body: '{{reason}}',
+      },
+      closed: {
+        title:
+          '{{quantity, number}} kg of {{product}} were collected from {{site}}',
+      },
+      settled: {
+        title:
+          'A disputed collection at {{site}} was settled: {{quantity, number}} kg left the warehouse',
+        body: '{{reason}}',
+      },
+      cancelled: {
+        title:
+          'A collection of {{quantity, number}} kg at {{site}} was taken back by the holder',
+      },
+    },
     order: {
       'part-filled': {
         title:
@@ -602,6 +641,8 @@ export const en = {
       reconciliation: 'Reconciliation',
       allReceipts: 'Receipts',
       lotRegister: 'Lot Register',
+      collections: 'Collections',
+      myCollections: 'My Collections',
       sites: 'Sites',
       mySite: 'My Site',
       mySites: 'My Sites',
@@ -1791,19 +1832,6 @@ export const en = {
     checkedOn: 'Re-Check Date',
     newExpiresOn: 'New Valid Until',
     saveRecheck: 'Save Re-Check',
-    move: {
-      collect: 'Mark Collected',
-    },
-    moveTitle: {
-      collect: 'Mark {{number}} Collected?',
-    },
-    moveText: {
-      collect:
-        'Confirm that the {{quantity}} {{unit}} has left {{site}}. This is final; the receipt cannot be used again.',
-    },
-    moved: {
-      collect: 'Marked collected.',
-    },
     qrTitle: 'Receipt QR',
     qrText:
       'Anyone can scan this to check the receipt on WeGro’s ledger; no sign-in is needed.',
@@ -1968,6 +1996,7 @@ export const en = {
       'pay-in': 'Pay-In',
       withdrawal: 'Withdrawal',
       order: 'Order',
+      release: 'Collection',
     },
     verify: {
       title: 'Ledger Check',
@@ -2010,6 +2039,11 @@ export const en = {
       remaining: 'Quantity left',
       locked: 'Money held',
       expiresAt: 'Ends',
+      holder: 'Holder',
+      handedOver: 'Quantity handed over',
+      operatorId: 'Warehouse operator',
+      collector: 'Who collects',
+      handover: 'Hand-over notes',
     },
     event: {
       ParticipantRegistered: 'Registered',
@@ -2048,7 +2082,11 @@ export const en = {
       RecheckRecorded: 'Re-Check Recorded, Awaiting Inspection',
       RecheckRejected: 'Re-Check Rejected by the Inspector',
       PartTransferred: 'Part Moved to a New Holder',
-      ReceiptCollected: 'Goods Collected',
+      ReleaseRequested: 'Collection Asked For: Kilograms Set Aside',
+      HandoverRecorded: 'Hand-Over Recorded by the Operator',
+      ReleaseDisputed: 'Collection Disputed, Awaiting an Admin',
+      ReleaseClosed: 'Collected: Kilograms Left the Receipt',
+      ReleaseCancelled: 'Collection Cancelled: Kilograms Free Again',
       UnitsLocked: 'Units Held for a Sell Order',
       UnitsUnlocked: 'Units Released',
       FundsLocked: 'Money Held for a Buy Order',
@@ -2229,6 +2267,119 @@ export const en = {
     bellUnread_one: 'Notifications: {{n}} unread',
     bellUnread_other: 'Notifications: {{n}} unread',
   },
+  collect: {
+    card: 'Collect From the Warehouse',
+    cardText:
+      'Ask to take crop out. Whoever collects gets a code by SMS to show at the gate.',
+    underWay: '{{quantity}} is being collected.',
+    nothingFree:
+      'Nothing is free to collect: it is all held for your sell orders.',
+    heldForOrders: '{{quantity}} is held for your sell orders.',
+    button: 'Collect',
+    open: 'Open the Collection',
+    title: 'Collect From {{number}}',
+    text: 'Ask {{site}} to hand crop over. Its kilograms are set aside from selling until then.',
+    quantity: 'Kilograms to Collect',
+    quantityHint: 'Whole 100 kg units, up to {{free}} kg.',
+    quantityRule: 'Enter whole 100 kg units, up to {{free}} kg.',
+    someoneElse: 'Someone else will collect it',
+    name: 'Their Name',
+    nameRule: 'Enter their name.',
+    phone: 'Their Mobile Number',
+    phoneHint: 'The gate code goes to this number by SMS.',
+    phoneRule: 'Enter their mobile number.',
+    ask: 'Ask to Collect',
+    asked: 'Asked. The gate code was sent by SMS.',
+    kg: '{{quantity}} kg',
+    status: {
+      submitted: 'Being Confirmed',
+      requested: 'Waiting at the Gate',
+      handed_over: 'Handed Over',
+      disputed: 'Disputed',
+      closed: 'Collected',
+      cancelled: 'Cancelled',
+    },
+    code: 'Gate Code',
+    codeSentTo: 'Sent by SMS to {{name}}. Show it at the gate.',
+    codeSentToYou: 'Sent to you by SMS. Show it at the gate.',
+    codeLocked: 'The code was entered wrong too many times. Send a new one.',
+    holder: 'Holder',
+    collector: 'Collects',
+    holderCollects: 'The holder',
+    askedOn: 'Asked',
+    handedOver: 'Handed Over',
+    operator: 'Handed Over By',
+    closedOn: 'Closed',
+    notesAre: 'Hand-over notes: {{notes}}',
+    disputedBy: {
+      holder: 'Disputed by the holder: {{reason}}',
+      operator: 'Disputed by the site: {{reason}}',
+    },
+    settledBecause: 'Settled by an admin: {{reason}}',
+    awaitsAdmin: 'Waiting for an admin to settle it.',
+    handOver: 'Hand Over',
+    settle: 'Settle',
+    newCode: 'Send a New Code',
+    takeBack: 'Take Back',
+    dispute: 'Dispute',
+    newCodeTitle: 'Send a New Gate Code?',
+    newCodeText:
+      'A new code goes by SMS to whoever collects. The old one stops working.',
+    codeSent: 'A new code was sent.',
+    takeBackTitle: 'Take Back the Request for {{quantity}}?',
+    takeBackText: 'Its kilograms are free to sell or collect again.',
+    takenBack: 'Request taken back.',
+    disputeTitle: 'Dispute This Collection?',
+    disputeText:
+      'Say what went wrong at the gate. An admin settles it; until then nothing more can be handed over.',
+    disputed: 'Disputed. An admin will settle it.',
+    handOverTitle: 'Hand Over {{quantity}}',
+    handOverText:
+      'Ask {{name}} for the gate code. Entering it confirms the hand-over for the holder.',
+    handedOverQuantity: 'Kilograms Handed Over',
+    partHint:
+      'Whole 100 kg units. Less than asked is fine: the rest stays on the receipt.',
+    codeRule: 'Enter the 6-digit code.',
+    codeHint: 'The 6 digits the collector was sent.',
+    notes: 'What It Went Out On',
+    notesHint: 'Truck or van, bags, weighbridge slip.',
+    handedOverDone: '{{quantity}} handed over and collected.',
+    settleTitle: 'Settle the Collection of {{quantity}}',
+    settleText:
+      'Record what left the warehouse, after hearing both sides. 0 cancels it: the kilograms stay on the receipt.',
+    leftQuantity: 'Kilograms That Left',
+    settleHint: 'Whole 100 kg units; 0 if nothing left.',
+    settleRule: 'Enter whole 100 kg units, from 0 to {{most}} kg.',
+    settled: 'Settled: {{quantity}} left the receipt.',
+    settledNone: 'Settled: cancelled, nothing left.',
+    intro: {
+      office: 'Requests to collect crop. Admins settle the disputed ones.',
+      operator: 'Crop to hand over at your site. The collector brings a code.',
+      trader: 'Crop you asked to take out of the warehouse.',
+    },
+    tabs: 'Collections by Status',
+    tab: {
+      open: 'Open',
+      disputed: 'Disputed',
+      closed: 'Collected',
+      cancelled: 'Cancelled',
+      all: 'All',
+    },
+    search: {
+      office: 'Receipt number, product or holder',
+      operator: 'Receipt number, product or holder',
+      trader: 'Receipt number or product',
+    },
+    noMatch: 'No collections match.',
+    none: {
+      open: 'No open collections.',
+      disputed: 'No disputed collections.',
+      closed: 'Nothing collected yet.',
+      cancelled: 'No cancelled collections.',
+      all: 'No collections yet.',
+    },
+    howTo: 'Open one of your receipts and choose Collect.',
+  },
   dashboard: {
     intro: 'What is waiting, what traded and what is in store.',
     asOf: 'As of {{time}}, by the ledger’s clock.',
@@ -2243,6 +2394,7 @@ export const en = {
       participants: { pending: 'Registrations Awaiting Verification' },
       'bank-accounts': { pending: 'Bank Details Awaiting Verification' },
       sites: { 'no-inspector': 'Open Sites Without a Quality Inspector' },
+      releases: { disputed: 'Disputed Collections Awaiting an Admin' },
       'pay-ins': {
         'to-record': 'Pay-Ins to Check Against the Bank Statement',
         'to-approve': 'Recorded Pay-Ins Awaiting Approval',
@@ -2261,6 +2413,7 @@ export const en = {
       bankNew: 'New bank details',
       bankChange: 'Changed bank details',
       siteNoInspector: '{{site}}, {{district}}',
+      releaseDisputed: '{{quantity}} at {{site}}',
       payIn: '{{amount}} paid in',
       withdrawal: '{{amount}} to take out',
     },

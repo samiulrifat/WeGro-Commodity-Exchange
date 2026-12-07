@@ -38,9 +38,16 @@ class Context {
     return this.doerId;
   }
 
-  /** To everyone listed except the doer. */
-  async send(to: Iterable<string | null | undefined>, note: Omit<Note, 'key'>) {
-    const doer = await this.doer();
+  /**
+   * To everyone listed except the doer; `toDoer` when the key that sent it
+   * acted for someone else (a holder's confirmation sent at the gate).
+   */
+  async send(
+    to: Iterable<string | null | undefined>,
+    note: Omit<Note, 'key'>,
+    toDoer = false,
+  ) {
+    const doer = toDoer ? null : await this.doer();
     return this.writer.send(
       this.m,
       [...to].filter((id) => id !== doer),
@@ -70,6 +77,34 @@ class Context {
     return row
       ? { name: row.name, nameBn: row.name_bn }
       : { name: code, nameBn: null };
+  }
+
+  /** A collection with its receipt's product, its site and who works there. */
+  async release(id: string | null) {
+    const r = await this.one<{
+      holder_id: string;
+      site_id: string;
+      site: string;
+      quantity: number;
+      product: string | null;
+      product_bn: string | null;
+      dispute_reason: string | null;
+      resolution_reason: string | null;
+    }>(
+      `SELECT r.holder_id, r.site_id, s.name AS site, r.quantity, p.name AS product,
+              p.name_bn AS product_bn, r.dispute_reason, r.resolution_reason
+         FROM releases r JOIN warehouse_sites s ON s.id = r.site_id
+         LEFT JOIN warehouse_receipts w ON w.id = r.receipt_id
+         LEFT JOIN products p ON p.code = w.product_code
+        WHERE r.id = $1`,
+      [id],
+    );
+    if (!r) return undefined;
+    const operators = await this.many<{ operator_id: string }>(
+      'SELECT operator_id FROM warehouse_operators WHERE site_id = $1',
+      [r.site_id],
+    );
+    return { ...r, operators: operators.map((o) => o.operator_id) };
   }
 
   /** An order with its product's names, as the read model has it after the transaction. */
@@ -330,10 +365,77 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         subject: { type: 'receipt', id: String(e.args.receiptId) },
       });
     },
-    ReceiptCollected: receiptOutcome(
-      NotificationKind.RECEIPT_COLLECTED,
-      'Goods on your receipt were collected',
-    ),
+    ReleaseRequested: async (e, _m, x) => {
+      const id = uuid(e.args.releaseId);
+      const r = await x.release(id);
+      if (!r) return;
+      await x.send(r.operators, {
+        category: ACTION,
+        kind: NotificationKind.RELEASE_REQUESTED,
+        title: `${String(e.args.quantity)} kg of ${r.product ?? 'crop'} to hand over at ${r.site}`,
+        params: { ...releaseParams(r), quantity: String(e.args.quantity) },
+        subject: { type: 'release', id: id! },
+      });
+    },
+    ReleaseDisputed: async (e, _m, x) => {
+      const id = uuid(e.args.releaseId);
+      const r = await x.release(id);
+      if (!r) return;
+      const params = { ...releaseParams(r), reason: r.dispute_reason };
+      const subject = { type: 'release', id: id! };
+      await x.send(await x.role([Role.ADMIN]), {
+        category: ACTION,
+        kind: NotificationKind.RELEASE_DISPUTED,
+        title: `A collection at ${r.site} is disputed and awaits an admin`,
+        body: r.dispute_reason ?? undefined,
+        params,
+        subject,
+      });
+      // The other side of the gate hears of it too.
+      const byHolder = uuid(e.args.raisedBy) === r.holder_id;
+      await x.send(byHolder ? r.operators : [r.holder_id], {
+        category: OUTCOME,
+        kind: NotificationKind.RELEASE_DISPUTED,
+        title: `A collection at ${r.site} is disputed and awaits an admin`,
+        body: r.dispute_reason ?? undefined,
+        params,
+        subject,
+      });
+    },
+    ReleaseClosed: async (e, _m, x) => {
+      const id = uuid(e.args.releaseId);
+      const r = await x.release(id);
+      if (!r) return;
+      if (uuid(e.args.by) !== r.holder_id) {
+        return settled(x, r, id!, String(e.args.quantity));
+      }
+      // At the gate the holder's own key confirms it, for the operator: the
+      // holder is still told.
+      await x.send(
+        [r.holder_id],
+        {
+          category: OUTCOME,
+          kind: NotificationKind.RELEASE_CLOSED,
+          title: `${String(e.args.quantity)} kg of ${r.product ?? 'crop'} were collected from ${r.site}`,
+          params: { ...releaseParams(r), quantity: String(e.args.quantity) },
+          subject: { type: 'release', id: id! },
+        },
+        true,
+      );
+    },
+    ReleaseCancelled: async (e, _m, x) => {
+      const id = uuid(e.args.releaseId);
+      const r = await x.release(id);
+      if (!r) return;
+      if (uuid(e.args.by) !== r.holder_id) return settled(x, r, id!, '0');
+      await x.send(r.operators, {
+        category: OUTCOME,
+        kind: NotificationKind.RELEASE_CANCELLED,
+        title: `A collection at ${r.site} was taken back by the holder`,
+        params: releaseParams(r),
+        subject: { type: 'release', id: id! },
+      });
+    },
     OperatorAssigned: async (e, _m, x) => {
       const site = uuid(e.args.siteId);
       if (!site) return; // taken off a site: their access ends with it
@@ -535,6 +637,42 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
 };
 
 // --- Shared rule shapes ---
+
+/** To the holder and the site: how an admin settled a dispute (0 kg: cancelled). */
+async function settled(
+  x: Context,
+  r: NonNullable<Awaited<ReturnType<Context['release']>>>,
+  id: string,
+  quantity: string,
+) {
+  await x.send([r.holder_id, ...r.operators], {
+    category: OUTCOME,
+    kind: NotificationKind.RELEASE_SETTLED,
+    title: `A disputed collection at ${r.site} was settled: ${quantity} kg left the warehouse`,
+    body: r.resolution_reason ?? undefined,
+    params: {
+      ...releaseParams(r),
+      quantity,
+      reason: r.resolution_reason,
+    },
+    subject: { type: 'release', id },
+  });
+}
+
+/** A collection's words: how much of what, where. */
+function releaseParams(r: {
+  quantity: number;
+  product: string | null;
+  product_bn: string | null;
+  site: string;
+}): Record<string, string | null> {
+  return {
+    quantity: String(r.quantity),
+    product: r.product,
+    productBn: r.product_bn,
+    site: r.site,
+  };
+}
 
 /** To an order's owner, about how it ended. */
 function orderOutcome(

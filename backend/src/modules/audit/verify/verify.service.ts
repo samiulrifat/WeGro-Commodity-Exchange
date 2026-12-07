@@ -22,6 +22,13 @@ import {
 import { PayIn } from '../../cash/entities/pay-in.entity';
 import { Withdrawal } from '../../cash/entities/withdrawal.entity';
 import { Order } from '../../orders/entities/order.entity';
+import { Release } from '../../releases/entities/release.entity';
+import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
+import {
+  collectorFingerprint,
+  handoverFingerprint,
+} from '../../releases/releases.service';
+import { IdentityCryptoService } from '../../../common/crypto/identity-crypto.service';
 import { CHAIN_SIDE } from '../../orders/orders.enums';
 
 /** A record checked against the ledger. */
@@ -67,6 +74,7 @@ export const VERIFY_TYPES = [
   'pay-in',
   'withdrawal',
   'order',
+  'release',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -85,6 +93,7 @@ export class VerifyService {
     private readonly dataSource: DataSource,
     private readonly contracts: ContractsRegistry,
     private readonly participants: ParticipantsService,
+    private readonly crypto: IdentityCryptoService,
   ) {}
 
   /** 404 when the id cannot be such a record or no such record exists. */
@@ -106,6 +115,8 @@ export class VerifyService {
         return this.withdrawal(uuid(id));
       case 'order':
         return this.order(uuid(id));
+      case 'release':
+        return this.release(uuid(id));
     }
   }
 
@@ -237,6 +248,45 @@ export class VerifyService {
     m.check('locked', o.locked, c.locked);
     m.check('expiresAt', BigInt(o.expiresAt.getTime() / 1000), c.expiresAt);
     m.check('status', o.status, ORDER_STATUS[Number(c.status)]);
+    return m.done();
+  }
+
+  // --- Collection ---
+
+  /** A request to collect crop: whose, what, who collects, the hand-over, where it stands. */
+  private async release(id: string): Promise<Verification> {
+    const r = await this.row(Release, { id });
+    const c = await this.c('WarehouseReceipt').getRelease(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    const open = (column: string, value: string | null) =>
+      value && this.crypto.decrypt(value, `releases.${column}:${id}`);
+    const name = open('collectorName', r.collectorNameEnc);
+    const phone = open('collectorPhone', r.collectorPhoneEnc);
+    m.fingerprint(
+      collectorFingerprint(id, name && phone ? { name, phone } : null),
+      r.collectorHash,
+      c.collectorHash,
+      'collector',
+    );
+    m.fingerprint(
+      r.handoverNotes === null
+        ? ZERO_BYTES32
+        : handoverFingerprint(id, r.handoverNotes),
+      r.handoverHash ?? ZERO_BYTES32,
+      c.handoverHash,
+      'handover',
+    );
+    m.check('receiptId', r.receiptId, c.receiptId);
+    m.check('holder', uuidToBytes32(r.holderId), c.holder);
+    m.check('quantity', BigInt(r.quantity), c.quantity);
+    m.check('handedOver', BigInt(r.handedOver ?? 0), c.handedOver);
+    m.check(
+      'operatorId',
+      r.operatorId ? uuidToBytes32(r.operatorId) : ZERO_BYTES32,
+      c.operatorId,
+    );
+    m.check('status', r.status, CHAIN_RELEASE_STATUS[Number(c.status)]);
     return m.done();
   }
 

@@ -6,6 +6,7 @@ import {AccessRegistry} from "../contracts/access/AccessRegistry.sol";
 import {AccessGuarded} from "../contracts/access/AccessGuarded.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
 import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
+import {Roles} from "../contracts/access/Roles.sol";
 
 contract WarehouseReceiptTest is Test {
     AccessRegistry registry;
@@ -44,8 +45,11 @@ contract WarehouseReceiptTest is Test {
     bytes32 constant MAIZE_BOG = "MAIZE-BOG";
     bytes32 constant MAIZE_DHK = "MAIZE-DHK";
 
+    bytes32 constant TANIA = keccak256("STAFF-ADMIN");
+
     bytes32 ADMIN;
     bytes32 WAREHOUSE;
+    uint256 releases;
 
     function setUp() public {
         vm.warp(1_780_000_000);
@@ -56,7 +60,7 @@ contract WarehouseReceiptTest is Test {
         WAREHOUSE = registry.WAREHOUSE_ROLE();
 
         vm.startPrank(superAdmin);
-        _person(keccak256("STAFF-ADMIN"), ADMIN, admin);
+        _person(TANIA, ADMIN, admin);
         _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
         registry.registerParticipant(SHAPLA, registry.INSPECTOR_ROLE(), shapla, keccak256("shapla"));
         receipts.setLinkedContract(trade, true);
@@ -110,6 +114,30 @@ contract WarehouseReceiptTest is Test {
     function _unassignNasrin() internal {
         vm.prank(admin);
         receipts.setInspector(NASRIN, BOGURA, false);
+    }
+
+    /// The holder asks for `kg`, Habib hands it all over, and the holder confirms.
+    function _collect(bytes32 id, address holder, uint256 kg) internal returns (bytes32 rel) {
+        rel = _ask(id, holder, kg);
+        vm.prank(habib);
+        receipts.recordHandover(rel, kg, keccak256("handover"));
+        vm.prank(holder);
+        receipts.confirmRelease(rel);
+    }
+
+    /// The holder asks to collect `kg`: a new release.
+    function _ask(bytes32 id, address holder, uint256 kg) internal returns (bytes32 rel) {
+        rel = keccak256(abi.encode("REL", ++releases));
+        vm.prank(holder);
+        receipts.requestRelease(rel, id, kg, keccak256("collector"));
+    }
+
+    function _relStatus(bytes32 rel) internal view returns (WarehouseReceipt.ReleaseStatus) {
+        return receipts.getRelease(rel).status;
+    }
+
+    function _relErr(bytes32 rel, WarehouseReceipt.ReleaseStatus st) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(WarehouseReceipt.WrongReleaseStatus.selector, rel, st);
     }
 
     function _intakeStatus(bytes32 id) internal view returns (uint8) {
@@ -261,8 +289,7 @@ contract WarehouseReceiptTest is Test {
         receipts.recordRecheck(R1, uint64(block.timestamp + 365 days), keccak256("recheck"));
         vm.prank(nasrin);
         receipts.confirmRecheck(R1);
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 5_000);
         assertEq(uint8(receipts.getReceipt(R1).status), uint8(WarehouseReceipt.Status.Collected));
 
         vm.prank(admin);
@@ -562,8 +589,7 @@ contract WarehouseReceiptTest is Test {
         receipts.lockUnits(R1, 100);
 
         // Still collectable.
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 5_000);
         assertEq(_status(R1), uint8(WarehouseReceipt.Status.Collected));
     }
 
@@ -682,8 +708,7 @@ contract WarehouseReceiptTest is Test {
         receipts.rejectRecheck(R1, keccak256("too late"));
         vm.prank(habib);
         receipts.recordRecheck(R1, current + 90 days, keccak256("x"));
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 5_000);
         vm.prank(nasrin);
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
         receipts.confirmRecheck(R1);
@@ -702,7 +727,7 @@ contract WarehouseReceiptTest is Test {
         bytes memory notFound = abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R1);
         vm.startPrank(habib);
         vm.expectRevert(notFound);
-        receipts.markCollected(R1);
+        receipts.requestRelease("REL-X", R1, 100, keccak256("x"));
         vm.expectRevert(notFound);
         receipts.recordRecheck(R1, uint64(block.timestamp + 1 days), keccak256("x"));
         vm.stopPrank();
@@ -742,10 +767,10 @@ contract WarehouseReceiptTest is Test {
         receipts.transferPart(R1, 2_100, SABBIR);
         vm.prank(trade);
         receipts.transferPart(R1, 2_000, SABBIR);
-        // Not collected while any are held.
-        vm.prank(habib);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptLocked.selector, R1, 3_000));
-        receipts.markCollected(R1);
+        // Held kilograms can't be asked to be collected.
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 100, 0));
+        receipts.requestRelease("REL-X", R1, 100, keccak256("x"));
         // Re-checking is fine: it moves no kilograms.
         vm.prank(habib);
         receipts.recordRecheck(R1, uint64(block.timestamp + 365 days), keccak256("recheck"));
@@ -754,8 +779,7 @@ contract WarehouseReceiptTest is Test {
 
         vm.prank(trade);
         receipts.unlockUnits(R1, 3_000);
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 3_000);
     }
 
     function test_HoldGuards() public {
@@ -784,8 +808,7 @@ contract WarehouseReceiptTest is Test {
         // A collected receipt takes no hold.
         receipts.unlockUnits(R1, 500);
         vm.stopPrank();
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 5_000);
         vm.prank(trade);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R1, WarehouseReceipt.Status.Collected));
         receipts.lockUnits(R1, 100);
@@ -898,8 +921,7 @@ contract WarehouseReceiptTest is Test {
         bytes32 again = receipts.transferPart(child, 200, KARIM);
         assertEq(receipts.ownerOf(again), KARIM);
         assertEq(receipts.getReceipt(child).quantity, 1_000);
-        vm.prank(habib);
-        receipts.markCollected(child);
+        _collect(child, sabbir, 1_000);
         assertEq(_status(child), uint8(WarehouseReceipt.Status.Collected));
     }
 
@@ -947,44 +969,298 @@ contract WarehouseReceiptTest is Test {
         vm.prank(trade);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
         receipts.transferPart(R1, 100, SABBIR);
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        _collect(R1, rahim, 5_000);
         vm.prank(trade);
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
         receipts.transferPart(R1, 100, SABBIR);
     }
 
-    function test_CollectionIsFinal() public {
-        _issue(R1);
-        vm.prank(rafiq);
-        receipts.markCollected(R1);
+    // --- collection -----------------------------------------------------------------------------
 
+    function test_HolderCollectsPartThenTheRest() public {
+        _issue(R1); // 5,000 kg, Rahim's
+        bytes32 rel = keccak256("REL-A");
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseRequested(rel, R1, RAHIM, 2_000, keccak256("rahim's driver"));
+        vm.prank(rahim);
+        receipts.requestRelease(rel, R1, 2_000, keccak256("rahim's driver"));
+        assertEq(receipts.releasingQuantity(R1), 2_000);
+        assertEq(receipts.openRelease(R1), rel);
+        assertEq(uint8(_relStatus(rel)), uint8(WarehouseReceipt.ReleaseStatus.Requested));
+
+        // Set aside: the order book can't hold or move them.
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 3_100, 3_000));
+        receipts.transferPart(R1, 3_100, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 3_100, 3_000));
+        receipts.lockUnits(R1, 3_100);
+        receipts.lockUnits(R1, 1_000);
+        vm.stopPrank();
+
+        // The truck takes 1,500 of the 2,000.
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.HandoverRecorded(rel, R1, 1_500, keccak256("slip"), HABIB);
         vm.prank(habib);
+        receipts.recordHandover(rel, 1_500, keccak256("slip"));
+        // Nothing has left the receipt until Rahim confirms.
+        assertEq(receipts.getReceipt(R1).quantity, 5_000);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseClosed(rel, R1, 1_500, RAHIM, bytes32(0));
+        vm.prank(rahim);
+        receipts.confirmRelease(rel);
+
+        WarehouseReceipt.Release memory done = receipts.getRelease(rel);
+        assertEq(done.receiptId, R1);
+        assertEq(done.holder, RAHIM);
+        assertEq(done.quantity, 2_000);
+        assertEq(done.handedOver, 1_500);
+        assertEq(done.handoverHash, keccak256("slip"));
+        assertEq(done.operatorId, HABIB);
+        assertEq(uint8(done.status), uint8(WarehouseReceipt.ReleaseStatus.Closed));
+        assertEq(receipts.getReceipt(R1).quantity, 3_500);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
+        assertEq(receipts.releasingQuantity(R1), 0);
+        assertEq(receipts.openRelease(R1), bytes32(0));
+
+        // The rest, once the order lets go of it: Collected, and final.
+        vm.prank(trade);
+        receipts.unlockUnits(R1, 1_000);
+        _collect(R1, rahim, 3_500);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Collected));
+        assertEq(receipts.getReceipt(R1).quantity, 0);
+        vm.prank(rahim);
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
-        receipts.markCollected(R1);
+        receipts.requestRelease("REL-Z", R1, 100, keccak256("x"));
         vm.prank(trade);
         vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
         receipts.lockUnits(R1, 100);
     }
 
-    function test_OnlyIssuingSiteCollects() public {
+    function test_AnExpiredReceiptCanStillBeCollected() public {
         _issue(R1);
-        address[3] memory others = [dalia, floating, admin];
+        vm.warp(receipts.getReceipt(R1).expiresAt + 30 days);
+        _collect(R1, rahim, 5_000);
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Collected));
+    }
+
+    function test_RequestGuards() public {
+        _issue(R1);
+        // Only its holder, while still a verified trader.
+        address[3] memory others = [sabbir, habib, admin];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.prank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, others[i]));
+            receipts.requestRelease("REL-A", R1, 100, keccak256("x"));
+        }
+        vm.startPrank(rahim);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.requestRelease(bytes32(0), R1, 100, keccak256("x"));
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.requestRelease("REL-A", R1, 100, bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.requestRelease("REL-A", R1, 150, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 5_000));
+        receipts.requestRelease("REL-A", R1, 0, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 5_100, 5_000));
+        receipts.requestRelease("REL-A", R1, 5_100, keccak256("x"));
+        vm.stopPrank();
+        // Not kilograms held for orders.
+        vm.prank(trade);
+        receipts.lockUnits(R1, 3_000);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 2_100, 2_000));
+        receipts.requestRelease("REL-A", R1, 2_100, keccak256("x"));
+
+        // One open release at a time; an id once used is never reused.
+        bytes32 first = _ask(R1, rahim, 1_000);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReleaseOpen.selector, R1, first));
+        receipts.requestRelease("REL-A", R1, 100, keccak256("x"));
+        vm.prank(rahim);
+        receipts.cancelRelease(first);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReleaseExists.selector, first));
+        receipts.requestRelease(first, R1, 100, keccak256("x"));
+
+        // A recorded intake is not a receipt yet; a sold-out receipt has nothing left.
+        _record(R2);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
+        receipts.requestRelease("REL-B", R2, 100, keccak256("x"));
+        vm.prank(nasrin);
+        receipts.confirmIntake(R2);
+        vm.prank(trade);
+        receipts.transferPart(R2, 5_000, SABBIR);
+        vm.prank(rahim);
+        vm.expectRevert(_err(R2, WarehouseReceipt.Status.SoldOut));
+        receipts.requestRelease("REL-B", R2, 100, keccak256("x"));
+
+        // A holder no longer verified can't ask.
+        vm.prank(admin);
+        registry.rejectParticipant(RAHIM);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, rahim));
+        receipts.requestRelease("REL-C", R1, 100, keccak256("x"));
+    }
+
+    function test_HolderTakesARequestBack() public {
+        _issue(R1);
+        bytes32 rel = _ask(R1, rahim, 2_000);
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, sabbir));
+        receipts.cancelRelease(rel);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseCancelled(rel, R1, RAHIM, bytes32(0));
+        vm.prank(rahim);
+        receipts.cancelRelease(rel);
+        assertEq(uint8(_relStatus(rel)), uint8(WarehouseReceipt.ReleaseStatus.Cancelled));
+        assertEq(receipts.releasingQuantity(R1), 0);
+        assertEq(receipts.openRelease(R1), bytes32(0));
+        assertEq(receipts.getReceipt(R1).quantity, 5_000);
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Cancelled));
+        receipts.cancelRelease(rel);
+
+        // Not once the crop is handed over.
+        bytes32 next = _ask(R1, rahim, 1_000);
+        vm.prank(habib);
+        receipts.recordHandover(next, 1_000, keccak256("slip"));
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(next, WarehouseReceipt.ReleaseStatus.HandedOver));
+        receipts.cancelRelease(next);
+    }
+
+    function test_OnlyAnOperatorOfTheSiteHandsOver() public {
+        _issue(R1);
+        bytes32 rel = _ask(R1, rahim, 2_000);
+        address[4] memory others = [dalia, floating, admin, rahim];
         for (uint256 i = 0; i < others.length; i++) {
             vm.prank(others[i]);
             vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, others[i]));
-            receipts.markCollected(R1);
+            receipts.recordHandover(rel, 2_000, keccak256("slip"));
+        }
+        vm.startPrank(habib);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.recordHandover(rel, 2_000, bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.recordHandover(rel, 150, keccak256("slip"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 0, 2_000));
+        receipts.recordHandover(rel, 0, keccak256("slip"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 2_100, 2_000));
+        receipts.recordHandover(rel, 2_100, keccak256("slip"));
+        vm.expectRevert(_relErr("REL-NONE", WarehouseReceipt.ReleaseStatus.None));
+        receipts.recordHandover("REL-NONE", 100, keccak256("slip"));
+        vm.stopPrank();
+
+        // An operator moved to another site loses it; the site's other operator has it.
+        vm.prank(admin);
+        receipts.assignOperator(HABIB, DHAKA);
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, habib));
+        receipts.recordHandover(rel, 2_000, keccak256("slip"));
+        vm.prank(rafiq);
+        receipts.recordHandover(rel, 2_000, keccak256("slip"));
+        assertEq(receipts.getRelease(rel).operatorId, RAFIQ);
+        vm.prank(rafiq);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.HandedOver));
+        receipts.recordHandover(rel, 2_000, keccak256("slip"));
+    }
+
+    function test_OnlyTheHolderConfirms() public {
+        _issue(R1);
+        bytes32 rel = _ask(R1, rahim, 2_000);
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Requested));
+        receipts.confirmRelease(rel);
+        vm.prank(habib);
+        receipts.recordHandover(rel, 2_000, keccak256("slip"));
+        address[2] memory others = [sabbir, habib];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.prank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, others[i]));
+            receipts.confirmRelease(rel);
         }
     }
 
-    function test_RemovedOperatorLosesAccess() public {
+    function test_AnAdminSettlesADispute() public {
         _issue(R1);
-        vm.prank(admin);
-        receipts.assignOperator(HABIB, DHAKA); // Habib moves to Dhaka
+        // The operator records 2,000 kg; the collector says it is short.
+        bytes32 rel = _ask(R1, rahim, 2_000);
         vm.prank(habib);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, habib));
-        receipts.markCollected(R1);
-        vm.prank(rafiq);
-        receipts.markCollected(R1);
+        receipts.recordHandover(rel, 2_000, keccak256("slip"));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseDisputed(rel, R1, keccak256("short"), HABIB);
+        vm.prank(habib);
+        receipts.disputeRelease(rel, keccak256("short"));
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Disputed));
+        receipts.confirmRelease(rel);
+        // Still set aside while it waits.
+        assertEq(receipts.releasingQuantity(R1), 2_000);
+
+        // The admin finds 1,800 kg left.
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseClosed(rel, R1, 1_800, TANIA, keccak256("weighed again"));
+        vm.prank(admin);
+        receipts.resolveRelease(rel, 1_800, keccak256("weighed again"));
+        assertEq(receipts.getRelease(rel).handedOver, 1_800);
+        assertEq(receipts.getReceipt(R1).quantity, 3_200);
+        assertEq(receipts.releasingQuantity(R1), 0);
+
+        // The holder disputes one nothing was handed over for; the super admin
+        // finds nothing left the warehouse.
+        bytes32 next = _ask(R1, rahim, 1_000);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseDisputed(next, R1, keccak256("turned away"), RAHIM);
+        vm.prank(rahim);
+        receipts.disputeRelease(next, keccak256("turned away"));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.ReleaseCancelled(next, R1, Roles.SUPER_ADMIN_ID, keccak256("nothing left"));
+        vm.prank(superAdmin);
+        receipts.resolveRelease(next, 0, keccak256("nothing left"));
+        assertEq(uint8(_relStatus(next)), uint8(WarehouseReceipt.ReleaseStatus.Cancelled));
+        assertEq(receipts.getReceipt(R1).quantity, 3_200);
+        assertEq(receipts.openRelease(R1), bytes32(0));
+    }
+
+    function test_DisputeGuards() public {
+        _issue(R1);
+        bytes32 rel = _ask(R1, rahim, 2_000);
+        // Only the holder or an operator of the site.
+        address[3] memory others = [sabbir, dalia, admin];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.prank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, others[i]));
+            receipts.disputeRelease(rel, keccak256("x"));
+        }
+        vm.prank(rahim);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.disputeRelease(rel, bytes32(0));
+        // Only a dispute is settled, by an admin.
+        vm.prank(admin);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Requested));
+        receipts.resolveRelease(rel, 0, keccak256("x"));
+
+        vm.prank(rahim);
+        receipts.disputeRelease(rel, keccak256("x"));
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Disputed));
+        receipts.disputeRelease(rel, keccak256("x"));
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, habib, ADMIN));
+        receipts.resolveRelease(rel, 0, keccak256("x"));
+        vm.startPrank(admin);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.resolveRelease(rel, 0, bytes32(0));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
+        receipts.resolveRelease(rel, 150, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 2_100, 2_000));
+        receipts.resolveRelease(rel, 2_100, keccak256("x"));
+        receipts.resolveRelease(rel, 2_000, keccak256("x"));
+        vm.stopPrank();
+        // Settled is final.
+        vm.prank(rahim);
+        vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Closed));
+        receipts.disputeRelease(rel, keccak256("x"));
     }
 }

@@ -23,6 +23,7 @@ import {
 import { MarketService } from '../../modules/orders/market.service';
 import { OrdersService } from '../../modules/orders/orders.service';
 import { ProductsService } from '../../modules/products/products.service';
+import { ReleasesService } from '../../modules/releases/releases.service';
 import { ImportRecord } from '../entities/import-record.entity';
 import { type Credential, Importer } from '../import/importer';
 import { buildDataset, type Dataset, type DatasetDeposit } from './dataset';
@@ -224,8 +225,15 @@ export class Seeder {
         endsOn,
       });
     };
+    const releases = this.get(ReleasesService);
     switch (d.story) {
       case 'stored':
+        // A tonne asked for, to be collected by someone the seller names.
+        await releases.request(seller, {
+          receiptId: receipt,
+          quantity: 1000,
+          collector: { name: 'Abdul Karim', phone: '01712345678' },
+        });
         return;
       case 'rechecked': {
         // The operator re-checks the crop; the inspector confirms it.
@@ -241,6 +249,16 @@ export class Seeder {
           await this.as(data.people.inspector[0]),
           receipt,
         );
+        // 400 kg collected at the gate with the code the seller was sent.
+        const asked = await releases.request(seller, {
+          receiptId: receipt,
+          quantity: 400,
+        });
+        await releases.handOver(await this.operator(data, d.site), asked.id, {
+          quantity: 400,
+          code: asked.code!,
+          notes: 'Pickup van, 8 bags, weighbridge slip 1187',
+        });
         return;
       }
       case 'traded':
@@ -252,6 +270,18 @@ export class Seeder {
         // Two tonnes asked; a bid takes 800 kg, the rest waits.
         await ask(2000, 500, '45');
         await bid(800, '45', '40000');
+        {
+          // Half a tonne of the rest asked for; the site disputes it.
+          const asked = await releases.request(seller, {
+            receiptId: receipt,
+            quantity: 500,
+          });
+          await releases.dispute(
+            await this.operator(data, d.site),
+            asked.id,
+            'The collector came with a different name from the request',
+          );
+        }
         return;
       case 'open-orders':
         // An ask above the last price and a bid below it: no trade.

@@ -11,6 +11,7 @@ export const HISTORY_TYPES = [
   'product',
   'pay-in',
   'withdrawal',
+  'release',
 ] as const satisfies readonly HistoryType[];
 
 const KNOWN = new Set<string>(HISTORY_TYPES);
@@ -43,6 +44,8 @@ export function recordPage(type: string, id: string): string | null {
       return `/cash/pay-ins/${id}`;
     case 'withdrawal':
       return `/cash/withdrawals/${id}`;
+    case 'release':
+      return `/warehouse/collections/${id}`;
     default:
       return null;
   }

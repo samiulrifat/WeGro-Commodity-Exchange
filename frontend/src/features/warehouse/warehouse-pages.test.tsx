@@ -90,6 +90,9 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
     notes: null,
   },
   heldIn: [],
+  heldForOrders: 0,
+  releasing: 0,
+  openReleaseId: null,
   recheckPending: false,
   expiresOn: dayAfter(120),
   expired: false,
@@ -586,31 +589,21 @@ describe('a receipt, further', () => {
     expect(screen.getByRole('link', { name: /WR-3F9A2C1B/ })).toBeTruthy();
   });
 
-  it('is collected by its site, keeping the dialog when refused', async () => {
-    let refuse = true;
-    const { sent } = await at('warehouse', receipt(), () =>
-      refuse
-        ? failure(409, 'RECEIPT_NOT_ISSUED')
-        : { body: { data: receipt({ status: 'collected' }) } },
+  it('offers its own site nothing to do once the goods have left', async () => {
+    // Collecting is asked for by the holder and handed over from the gate queue.
+    await at(
+      'warehouse',
+      receipt({
+        status: 'collected',
+        quantity: 0,
+        collectedAt: '2026-10-25T00:00:00Z',
+      }),
     );
-    await userEvent.click(
-      await screen.findByRole('button', { name: 'Mark Collected' }),
-    );
-    const dialog = screen.getByRole('dialog');
-    const go = within(dialog).getByRole('button', { name: 'Mark Collected' });
-    await userEvent.click(go);
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
-    refuse = false;
-    await userEvent.click(go);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(writes(sent).at(-1)!.url.pathname).toBe(
-      `/api/warehouse-receipts/${ID}/collect`,
-    );
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Mark Collected' }),
-    );
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await screen.findByText('Receipt Details');
+    expect(screen.queryByText('Manage Receipt')).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Re-Check and Extend' }),
+    ).toBeNull();
   });
 
   it('is re-checked only with dates that make sense, and keeps the dialog when refused', async () => {

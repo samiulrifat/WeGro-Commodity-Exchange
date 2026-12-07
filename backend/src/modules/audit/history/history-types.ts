@@ -57,6 +57,11 @@ export const HISTORY_TYPES = {
       { contract: 'WarehouseReceipt', keys: ['productId'] },
     ],
   },
+  /** A holder's request to collect crop, by its id (WarehouseReceipt's releaseId). */
+  release: {
+    kind: 'uuid',
+    sources: [{ contract: 'WarehouseReceipt', keys: ['releaseId'] }],
+  },
   receipt: {
     kind: 'bytes32',
     sources: [

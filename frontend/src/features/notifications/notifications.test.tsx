@@ -73,6 +73,16 @@ describe('where a notification leads', () => {
       '/exchange/orders/o1',
     );
     expect(recordLink(order as never, user('warehouse'))).toBeNull();
+    // A collection: the holder, the site and the office open it.
+    const collection = {
+      kind: 'release.requested',
+      subject: { type: 'release', id: 'c1' },
+    };
+    for (const role of ['seller', 'warehouse', 'admin'] as const) {
+      expect(recordLink(collection as never, user(role))).toBe(
+        '/warehouse/collections/c1',
+      );
+    }
     // Their own registration: their account; someone else's: the person.
     const verified = {
       kind: 'participant.verified',

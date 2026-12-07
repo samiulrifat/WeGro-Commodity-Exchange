@@ -259,6 +259,15 @@ describe('which links lead somewhere', () => {
     expect(mayOpen(user('seller'), '/warehouse/receipts/0x1')).toBe(true);
     expect(mayOpen(user('seller'), '/warehouse/sites')).toBe(false);
     expect(mayOpen(user('warehouse'), '/warehouse/sites')).toBe(true);
+    // Collections: the holder, the site and the office; not Accounts' list.
+    expect(mayOpen(user('seller'), '/warehouse/collections')).toBe(true);
+    expect(mayOpen(user('warehouse'), '/warehouse/collections')).toBe(true);
+    expect(mayOpen(user('auditor'), '/warehouse/collections')).toBe(true);
+    expect(mayOpen(user('accounts'), '/warehouse/collections')).toBe(false);
+    expect(mayOpen(user('inspector'), '/warehouse/collections')).toBe(false);
+    // A one-page section opens only its own page.
+    expect(mayOpen(user('auditor'), '/people')).toBe(true);
+    expect(mayOpen(user('auditor'), '/people/pending')).toBe(false);
     // Accounts keep WeGro's payment accounts, now in Cash; admins do not.
     expect(mayOpen(user('accounts'), '/cash/payment-accounts')).toBe(true);
     expect(mayOpen(user('super_admin'), '/cash/payment-accounts')).toBe(true);

@@ -7,7 +7,6 @@ import { type ApiError, toApiError } from '@/api/errors';
 import { useApiFile } from '@/api/files';
 import {
   type ReceiptDetailDto,
-  useWarehouseCollectMutation,
   useWarehouseConfirmMutation,
   useWarehouseConfirmRecheckMutation,
   useWarehouseExtendMutation,
@@ -64,8 +63,9 @@ import { useProductsOneQuery } from '@/api/generated/products';
 import { StatusPill } from '@/components/status-pill';
 import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { ReadingFields } from './readings';
+import { CollectDialog } from './collect-dialog';
+import { UNIT_KG } from './release-utils';
 
-type Move = 'collect';
 const RECHECKABLE = new Set(['issued']);
 
 /**
@@ -113,6 +113,7 @@ export function ReceiptPage({ id }: { id: string }) {
         </div>
         <div className="grid gap-6">
           <Inspection receipt={r} />
+          <Collect receipt={r} />
           <Moves receipt={r} />
           <ReceiptQr receipt={r} />
         </div>
@@ -592,19 +593,78 @@ function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
   );
 }
 
+/**
+ * The holder takes crop out: asks to collect what is not held for sell
+ * orders, or follows the collection under way.
+ */
+function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const me = useAppSelector((s) => s.session.user!.id);
+  const [asking, setAsking] = useState(false);
+  if (r.owner.id !== me || r.status !== 'issued') return null;
+  const free =
+    Math.floor((r.quantity - r.heldForOrders - r.releasing) / UNIT_KG) *
+    UNIT_KG;
+  const q = (n: number) =>
+    t('warehouse.quantityOf', {
+      quantity: fmt.number(n),
+      unit: r.produce.unit,
+    });
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">{t('collect.card')}</CardTitle>
+        <CardDescription>
+          {r.openReleaseId
+            ? t('collect.underWay', { quantity: q(r.releasing) })
+            : free > 0
+              ? t('collect.cardText')
+              : t('collect.nothingFree')}
+        </CardDescription>
+      </CardHeader>
+      <CardContent className="grid gap-2">
+        {r.heldForOrders > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('collect.heldForOrders', { quantity: q(r.heldForOrders) })}
+          </p>
+        )}
+        {r.openReleaseId ? (
+          <Link
+            to="/warehouse/collections/$releaseId"
+            params={{ releaseId: r.openReleaseId }}
+            className={buttonVariants({ variant: 'outline' })}
+          >
+            {t('collect.open')}
+          </Link>
+        ) : (
+          free > 0 && (
+            <Button onClick={() => setAsking(true)}>
+              {t('collect.button')}
+            </Button>
+          )
+        )}
+      </CardContent>
+      {asking && (
+        <CollectDialog
+          receipt={r}
+          free={free}
+          onClose={() => setAsking(false)}
+        />
+      )}
+    </Card>
+  );
+}
+
 /** Each role's moves at this status; the ledger checks them again. */
 function Moves({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const { t } = useTranslation();
   const role = useAppSelector((s) => s.session.user!.role);
   const mySite = useWarehouseListSitesQuery({}, { skip: role !== 'warehouse' })
     .data?.data[0];
-  const [open, setOpen] = useState<Move | null>(null);
   const [rechecking, setRechecking] = useState(false);
   const atMySite = role === 'warehouse' && mySite?.id === r.site.id;
-  const moves: Move[] = [];
-  if (atMySite && r.status === 'issued') moves.push('collect');
-  const canRecheck = atMySite && RECHECKABLE.has(r.status);
-  if (moves.length === 0 && !canRecheck) return null;
+  if (!atMySite || !RECHECKABLE.has(r.status)) return null;
   return (
     <Card>
       <CardHeader>
@@ -614,83 +674,14 @@ function Moves({ receipt: r }: { receipt: ReceiptDetailDto }) {
         </CardDescription>
       </CardHeader>
       <CardContent className="grid gap-2">
-        {canRecheck && (
-          <Button onClick={() => setRechecking(true)}>
-            {t('warehouse.recheck')}
-          </Button>
-        )}
-        {moves.map((m) => (
-          <Button key={m} variant="outline" onClick={() => setOpen(m)}>
-            {t(`warehouse.move.${m}`)}
-          </Button>
-        ))}
+        <Button onClick={() => setRechecking(true)}>
+          {t('warehouse.recheck')}
+        </Button>
       </CardContent>
-      {open && (
-        <MoveDialog receipt={r} move={open} onClose={() => setOpen(null)} />
-      )}
       {rechecking && (
         <RecheckDialog receipt={r} onClose={() => setRechecking(false)} />
       )}
     </Card>
-  );
-}
-
-function MoveDialog({
-  receipt: r,
-  move,
-  onClose,
-}: {
-  receipt: ReceiptDetailDto;
-  move: Move;
-  onClose: () => void;
-}) {
-  const { t } = useTranslation();
-  const fmt = useFormat();
-  const [collect] = useWarehouseCollectMutation();
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<ApiError | null>(null);
-
-  async function go() {
-    setError(null);
-    setBusy(true);
-    try {
-      await collect({ id: r.id }).unwrap();
-      toast.success(t(`warehouse.moved.${move}`));
-      onClose();
-    } catch (e) {
-      setError(toApiError(e as never));
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  return (
-    <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent className="sm:max-w-md">
-        <DialogHeader>
-          <DialogTitle>
-            {t(`warehouse.moveTitle.${move}`, { number: receiptNumber(r.id) })}
-          </DialogTitle>
-          <DialogDescription>
-            {t(`warehouse.moveText.${move}`, {
-              quantity: fmt.number(r.quantity),
-              unit: r.produce.unit,
-              owner: r.owner.name,
-              site: r.site.name,
-            })}
-          </DialogDescription>
-        </DialogHeader>
-        <FormError error={error} />
-        <DialogFooter>
-          <Button variant="ghost" onClick={onClose}>
-            {t('catalog.cancel')}
-          </Button>
-          <Button disabled={busy} onClick={() => void go()}>
-            {busy ? t('people.actions.working') : t(`warehouse.move.${move}`)}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }
 

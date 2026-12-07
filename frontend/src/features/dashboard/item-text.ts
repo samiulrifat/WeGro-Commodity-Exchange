@@ -38,6 +38,13 @@ export function useItemText() {
           site: str(p, 'site'),
           district: districtName(str(p, 'district')),
         });
+      case 'releases.disputed':
+        return t('dashboard.item.releaseDisputed', {
+          quantity: t('collect.kg', {
+            quantity: fmt.number(str(p, 'quantity')),
+          }),
+          site: str(p, 'site'),
+        });
       case 'pay-ins.to-record':
       case 'pay-ins.to-approve':
         return t('dashboard.item.payIn', {

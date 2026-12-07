@@ -285,6 +285,20 @@ export enum ErrorCode {
   RECEIPT_WRONG_STATUS = 'RECEIPT_WRONG_STATUS',
   /** A re-check of this receipt already waits for an inspector */
   RECHECK_PENDING = 'RECHECK_PENDING',
+  /** Too many wrong codes: the holder must send a new one */
+  RELEASE_CODE_LOCKED = 'RELEASE_CODE_LOCKED',
+  /** A new code can be sent in {seconds} seconds */
+  RELEASE_CODE_TOO_SOON = 'RELEASE_CODE_TOO_SOON',
+  /** That code is wrong: {triesLeft} tries left */
+  RELEASE_CODE_WRONG = 'RELEASE_CODE_WRONG',
+  /** Collection request not found */
+  RELEASE_NOT_FOUND = 'RELEASE_NOT_FOUND',
+  /** This receipt already has an open collection request */
+  RELEASE_OPEN = 'RELEASE_OPEN',
+  /** Give whole 100 kg units, at most {available} kg */
+  RELEASE_QUANTITY_INVALID = 'RELEASE_QUANTITY_INVALID',
+  /** This collection request is {status} */
+  RELEASE_WRONG_STATUS = 'RELEASE_WRONG_STATUS',
   /** Give one balance for each balance account in use, and only those */
   RECONCILIATION_ACCOUNTS_MISMATCH = 'RECONCILIATION_ACCOUNTS_MISMATCH',
   /** Reconciliation not found */

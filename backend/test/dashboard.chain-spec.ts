@@ -43,6 +43,7 @@ const ALL_QUEUES = [
   'participants.pending',
   'bank-accounts.pending',
   'sites.no-inspector',
+  'releases.disputed',
   'pay-ins.to-record',
   'pay-ins.to-approve',
   'withdrawals.to-pay',
@@ -51,6 +52,7 @@ const ALL_QUEUES = [
 
 describe('Dashboard (node + database)', () => {
   let chain: ChainApp;
+  let m: ReturnType<typeof market>;
   let http: ReturnType<typeof request>;
   let db: DataSource;
   const t: Record<string, string> = {};
@@ -175,7 +177,7 @@ describe('Dashboard (node + database)', () => {
     sent = await payIn('500');
 
     // The seller's maize in store; the buyer's bid takes 100 kg of it.
-    const m = market(
+    m = market(
       as,
       { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
       day,
@@ -326,5 +328,28 @@ describe('Dashboard (node + database)', () => {
     await travel(61);
     d = await dashboard(t.accounts);
     expect(d.figures.paidOut).toBe('1250.00');
+  });
+
+  it('puts a disputed collection in the admins’ queue, with whose and where', async () => {
+    const held = await m.receipt({ quantity: 1000 });
+    const asked = (
+      await as(t.seller)
+        .post('/releases', { receiptId: held, quantity: 500 })
+        .expect(201)
+    ).body.data.id as string;
+    await as(t.warehouse)
+      .post(`/releases/${asked}/dispute`, { reason: 'Truck never came' })
+      .expect(200);
+    expect(queue(await dashboard(t.admin), 'releases.disputed')).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          id: asked,
+          detail: 'Truck never came',
+          person: { id: user.seller.id, name: 'Demo Seller' },
+          params: { quantity: 500, site: expect.any(String) },
+        },
+      ],
+    });
   });
 });

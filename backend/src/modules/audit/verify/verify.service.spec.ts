@@ -13,6 +13,11 @@ import {
   intakeFingerprint,
   siteFingerprint,
 } from '../../warehouse/warehouse.service';
+import { Release } from '../../releases/entities/release.entity';
+import {
+  collectorFingerprint,
+  handoverFingerprint,
+} from '../../releases/releases.service';
 import { Mismatches, VerifyService } from './verify.service';
 
 const BUYER = randomUUID();
@@ -47,6 +52,11 @@ function build(
       integrity: jest.fn(() =>
         Promise.resolve({ mismatches: ['notOnLedger'] }),
       ),
+    } as never,
+    // Stands in for encryption: the "ciphertext" is the text, tagged with its context.
+    {
+      decrypt: (value: string, context: string) =>
+        value.replace(`[${context}]`, ''),
     } as never,
   );
   return { service };
@@ -248,6 +258,88 @@ describe('VerifyService', () => {
         childId,
       ),
     ).resolves.toMatchObject({ mismatches: ['owner'] });
+  });
+
+  it('checks a release: who collects and the hand-over by their fingerprints, and the figures', async () => {
+    const id = randomUUID();
+    const operator = randomUUID();
+    const receiptId = '0x' + 'ab'.repeat(32);
+    const named = {
+      id,
+      receiptId,
+      holderId: BUYER,
+      quantity: 2000,
+      handedOver: 1500,
+      collectorNameEnc: `Abdul Karim[releases.collectorName:${id}]`,
+      collectorPhoneEnc: `+8801712345678[releases.collectorPhone:${id}]`,
+      collectorHash: collectorFingerprint(id, {
+        name: 'Abdul Karim',
+        phone: '+8801712345678',
+      }),
+      handoverNotes: 'Truck, 15 bags',
+      handoverHash: handoverFingerprint(id, 'Truck, 15 bags'),
+      operatorId: operator,
+      status: 'closed',
+    };
+    const ledger = (over: Record<string, unknown> = {}) => ({
+      WarehouseReceipt: {
+        getRelease: () =>
+          Promise.resolve({
+            receiptId,
+            holder: uuidToBytes32(BUYER),
+            quantity: 2000n,
+            collectorHash: named.collectorHash,
+            handedOver: 1500n,
+            handoverHash: named.handoverHash,
+            operatorId: uuidToBytes32(operator),
+            status: 4n,
+            ...over,
+          }),
+      },
+    });
+    const rows = (row: object) => new Map([[Release, [row]]]);
+    await expect(
+      build(rows(named), ledger()).service.verify('release', id),
+    ).resolves.toEqual({ onLedger: true, mismatches: [] });
+    // Someone else's name put in, and the hand-over notes edited.
+    await expect(
+      build(
+        rows({
+          ...named,
+          collectorNameEnc: `Someone Else[releases.collectorName:${id}]`,
+          handoverNotes: 'Truck, 20 bags',
+        }),
+        ledger(),
+      ).service.verify('release', id),
+    ).resolves.toMatchObject({ mismatches: ['collector', 'handover'] });
+
+    // The holder collecting, nothing handed over yet.
+    const own = {
+      ...named,
+      collectorNameEnc: null,
+      collectorPhoneEnc: null,
+      collectorHash: collectorFingerprint(id, null),
+      handedOver: null,
+      handoverNotes: null,
+      handoverHash: null,
+      operatorId: null,
+      status: 'requested',
+    };
+    await expect(
+      build(
+        rows(own),
+        ledger({
+          collectorHash: own.collectorHash,
+          handedOver: 0n,
+          handoverHash: ZERO_BYTES32,
+          operatorId: ZERO_BYTES32,
+          status: 1n,
+        }),
+      ).service.verify('release', id),
+    ).resolves.toEqual({ onLedger: true, mismatches: [] });
+    await expect(
+      build(rows(own), ledger({ status: 0n })).service.verify('release', id),
+    ).resolves.toEqual({ onLedger: false, mismatches: ['notOnLedger'] });
   });
 });
 

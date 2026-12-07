@@ -44,7 +44,18 @@ export enum NotificationKind {
   RECHECK_CONFIRMED = 'recheck.confirmed',
   /** To the operator who recorded it and the receipt's holder. */
   RECHECK_REJECTED = 'recheck.rejected',
+  /** Kept for notices sent before collections had two sides. */
   RECEIPT_COLLECTED = 'receipt.collected',
+  /** To the site's operators: crop to hand over at the gate. */
+  RELEASE_REQUESTED = 'release.requested',
+  /** To the site's operators: the holder took the request back. */
+  RELEASE_CANCELLED = 'release.cancelled',
+  /** To admins, to settle; and to the other side of the hand-over. */
+  RELEASE_DISPUTED = 'release.disputed',
+  /** To the holder: kilograms collected at the gate left the receipt. */
+  RELEASE_CLOSED = 'release.closed',
+  /** To the holder and the site: an admin settled a dispute (0 kg: cancelled), with the reason. */
+  RELEASE_SETTLED = 'release.settled',
   /** To a warehouse operator placed at a site. */
   SITE_ASSIGNED = 'site.assigned',
   /** To a quality inspector given a site to cover, or taken off one. */

@@ -214,16 +214,6 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Warehouse'],
       }),
-      warehouseCollect: build.mutation<
-        WarehouseCollectApiResponse,
-        WarehouseCollectApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/warehouse-receipts/${queryArg.id}/collect`,
-          method: 'POST',
-        }),
-        invalidatesTags: ['Warehouse'],
-      }),
     }),
     overrideExisting: false,
   });
@@ -381,13 +371,6 @@ export type WarehouseRejectRecheckApiResponse =
 export type WarehouseRejectRecheckApiArg = {
   id: string;
   rejectIntakeDto: RejectIntakeDto;
-};
-export type WarehouseCollectApiResponse =
-  /** status 200 Unsold goods left the warehouse. Final. */ {
-    data: ReceiptDetailDto;
-  };
-export type WarehouseCollectApiArg = {
-  id: string;
 };
 export type NamedDto = {
   id: string;
@@ -604,6 +587,12 @@ export type ReceiptDetailDto = {
   intake: IntakeDto;
   /** The lot units holding its crop now (a part sold moves its units to the new receipt) */
   heldIn: PlacementDto[];
+  /** Kilograms held for open sell orders */
+  heldForOrders: number;
+  /** Kilograms set aside for an open collection request */
+  releasing: number;
+  /** The open collection request, if any */
+  openReleaseId?: string | null;
   expiresOn: string;
   /** A re-check waits for an inspector to extend the term */
   recheckPending: boolean;
@@ -661,6 +650,12 @@ export type ReceiptDto = {
   intake: IntakeDto;
   /** The lot units holding its crop now (a part sold moves its units to the new receipt) */
   heldIn: PlacementDto[];
+  /** Kilograms held for open sell orders */
+  heldForOrders: number;
+  /** Kilograms set aside for an open collection request */
+  releasing: number;
+  /** The open collection request, if any */
+  openReleaseId?: string | null;
   expiresOn: string;
   /** A re-check waits for an inspector to extend the term */
   recheckPending: boolean;
@@ -717,5 +712,4 @@ export const {
   useWarehouseExtendMutation,
   useWarehouseConfirmRecheckMutation,
   useWarehouseRejectRecheckMutation,
-  useWarehouseCollectMutation,
 } = injectedRtkApi;

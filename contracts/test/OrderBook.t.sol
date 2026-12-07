@@ -595,11 +595,19 @@ contract OrderBookTest is Test {
         vm.prank(rahim);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYourReceipt.selector, R1));
         book.placeAsk(A1, R1, 100, 100, OPEN, _in(7), 0);
-        // Collected: closed.
+        // Set aside for collection: not on offer.
         vm.prank(nasrin);
         receipts.confirmIntake(R1);
+        vm.prank(rahim);
+        receipts.requestRelease("REL-1", R1, 1_000, keccak256("rahim collects"));
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidQuantity.selector, 100, 0));
+        book.placeAsk(A1, R1, 100, 100, OPEN, _in(7), 0);
+        // Collected: closed.
         vm.prank(habib);
-        receipts.markCollected(R1);
+        receipts.recordHandover("REL-1", 1_000, keccak256("handover"));
+        vm.prank(rahim);
+        receipts.confirmRelease("REL-1");
         vm.prank(rahim);
         vm.expectRevert(
             abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R1, WarehouseReceipt.Status.Collected)
@@ -777,9 +785,9 @@ contract OrderBookTest is Test {
         vm.prank(rahim);
         book.cancelOrder(A1);
         assertEq(receipts.lockedQuantity(R1), 0);
-        // Free to collect.
-        vm.prank(habib);
-        receipts.markCollected(R1);
+        // Free to collect, all of it.
+        vm.prank(rahim);
+        receipts.requestRelease("REL-1", R1, 5_000, keccak256("rahim collects"));
     }
 
     function test_AnyoneEndsAnOrderPastItsEnd() public {

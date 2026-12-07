@@ -30,6 +30,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotYourReceipt: HttpStatus.FORBIDDEN,
   NotABuyer: HttpStatus.FORBIDDEN,
   NotSiteOperator: HttpStatus.FORBIDDEN,
+  NotHolder: HttpStatus.FORBIDDEN,
   RoleManagedByRegistry: HttpStatus.FORBIDDEN,
 
   // The thing referred to does not exist.
@@ -64,7 +65,9 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   OrderNotOpen: HttpStatus.CONFLICT,
   NotYetExpired: HttpStatus.CONFLICT,
   ProductPaused: HttpStatus.CONFLICT,
-  ReceiptLocked: HttpStatus.CONFLICT,
+  ReleaseExists: HttpStatus.CONFLICT,
+  ReleaseOpen: HttpStatus.CONFLICT,
+  WrongReleaseStatus: HttpStatus.CONFLICT,
   CrossesOwnOrder: HttpStatus.CONFLICT,
   AlreadyTraded: HttpStatus.CONFLICT,
 

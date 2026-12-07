@@ -554,6 +554,22 @@ export class ReceiptDto {
   })
   heldIn: PlacementDto[];
 
+  @ApiProperty({ description: 'Kilograms held for open sell orders' })
+  heldForOrders: number;
+
+  @ApiProperty({
+    description: 'Kilograms set aside for an open collection request',
+  })
+  releasing: number;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'The open collection request, if any',
+  })
+  openReleaseId: string | null;
+
   @ApiProperty({ example: '2027-04-12' })
   expiresOn: string;
 

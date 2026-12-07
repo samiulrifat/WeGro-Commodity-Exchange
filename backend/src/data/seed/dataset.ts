@@ -2,13 +2,13 @@ import { toCsv } from '../../common/csv';
 
 /** What the seeder does with a seller's deposit after the import. */
 export type Story =
-  /** Issued and held: nothing sold yet. */
+  /** Issued and held: nothing sold yet; a tonne asked for, waiting at the gate. */
   | 'stored'
-  /** Issued, then re-checked and its storage extended. */
+  /** Issued, re-checked and its storage extended; 400 kg collected. */
   | 'rechecked'
   /** Part of it asked for and bought whole at the opening price. */
   | 'traded'
-  /** An ask partly filled by a bid; the rest still waiting. */
+  /** An ask partly filled by a bid, the rest still waiting; a collection disputed. */
   | 'part-sold'
   /** An ask above the price and a bid below it, both waiting. */
   | 'open-orders';

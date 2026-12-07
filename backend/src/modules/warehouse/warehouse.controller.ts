@@ -341,20 +341,6 @@ export class WarehouseController {
   ): Promise<ReceiptDetailDto> {
     return this.warehouse.rejectRecheck(actor, id, dto.reason);
   }
-
-  @Post('warehouse-receipts/:id/collect')
-  @Roles(Role.WAREHOUSE)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: ReceiptDetailDto,
-    description: 'Unsold goods left the warehouse. Final.',
-  })
-  collect(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', receiptId) id: string,
-  ): Promise<ReceiptDetailDto> {
-    return this.warehouse.collect(actor, id);
-  }
 }
 
 /** Open to anyone with a receipt QR: no sign-in, never shows the owner. */

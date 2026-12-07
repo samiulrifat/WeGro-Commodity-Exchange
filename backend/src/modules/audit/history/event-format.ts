@@ -32,9 +32,13 @@ const TITLES: Readonly<Record<string, string>> = {
   RecheckRecorded: 'Re-check recorded, awaiting inspection',
   RecheckRejected: 'Re-check rejected by the inspector',
   PartTransferred: 'Part of the receipt moved to a new holder',
-  ReceiptCollected: 'Goods collected from the warehouse',
   UnitsLocked: 'Kilograms held for a sell order',
   UnitsUnlocked: 'Kilograms released from a sell order',
+  ReleaseRequested: 'Collection asked for: kilograms set aside',
+  HandoverRecorded: 'Hand-over recorded by the operator',
+  ReleaseDisputed: 'Collection disputed, awaiting an admin',
+  ReleaseClosed: 'Collected: kilograms left the receipt',
+  ReleaseCancelled: 'Collection cancelled: kilograms free again',
   // ProductRegistry
   ProductRegistered: 'Product registered',
   ProductTermsSet: 'Product terms set',
@@ -101,7 +105,9 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'confirmedBy',
   'issuedBy',
   'extendedBy',
-  'collectedBy',
+  'holder',
+  'raisedBy',
+  'by',
   'setBy',
 ]);
 

@@ -16,6 +16,7 @@ const AREAS = {
   Catalog: 'catalog',
   Products: 'products',
   Warehouse: 'warehouse',
+  Collection: 'releases',
   Verify: 'verify',
   Dashboard: 'dashboard',
   Notifications: 'notifications',

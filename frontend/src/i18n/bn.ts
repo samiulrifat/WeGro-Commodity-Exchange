@@ -118,6 +118,8 @@ export const bn: Translation = {
     short_of_money: 'ফি দেওয়ার মতো যথেষ্ট টাকা নেই',
     owner_not_verified: 'অ্যাকাউন্টটি আর যাচাই করা নেই',
     closed: 'বন্ধ',
+    handed_over: 'হস্তান্তরিত',
+    disputed: 'আপত্তিতে আটকে আছে',
     buyer: 'ক্রেতা',
     handler: 'হস্তান্তরকারী',
     'node-unreachable': 'ব্লকচেইন নোডে সংযোগ করা যাচ্ছিল না',
@@ -323,6 +325,18 @@ export const bn: Translation = {
         'শুধু ইস্যু করা রসিদ দিয়ে এটি করা যায়; এটি {{status, word}}।',
       RECEIPT_EXPIRED:
         'এই রসিদের মেয়াদ শেষ। আগে গুদামকে পুনরায় যাচাই করে মেয়াদ বাড়াতে হবে।',
+      RELEASE_CODE_LOCKED:
+        'এই তোলার কোড অনেকবার ভুল দেওয়া হয়েছে। ধারককে নতুন কোড চাইতে হবে।',
+      RELEASE_CODE_TOO_SOON:
+        '{{seconds, number}} সেকেন্ড পরে আবার তোলার কোড চাইতে পারবেন।',
+      RELEASE_CODE_WRONG:
+        'তোলার কোডটি সঠিক নয়। আর $t(units.try, {"count": {{triesLeft}} }) চেষ্টা করা যাবে।',
+      RELEASE_NOT_FOUND: 'এই পণ্য তোলার অনুরোধটি খুঁজে পাওয়া যায়নি।',
+      RELEASE_OPEN:
+        'এই রসিদে আগে থেকেই একটি পণ্য তোলা চলছে। আগে সেটি শেষ বা বাতিল করুন।',
+      RELEASE_QUANTITY_INVALID:
+        'পুরো ১০০ কেজির একক হিসেবে তুলুন, এই রসিদে খালি থাকা {{available, number}} কেজি পর্যন্ত।',
+      RELEASE_WRONG_STATUS: 'এই পণ্য তোলার অনুরোধটি {{status, word}}।',
       INTAKE_IN_FUTURE: 'গুদামে রাখার তারিখ ভবিষ্যতের হতে পারে না।',
       EXPIRY_IN_PAST: 'শেষ তারিখ অতীতের হতে পারে না।',
       EXPIRES_BEFORE_INTAKE: 'শেষ তারিখ গুদামে রাখার তারিখের আগে হতে পারে না।',
@@ -397,6 +411,31 @@ export const bn: Translation = {
   },
   /** By notification kind: reservation.made -> reservation.made.title. */
   notifications: {
+    release: {
+      requested: {
+        title:
+          '{{site}}-এ {{quantity, number}} কেজি {{product}} হস্তান্তরের অপেক্ষায়',
+        body: 'যিনি তুলবেন তিনি ধারককে পাঠানো কোড আনবেন',
+      },
+      disputed: {
+        title:
+          '{{site}}-এ {{quantity, number}} কেজি পণ্য তোলা নিয়ে আপত্তি উঠেছে',
+        body: '{{reason}}',
+      },
+      closed: {
+        title:
+          '{{site}} থেকে {{quantity, number}} কেজি {{product}} তোলা হয়েছে',
+      },
+      settled: {
+        title:
+          '{{site}}-এ আপত্তি ওঠা পণ্য তোলার নিষ্পত্তি: {{quantity, number}} কেজি গুদাম থেকে গেছে',
+        body: '{{reason}}',
+      },
+      cancelled: {
+        title:
+          '{{site}}-এ {{quantity, number}} কেজি তোলার অনুরোধ ধারক ফিরিয়ে নিয়েছেন',
+      },
+    },
     order: {
       'part-filled': {
         title:
@@ -585,6 +624,8 @@ export const bn: Translation = {
       reconciliation: 'হিসাব মেলানো',
       allReceipts: 'রসিদ',
       lotRegister: 'লট রেজিস্টার',
+      collections: 'পণ্য তোলা',
+      myCollections: 'আমার পণ্য তোলা',
       sites: 'গুদাম',
       mySite: 'আমার গুদাম',
       mySites: 'আমার গুদামসমূহ',
@@ -1760,19 +1801,6 @@ export const bn: Translation = {
     checkedOn: 'পুনঃযাচাইয়ের তারিখ',
     newExpiresOn: 'নতুন মেয়াদ পর্যন্ত',
     saveRecheck: 'পুনঃযাচাই সংরক্ষণ',
-    move: {
-      collect: 'নেওয়া হয়েছে চিহ্নিত করুন',
-    },
-    moveTitle: {
-      collect: '{{number}} নেওয়া হয়েছে চিহ্নিত করবেন?',
-    },
-    moveText: {
-      collect:
-        '{{site}} থেকে {{quantity}} {{unit}} চলে গেছে নিশ্চিত করুন। এটি চূড়ান্ত; রসিদটি আর ব্যবহার করা যাবে না।',
-    },
-    moved: {
-      collect: 'নেওয়া হয়েছে চিহ্নিত।',
-    },
     qrTitle: 'রসিদের QR',
     qrText:
       'WeGro-র লেজারে রসিদটি যাচাই করতে যে কেউ এটি স্ক্যান করতে পারে; সাইন ইন লাগে না।',
@@ -1937,6 +1965,7 @@ export const bn: Translation = {
       'pay-in': 'টাকা জমা',
       withdrawal: 'টাকা তোলা',
       order: 'অর্ডার',
+      release: 'পণ্য তোলা',
     },
     verify: {
       title: 'লেজার যাচাই',
@@ -1979,6 +2008,11 @@ export const bn: Translation = {
       remaining: 'বাকি পরিমাণ',
       locked: 'আটকানো টাকা',
       expiresAt: 'শেষ হবে',
+      holder: 'ধারক',
+      handedOver: 'হস্তান্তরিত পরিমাণ',
+      operatorId: 'গুদাম পরিচালক',
+      collector: 'যিনি তুলবেন',
+      handover: 'হস্তান্তরের নোট',
     },
     event: {
       ParticipantRegistered: 'নিবন্ধিত',
@@ -2018,7 +2052,11 @@ export const bn: Translation = {
       RecheckRecorded: 'পুনঃযাচাই লেখা হয়েছে, পরিদর্শনের অপেক্ষায়',
       RecheckRejected: 'পরিদর্শক পুনঃযাচাই বাতিল করেছেন',
       PartTransferred: 'অংশ নতুন ধারকের কাছে গেছে',
-      ReceiptCollected: 'পণ্য তুলে নেওয়া হয়েছে',
+      ReleaseRequested: 'পণ্য তোলার অনুরোধ: কেজি আলাদা রাখা হয়েছে',
+      HandoverRecorded: 'পরিচালক হস্তান্তর লিখেছেন',
+      ReleaseDisputed: 'পণ্য তোলা নিয়ে আপত্তি, অ্যাডমিনের অপেক্ষায়',
+      ReleaseClosed: 'তোলা হয়েছে: কেজি রসিদ থেকে বাদ গেছে',
+      ReleaseCancelled: 'পণ্য তোলা বাতিল: কেজি আবার খালি',
       UnitsLocked: 'বিক্রয় অর্ডারের জন্য একক আটকানো',
       UnitsUnlocked: 'একক ছাড়া হয়েছে',
       FundsLocked: 'ক্রয় অর্ডারের জন্য টাকা আটকানো',
@@ -2196,6 +2234,119 @@ export const bn: Translation = {
     bellUnread_one: 'বিজ্ঞপ্তি: {{n}}টি অপঠিত',
     bellUnread_other: 'বিজ্ঞপ্তি: {{n}}টি অপঠিত',
   },
+  collect: {
+    card: 'গুদাম থেকে পণ্য তোলা',
+    cardText:
+      'পণ্য তোলার অনুরোধ করুন। যিনি তুলবেন, তিনি গেটে দেখানোর জন্য SMS-এ একটি কোড পাবেন।',
+    underWay: '{{quantity}} তোলা চলছে।',
+    nothingFree: 'তোলার মতো খালি কিছু নেই: সবটাই আপনার বিক্রয় অর্ডারে আটকানো।',
+    heldForOrders: '{{quantity}} আপনার বিক্রয় অর্ডারে আটকানো আছে।',
+    button: 'পণ্য তুলুন',
+    open: 'পণ্য তোলার অনুরোধ খুলুন',
+    title: '{{number}} থেকে পণ্য তোলা',
+    text: '{{site}}-কে পণ্য হস্তান্তর করতে বলুন। ততক্ষণ এই কেজি বিক্রি থেকে আলাদা রাখা হবে।',
+    quantity: 'কত কেজি তুলবেন',
+    quantityHint: 'পুরো ১০০ কেজির একক, {{free}} কেজি পর্যন্ত।',
+    quantityRule: 'পুরো ১০০ কেজির একক দিন, {{free}} কেজি পর্যন্ত।',
+    someoneElse: 'অন্য কেউ তুলবেন',
+    name: 'তাঁর নাম',
+    nameRule: 'তাঁর নাম লিখুন।',
+    phone: 'তাঁর মোবাইল নম্বর',
+    phoneHint: 'গেটের কোড SMS-এ এই নম্বরে যাবে।',
+    phoneRule: 'তাঁর মোবাইল নম্বর লিখুন।',
+    ask: 'তোলার অনুরোধ করুন',
+    asked: 'অনুরোধ করা হয়েছে। গেটের কোড SMS-এ পাঠানো হয়েছে।',
+    kg: '{{quantity}} কেজি',
+    status: {
+      submitted: 'নিশ্চিত হচ্ছে',
+      requested: 'গেটে অপেক্ষায়',
+      handed_over: 'হস্তান্তরিত',
+      disputed: 'আপত্তি উঠেছে',
+      closed: 'তোলা হয়েছে',
+      cancelled: 'বাতিল',
+    },
+    code: 'গেটের কোড',
+    codeSentTo: '{{name}}-কে SMS-এ পাঠানো হয়েছে। গেটে দেখাতে হবে।',
+    codeSentToYou: 'আপনাকে SMS-এ পাঠানো হয়েছে। গেটে দেখাতে হবে।',
+    codeLocked: 'কোডটি অনেকবার ভুল দেওয়া হয়েছে। নতুন কোড পাঠান।',
+    holder: 'ধারক',
+    collector: 'যিনি তুলবেন',
+    holderCollects: 'ধারক নিজে',
+    askedOn: 'অনুরোধের সময়',
+    handedOver: 'হস্তান্তরিত',
+    operator: 'যিনি হস্তান্তর করেছেন',
+    closedOn: 'শেষ হয়েছে',
+    notesAre: 'হস্তান্তরের নোট: {{notes}}',
+    disputedBy: {
+      holder: 'ধারকের আপত্তি: {{reason}}',
+      operator: 'গুদামের আপত্তি: {{reason}}',
+    },
+    settledBecause: 'অ্যাডমিনের নিষ্পত্তি: {{reason}}',
+    awaitsAdmin: 'অ্যাডমিনের নিষ্পত্তির অপেক্ষায়।',
+    handOver: 'হস্তান্তর করুন',
+    settle: 'নিষ্পত্তি করুন',
+    newCode: 'নতুন কোড পাঠান',
+    takeBack: 'ফিরিয়ে নিন',
+    dispute: 'আপত্তি জানান',
+    newCodeTitle: 'নতুন গেট কোড পাঠাবেন?',
+    newCodeText:
+      'যিনি তুলবেন তাঁর কাছে SMS-এ নতুন কোড যাবে। পুরনো কোড আর কাজ করবে না।',
+    codeSent: 'নতুন কোড পাঠানো হয়েছে।',
+    takeBackTitle: '{{quantity}} তোলার অনুরোধ ফিরিয়ে নেবেন?',
+    takeBackText: 'এই কেজি আবার বিক্রি বা তোলা যাবে।',
+    takenBack: 'অনুরোধ ফিরিয়ে নেওয়া হয়েছে।',
+    disputeTitle: 'এই পণ্য তোলা নিয়ে আপত্তি জানাবেন?',
+    disputeText:
+      'গেটে কী ভুল হয়েছে লিখুন। অ্যাডমিন নিষ্পত্তি করবেন; ততক্ষণ আর কিছু হস্তান্তর করা যাবে না।',
+    disputed: 'আপত্তি জানানো হয়েছে। অ্যাডমিন নিষ্পত্তি করবেন।',
+    handOverTitle: '{{quantity}} হস্তান্তর',
+    handOverText:
+      '{{name}}-এর কাছ থেকে গেটের কোড নিন। কোড দিলে ধারকের হয়ে হস্তান্তর নিশ্চিত হবে।',
+    handedOverQuantity: 'হস্তান্তরিত কেজি',
+    partHint:
+      'পুরো ১০০ কেজির একক। চাওয়ার চেয়ে কম হলেও চলবে: বাকিটা রসিদেই থাকবে।',
+    codeRule: '৬ অঙ্কের কোড দিন।',
+    codeHint: 'যিনি তুলবেন তাঁকে পাঠানো ৬টি অঙ্ক।',
+    notes: 'কীসে করে নেওয়া হলো',
+    notesHint: 'ট্রাক বা ভ্যান, বস্তা, ওজন স্লিপ।',
+    handedOverDone: '{{quantity}} হস্তান্তর করে তোলা হয়েছে।',
+    settleTitle: '{{quantity}} তোলার নিষ্পত্তি',
+    settleText:
+      'দুই পক্ষের কথা শুনে গুদাম থেকে কত কেজি গেছে লিখুন। ০ দিলে বাতিল হবে: কেজি রসিদেই থাকবে।',
+    leftQuantity: 'যত কেজি গেছে',
+    settleHint: 'পুরো ১০০ কেজির একক; কিছু না গেলে ০।',
+    settleRule: '০ থেকে {{most}} কেজি পর্যন্ত পুরো ১০০ কেজির একক দিন।',
+    settled: 'নিষ্পত্তি হয়েছে: {{quantity}} রসিদ থেকে বাদ গেছে।',
+    settledNone: 'নিষ্পত্তি হয়েছে: বাতিল, কিছুই যায়নি।',
+    intro: {
+      office: 'পণ্য তোলার অনুরোধ। আপত্তি উঠলে অ্যাডমিন নিষ্পত্তি করেন।',
+      operator:
+        'আপনার গুদামে হস্তান্তরের অপেক্ষায় থাকা পণ্য। যিনি তুলবেন তিনি একটি কোড আনবেন।',
+      trader: 'গুদাম থেকে যে পণ্য তুলতে চেয়েছেন।',
+    },
+    tabs: 'অবস্থা অনুযায়ী পণ্য তোলা',
+    tab: {
+      open: 'চলমান',
+      disputed: 'আপত্তি',
+      closed: 'তোলা হয়েছে',
+      cancelled: 'বাতিল',
+      all: 'সব',
+    },
+    search: {
+      office: 'রসিদ নম্বর, পণ্য বা ধারক',
+      operator: 'রসিদ নম্বর, পণ্য বা ধারক',
+      trader: 'রসিদ নম্বর বা পণ্য',
+    },
+    noMatch: 'কোনো পণ্য তোলা মেলেনি।',
+    none: {
+      open: 'চলমান কোনো পণ্য তোলা নেই।',
+      disputed: 'আপত্তি ওঠা কোনো পণ্য তোলা নেই।',
+      closed: 'এখনো কিছু তোলা হয়নি।',
+      cancelled: 'বাতিল কোনো পণ্য তোলা নেই।',
+      all: 'এখনো কোনো পণ্য তোলা নেই।',
+    },
+    howTo: 'আপনার একটি রসিদ খুলে “পণ্য তুলুন” বেছে নিন।',
+  },
   dashboard: {
     intro: 'কী অপেক্ষায় আছে, কী লেনদেন হয়েছে এবং গুদামে কী আছে।',
     asOf: '{{time}} পর্যন্ত, লেজারের ঘড়ি অনুযায়ী।',
@@ -2210,6 +2361,7 @@ export const bn: Translation = {
       participants: { pending: 'যাচাইয়ের অপেক্ষায় নিবন্ধন' },
       'bank-accounts': { pending: 'যাচাইয়ের অপেক্ষায় ব্যাংক তথ্য' },
       sites: { 'no-inspector': 'মান পরিদর্শক ছাড়া খোলা গুদাম' },
+      releases: { disputed: 'অ্যাডমিনের অপেক্ষায় আপত্তি ওঠা পণ্য তোলা' },
       'pay-ins': {
         'to-record': 'ব্যাংক বিবরণীর সঙ্গে মেলানোর জন্য টাকা জমা',
         'to-approve': 'অনুমোদনের অপেক্ষায় লিপিবদ্ধ টাকা জমা',
@@ -2228,6 +2380,7 @@ export const bn: Translation = {
       bankNew: 'নতুন ব্যাংক তথ্য',
       bankChange: 'পরিবর্তিত ব্যাংক তথ্য',
       siteNoInspector: '{{site}}, {{district}}',
+      releaseDisputed: '{{site}}-এ {{quantity}}',
       payIn: '{{amount}} জমা',
       withdrawal: '{{amount}} তোলা',
     },

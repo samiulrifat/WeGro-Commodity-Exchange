@@ -82,6 +82,9 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
     notes: null,
   },
   heldIn: [],
+  heldForOrders: 0,
+  releasing: 0,
+  openReleaseId: null,
   recheckPending: false,
   expiresOn: dayAfter(120),
   expired: false,
@@ -228,7 +231,6 @@ describe('receipt page', () => {
         storageBay: 'Bay C-4',
       });
     });
-    expect(screen.getByRole('button', { name: 'Mark Collected' })).toBeTruthy();
   });
 
   it('shows an operator of another site no moves', async () => {

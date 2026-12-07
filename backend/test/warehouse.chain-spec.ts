@@ -46,6 +46,23 @@ describe('Warehouse (node + database)', () => {
       http.patch(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
   });
 
+  /**
+   * The holder collects `kg` of a receipt: they ask, and the site's operator
+   * hands it over with the code they were given.
+   */
+  const collect = async (token: string, receiptId: string, kg: number) => {
+    const asked = (
+      await as(token).post('/releases', { receiptId, quantity: kg }).expect(201)
+    ).body.data as { id: string; code: string };
+    return as(t.warehouse)
+      .post(`/releases/${asked.id}/hand-over`, {
+        quantity: kg,
+        code: asked.code,
+        notes: 'Collected at the gate',
+      })
+      .expect(200);
+  };
+
   async function day(offset = 0): Promise<string> {
     const now = await chain.app.get(ChainClock).now();
     return bdDate(new Date(now.getTime() + offset * 86_400_000));
@@ -684,16 +701,17 @@ describe('Warehouse (node + database)', () => {
       ).toContain(receiptB);
     });
 
-    it('marks unsold goods collected, once and finally', async () => {
-      await as(t.seller)
-        .post(`/warehouse-receipts/${receiptB}/collect`)
-        .expect(403);
-      const res = await as(t.warehouse)
-        .post(`/warehouse-receipts/${receiptB}/collect`)
+    it('lets the holder collect unsold goods, once and finally', async () => {
+      const held = (
+        await as(t.seller).get(`/warehouse-receipts/${receiptB}`).expect(200)
+      ).body.data as { quantity: number };
+      await collect(t.seller, receiptB, held.quantity);
+      const res = await as(t.seller)
+        .get(`/warehouse-receipts/${receiptB}`)
         .expect(200);
-      expect(res.body.data.status).toBe('collected');
-      await as(t.warehouse)
-        .post(`/warehouse-receipts/${receiptB}/collect`)
+      expect(res.body.data).toMatchObject({ status: 'collected', quantity: 0 });
+      await as(t.seller)
+        .post('/releases', { receiptId: receiptB, quantity: 100 })
         .expect(409);
     });
   });
@@ -895,9 +913,7 @@ describe('Warehouse (node + database)', () => {
       const grandchild = await read(t.seller, passed.children[0]);
       expect(grandchild.owner.id).toBe(user.seller.id);
       expect(grandchild.heldIn).toHaveLength(1);
-      await as(t.warehouse)
-        .post(`/warehouse-receipts/${childId}/collect`)
-        .expect(200);
+      await collect(t.buyer, childId, 200);
       await indexer.catchUp();
       expect((await read(t.buyer, childId)).heldIn).toEqual([]);
 
@@ -906,9 +922,7 @@ describe('Warehouse (node + database)', () => {
       const whole = await issued({ quantity: 200 });
       await move(whole, 200, user.buyer.id);
       const gone = (await read(t.seller, whole)).children[0] as string;
-      await as(t.warehouse)
-        .post(`/warehouse-receipts/${gone}/collect`)
-        .expect(200);
+      await collect(t.buyer, gone, 200);
       await indexer.catchUp();
       expect((await read(t.admin, whole)).heldIn).toEqual([]);
       expect((await read(t.admin, gone)).heldIn).toEqual([]);
