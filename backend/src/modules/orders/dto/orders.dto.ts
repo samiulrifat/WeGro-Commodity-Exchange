@@ -23,6 +23,7 @@ import {
   ORDER_UNIT_KG,
   OrderSide,
   OrderStatus,
+  PriceRange,
   StopReason,
 } from '../orders.enums';
 
@@ -279,8 +280,20 @@ export class OrderDto {
   @ApiProperty({ example: '30.50', description: 'Taka per the price unit' })
   price: string;
 
-  @ApiProperty({ example: 'kg', description: 'What the price is per' })
+  @ApiProperty({
+    example: 'KG',
+    description: "What the price is per: the unit's catalog code",
+  })
   priceUnit: string;
+
+  @ApiProperty({ example: 'kg', description: "The price unit's symbol" })
+  priceUnitSymbol: string;
+
+  @ApiProperty({
+    example: 'কেজি',
+    description: "The price unit's Bengali symbol",
+  })
+  priceUnitSymbolBn: string;
 
   @ApiProperty({ example: 1, description: 'Kilograms in the price unit' })
   priceUnitSize: number;
@@ -363,8 +376,17 @@ export class TradeDto {
   @ApiProperty({ example: '30.50', description: 'Taka per the price unit' })
   price: string;
 
-  @ApiProperty({ example: 'kg' })
+  @ApiProperty({ example: 'KG', description: "The price unit's catalog code" })
   priceUnit: string;
+
+  @ApiProperty({ example: 'kg', description: "The price unit's symbol" })
+  priceUnitSymbol: string;
+
+  @ApiProperty({
+    example: 'কেজি',
+    description: "The price unit's Bengali symbol",
+  })
+  priceUnitSymbolBn: string;
 
   @ApiProperty({ example: 1 })
   priceUnitSize: number;
@@ -416,12 +438,61 @@ export class BookLevelDto {
   orders: number;
 }
 
+/** A product's trading today (Dhaka time), from trades on the ledger. */
+export class DayPricesDto {
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '-0.50',
+    description:
+      'The last price less the previous close (referencePrice), signed; none until a price is set',
+  })
+  change: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '-1.61',
+    description: 'The change as a percentage of the previous close, signed',
+  })
+  changePercent: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "Today's highest trade price; none before today's first trade",
+  })
+  high: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: "Today's lowest trade price",
+  })
+  low: string | null;
+
+  @ApiProperty({ example: 2400, description: 'Kilograms traded today' })
+  volume: number;
+
+  @ApiProperty({ example: 3, description: 'Trades today' })
+  trades: number;
+}
+
 export class OrderBookDto {
   @ApiProperty({ type: NamedCodeDto })
   product: NamedCodeDto;
 
-  @ApiProperty({ example: 'kg' })
+  @ApiProperty({ example: 'KG', description: "The price unit's catalog code" })
   priceUnit: string;
+
+  @ApiProperty({ example: 'kg', description: "The price unit's symbol" })
+  priceUnitSymbol: string;
+
+  @ApiProperty({
+    example: 'কেজি',
+    description: "The price unit's Bengali symbol",
+  })
+  priceUnitSymbolBn: string;
 
   @ApiProperty({ example: 1 })
   priceUnitSize: number;
@@ -463,6 +534,12 @@ export class OrderBookDto {
   })
   traded: boolean;
 
+  @ApiProperty({
+    type: DayPricesDto,
+    description: 'Today so far; referencePrice is the previous close',
+  })
+  day: DayPricesDto;
+
   @ApiProperty({ type: [BookLevelDto], description: 'Best (highest) first' })
   bids: BookLevelDto[];
 
@@ -475,8 +552,17 @@ export class MarketDto {
   @ApiProperty({ type: NamedCodeDto })
   product: NamedCodeDto;
 
-  @ApiProperty({ example: 'kg' })
+  @ApiProperty({ example: 'KG', description: "The price unit's catalog code" })
   priceUnit: string;
+
+  @ApiProperty({ example: 'kg', description: "The price unit's symbol" })
+  priceUnitSymbol: string;
+
+  @ApiProperty({
+    example: 'কেজি',
+    description: "The price unit's Bengali symbol",
+  })
+  priceUnitSymbolBn: string;
 
   @ApiProperty({ example: 1 })
   priceUnitSize: number;
@@ -510,4 +596,82 @@ export class MarketDto {
 
   @ApiProperty()
   traded: boolean;
+
+  @ApiProperty({
+    type: DayPricesDto,
+    description: 'Today so far; referencePrice is the previous close',
+  })
+  day: DayPricesDto;
+}
+
+export class PriceHistoryQueryDto {
+  @ApiPropertyOptional({
+    enum: PriceRange,
+    default: PriceRange.THREE_MONTHS,
+    description: 'How far back: 30 days, 90 days, 365 days, or every day',
+  })
+  @IsOptional()
+  @IsEnum(PriceRange)
+  range: PriceRange = PriceRange.THREE_MONTHS;
+}
+
+/** One day's trading in a product (Dhaka time). */
+export class DailyPriceDto {
+  @ApiProperty({ example: '2026-12-01', description: 'The day, Dhaka time' })
+  day: string;
+
+  @ApiProperty({ example: '30.00', description: "The day's first trade price" })
+  open: string;
+
+  @ApiProperty({ example: '31.20' })
+  high: string;
+
+  @ApiProperty({ example: '29.80' })
+  low: string;
+
+  @ApiProperty({ example: '31.00', description: "The day's last trade price" })
+  close: string;
+
+  @ApiProperty({ example: 2400, description: 'Kilograms traded' })
+  volume: number;
+
+  @ApiProperty({ example: 3 })
+  trades: number;
+}
+
+export class PriceHistoryDto {
+  @ApiProperty({ type: NamedCodeDto })
+  product: NamedCodeDto;
+
+  @ApiProperty({ example: 'KG', description: "The price unit's catalog code" })
+  priceUnit: string;
+
+  @ApiProperty({ example: 'kg', description: "The price unit's symbol" })
+  priceUnitSymbol: string;
+
+  @ApiProperty({
+    example: 'কেজি',
+    description: "The price unit's Bengali symbol",
+  })
+  priceUnitSymbolBn: string;
+
+  @ApiProperty({ example: 1 })
+  priceUnitSize: number;
+
+  @ApiProperty({ enum: PriceRange })
+  range: PriceRange;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    example: '2026-09-09',
+    description: 'The first day covered; none for every day',
+  })
+  from: string | null;
+
+  @ApiProperty({
+    type: [DailyPriceDto],
+    description: 'Days with a trade, oldest first; days without are left out',
+  })
+  days: DailyPriceDto[];
 }

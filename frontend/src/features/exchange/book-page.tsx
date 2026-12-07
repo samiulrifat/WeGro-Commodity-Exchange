@@ -32,6 +32,8 @@ import { toPoisha, typedTaka } from '@/lib/money';
 import { useAppSelector } from '@/store/hooks';
 import { useKg, useNamed, usePrice } from './exchange-utils';
 import { OrderDialog } from './order-form';
+import { Change } from '@/features/prices/change';
+import { PriceHistory } from '@/features/prices/price-history';
 
 /**
  * One product's order book: the best prices on each side with the
@@ -71,7 +73,7 @@ export function BookPage({ code }: { code: string }) {
   }
   const b = query.data.data;
   const open = b.active && !!b.referencePrice;
-  const each = (p: string) => price(p, b.priceUnit, b.priceUnitSize);
+  const each = (p: string) => price(p, b);
   const canBid = holdsRole(user, 'buyer');
   const canAsk = canBid || holdsRole(user, 'seller');
   return (
@@ -127,11 +129,14 @@ export function BookPage({ code }: { code: string }) {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
         <StatCard
           value={
-            b.traded && b.lastPrice
-              ? each(b.lastPrice)
-              : b.referencePrice
-                ? each(b.referencePrice)
-                : '—'
+            <span className="grid justify-items-center gap-1">
+              {b.traded && b.lastPrice
+                ? each(b.lastPrice)
+                : b.referencePrice
+                  ? each(b.referencePrice)
+                  : '—'}
+              {b.traded && <Change day={b.day} className="text-sm" />}
+            </span>
           }
           label={
             b.traded ? t('exchange.lastPrice') : t('exchange.openingPrice')
@@ -162,6 +167,7 @@ export function BookPage({ code }: { code: string }) {
           tone="text-danger"
         />
       </div>
+      <PriceHistory code={b.product.code} />
       {placing && (
         <OrderDialog side={placing} book={b} onClose={() => setPlacing(null)} />
       )}
@@ -173,7 +179,7 @@ export function BookPage({ code }: { code: string }) {
 }
 
 /** One side of the book, best price first. */
-function Levels({
+export function Levels({
   title,
   empty,
   levels,

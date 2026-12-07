@@ -47,9 +47,37 @@ const failed: Reply = {
   body: { statusCode: 500, message: 'boom', code: 'INTERNAL_ERROR' },
 };
 
+/** Today, before any trade: no change from the opening price. */
+const quiet = {
+  change: '0.00',
+  changePercent: '0.00',
+  high: null,
+  low: null,
+  volume: 0,
+  trades: 0,
+};
+
+/** A product's history with no trades in it. */
+const noHistory = () => ({
+  body: {
+    data: {
+      product: maize,
+      priceUnit: 'KG',
+      priceUnitSymbol: 'kg',
+      priceUnitSymbolBn: 'কেজি',
+      priceUnitSize: 1,
+      range: '3m',
+      from: '2026-09-10',
+      days: [],
+    },
+  },
+});
+
 const book = (over: object = {}) => ({
   product: maize,
   priceUnit: 'KG',
+  priceUnitSymbol: 'kg',
+  priceUnitSymbolBn: 'কেজি',
   priceUnitSize: 1,
   tick: '0.10',
   active: true,
@@ -60,6 +88,7 @@ const book = (over: object = {}) => ({
   traded: false,
   bids: [{ price: '29.50', quantity: 400, orders: 1 }],
   asks: [{ price: '30.50', quantity: 1000, orders: 2 }],
+  day: quiet,
   ...over,
 });
 
@@ -72,6 +101,8 @@ const order = (over: object = {}) => ({
   receiptId: null,
   price: '29.50',
   priceUnit: 'KG',
+  priceUnitSymbol: 'kg',
+  priceUnitSymbolBn: 'কেজি',
   priceUnitSize: 1,
   quantity: 1000,
   filled: 600,
@@ -92,6 +123,8 @@ const trade = (over: object = {}) => ({
   quantity: 600,
   price: '29.50',
   priceUnit: 'KG',
+  priceUnitSymbol: 'kg',
+  priceUnitSymbolBn: 'কেজি',
   priceUnitSize: 1,
   total: '17700.00',
   tradedAt: '2026-12-03T06:00:00Z',
@@ -134,6 +167,8 @@ describe('the markets', () => {
   const market = (over: object = {}) => ({
     product: maize,
     priceUnit: 'KG',
+    priceUnitSymbol: 'kg',
+    priceUnitSymbolBn: 'কেজি',
     priceUnitSize: 1,
     active: true,
     referencePrice: '30.00',
@@ -141,6 +176,7 @@ describe('the markets', () => {
     bestBid: '29.50',
     bestAsk: null,
     traded: false,
+    day: quiet,
     ...over,
   });
 
@@ -157,6 +193,14 @@ describe('the markets', () => {
               lastPrice: '45.20',
               bestBid: null,
               bestAsk: '46.00',
+              day: {
+                change: '-0.80',
+                changePercent: '-1.74',
+                high: '46.00',
+                low: '45.20',
+                volume: 1200,
+                trades: 3,
+              },
             }),
           ],
           2,
@@ -215,6 +259,7 @@ describe('a product’s order book', () => {
       role,
       {
         '/api/products/MAIZE-BOG/book': () => ({ body: { data: b } }),
+        '/api/products/MAIZE-BOG/history': noHistory,
         ...extra,
       },
       write,

@@ -63,9 +63,19 @@ async function smallTargets(page: Parameters<typeof everyPage>[0]) {
   });
 }
 
-test('sign-in and the public pages', async ({ page, errors }) => {
+test('sign-in and the public pages', async ({ page, errors }, info) => {
   void errors;
   const problems: string[] = [];
+  const phone = info.project.name === 'phone';
+  const check = async (where: string) => {
+    problems.push(...(await findings(page)).map((f) => `${where}: ${f}`));
+    if (!phone) return;
+    problems.push(...(await smallTargets(page)).map((f) => `${where}: ${f}`));
+    const wide = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth + 1,
+    );
+    if (wide) problems.push(`${where}: scrolls sideways`);
+  };
   for (const lang of ['en', 'bn'] as const) {
     await page.goto('/sign-in');
     if (lang === 'bn') await switchLanguage(page, 'bn');
@@ -77,6 +87,19 @@ test('sign-in and the public pages', async ({ page, errors }) => {
       }
       problems.push(...(await findings(page)).map((f) => `${lang}: ${f}`));
     }
+    // The price pages, open to anyone: the list, then the first product.
+    await page.goto('/prices');
+    await switchLanguage(page, lang);
+    const first = page.locator('main article a[href^="/prices/"]').first();
+    await first.waitFor();
+    await check(`${lang} /prices`);
+    await first.click();
+    await page
+      .locator('main figure svg, main [role="tabpanel"], main h2')
+      .first()
+      .waitFor();
+    await page.waitForLoadState('networkidle');
+    await check(`${lang} ${new URL(page.url()).pathname}`);
   }
   expect(problems).toEqual([]);
 });

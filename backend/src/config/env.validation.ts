@@ -145,6 +145,18 @@ export class EnvironmentVariables {
   @Min(1)
   THROTTLE_LIMIT: number = 100;
 
+  /** Requests a minute per client to the public price routes, on top of THROTTLE_LIMIT. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1)
+  PUBLIC_THROTTLE_LIMIT: number = 60;
+
+  /** Seconds a public price answer is reused for callers not signed in; 0 turns it off. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(0)
+  PUBLIC_CACHE_SECONDS: number = 10;
+
   @Transform(toBoolean)
   @IsBoolean()
   SWAGGER_ENABLED: boolean = true;

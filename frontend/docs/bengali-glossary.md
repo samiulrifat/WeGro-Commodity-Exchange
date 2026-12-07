@@ -69,7 +69,13 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Daily price limit | দৈনিক দরসীমা | |
 | Exchange (the menu section) | এক্সচেঞ্জ | As in ঢাকা স্টক এক্সচেঞ্জ |
 | Markets (the product price list) | বাজারদর | |
-| Last price | শেষ দর | |
+| Last price | শেষ দর | The latest trade's price. A day's closing price is the same word: its last trade |
+| A day's first trade price (open) | প্রথম দর | In the price history; not শুরুর দর, which is the admin-set opening price |
+| Previous close | আগের শেষ দর | What today's change is measured from |
+| Change (up / down / unchanged) | বেড়েছে / কমেছে / অপরিবর্তিত | |
+| Crop prices (the public price pages) | ফসলের দর | Open to anyone, without signing in |
+| Price history | দরের ইতিহাস | |
+| Quantity traded (volume) | পরিমাণ | In kilograms; "আজ লেনদেন হয়েছে" where it stands alone |
 | Price step (tick) | দরের ধাপ | |
 | Least at once (an ask's minimum) | একবারে সর্বনিম্ন | |
 | Collect, collection (crop from the warehouse) | পণ্য তোলা | As টাকা তোলা is for money. A receipt that is all collected is তুলে নেওয়া |
@@ -91,3 +97,5 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 1. **পেমেন্ট and পরিশোধ** both appear: পেমেন্ট now only in "পেমেন্ট রেফারেন্স", and পরিশোধ for the act of paying ("পরিশোধিত", "পরিশোধের প্রমাণ"). Is "পেমেন্ট রেফারেন্স" natural, or should it be "পরিশোধের রেফারেন্স"?
 2. **Loanwords:** ড্যাশবোর্ড, ক্যাটালগ, সিস্টেম, অ্যাডমিন and অপারেশনস are kept as office staff say them. Are there Bengali words people would recognise better?
 3. **পণ্য তোলা** is used for collecting crop from the warehouse. Traders and warehouse staff may say **মাল খালাস** or **পণ্য খালাস** instead, as at ports. Which would they recognise at once?
+4. **ফসলের দর** names the public price pages, though some products may not be crops. Is **পণ্যের দর** or **বাজারদর** (already the signed-in Markets menu) better there?
+5. **শেষ দর** stands for both the last trade's price and a day's closing price. Is that clear, or should the close be **সমাপনী দর**, as the stock exchanges say?

@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { CatalogModule } from '../catalog/catalog.module';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { CashBalance } from '../cash/entities/cash-balance.entity';
 import { Product } from '../products/entities/product.entity';
@@ -28,6 +29,7 @@ import { OrdersService } from './orders.service';
       CashBalance,
     ]),
     UsersModule,
+    CatalogModule,
   ],
   controllers: [OrdersController],
   providers: [

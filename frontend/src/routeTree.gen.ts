@@ -19,6 +19,8 @@ import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
+import { Route as PricesIndexRouteImport } from './routes/prices/index'
+import { Route as PricesCodeRouteImport } from './routes/prices/$code'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditLogRouteImport } from './routes/_app/audit/log'
 import { Route as AppCashIndexRouteImport } from './routes/_app/cash/index'
@@ -115,6 +117,16 @@ const AppStatusRoute = AppStatusRouteImport.update({
   id: '/status',
   path: '/status',
   getParentRoute: () => AppRoute,
+} as any)
+const PricesIndexRoute = PricesIndexRouteImport.update({
+  id: '/prices/',
+  path: '/prices/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PricesCodeRoute = PricesCodeRouteImport.update({
+  id: '/prices/$code',
+  path: '/prices/$code',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const AppAuditIndexRoute = AppAuditIndexRouteImport.update({
   id: '/audit/',
@@ -372,6 +384,8 @@ export interface FileRoutesByFullPath {
   '/account': typeof AppAccountRoute
   '/notifications': typeof AppNotificationsRoute
   '/status': typeof AppStatusRoute
+  '/prices/$code': typeof PricesCodeRoute
+  '/prices/': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
   '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
   '/exchange/fees': typeof AppExchangeFeesRoute
@@ -429,7 +443,9 @@ export interface FileRoutesByTo {
   '/account': typeof AppAccountRoute
   '/notifications': typeof AppNotificationsRoute
   '/status': typeof AppStatusRoute
+  '/prices/$code': typeof PricesCodeRoute
   '/': typeof AppIndexRoute
+  '/prices': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
   '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
   '/exchange/fees': typeof AppExchangeFeesRoute
@@ -489,7 +505,9 @@ export interface FileRoutesById {
   '/_app/account': typeof AppAccountRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/status': typeof AppStatusRoute
+  '/prices/$code': typeof PricesCodeRoute
   '/_app/': typeof AppIndexRoute
+  '/prices/': typeof PricesIndexRoute
   '/_app/audit/log': typeof AppAuditLogRoute
   '/_app/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
   '/_app/exchange/fees': typeof AppExchangeFeesRoute
@@ -550,6 +568,8 @@ export interface FileRouteTypes {
     | '/account'
     | '/notifications'
     | '/status'
+    | '/prices/$code'
+    | '/prices/'
     | '/audit/log'
     | '/cash/payment-accounts'
     | '/exchange/fees'
@@ -607,7 +627,9 @@ export interface FileRouteTypes {
     | '/account'
     | '/notifications'
     | '/status'
+    | '/prices/$code'
     | '/'
+    | '/prices'
     | '/audit/log'
     | '/cash/payment-accounts'
     | '/exchange/fees'
@@ -666,7 +688,9 @@ export interface FileRouteTypes {
     | '/_app/account'
     | '/_app/notifications'
     | '/_app/status'
+    | '/prices/$code'
     | '/_app/'
+    | '/prices/'
     | '/_app/audit/log'
     | '/_app/cash/payment-accounts'
     | '/_app/exchange/fees'
@@ -723,6 +747,8 @@ export interface RootRouteChildren {
   ForgotPasswordRoute: typeof ForgotPasswordRoute
   RegisterRoute: typeof RegisterRoute
   SignInRoute: typeof SignInRoute
+  PricesCodeRoute: typeof PricesCodeRoute
+  PricesIndexRoute: typeof PricesIndexRoute
   VerifyReceiptReceiptIdRoute: typeof VerifyReceiptReceiptIdRoute
 }
 
@@ -797,6 +823,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/status'
       preLoaderRoute: typeof AppStatusRouteImport
       parentRoute: typeof AppRoute
+    }
+    '/prices/': {
+      id: '/prices/'
+      path: '/prices'
+      fullPath: '/prices/'
+      preLoaderRoute: typeof PricesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/prices/$code': {
+      id: '/prices/$code'
+      path: '/prices/$code'
+      fullPath: '/prices/$code'
+      preLoaderRoute: typeof PricesCodeRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/_app/audit/': {
       id: '/_app/audit/'
@@ -1246,6 +1286,8 @@ const rootRouteChildren: RootRouteChildren = {
   ForgotPasswordRoute: ForgotPasswordRoute,
   RegisterRoute: RegisterRoute,
   SignInRoute: SignInRoute,
+  PricesCodeRoute: PricesCodeRoute,
+  PricesIndexRoute: PricesIndexRoute,
   VerifyReceiptReceiptIdRoute: VerifyReceiptReceiptIdRoute,
 }
 export const routeTree = rootRouteImport

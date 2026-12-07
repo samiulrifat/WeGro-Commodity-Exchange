@@ -194,6 +194,9 @@ describe('The order book (node + database)', () => {
       const book = await http.get(`/api/products/${product}/book`).expect(200);
       expect(book.body.data).toMatchObject({
         product: { code: product },
+        priceUnit: 'KG',
+        priceUnitSymbol: 'kg',
+        priceUnitSymbolBn: 'কেজি',
         referencePrice: null,
         low: null,
         high: null,
@@ -203,7 +206,26 @@ describe('The order book (node + database)', () => {
         tick: '0.10',
         bids: [],
         asks: [],
+        day: {
+          change: null,
+          changePercent: null,
+          high: null,
+          low: null,
+          volume: 0,
+          trades: 0,
+        },
       });
+      const empty = await http
+        .get(`/api/products/${product}/history`)
+        .expect(200);
+      expect(empty.body.data).toMatchObject({
+        product: { code: product },
+        range: '3m',
+        from: await day(-89),
+        days: [],
+      });
+      await http.get(`/api/products/${product}/history?range=2y`).expect(400);
+      await http.get('/api/products/NO-SUCH-PRODUCT/history').expect(404);
       const early = await bid(t.buyer, 1000, '30', await day(3)).expect(422);
       expect(early.body.code).toBe('ORDER_NO_OPENING_PRICE');
 
@@ -225,6 +247,8 @@ describe('The order book (node + database)', () => {
         low: '27.00',
         high: '33.00',
         lastPrice: '30.00',
+        // The opening price is the previous close until the first trade.
+        day: { change: '0.00', changePercent: '0.00', volume: 0 },
       });
       await http.get('/api/products/NO-SUCH-PRODUCT/book').expect(404);
       await http.get(`/api/products/${product}/book?levels=3`).expect(200);
@@ -458,6 +482,14 @@ describe('The order book (node + database)', () => {
         referencePrice: '30.00',
         bids: [{ price: '29.50', quantity: 400, orders: 1 }],
         asks: [],
+        day: {
+          change: '-0.50',
+          changePercent: '-1.67',
+          high: '29.50',
+          low: '29.50',
+          volume: 600,
+          trades: 1,
+        },
       });
       // The markets list, open to all, finds it by its code.
       const markets = await http
@@ -474,6 +506,14 @@ describe('The order book (node + database)', () => {
         bestBid: '29.50',
         bestAsk: null,
         traded: true,
+        day: {
+          change: '-0.50',
+          changePercent: '-1.67',
+          high: '29.50',
+          low: '29.50',
+          volume: 600,
+          trades: 1,
+        },
       });
       // Once traded, prices come from trades.
       const locked = await as(t.admin)
@@ -654,6 +694,129 @@ describe('The order book (node + database)', () => {
         locked: '0.00',
       });
       await as(t.seller).post(`/orders/${waiting.id}/cancel`).expect(200);
+    });
+  });
+
+  describe('price data', () => {
+    type Day = {
+      day: string;
+      open: string;
+      high: string;
+      low: string;
+      close: string;
+      volume: number;
+      trades: number;
+    };
+
+    /** The days worked out here from the trades themselves. */
+    async function daysFromTrades(): Promise<Day[]> {
+      const rows = await db.query<
+        Array<{ price: string; quantity: string; traded_at: Date }>
+      >(
+        'SELECT price, quantity, traded_at FROM trades WHERE product_code = $1 ORDER BY id',
+        [product],
+      );
+      const days = new Map<string, Day>();
+      for (const r of rows) {
+        const key = bdDate(r.traded_at);
+        const price = Number(r.price);
+        const taka = (n: number) => (n / 100).toFixed(2);
+        const d = days.get(key);
+        if (!d) {
+          days.set(key, {
+            day: key,
+            open: taka(price),
+            high: taka(price),
+            low: taka(price),
+            close: taka(price),
+            volume: Number(r.quantity),
+            trades: 1,
+          });
+          continue;
+        }
+        d.high = taka(Math.max(price, Number(d.high) * 100));
+        d.low = taka(Math.min(price, Number(d.low) * 100));
+        d.close = taka(price);
+        d.volume += Number(r.quantity);
+        d.trades += 1;
+      }
+      return [...days.values()].sort((a, b) => a.day.localeCompare(b.day));
+    }
+
+    it('gives today so far and each day’s open, high, low, close and kilograms, from the trades', async () => {
+      // A new day (the orders above ran out on the last one): nothing yet.
+      const start = (
+        await http.get(`/api/products/${product}/book`).expect(200)
+      ).body.data;
+      expect(start.lastPrice).toBe(start.referencePrice);
+      expect(start.day).toEqual({
+        change: '0.00',
+        changePercent: '0.00',
+        high: null,
+        low: null,
+        volume: 0,
+        trades: 0,
+      });
+
+      // Two trades today: 100 kg at 29.80, then 100 kg at 29.90.
+      await fund(t.buyer, '10000');
+      const receipt = await m.receipt({ quantity: 200 });
+      const end = await day(7);
+      await ask(t.seller, receipt, 100, '29.80', end).expect(201);
+      await bid(t.buyer, 200, '29.90', end).expect(201);
+      await ask(t.seller, receipt, 100, '29.90', end).expect(201);
+
+      const close = poisha(start.referencePrice);
+      const book = (await http.get(`/api/products/${product}/book`).expect(200))
+        .body.data;
+      expect(book.day).toEqual({
+        change: ((2990 - close) / 100).toFixed(2),
+        changePercent: (((2990 - close) * 100) / close).toFixed(2),
+        high: '29.90',
+        low: '29.80',
+        volume: 200,
+        trades: 2,
+      });
+      const listed = (
+        await http
+          .get(`/api/markets?q=${encodeURIComponent(product)}`)
+          .expect(200)
+      ).body.data.find(
+        (x: { product: { code: string } }) => x.product.code === product,
+      );
+      expect(listed.day).toEqual(book.day);
+
+      // Every day with a trade, oldest first, today last.
+      const expected = await daysFromTrades();
+      expect(expected.length).toBeGreaterThanOrEqual(2);
+      expect(expected.at(-1)).toEqual({
+        day: await day(),
+        open: '29.80',
+        high: '29.90',
+        low: '29.80',
+        close: '29.90',
+        volume: 200,
+        trades: 2,
+      });
+      for (const [range, from] of [
+        ['3m', await day(-89)],
+        ['1m', await day(-29)],
+        ['1y', await day(-364)],
+        ['all', null],
+      ] as const) {
+        const history = (
+          await http
+            .get(`/api/products/${product}/history?range=${range}`)
+            .expect(200)
+        ).body.data;
+        expect(history).toMatchObject({
+          product: { code: product },
+          priceUnit: 'KG',
+          range,
+          from,
+        });
+        expect(history.days).toEqual(expected);
+      }
     });
   });
 

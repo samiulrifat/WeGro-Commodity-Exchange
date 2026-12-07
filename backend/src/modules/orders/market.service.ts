@@ -15,23 +15,42 @@ import { poishaToTaka, takaToPoisha } from '../../blockchain/utils/money';
 import { Paginated } from '../../common/dto/pagination.dto';
 import { ErrorCode } from '../../common/errors/error-code';
 import { searchWords, wordPattern } from '../../common/search/words';
-import { bdDate } from '../../common/time/bd-dates';
+import { bdDate, bdDayStart } from '../../common/time/bd-dates';
 import type { AuthUser } from '../auth/auth-user';
+import { CatalogService } from '../catalog/catalog.service';
 import { Product } from '../products/entities/product.entity';
 import { ProductStatus } from '../products/product.enums';
 import type {
   BidCostDto,
   BookLevelDto,
+  DayPricesDto,
   FeeScheduleDto,
   ListMarketsQueryDto,
   MarketDto,
   OrderBookDto,
+  PriceHistoryDto,
   SetFeeSlabsDto,
 } from './dto/orders.dto';
 import { ProductMarket } from './entities/product-market.entity';
-import { OrderSide } from './orders.enums';
+import { OrderSide, PriceRange, RANGE_DAYS } from './orders.enums';
 
 const BPS = 10_000n;
+const DAY_S = 86_400;
+
+/** A trade's day in Dhaka (UTC+6, as bd-dates counts it), as YYYY-MM-DD. */
+const TRADE_DAY = `to_char((("traded_at" AT TIME ZONE 'UTC') + interval '6 hours')::date, 'YYYY-MM-DD')`;
+
+/** What trades in a product came to today. */
+export interface DayStats {
+  high: string;
+  low: string;
+  volume: string;
+  trades: string;
+}
+
+/** Signed taka: a minus before the amount when below zero. */
+const signedTaka = (p: bigint) =>
+  p < 0n ? `-${poishaToTaka(-p)}` : poishaToTaka(p);
 
 /** Today's price limit: what it is measured from, and the band around it. */
 export interface Limits {
@@ -56,7 +75,23 @@ export class MarketService {
     private readonly clock: ChainClock,
     private readonly tx: TransactionService,
     private readonly applier: ReceiptApplier,
+    private readonly catalog: CatalogService,
   ) {}
+
+  /**
+   * A product's price unit as answers give it: the catalog code, its symbol
+   * in both languages (the code if the catalog no longer has it), and how
+   * many of it a price is for.
+   */
+  unitOf(p: Pick<Product, 'priceUnitCode' | 'priceUnitSize'>) {
+    const u = this.catalog.units.get(p.priceUnitCode);
+    return {
+      priceUnit: p.priceUnitCode,
+      priceUnitSymbol: u?.symbol ?? p.priceUnitCode,
+      priceUnitSymbolBn: u?.symbolBn ?? p.priceUnitCode,
+      priceUnitSize: p.priceUnitSize,
+    };
+  }
 
   /**
    * The products on the ledger, in catalog order, each with its prices and
@@ -105,6 +140,7 @@ export class MarketService {
         : [],
       this.clock.now(),
     ]);
+    const stats = await this.dayStats(codes, now);
     const marketOf = new Map(markets.map((m) => [m.productCode, m]));
     const bestOf = new Map(best.map((b) => [b.code, b]));
     const taka = (p: bigint | string | null | undefined) =>
@@ -113,16 +149,17 @@ export class MarketService {
       rows.map((p) => {
         const market = marketOf.get(p.code) ?? null;
         const b = bestOf.get(p.code);
+        const limits = this.limits(p, market, now);
         return {
           product: { code: p.code, name: p.name, nameBn: p.nameBn },
-          priceUnit: p.priceUnitCode,
-          priceUnitSize: p.priceUnitSize,
+          ...this.unitOf(p),
           active: tradable(p),
-          referencePrice: taka(this.limits(p, market, now)?.reference),
+          referencePrice: taka(limits?.reference),
           lastPrice: taka(market?.lastPrice),
           bestBid: taka(b?.bid),
           bestAsk: taka(b?.ask),
           traded: market?.traded ?? false,
+          day: dayPrices(limits, market, stats.get(p.code)),
         };
       }),
       total,
@@ -134,17 +171,18 @@ export class MarketService {
   async book(code: string, levels: number): Promise<OrderBookDto> {
     const product = await this.product(code);
     const market = await this.markets.findOneBy({ productCode: code });
-    const limits = this.limits(product, market, await this.clock.now());
-    const [bids, asks] = await Promise.all([
+    const now = await this.clock.now();
+    const limits = this.limits(product, market, now);
+    const [bids, asks, stats] = await Promise.all([
       this.levels(code, OrderSide.BID, levels),
       this.levels(code, OrderSide.ASK, levels),
+      this.dayStats([code], now),
     ]);
     const taka = (p: bigint | null | undefined) =>
       p == null ? null : poishaToTaka(p);
     return {
       product: { code, name: product.name, nameBn: product.nameBn },
-      priceUnit: product.priceUnitCode,
-      priceUnitSize: product.priceUnitSize,
+      ...this.unitOf(product),
       tick: poishaToTaka(BigInt(product.tickPoisha)),
       active: tradable(product),
       referencePrice: taka(limits?.reference),
@@ -152,9 +190,88 @@ export class MarketService {
       high: taka(limits?.high),
       lastPrice: taka(market?.lastPrice),
       traded: market?.traded ?? false,
+      day: dayPrices(limits, market, stats.get(code)),
       bids,
       asks,
     };
+  }
+
+  /**
+   * A product's trading by day (Dhaka time), oldest first: each day's first
+   * and last trade price, its highest and lowest, and the kilograms traded.
+   * Days without a trade are left out.
+   */
+  async history(code: string, range: PriceRange): Promise<PriceHistoryDto> {
+    const product = await this.product(code);
+    const days = RANGE_DAYS[range];
+    let from: string | null = null;
+    if (days !== null) {
+      const today = bdDayStart(bdDate(await this.clock.now()));
+      from = bdDate(new Date((today - (days - 1) * DAY_S) * 1000));
+    }
+    const rows = await this.dataSource.query<
+      Array<{
+        day: string;
+        open: string;
+        high: string;
+        low: string;
+        close: string;
+        volume: string;
+        trades: string;
+      }>
+    >(
+      `SELECT ${TRADE_DAY} AS "day",
+              (array_agg("price" ORDER BY "id"))[1] AS "open",
+              MAX("price") AS "high",
+              MIN("price") AS "low",
+              (array_agg("price" ORDER BY "id" DESC))[1] AS "close",
+              SUM("quantity") AS "volume",
+              COUNT(*) AS "trades"
+         FROM "trades"
+        WHERE "product_code" = $1
+          AND ($2::timestamptz IS NULL OR "traded_at" >= $2)
+        GROUP BY 1
+        ORDER BY 1`,
+      [code, from === null ? null : new Date(bdDayStart(from) * 1000)],
+    );
+    const taka = (p: string) => poishaToTaka(BigInt(p));
+    return {
+      product: { code, name: product.name, nameBn: product.nameBn },
+      ...this.unitOf(product),
+      range,
+      from,
+      days: rows.map((r) => ({
+        day: r.day,
+        open: taka(r.open),
+        high: taka(r.high),
+        low: taka(r.low),
+        close: taka(r.close),
+        volume: Number(r.volume),
+        trades: Number(r.trades),
+      })),
+    };
+  }
+
+  /** Each product's trades so far today (Dhaka time), by product. */
+  private async dayStats(
+    codes: string[],
+    now: Date,
+  ): Promise<Map<string, DayStats>> {
+    if (!codes.length) return new Map();
+    const rows = await this.dataSource.query<
+      Array<DayStats & { code: string }>
+    >(
+      `SELECT "product_code" AS "code",
+              MAX("price") AS "high",
+              MIN("price") AS "low",
+              SUM("quantity") AS "volume",
+              COUNT(*) AS "trades"
+         FROM "trades"
+        WHERE "product_code" = ANY($1) AND "traded_at" >= $2
+        GROUP BY "product_code"`,
+      [codes, new Date(bdDayStart(bdDate(now)) * 1000)],
+    );
+    return new Map(rows.map((r) => [r.code, r]));
   }
 
   /**
@@ -353,4 +470,32 @@ export function tradable(product: Product): boolean {
     product.chainState === 'registered' &&
     product.status === ProductStatus.ACTIVE
   );
+}
+
+/**
+ * Today's figures: the change from the previous close (what today's limit
+ * is measured from) to the last price, and today's trades.
+ */
+export function dayPrices(
+  limits: Limits | null,
+  market: ProductMarket | null,
+  stats: DayStats | undefined,
+): DayPricesDto {
+  const last = market?.lastPrice ?? null;
+  const close = limits?.reference ?? null;
+  const change = last !== null && close !== null ? last - close : null;
+  return {
+    change: change === null ? null : signedTaka(change),
+    changePercent:
+      change === null || close === 0n
+        ? null
+        : // A change too small to show is no change, not "-0.00".
+          ((Number(change) * 100) / Number(close!))
+            .toFixed(2)
+            .replace(/^-(0\.00)$/, '$1'),
+    high: stats ? poishaToTaka(BigInt(stats.high)) : null,
+    low: stats ? poishaToTaka(BigInt(stats.low)) : null,
+    volume: stats ? Number(stats.volume) : 0,
+    trades: stats ? Number(stats.trades) : 0,
+  };
 }

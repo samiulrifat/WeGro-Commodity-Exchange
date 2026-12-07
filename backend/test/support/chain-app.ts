@@ -56,6 +56,9 @@ export async function startChainApp(
     JOBS_ENABLED: 'false',
     THROTTLE_LIMIT: '100000',
     AUTH_THROTTLE_LIMIT: '100000',
+    PUBLIC_THROTTLE_LIMIT: '100000',
+    // Each test reads the book again at once after trading.
+    PUBLIC_CACHE_SECONDS: '0',
     // Never inherited from the developer's .env: demo accounts built in the
     // background would race the test for keys and the super admin.
     DEMO_MODE: 'false',

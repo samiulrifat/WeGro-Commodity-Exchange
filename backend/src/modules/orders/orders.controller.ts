@@ -20,7 +20,7 @@ import {
 import { Paginated } from '../../common/dto/pagination.dto';
 import { ApiPaged } from '../../common/swagger/envelope';
 import type { AuthUser } from '../auth/auth-user';
-import { CurrentUser, Public, Roles } from '../auth/decorators';
+import { CurrentUser, PublicPrices, Roles } from '../auth/decorators';
 import { Role } from '../users/roles';
 import {
   BidCostDto,
@@ -35,6 +35,8 @@ import {
   OrderDto,
   PlaceAskDto,
   PlaceBidDto,
+  PriceHistoryDto,
+  PriceHistoryQueryDto,
   SetFeeSlabsDto,
   SetOpeningPriceDto,
   TradeDto,
@@ -66,7 +68,7 @@ export class OrdersController {
   // --- The market ---
 
   @Get('markets')
-  @Public()
+  @PublicPrices()
   @ApiPaged()
   @ApiOkResponse({
     type: [MarketDto],
@@ -78,7 +80,7 @@ export class OrdersController {
   }
 
   @Get('products/:code/book')
-  @Public()
+  @PublicPrices()
   @ApiOkResponse({
     type: OrderBookDto,
     description:
@@ -89,6 +91,20 @@ export class OrdersController {
     @Query() query: BookQueryDto,
   ): Promise<OrderBookDto> {
     return this.market.book(code, query.levels);
+  }
+
+  @Get('products/:code/history')
+  @PublicPrices()
+  @ApiOkResponse({
+    type: PriceHistoryDto,
+    description:
+      "The product's trading by day (Dhaka time): open, high, low, close and kilograms, from trades on the ledger; open to all",
+  })
+  history(
+    @Param('code') code: string,
+    @Query() query: PriceHistoryQueryDto,
+  ): Promise<PriceHistoryDto> {
+    return this.market.history(code, query.range);
   }
 
   @Put('products/:code/opening-price')

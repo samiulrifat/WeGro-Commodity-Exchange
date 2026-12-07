@@ -26,12 +26,26 @@ export function useNamed() {
     i18n.resolvedLanguage === 'bn' && p.nameBn ? p.nameBn : p.name;
 }
 
+/** What a price is for, as answers give it. */
+export interface PriceUnit {
+  priceUnitSymbol: string;
+  priceUnitSymbolBn: string;
+  priceUnitSize: number;
+}
+
+/** What a price is per, in the reader's language: "kg", or "40 kg". */
+export function usePer() {
+  const fmt = useFormat();
+  const unit = useUnit();
+  return (u: PriceUnit) =>
+    `${u.priceUnitSize > 1 ? `${fmt.number(u.priceUnitSize)} ` : ''}${unit(u.priceUnitSymbol, u.priceUnitSymbolBn)}`;
+}
+
 /** A price with what it is for: "৳30.00 / kg", or "৳1,200.00 / 40 kg". */
 export function usePrice() {
   const fmt = useFormat();
-  const unit = useUnit();
-  return (price: string, priceUnit: string, size: number) =>
-    `${fmt.taka(price)} / ${size > 1 ? `${fmt.number(size)} ` : ''}${unit(priceUnit)}`;
+  const per = usePer();
+  return (price: string, u: PriceUnit) => `${fmt.taka(price)} / ${per(u)}`;
 }
 
 /** Kilograms in the reader's digits: "1,000 kg". */

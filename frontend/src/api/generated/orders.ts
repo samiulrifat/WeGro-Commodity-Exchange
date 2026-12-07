@@ -28,6 +28,17 @@ const injectedRtkApi = api
         }),
         providesTags: ['Orders'],
       }),
+      ordersHistory: build.query<OrdersHistoryApiResponse, OrdersHistoryApiArg>(
+        {
+          query: (queryArg) => ({
+            url: `/api/products/${queryArg.code}/history`,
+            params: {
+              range: queryArg.range,
+            },
+          }),
+          providesTags: ['Orders'],
+        },
+      ),
       ordersSetOpeningPrice: build.mutation<
         OrdersSetOpeningPriceApiResponse,
         OrdersSetOpeningPriceApiArg
@@ -161,6 +172,15 @@ export type OrdersBookApiArg = {
   /** Prices shown on each side */
   levels?: number;
 };
+export type OrdersHistoryApiResponse =
+  /** status 200 The product's trading by day (Dhaka time): open, high, low, close and kilograms, from trades on the ledger; open to all */ {
+    data: PriceHistoryDto;
+  };
+export type OrdersHistoryApiArg = {
+  code: string;
+  /** How far back: 30 days, 90 days, 365 days, or every day */
+  range?: '1m' | '3m' | '1y' | 'all';
+};
 export type OrdersSetOpeningPriceApiResponse =
   /** status 200 Until the product first trades, its daily limit is measured from this; no order is taken before one is set */ {
     data: OrderBookDto;
@@ -258,9 +278,28 @@ export type NamedCodeDto = {
   name: string;
   nameBn?: string;
 };
+export type DayPricesDto = {
+  /** The last price less the previous close (referencePrice), signed; none until a price is set */
+  change?: string | null;
+  /** The change as a percentage of the previous close, signed */
+  changePercent?: string | null;
+  /** Today's highest trade price; none before today's first trade */
+  high?: string | null;
+  /** Today's lowest trade price */
+  low?: string | null;
+  /** Kilograms traded today */
+  volume: number;
+  /** Trades today */
+  trades: number;
+};
 export type MarketDto = {
   product: NamedCodeDto;
+  /** The price unit's catalog code */
   priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
   priceUnitSize: number;
   /** Whether it takes orders */
   active: boolean;
@@ -272,6 +311,8 @@ export type MarketDto = {
   /** The lowest ask waiting */
   bestAsk?: string | null;
   traded: boolean;
+  /** Today so far; referencePrice is the previous close */
+  day: DayPricesDto;
 };
 export type PageMetaDto = {
   page: number;
@@ -290,7 +331,12 @@ export type BookLevelDto = {
 };
 export type OrderBookDto = {
   product: NamedCodeDto;
+  /** The price unit's catalog code */
   priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
   priceUnitSize: number;
   /** The smallest price step */
   tick: string;
@@ -305,10 +351,40 @@ export type OrderBookDto = {
   lastPrice?: string | null;
   /** Whether it has traded; until then an admin may change the opening price */
   traded: boolean;
+  /** Today so far; referencePrice is the previous close */
+  day: DayPricesDto;
   /** Best (highest) first */
   bids: BookLevelDto[];
   /** Best (lowest) first */
   asks: BookLevelDto[];
+};
+export type DailyPriceDto = {
+  /** The day, Dhaka time */
+  day: string;
+  /** The day's first trade price */
+  open: string;
+  high: string;
+  low: string;
+  /** The day's last trade price */
+  close: string;
+  /** Kilograms traded */
+  volume: number;
+  trades: number;
+};
+export type PriceHistoryDto = {
+  product: NamedCodeDto;
+  /** The price unit's catalog code */
+  priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
+  priceUnitSize: number;
+  range: '1m' | '3m' | '1y' | 'all';
+  /** The first day covered; none for every day */
+  from?: string | null;
+  /** Days with a trade, oldest first; days without are left out */
+  days: DailyPriceDto[];
 };
 export type SetOpeningPriceDto = {
   /** Taka per the product's price unit, on its tick */
@@ -358,8 +434,12 @@ export type OrderDto = {
   receiptId?: string | null;
   /** Taka per the price unit */
   price: string;
-  /** What the price is per */
+  /** What the price is per: the unit's catalog code */
   priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
   /** Kilograms in the price unit */
   priceUnitSize: number;
   /** Kilograms */
@@ -420,7 +500,12 @@ export type TradeDto = {
   quantity: number;
   /** Taka per the price unit */
   price: string;
+  /** The price unit's catalog code */
   priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
   priceUnitSize: number;
   /** Taka: the kg at the price */
   total: string;
@@ -439,6 +524,8 @@ export const {
   useLazyOrdersMarketsQuery,
   useOrdersBookQuery,
   useLazyOrdersBookQuery,
+  useOrdersHistoryQuery,
+  useLazyOrdersHistoryQuery,
   useOrdersSetOpeningPriceMutation,
   useOrdersFeesQuery,
   useLazyOrdersFeesQuery,

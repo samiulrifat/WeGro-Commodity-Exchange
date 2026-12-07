@@ -38,3 +38,19 @@ export const STOP_REASONS: readonly StopReason[] = [
 export const ORDER_UNIT_KG = 100;
 /** The furthest ahead an order may end: today and the 29 days after. */
 export const ORDER_MAX_DAYS = 29;
+
+/** How far back a product's daily price history goes. */
+export enum PriceRange {
+  ONE_MONTH = '1m',
+  THREE_MONTHS = '3m',
+  ONE_YEAR = '1y',
+  ALL = 'all',
+}
+
+/** Days each range covers, today included; ALL has no start. */
+export const RANGE_DAYS: Record<PriceRange, number | null> = {
+  [PriceRange.ONE_MONTH]: 30,
+  [PriceRange.THREE_MONTHS]: 90,
+  [PriceRange.ONE_YEAR]: 365,
+  [PriceRange.ALL]: null,
+};

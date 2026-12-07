@@ -9,7 +9,8 @@ import { SearchBox } from '@/components/search-box';
 import { StatusPill } from '@/components/status-pill';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import type { CashSearch } from '@/features/cash/cash-search';
-import { useNamed, usePrice } from './exchange-utils';
+import { Change } from '@/features/prices/change';
+import { useKg, useNamed, usePrice } from './exchange-utils';
 
 const PAGE_SIZE = 20;
 
@@ -76,18 +77,29 @@ export function MarketsPage({ search }: { search: CashSearch }) {
   );
 }
 
-function MarketCard({ market: m }: { market: MarketDto }) {
+/**
+ * A product's prices today: the last (or opening) price and its change, the
+ * best bid and ask, and what traded today. Opens its order book in the app,
+ * or its public price page (`open`).
+ */
+export function MarketCard({
+  market: m,
+  open = 'book',
+}: {
+  market: MarketDto;
+  open?: 'book' | 'prices';
+}) {
   const { t } = useTranslation();
   const named = useNamed();
   const price = usePrice();
-  const show = (p: string | null | undefined) =>
-    p ? price(p, m.priceUnit, m.priceUnitSize) : '—';
+  const kg = useKg();
+  const show = (p: string | null | undefined) => (p ? price(p, m) : '—');
   return (
     <article className="grid gap-3 rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="grid gap-0.5">
           <Link
-            to="/exchange/products/$code"
+            to={open === 'book' ? '/exchange/products/$code' : '/prices/$code'}
             params={{ code: m.product.code }}
             className="inline-flex min-h-11 items-center font-semibold hover:underline"
           >
@@ -108,8 +120,9 @@ function MarketCard({ market: m }: { market: MarketDto }) {
           <dt className="text-sm text-muted-foreground">
             {m.traded ? t('exchange.lastPrice') : t('exchange.openingPrice')}
           </dt>
-          <dd className="font-bold">
+          <dd className="grid font-bold">
             {show(m.traded ? m.lastPrice : m.referencePrice)}
+            {m.traded && <Change day={m.day} className="text-sm" />}
           </dd>
         </div>
         <div className="grid gap-0.5">
@@ -125,6 +138,11 @@ function MarketCard({ market: m }: { market: MarketDto }) {
           <dd className="font-bold text-danger">{show(m.bestAsk)}</dd>
         </div>
       </dl>
+      <p className="border-t pt-3 text-sm text-muted-foreground">
+        {m.day.trades
+          ? `${t('prices.volume')}: ${kg(m.day.volume)} · ${t('prices.trades', { count: m.day.trades })}`
+          : t('prices.noTradesToday')}
+      </p>
     </article>
   );
 }

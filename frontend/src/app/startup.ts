@@ -6,7 +6,7 @@ import { router } from './router';
 import { ensureSession } from './session';
 
 /** Pages anyone opens without signing in: no session to look for. */
-const PUBLIC = /^\/(sign-in|register|forgot-password|verify\/|design)/;
+const PUBLIC = /^\/(sign-in|register|forgot-password|verify\/|prices|design)/;
 
 /**
  * At start-up, what the first page will need is fetched at once and side by

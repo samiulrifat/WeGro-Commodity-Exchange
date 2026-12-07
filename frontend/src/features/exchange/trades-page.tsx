@@ -134,10 +134,7 @@ export function TradePage({ id }: { id: string }) {
               </div>
               <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
                 <Amount label={t('exchange.quantity')} value={kg(x.quantity)} />
-                <Amount
-                  label={t('exchange.price')}
-                  value={price(x.price, x.priceUnit, x.priceUnitSize)}
-                />
+                <Amount label={t('exchange.price')} value={price(x.price, x)} />
                 <Amount label={t('exchange.total')} value={fmt.taka(x.total)} />
                 {x.mySide && x.net && (
                   <Amount

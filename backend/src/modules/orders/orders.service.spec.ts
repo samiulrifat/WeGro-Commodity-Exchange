@@ -64,6 +64,12 @@ function setup(
     product: jest.fn(() => Promise.resolve(product)),
     checkPrice: jest.fn(() => Promise.resolve()),
     cost: jest.fn(() => Promise.resolve({ total: 3_000_000n, fee: 25_000n })),
+    unitOf: () => ({
+      priceUnit: 'KG',
+      priceUnitSymbol: 'kg',
+      priceUnitSymbolBn: 'কেজি',
+      priceUnitSize: 1,
+    }),
   };
   const users = fakeRepo({
     findOneBy: jest.fn(() =>

@@ -1,5 +1,6 @@
-import { useEffect, useRef, useState } from 'react';
+import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
+import { useWidth } from '@/lib/use-width';
 import { columnPath, niceMax } from './chart-utils';
 
 // Drawn in real pixels at the card's width, so text keeps its size.
@@ -9,21 +10,6 @@ const PLOT_H = H - PAD.top - PAD.bottom;
 /** Axis and label text, in pixels. */
 const TEXT = 12;
 
-/** The element's width, followed as it changes (a fallback until measured). */
-function useWidth(fallback: number) {
-  const ref = useRef<HTMLDivElement>(null);
-  const [width, setWidth] = useState(fallback);
-  useEffect(() => {
-    const el = ref.current;
-    if (!el || typeof ResizeObserver === 'undefined') return;
-    const watch = new ResizeObserver(([entry]) => {
-      if (entry) setWidth(Math.max(200, Math.round(entry.contentRect.width)));
-    });
-    watch.observe(el);
-    return () => watch.disconnect();
-  }, []);
-  return [ref, width] as const;
-}
 /** Bars stay thin: never wider than this, whatever the band. */
 const BAR_MAX = 18;
 

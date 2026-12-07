@@ -17,7 +17,7 @@ import { BankListModule } from './modules/bank-list/bank-list.module';
 import { PaymentAccountsModule } from './modules/payment-accounts/payment-accounts.module';
 import { CatalogModule } from './modules/catalog/catalog.module';
 import { DashboardModule } from './modules/dashboard/dashboard.module';
-import { AUTH_THROTTLE } from './modules/auth/decorators';
+import { throttlers } from './common/throttle/throttlers';
 import { JwtAuthGuard, RolesGuard } from './modules/auth/guards';
 import { HealthModule } from './modules/health/health.module';
 import { JobsModule } from './modules/jobs/jobs.module';
@@ -40,21 +40,7 @@ import { ReleasesModule } from './modules/releases/releases.module';
     ThrottlerModule.forRootAsync({
       inject: [ConfigService],
       useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
-        throttlers: [
-          {
-            name: 'default',
-            ttl: config.get('THROTTLE_TTL_SECONDS', { infer: true }) * 1000,
-            limit: config.get('THROTTLE_LIMIT', { infer: true }),
-          },
-          {
-            // Sign-in endpoints only: a much tighter budget against password guessing.
-            name: 'auth',
-            ttl: 60_000,
-            limit: config.get('AUTH_THROTTLE_LIMIT', { infer: true }),
-            skipIf: (ctx) =>
-              Reflect.getMetadata(AUTH_THROTTLE, ctx.getHandler()) !== true,
-          },
-        ],
+        throttlers: throttlers(config),
       }),
     }),
     DatabaseModule,

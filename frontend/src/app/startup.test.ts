@@ -31,8 +31,10 @@ describe('starting up', () => {
   it('asks for nothing on pages anyone opens', async () => {
     await signedInAs('admin');
     const sent = fakeServer(() => undefined);
-    at('/sign-in');
-    startEarly(store);
+    for (const path of ['/sign-in', '/prices', '/prices/MAIZE-BOG']) {
+      at(path);
+      startEarly(store);
+    }
     await new Promise((r) => setTimeout(r, 50));
     expect(sent).toEqual([]);
   });

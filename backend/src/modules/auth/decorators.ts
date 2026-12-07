@@ -1,8 +1,11 @@
 import {
+  applyDecorators,
   createParamDecorator,
   type ExecutionContext,
   SetMetadata,
+  UseInterceptors,
 } from '@nestjs/common';
+import { PublicCacheInterceptor } from '../../common/interceptors/public-cache.interceptor';
 import type { Request } from 'express';
 import type { Role } from '../users/roles';
 import type { AuthUser } from './auth-user';
@@ -12,6 +15,7 @@ export const ROLES = 'auth:roles';
 export const ALLOW_PENDING_PASSWORD = 'auth:allowPendingPassword';
 export const AUTH_THROTTLE = 'auth:throttle';
 export const AUDIT_ACTION = 'auth:auditAction';
+export const PUBLIC_PRICES = 'prices:public';
 
 /** Open to anyone. Every other route needs a valid access token. */
 export const Public = () => SetMetadata(IS_PUBLIC, true);
@@ -34,6 +38,18 @@ export const AllowPendingPassword = () =>
 
 /** Counted against the stricter sign-in rate limit (AUTH_THROTTLE_LIMIT per minute). */
 export const AuthThrottle = () => SetMetadata(AUTH_THROTTLE, true);
+
+/**
+ * A public price route: open to anyone, counted against its own limit
+ * (PUBLIC_THROTTLE_LIMIT per minute), and its answers to callers who are not
+ * signed in reused for a few seconds (PublicCacheInterceptor).
+ */
+export const PublicPrices = () =>
+  applyDecorators(
+    Public(),
+    SetMetadata(PUBLIC_PRICES, true),
+    UseInterceptors(PublicCacheInterceptor),
+  );
 
 /** The signed-in user, as loaded for this request. */
 export const CurrentUser = createParamDecorator(

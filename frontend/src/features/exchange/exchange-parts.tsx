@@ -63,10 +63,7 @@ export function OrderCard({
         </StatusPill>
       </div>
       <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-        <Amount
-          label={t('exchange.price')}
-          value={price(o.price, o.priceUnit, o.priceUnitSize)}
-        />
+        <Amount label={t('exchange.price')} value={price(o.price, o)} />
         <Amount
           label={t('exchange.traded')}
           value={`${kg(o.filled)} / ${kg(o.quantity)}`}
@@ -146,8 +143,7 @@ export function TradeRow({ trade: x }: { trade: TradeDto }) {
           {label}
         </Link>
         <span className="text-sm text-muted-foreground">
-          {price(x.price, x.priceUnit, x.priceUnitSize)} ·{' '}
-          {fmt.dateTime(x.tradedAt)}
+          {price(x.price, x)} · {fmt.dateTime(x.tradedAt)}
         </span>
       </div>
       <div className="grid justify-items-end gap-0.5 text-right">

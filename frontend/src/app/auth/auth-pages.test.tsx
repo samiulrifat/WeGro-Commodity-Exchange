@@ -80,6 +80,12 @@ describe('signing in', () => {
     ).toBeTruthy();
     // No demo accounts on this server: no tabs.
     expect(screen.queryByRole('tab')).toBeNull();
+    // Anyone may look at the prices first.
+    expect(
+      screen
+        .getByRole('link', { name: 'See Today’s Prices' })
+        .getAttribute('href'),
+    ).toBe('/prices');
     const submit = screen.getByRole('button', { name: 'Sign In' });
     await userEvent.click(submit);
     expect(screen.getByText('Enter your mobile number.')).toBeTruthy();

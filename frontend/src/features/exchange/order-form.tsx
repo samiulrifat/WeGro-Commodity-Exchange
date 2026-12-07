@@ -35,7 +35,6 @@ import {
   SelectValue,
 } from '@/components/ui/select';
 import { useFormat } from '@/i18n/use-format';
-import { useUnit } from '@/i18n/use-unit';
 import { todayBd } from '@/lib/format';
 import { toPoisha, typedTaka } from '@/lib/money';
 import { useOrdersPlaceAskMutation, useOrdersPlaceBidMutation } from './api';
@@ -45,6 +44,7 @@ import {
   addDays,
   useKg,
   useNamed,
+  usePer,
   wholeUnits,
 } from './exchange-utils';
 
@@ -67,7 +67,7 @@ export function OrderDialog({
   const fmt = useFormat();
   const named = useNamed();
   const kg = useKg();
-  const unit = useUnit();
+  const per = usePer();
   const navigate = useNavigate();
   const today = todayBd();
   const last = addDays(today, MAX_DAYS);
@@ -195,7 +195,7 @@ export function OrderDialog({
           <Field data-invalid={show('price') || undefined}>
             <FieldLabel htmlFor="order-price">
               {t('exchange.pricePer', {
-                unit: `${book.priceUnitSize > 1 ? `${fmt.number(book.priceUnitSize)} ` : ''}${unit(book.priceUnit)}`,
+                unit: per(book),
               })}
             </FieldLabel>
             <Input

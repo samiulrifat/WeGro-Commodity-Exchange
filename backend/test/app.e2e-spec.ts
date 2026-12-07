@@ -17,6 +17,7 @@ import request from 'supertest';
 import type { App } from 'supertest/types';
 import { DataSource } from 'typeorm';
 import { configureApp } from '../src/app.setup';
+import { throttlers } from '../src/common/throttle/throttlers';
 import { ContractsRegistry } from '../src/blockchain/contracts.registry';
 import { EventIndexerService } from '../src/blockchain/indexer/event-indexer.service';
 import { RawResponse } from '../src/common/decorators/raw-response.decorator';
@@ -28,6 +29,7 @@ import {
   type EnvironmentVariables,
   validateEnv,
 } from '../src/config/env.validation';
+import { PublicPrices } from '../src/modules/auth/decorators';
 import { HealthModule } from '../src/modules/health/health.module';
 
 class EchoDto {
@@ -62,7 +64,16 @@ class ProbeController {
   csv() {
     return 'a,b\n1,2';
   }
+
+  /** Counts its runs, so a reused answer shows. */
+  @Get('prices')
+  @PublicPrices()
+  prices() {
+    return { run: ++priceRuns };
+  }
 }
+
+let priceRuns = 0;
 
 const dbQuery = jest.fn();
 
@@ -118,12 +129,7 @@ function buildTestModule(env: Record<string, string>) {
       ThrottlerModule.forRootAsync({
         inject: [ConfigService],
         useFactory: (config: ConfigService<EnvironmentVariables, true>) => ({
-          throttlers: [
-            {
-              ttl: config.get('THROTTLE_TTL_SECONDS', { infer: true }) * 1000,
-              limit: config.get('THROTTLE_LIMIT', { infer: true }),
-            },
-          ],
+          throttlers: throttlers(config),
         }),
       }),
       FakeDatabaseModule,
@@ -388,5 +394,41 @@ describe('rate limiting (e2e)', () => {
     indexerStatus.mockResolvedValue({ lastBlock: 1 });
     for (let i = 0; i < 5; i++)
       await request(app.getHttpServer()).get('/api/health').expect(200);
+  });
+});
+
+describe('public price routes (e2e)', () => {
+  let app: INestApplication<App>;
+
+  beforeAll(async () => {
+    app = await startApp({
+      THROTTLE_LIMIT: '1000',
+      PUBLIC_THROTTLE_LIMIT: '3',
+      PUBLIC_CACHE_SECONDS: '10',
+    });
+  });
+
+  afterAll(async () => {
+    await app.close();
+  });
+
+  it('reuses an answer for visitors, answers a signed-in caller afresh, and has its own limit', async () => {
+    const server = app.getHttpServer();
+    const first = await request(server).get('/api/probe/prices').expect(200);
+    expect(first.body.data).toEqual({ run: priceRuns });
+    expect(first.headers['cache-control']).toBe('public, max-age=10');
+    expect(first.headers['vary']).toContain('Authorization');
+    const again = await request(server).get('/api/probe/prices').expect(200);
+    expect(again.body.data).toEqual(first.body.data);
+    const signedIn = await request(server)
+      .get('/api/probe/prices')
+      .auth('token', { type: 'bearer' })
+      .expect(200);
+    expect(signedIn.body.data.run).toBe(first.body.data.run + 1);
+    expect(signedIn.headers['cache-control']).toBeUndefined();
+    // The fourth call in the minute is one too many; other routes go on.
+    const over = await request(server).get('/api/probe/prices').expect(429);
+    expect(over.body.code).toBe('TOO_MANY_REQUESTS');
+    await request(server).get('/api/probe/items').expect(200);
   });
 });

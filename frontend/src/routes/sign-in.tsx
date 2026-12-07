@@ -4,7 +4,7 @@ import {
   redirect,
   useNavigate,
 } from '@tanstack/react-router';
-import { Info } from 'lucide-react';
+import { ChartLine, Info } from 'lucide-react';
 import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
@@ -240,6 +240,13 @@ function PasswordSignIn() {
           {t('signIn.register')}
         </Link>
       </div>
+      <Link
+        to="/prices"
+        className="inline-flex min-h-11 items-center justify-center gap-1.5 text-sm font-medium underline underline-offset-4 hover:text-primary"
+      >
+        <ChartLine className="size-4" aria-hidden />
+        {t('prices.seePrices')}
+      </Link>
     </form>
   );
 }

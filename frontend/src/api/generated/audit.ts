@@ -119,10 +119,6 @@ export type AuditRecordHistoryApiResponse =
     meta: PageMetaDto;
   };
 export type AuditRecordHistoryApiArg = {
-  id: string;
-  page?: number;
-  limit?: number;
-  order?: 'asc' | 'desc';
   type:
     | 'participant'
     | 'withdrawal'
@@ -132,13 +128,16 @@ export type AuditRecordHistoryApiArg = {
     | 'product'
     | 'release'
     | 'receipt';
+  id: string;
+  page?: number;
+  limit?: number;
+  order?: 'asc' | 'desc';
 };
 export type AuditVerifyApiResponse =
   /** status 200 Recomputes the fingerprint from the database and compares it, with the figures and status, to the ledger */ {
     data: VerificationDto;
   };
 export type AuditVerifyApiArg = {
-  id: string;
   type:
     | 'participant'
     | 'warehouse-site'
@@ -148,6 +147,7 @@ export type AuditVerifyApiArg = {
     | 'withdrawal'
     | 'order'
     | 'release';
+  id: string;
 };
 export type AuditStartSweepApiResponse =
   /** status 202 Checks every ledger record in the background */ {
