@@ -67,7 +67,7 @@ Business areas in `src/features/`: account, people, sign-up, bank-details, catal
 
 Adding a page: a file under `src/routes/_app/…` with its `staticData`, the page component in its feature folder, an entry in `navigation.ts` if it belongs in a menu, its words in `en.ts` and `bn.ts`, and a page test. The router regenerates `routeTree.gen.ts` on `npm run dev` or `build`.
 
-Warehouse pages: the receipts list with its queues as tabs (Awaiting Inspection, Re-Checks to Confirm, Expiring Soon), My Receipts for holders, the Lot Register (each lot's ten units and whose crop each holds) for operators, inspectors and the office, and the sites.
+Warehouse pages: the receipts list with its queues as tabs (Awaiting Inspection, Re-Checks to Confirm, Expiring Soon), My Receipts for holders, the Lot Register (each lot's ten units and whose crop each holds) for operators, inspectors and the office, and the sites. A holder's receipt has a Collect card (whole 100 kg units of what is not held for sell orders, by themselves or someone they name). Collections (My Collections for traders) lists them with tabs by status: the holder sees the gate code and can send a new one, take the request back or dispute; the site's operator hands over with the collector's code (less than asked is allowed) or disputes; an admin settles a dispute; auditors read them.
 
 Exchange pages, for traders and the office: Markets (every product traded, its last price and best bid and ask; where buyers and sellers land), each product's order book with the buy and sell forms (a bid shows what it holds, fee included; an admin sets an opening price until the product first trades), Orders and Trades (My Orders and My Trades for traders, who only ever see the exchange on the other side; the office sees both sides), and Fees (the trading fee slabs, with a calculator; only the super admin edits them).
 
@@ -136,12 +136,13 @@ What keeps it fast, and should be kept:
 
 **Unit and page tests** (`npm test`, Vitest): page tests run in jsdom with Testing Library through [src/test/render.tsx](src/test/render.tsx) (the app's store, a memory router, a fake server per test); everything else runs in Node. They need nothing running.
 
-**End-to-end** (`npm run e2e`, Playwright, [e2e/](e2e)): a real browser against the running dev stack, desktop (1280 px) and phone (390 px), one test at a time. About 32 minutes for the full run.
+**End-to-end** (`npm run e2e`, Playwright, [e2e/](e2e)): a real browser against the running dev stack, desktop (1280 px) and phone (390 px), one test at a time. About 21 minutes for the full run.
 
 | File | What it checks |
 |---|---|
 | `onboard.spec.ts` | An admin registers a seller and verifies them |
 | `exchange.spec.ts` | The demo seller's sell order (a fresh receipt and ask, set up through the API) waits on the product's book; the seller lands on the markets, opens the order and cancels it. A buyer reads the Fees page, without the super admin's Edit Fees |
+| `collect.spec.ts` | The demo seller asks to collect a fresh 200 kg receipt (set up through the API) and reads the gate code; the operator hands over 100 kg with it, which closes the collection, and the other 100 kg stay on the receipt |
 | `cash.spec.ts` | A buyer pays into a balance account and sends proof; Accounts records it and the super admin, as a second Accounts person, approves it; it shows on the buyer's statement. The buyer then takes part out to their bank account (bank details set up and verified through the API if missing); it is paid, the payout confirmed, and that shows too. Needs the super admin's password |
 | `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali: no English sentence or English dictionary string shows, nothing scrolls sideways |

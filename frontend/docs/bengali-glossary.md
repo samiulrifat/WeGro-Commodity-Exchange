@@ -72,6 +72,12 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Last price | শেষ দর | |
 | Price step (tick) | দরের ধাপ | |
 | Least at once (an ask's minimum) | একবারে সর্বনিম্ন | |
+| Collect, collection (crop from the warehouse) | পণ্য তোলা | As টাকা তোলা is for money. A receipt that is all collected is তুলে নেওয়া |
+| Holder (of a receipt) | ধারক | Whoever holds the receipt now |
+| Gate code | গেটের কোড | The 6 digits whoever collects shows at the gate |
+| Hand over | হস্তান্তর | What the site's operator does at the gate |
+| Dispute | আপত্তি | Raised by the holder or the site: আপত্তি জানান, আপত্তি উঠেছে |
+| Settle (a dispute) | নিষ্পত্তি | Done by an admin |
 | Ledger | লেজার | The blockchain record |
 | Fingerprint (hash) | ফিঙ্গারপ্রিন্ট | |
 | Signing key | চাবি | Not কী, which also means "what" |
@@ -84,3 +90,4 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 
 1. **পেমেন্ট and পরিশোধ** both appear: পেমেন্ট now only in "পেমেন্ট রেফারেন্স", and পরিশোধ for the act of paying ("পরিশোধিত", "পরিশোধের প্রমাণ"). Is "পেমেন্ট রেফারেন্স" natural, or should it be "পরিশোধের রেফারেন্স"?
 2. **Loanwords:** ড্যাশবোর্ড, ক্যাটালগ, সিস্টেম, অ্যাডমিন and অপারেশনস are kept as office staff say them. Are there Bengali words people would recognise better?
+3. **পণ্য তোলা** is used for collecting crop from the warehouse. Traders and warehouse staff may say **মাল খালাস** or **পণ্য খালাস** instead, as at ports. Which would they recognise at once?

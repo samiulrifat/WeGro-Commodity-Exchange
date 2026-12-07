@@ -119,15 +119,13 @@ const bdDay = (offset: number) =>
     .slice(0, 10);
 
 /**
- * A fresh sell order of the demo seller's, through the API: the demo
- * operator (put on a site if they have none) records 100 kg of their crop as
- * a product kept there, the demo inspector (put on the site too) confirms it,
- * and the seller asks for it at the top of today's price limit, so it waits
- * on the book rather than trading. Gives the order's id and the product.
+ * A fresh receipt of the demo seller's, through the API: the demo operator
+ * (put on a site if they have none) records `quantity` kg of their crop as a
+ * product kept there, and the demo inspector (put on the site too) confirms
+ * it. Gives the receipt's id, the product, and the API calls of the seller
+ * and the admin for what the story sets up next.
  */
-export async function demoSellerAsk(
-  page: Page,
-): Promise<{ order: string; product: string }> {
+async function demoSellerReceipt(page: Page, quantity: number) {
   const operator = await apiAs(page, 'warehouse');
   const admin = await apiAs(page, 'admin');
   let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
@@ -159,13 +157,30 @@ export async function demoSellerAsk(
         measure: l.measure,
         value: '0',
       })),
-      quantity: 100,
+      quantity,
       // A day back and a year on: inside the ledger's clock, wherever it is.
       intakeDate: bdDay(-1),
       expiresOn: bdDay(365),
     },
   );
   await inspector('POST', `/warehouse-receipts/${receipt.id}/confirm`);
+  return { receipt: receipt.id, product: code, seller, admin };
+}
+
+/**
+ * A fresh sell order of the demo seller's, through the API: a fresh 100 kg
+ * receipt (above), asked for at the top of today's price limit, so it waits
+ * on the book rather than trading. Gives the order's id and the product.
+ */
+export async function demoSellerAsk(
+  page: Page,
+): Promise<{ order: string; product: string }> {
+  const {
+    receipt,
+    product: code,
+    seller,
+    admin,
+  } = await demoSellerReceipt(page, 100);
   type Book = { referencePrice?: string | null; high?: string | null };
   let book = await seller<Book>('GET', `/products/${code}/book`);
   if (!book.referencePrice) {
@@ -173,7 +188,7 @@ export async function demoSellerAsk(
     book = await seller<Book>('GET', `/products/${code}/book`);
   }
   const ask = await seller<{ id: string }>('POST', '/orders/asks', {
-    receiptId: receipt.id,
+    receiptId: receipt,
     quantity: 100,
     minQuantity: 100,
     price: book.high ?? book.referencePrice,
@@ -182,6 +197,16 @@ export async function demoSellerAsk(
   // The API sign-ins left their session cookie: the story signs in afresh.
   await page.context().clearCookies();
   return { order: ask.id, product: code };
+}
+
+/**
+ * A fresh 200 kg receipt of the demo seller's (above), for a story that
+ * collects from it. Gives the receipt's id.
+ */
+export async function demoSellerStock(page: Page): Promise<string> {
+  const { receipt } = await demoSellerReceipt(page, 200);
+  await page.context().clearCookies();
+  return receipt;
 }
 
 /**

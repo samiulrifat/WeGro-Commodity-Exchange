@@ -17,6 +17,10 @@ import { CollectionsPage, ReleasePage } from './collections-page';
 import { ReceiptPage } from './receipt-page';
 import { parseReleaseSearch, unitsKg } from './release-utils';
 
+/** A paragraph whose text, typed parts and labels together, reads `text`. */
+const para = (text: string) => (_: string, el: Element | null) =>
+  el?.tagName === 'P' && el.textContent === text;
+
 afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
@@ -316,9 +320,13 @@ describe('one collection', () => {
       }),
     );
     expect(
-      await screen.findByText('Hand-over notes: Truck, 30 bags'),
+      await screen.findByText(para('Hand-Over Notes: Truck, 30 bags')),
     ).toBeTruthy();
     expect(screen.getByText('Anwar Bepari')).toBeTruthy();
+    // What people typed is kept as written in either language.
+    expect(screen.getByText('Truck, 30 bags').getAttribute('translate')).toBe(
+      'no',
+    );
     await userEvent.click(screen.getByRole('button', { name: 'Hand Over' }));
     const dialog = screen.getByRole('dialog');
     const quantity = within(dialog).getByLabelText<HTMLInputElement>(
@@ -348,7 +356,7 @@ describe('one collection', () => {
     );
     expect(
       await screen.findByText(
-        'Disputed by the site: The collector says 2 bags are short',
+        para('Disputed by the Site: The collector says 2 bags are short'),
       ),
     ).toBeTruthy();
     expect(screen.queryByText('Waiting for an admin to settle it.')).toBeNull();
@@ -403,7 +411,7 @@ describe('one collection', () => {
       }),
     );
     expect(
-      await screen.findByText('Disputed by the holder: Turned away'),
+      await screen.findByText(para('Disputed by the Holder: Turned away')),
     ).toBeTruthy();
     expect(screen.getByText('Waiting for an admin to settle it.')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Dispute' })).toBeNull();
@@ -421,9 +429,9 @@ describe('one collection', () => {
       }),
     );
     expect(
-      await screen.findByText('Settled by an admin: Weighed again'),
+      await screen.findByText(para('Settled by an Admin: Weighed again')),
     ).toBeTruthy();
-    expect(screen.getByText('Disputed by the site: Short')).toBeTruthy();
+    expect(screen.getByText(para('Disputed by the Site: Short'))).toBeTruthy();
     // No product: the receipt names it.
     expect(
       screen.getByRole('heading', { name: 'WR-3F9A2C1B · 2,000 kg' }),

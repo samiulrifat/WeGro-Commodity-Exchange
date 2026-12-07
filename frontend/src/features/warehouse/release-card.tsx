@@ -162,19 +162,26 @@ export function ReleaseCard({
       </dl>
       {r.handoverNotes && (
         <p className="text-sm">
-          {t('collect.notesAre', { notes: r.handoverNotes })}
+          {t('collect.notesAre')}:{' '}
+          <span translate="no" className="whitespace-pre-line">
+            {r.handoverNotes}
+          </span>
         </p>
       )}
       {r.disputeReason && (
         <p className="text-sm text-danger">
-          {t(`collect.disputedBy.${r.disputedBy ?? 'operator'}`, {
-            reason: r.disputeReason,
-          })}
+          {t(`collect.disputedBy.${r.disputedBy ?? 'operator'}`)}:{' '}
+          <span translate="no" className="whitespace-pre-line">
+            {r.disputeReason}
+          </span>
         </p>
       )}
       {r.resolutionReason && (
         <p className="text-sm">
-          {t('collect.settledBecause', { reason: r.resolutionReason })}
+          {t('collect.settledBecause')}:{' '}
+          <span translate="no" className="whitespace-pre-line">
+            {r.resolutionReason}
+          </span>
         </p>
       )}
 
