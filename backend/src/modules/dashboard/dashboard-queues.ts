@@ -112,6 +112,19 @@ const QUEUES: QueueDef[] = [
               FROM releases r JOIN warehouse_sites s ON s.id = r.site_id
              WHERE r.status = 'disputed' ORDER BY r.disputed_at LIMIT 5`,
   },
+  {
+    // Only the auditors (and the super admin, who sees every queue) review alerts.
+    key: 'surveillance.open',
+    title: 'Market surveillance alerts to review',
+    actionBy: 'auditor',
+    roles: [],
+    count: `SELECT COUNT(*) AS n FROM surveillance_alerts WHERE status = 'open'`,
+    items: `SELECT a.id::text AS id, a.rule AS title, p.name AS detail,
+                   a.account_id AS person_id, a.raised_at AS since,
+                   json_build_object('rule', a.rule, 'product', p.name, 'productBn', p.name_bn) AS params
+              FROM surveillance_alerts a LEFT JOIN products p ON p.code = a.product_code
+             WHERE a.status = 'open' ORDER BY a.raised_at LIMIT 5`,
+  },
   cashQueue(
     'pay-ins.to-record',
     'Traders’ pay-ins to check against the bank statement',

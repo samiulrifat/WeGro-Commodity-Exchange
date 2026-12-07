@@ -73,6 +73,7 @@ describe('formats in sentences', () => {
       'word',
       'district',
       'measure',
+      'alertRule',
     ]);
     const used = [...leaves(en).values()].flatMap((text) =>
       [...text.matchAll(/\{\{\s*\w+\s*,\s*(\w+)\s*\}\}/g)].map((m) => m[1]),
@@ -101,6 +102,20 @@ describe('numbers put into sentences', () => {
     expect(t('errors.code.PHONE_INVALID')).toContain('01712345678');
     await applyLanguage('en');
     expect(t('audit.block', { n: 4815 })).toBe('block 4815');
+  });
+
+  it('names a surveillance rule from its value', async () => {
+    const t = i18n.t.bind(i18n) as unknown as (
+      key: string,
+      values?: Record<string, unknown>,
+    ) => string;
+    const title = 'notifications.surveillance.alert.title';
+    expect(t(title, { rule: 'price-move' })).toContain('Sudden Price Move');
+    await applyLanguage('bn');
+    expect(t(title, { rule: 'price-move' })).not.toContain('price-move');
+    await applyLanguage('en');
+    // A rule this app does not know yet keeps its value.
+    expect(t(title, { rule: 'new-rule' })).toContain('new-rule');
   });
 });
 

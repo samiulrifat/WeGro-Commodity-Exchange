@@ -167,13 +167,22 @@ Standard products trade on one order book each (`OrderBook` on the ledger), link
 
 Buyers and sellers never learn who the other is, before or after a trade. A trader sees only their own side of a trade (`mySide`, `net`); only the office gets both sides with the people (`buy`, `sell`). The book shows quantities, never owners, and searching by a person works only for the office.
 
+### Market surveillance
+
+Four rules look for trading that may need a closer look; they only raise alerts, never block or undo anything, and nothing about them is on the ledger.
+
+- **The rules.** A trade far from the recent price (from the average of the hours before it, else the last price before it, else the opening price); two accounts that keep trading with each other (trades between them in the days up to a trade); a sudden price move (the biggest rise or fall from any price in the minutes before a trade); one account holding most of a product's issued receipts, open buy orders or open sell orders (once the product has at least the set kilograms).
+- **When they run.** The `surveillance-trades` job checks each trade once, in the order they were copied from the ledger, keeping its place in `surveillance_cursor`; the `surveillance-holdings` job looks at holdings. An open alert on the same product, pair or holding gathers later trades (`hits`) rather than a new alert being raised; after it is closed, a pair is counted afresh from the trade after its last one. A holding alert whose share falls back is marked ended (`endedAt`) but stays open until reviewed, and a closed one is not raised again until that holding has ended. Trades are kept against their alert by number, with no link to the trades table, so a reindex of the ledger copy leaves alerts as they were.
+- **Thresholds.** One set for the whole market, each rule on or off: `GET /api/surveillance/settings` (admins and auditors), `PUT` (admins; percentages in taka-style text such as `"5.00"`, the rest whole numbers). Each change is kept with who made it and the values before and after (`GET /api/surveillance/settings/changes`, found by who). They start at 5% from the 24-hour average, 5 trades in 7 days, a 5% move in 60 minutes, and 50% of a product with at least 5,000 kg.
+- **Alerts.** Auditors (and the super admin) are told of each new one and see it in the dashboard's Open Surveillance Alerts queue. `GET /api/surveillance/alerts` lists them, latest first, by `status` and `rule`, found by a product's code or name, a trade number (`#123`) or a person (an account it names, or either side of a trade it counts); `GET /api/surveillance/alerts/:id` adds its latest 100 trades with both sides' names; `POST /api/surveillance/alerts/:id/close` takes an `outcome` (`no-issue` or `referred`) and a `note` (`ALERT_CLOSED` if it already is). Admins do not see alerts.
+
 ### Notifications
 
 Every ledger event this backend sends notifies everyone connected with it: whoever must act next ("action"), and the people the record belongs to ("outcome"). For example, a seller when a receipt is issued to them, a trader when their order part fills, fills, expires or is stopped, a buyer when a receipt comes to them from a trade, a site's operators when crop waits to be handed over, the holder when it is collected (even though their own key confirmed it at the gate), admins and the other side when a collection is disputed, the holder and the site when an admin settles it, the other Accounts people when a recorded pay-in waits for approval, and an inspector given a site or taken off one. The person who did it is left out (they know); they are found by the transaction's sending key. The super admin is told only of what they alone act on (staff registrations and staff detail changes) plus system alerts, which go to the super admin and admins. Reminders before warehouse storage ends come from a job. Each person reads their own: `GET /api/notifications` (newest first, `before=` for older, `unread=true`), `GET …/unread-count` for the bell, `POST …/:id/read` and `…/read-all`.
 
 ### Dashboard
 
-`GET /api/dashboard` (super admin, admins, Accounts, auditors) gives, in one call: the queues the caller's role acts on (super admin and auditors see every queue: registrations, bank details, open sites without a quality inspector, disputed collections, pay-ins to record and to approve, withdrawals to pay and to confirm) with counts and the 5 waiting longest; all-time figures (the value traded, trading fees earned, withdrawals paid out, receipts in store, people by role); and 12-month trends (traded, paid out, receipts issued). Each waiting item carries `params`, its values by queue (money in taka), so the app words it in the reader's language; `title` and `detail` are the same in English. Figures and trends are worked out at most once a minute.
+`GET /api/dashboard` (super admin, admins, Accounts, auditors) gives, in one call: the queues the caller's role acts on (super admin and auditors see every queue: registrations, bank details, open sites without a quality inspector, disputed collections, pay-ins to record and to approve, withdrawals to pay and to confirm, open surveillance alerts, which only they see) with counts and the 5 waiting longest; all-time figures (the value traded, trading fees earned, withdrawals paid out, receipts in store, people by role); and 12-month trends (traded, paid out, receipts issued). Each waiting item carries `params`, its values by queue (money in taka), so the app words it in the reader's language; `title` and `detail` are the same in English. Figures and trends are worked out at most once a minute.
 
 ### Bank details and the bank list
 
@@ -208,7 +217,7 @@ Every setting is in [`.env.example`](.env.example) with its default and what it 
 | `INDEXER_BATCH_BLOCKS` | A node limits how many blocks or logs one request may cover |
 | `INDEXER_CONFIRMATIONS` | A chain without instant finality: stay this many blocks behind |
 | `KEY_FUNDING_WEI` | `0` on a network with free gas |
-| `EXPIRY_SWEEP_MS`, `REMINDER_SWEEP_MS`, `WATCHDOG_*` | How often the background jobs run |
+| `EXPIRY_SWEEP_MS`, `REMINDER_SWEEP_MS`, `WATCHDOG_*`, `SURVEILLANCE_*_MS` | How often the background jobs run |
 | `THROTTLE_LIMIT`, `AUTH_THROTTLE_LIMIT`, `PUBLIC_THROTTLE_LIMIT` | Requests a minute per address, overall (100), for sign-in, codes and password changes (10), and for the public price routes (60). See [Rate limits and compression](#rate-limits-and-compression) |
 | `PUBLIC_CACHE_SECONDS` | How long the public price routes reuse an answer for visitors who are not signed in (10; 0 turns it off) |
 
@@ -276,6 +285,8 @@ One scheduler runs every job, never two runs of the same job at once:
 | Order expiries | `EXPIRY_SWEEP_MS` (1 minute) | Closes orders past their end on the ledger, releasing what they held, clearing any backlog in one run |
 | Order matching | `EXPIRY_SWEEP_MS` (1 minute) | Carries on matching orders that paused at the ledger's 20 trades per transaction |
 | Reminders | `REMINDER_SWEEP_MS` (5 minutes) | Warehouse storage about to end |
+| Surveillance trades | `SURVEILLANCE_TRADES_MS` (1 minute) | Checks the trades copied since its last run against the trade rules, raising or adding to alerts |
+| Surveillance holdings | `SURVEILLANCE_HOLDINGS_MS` (15 minutes) | Checks who holds most of each product's receipts and open orders, raising alerts and marking those that ended |
 | Indexer watchdog | `WATCHDOG_INTERVAL_MS` (5 minutes) | Tells admins when the copy falls more than `WATCHDOG_LAG_BLOCKS` behind, the node is unreachable, or passes keep failing |
 
 The super admin, admins and auditors see each job's state and recent runs at `GET /api/jobs` and `GET /api/jobs/:name/runs`; the super admin can run one at once with `POST /api/jobs/:name/run`.

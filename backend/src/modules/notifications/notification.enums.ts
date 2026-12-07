@@ -91,6 +91,8 @@ export enum NotificationKind {
   ORDER_EXPIRED = 'order.expired',
   /** To an order's owner: the ledger stopped it (fees short, or not verified). */
   ORDER_STOPPED = 'order.stopped',
+  /** To auditors: a market surveillance rule raised an alert to review. */
+  SURVEILLANCE_ALERT = 'surveillance.alert',
   BANK_ACCOUNT_SUBMITTED = 'bank-account.submitted',
   BANK_ACCOUNT_VERIFIED = 'bank-account.verified',
   BANK_ACCOUNT_REJECTED = 'bank-account.rejected',

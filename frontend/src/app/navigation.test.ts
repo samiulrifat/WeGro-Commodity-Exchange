@@ -252,6 +252,51 @@ describe('the super admin', () => {
   });
 });
 
+describe('market surveillance', () => {
+  const pages = (r: Role) =>
+    NAV[r].find((n) => n.area === 'surveillance')?.pages?.map((p) => p.to);
+
+  it('shows auditors the alerts and the rules, admins only the rules', () => {
+    expect(pages('auditor')).toEqual(['/surveillance', '/surveillance/rules']);
+    expect(pages('super_admin')).toEqual([
+      '/surveillance',
+      '/surveillance/rules',
+    ]);
+    expect(pages('admin')).toEqual(['/surveillance/rules']);
+    for (const r of [
+      'accounts',
+      'buyer',
+      'seller',
+      'warehouse',
+      'inspector',
+    ] as const) {
+      expect(pages(r)).toBeUndefined();
+    }
+  });
+
+  it('opens the alerts, and each alert (whose route names that page), only for those who see them', () => {
+    const as = (r: Role) => session({ user: user(r) });
+    expect(access(as('auditor'), 'surveillance', '/surveillance')).toBe('ok');
+    expect(access(as('super_admin'), 'surveillance', '/surveillance')).toBe(
+      'ok',
+    );
+    expect(access(as('admin'), 'surveillance', '/surveillance')).toBe(
+      'no-access',
+    );
+    expect(access(as('admin'), 'surveillance', '/surveillance/rules')).toBe(
+      'ok',
+    );
+    // A one-page section opens at its start, and nowhere else.
+    expect(access(as('auditor'), 'people', '/people')).toBe('ok');
+    expect(access(as('auditor'), 'people', '/people/pending')).toBe(
+      'no-access',
+    );
+    expect(mayOpen(user('admin'), '/surveillance')).toBe(false);
+    expect(mayOpen(user('admin'), '/surveillance/rules')).toBe(true);
+    expect(mayOpen(user('accounts'), '/surveillance/rules')).toBe(false);
+  });
+});
+
 describe('which links lead somewhere', () => {
   it('opens a section without pages only at its start', () => {
     // A seller's warehouse is one page; an operator's has the sites too.

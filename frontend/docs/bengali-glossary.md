@@ -84,6 +84,11 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Hand over | হস্তান্তর | What the site's operator does at the gate |
 | Dispute | আপত্তি | Raised by the holder or the site: আপত্তি জানান, আপত্তি উঠেছে |
 | Settle (a dispute) | নিষ্পত্তি | Done by an admin |
+| Surveillance (the menu section) | নজরদারি | Watching trading for what may need a closer look |
+| Alert | সতর্কতা | Raised by a surveillance rule; it only flags, never blocks |
+| Rule / threshold | নিয়ম / মাত্রা | A rule is on or off; its thresholds are the figures it checks against |
+| Open / closed (an alert) | খোলা / বন্ধ | |
+| Nothing wrong / referred for action | কোনো সমস্যা নেই / ব্যবস্থার জন্য পাঠানো হয়েছে | The two outcomes an auditor closes an alert with |
 | Ledger | লেজার | The blockchain record |
 | Fingerprint (hash) | ফিঙ্গারপ্রিন্ট | |
 | Signing key | চাবি | Not কী, which also means "what" |
@@ -99,3 +104,4 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 3. **পণ্য তোলা** is used for collecting crop from the warehouse. Traders and warehouse staff may say **মাল খালাস** or **পণ্য খালাস** instead, as at ports. Which would they recognise at once?
 4. **ফসলের দর** names the public price pages, though some products may not be crops. Is **পণ্যের দর** or **বাজারদর** (already the signed-in Markets menu) better there?
 5. **শেষ দর** stands for both the last trade's price and a day's closing price. Is that clear, or should the close be **সমাপনী দর**, as the stock exchanges say?
+6. **সতর্কতা** is used for a surveillance alert. Would office staff say **অ্যালার্ট**, as they may already in English, or is সতর্কতা clear?

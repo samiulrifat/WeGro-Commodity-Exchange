@@ -44,6 +44,7 @@ const ALL_QUEUES = [
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
+  'surveillance.open',
   'pay-ins.to-record',
   'pay-ins.to-approve',
   'withdrawals.to-pay',
@@ -231,7 +232,10 @@ describe('Dashboard (node + database)', () => {
 
   it('lists every queue the admin acts on, oldest first, with names', async () => {
     const d = await dashboard(t.admin);
-    expect(d.queues.map((q: Queue) => q.key)).toEqual(ALL_QUEUES);
+    // Every queue but the auditors' surveillance alerts.
+    expect(d.queues.map((q: Queue) => q.key)).toEqual(
+      ALL_QUEUES.filter((k) => k !== 'surveillance.open'),
+    );
     const people = queue(d, 'participants.pending');
     expect(people.count).toBe(1);
     expect(people.oldest[0]).toMatchObject({

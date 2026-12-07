@@ -221,6 +221,8 @@ export const en = {
       PARTICIPANT_UNCONFIRMED:
         'This person’s registration isn’t confirmed on the ledger yet.',
       ALREADY_VERIFIED: 'This person is already verified.',
+      ALERT_CLOSED: 'This alert is already closed.',
+      ALERT_NOT_FOUND: 'This alert could not be found.',
       ALREADY_REJECTED: 'This person is already rejected.',
       KEY_REPLACEMENT_PENDING: 'A key replacement is already in progress.',
       NO_FINGERPRINT: 'No ledger fingerprint is stored for this person.',
@@ -512,6 +514,12 @@ export const en = {
         body: '{{reason}}',
       },
     },
+    surveillance: {
+      alert: {
+        title: 'New surveillance alert: {{rule, alertRule}}',
+        body: 'Review it and close it with a note.',
+      },
+    },
     reconciliation: {
       mismatch: {
         title: 'The bank and the cash ledger differ by {{difference, taka}}',
@@ -624,6 +632,7 @@ export const en = {
     cash: 'Cash',
     money: 'My Money',
     catalog: 'Catalog',
+    surveillance: 'Surveillance',
     audit: 'History & Audit',
     system: 'System',
     sub: {
@@ -652,6 +661,8 @@ export const en = {
       trades: 'Trades',
       myTrades: 'My Trades',
       fees: 'Fees',
+      alerts: 'Alerts',
+      surveillanceRules: 'Rules',
       ledgerActivity: 'Ledger Activity',
       ledgerChecks: 'Ledger Checks',
       requestLog: 'Request Log',
@@ -2215,6 +2226,14 @@ export const en = {
         title: 'Reminders',
         text: 'Sends reminders before the end of storage.',
       },
+      'surveillance-trades': {
+        title: 'Watch New Trades',
+        text: 'Checks each new trade for prices far from recent ones, sudden moves and two accounts that keep trading together.',
+      },
+      'surveillance-holdings': {
+        title: 'Watch Holdings',
+        text: 'Checks whether one account holds most of a product’s receipts, buy orders or sell orders.',
+      },
       'sign-up-retry': {
         title: 'Retry Sign-Ups',
         text: 'Sends again the sign-ups the ledger has not confirmed, so those people can sign in.',
@@ -2394,6 +2413,7 @@ export const en = {
       participants: { pending: 'Registrations Awaiting Verification' },
       'bank-accounts': { pending: 'Bank Details Awaiting Verification' },
       sites: { 'no-inspector': 'Open Sites Without a Quality Inspector' },
+      surveillance: { open: 'Surveillance Alerts to Review' },
       releases: { disputed: 'Disputed Collections Awaiting an Admin' },
       'pay-ins': {
         'to-record': 'Pay-Ins to Check Against the Bank Statement',
@@ -2413,6 +2433,7 @@ export const en = {
       bankNew: 'New bank details',
       bankChange: 'Changed bank details',
       siteNoInspector: '{{site}}, {{district}}',
+      alertOn: '{{rule}}: {{product}}',
       releaseDisputed: '{{quantity}} at {{site}}',
       payIn: '{{amount}} paid in',
       withdrawal: '{{amount}} to take out',
@@ -2480,6 +2501,109 @@ export const en = {
     book: 'Order Book',
     bookIntro:
       'The best prices waiting on each side and the kilograms at each. Who placed them is never shown.',
+  },
+  surveillance: {
+    alertsIntro:
+      'Flags the market rules raised, for an auditor to look into and close with a note. An alert never stops a trade.',
+    rulesIntro:
+      'What the market rules watch for, across every product. Admins set the thresholds; each change is kept below.',
+    tabs: 'Alert Status',
+    tab: { open: 'Open', closed: 'Closed', all: 'All' },
+    ruleFilter: 'Rule',
+    allRules: 'All Rules',
+    search: 'Product, person or trade number',
+    noMatch: 'No alert matches.',
+    none: {
+      open: 'No open alerts. Nothing is waiting for review.',
+      closed: 'No alert has been closed yet.',
+      all: 'No alerts yet.',
+    },
+    rule: {
+      'price-far': 'Far From the Recent Price',
+      'price-move': 'Sudden Price Move',
+      'pair-trading': 'Two Accounts Trading Together',
+      holding: 'One Account Holding Most',
+    },
+    ruleText: {
+      'price-far':
+        'A trade more than this far from the product’s average price over the hours before it.',
+      'price-move':
+        'A product’s price rising or falling more than this within the minutes before a trade.',
+      'pair-trading':
+        'The same two accounts trading with each other this many times within the days before.',
+      holding:
+        'One account holding more than this share of a product’s kilograms in receipts, buy orders or sell orders.',
+    },
+    status: { open: 'Open', closed: 'Closed' },
+    outcome: { 'no-issue': 'Nothing Wrong', referred: 'Referred for Action' },
+    ended: 'No Longer Holds',
+    endedAt: 'No Longer Held Since',
+    raised: 'Raised {{when}}',
+    lastSeen: 'Last seen {{when}}',
+    lastSeenLabel: 'Last Seen',
+    hits_one: '{{count, number}} trade',
+    hits_other: '{{count, number}} trades',
+    whyTitle: 'Why It Was Raised',
+    why: {
+      'price-far': {
+        average:
+          'A trade at {{price}} was {{percent}} from the {{hours}}-hour average of {{reference}}, more than {{limit}}.',
+        last: 'A trade at {{price}} was {{percent}} from the last price before it, {{reference}}, more than {{limit}}.',
+        opening:
+          'A trade at {{price}} was {{percent}} from the opening price of {{reference}}, more than {{limit}}.',
+      },
+      'price-move': {
+        up: 'The price rose {{percent}} within {{minutes}} minutes, from {{reference}} to {{price}}, more than {{limit}}.',
+        down: 'The price fell {{percent}} within {{minutes}} minutes, from {{reference}} to {{price}}, more than {{limit}}.',
+      },
+      'pair-trading':
+        'These two accounts traded with each other {{trades}} times within {{days}} days, {{kg}} in all; the threshold is {{limitTrades}} trades.',
+      holding: {
+        receipts:
+          'This account holds {{percent}} of the kilograms of {{product}} in receipts, {{held}} of {{total}}, more than {{limit}}.',
+        bids: 'This account holds {{percent}} of the kilograms of {{product}} in open buy orders, {{held}} of {{total}}, more than {{limit}}.',
+        asks: 'This account holds {{percent}} of the kilograms of {{product}} in open sell orders, {{held}} of {{total}}, more than {{limit}}.',
+      },
+    },
+    product: 'Product',
+    accounts_one: 'Account',
+    accounts_other: 'Accounts',
+    trades: 'Trades That Set It Off',
+    tradesShown: 'The latest {{n}} are shown.',
+    tradeNo: 'Trade #{{id}}',
+    buyer: 'Buyer',
+    seller: 'Seller',
+    close: 'Close Alert',
+    closeText:
+      'Say what you looked at and what you found. Closing changes no trade.',
+    outcomeLabel: 'What You Found',
+    note: 'Note',
+    noteRule: 'Write at least a few words on what you found.',
+    closed: 'Alert closed.',
+    closedBy: 'Closed by',
+    updatedBy: 'Last changed by',
+    neverChanged: 'Never changed: these are the starting values.',
+    readOnly: 'Only admins change them.',
+    field: {
+      priceFarPercent: 'More Than (%)',
+      priceFarHours: 'Average Over (Hours)',
+      movePercent: 'More Than (%)',
+      moveMinutes: 'Within (Minutes)',
+      pairTrades: 'Trades Between Them',
+      pairDays: 'Within (Days)',
+      holdingPercent: 'More Than (%)',
+      holdingMinKg: 'Once the Product Has (kg)',
+    },
+    percentRule: 'From 0.01 to 100, with at most two decimal places.',
+    wholeRule: 'A whole number from {{min, number}} to {{max, number}}.',
+    save: 'Save Thresholds',
+    saved: 'Thresholds saved.',
+    changes: 'Changes',
+    searchChanges: 'Who made the change',
+    noChanges: 'No changes yet.',
+    noChangeMatch: 'No change by anyone of that name.',
+    on: 'On',
+    off: 'Off',
   },
   verifyReceipt: {
     title: 'Receipt Check',

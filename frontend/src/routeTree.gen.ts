@@ -35,6 +35,9 @@ import { Route as AppPeoplePersonIdRouteImport } from './routes/_app/people/$per
 import { Route as AppPeopleBankDetailsRouteImport } from './routes/_app/people/bank-details'
 import { Route as AppPeopleNewRouteImport } from './routes/_app/people/new'
 import { Route as AppPeoplePendingRouteImport } from './routes/_app/people/pending'
+import { Route as AppSurveillanceIndexRouteImport } from './routes/_app/surveillance/index'
+import { Route as AppSurveillanceAlertIdRouteImport } from './routes/_app/surveillance/$alertId'
+import { Route as AppSurveillanceRulesRouteImport } from './routes/_app/surveillance/rules'
 import { Route as AppSystemIndexRouteImport } from './routes/_app/system/index'
 import { Route as AppWarehouseIndexRouteImport } from './routes/_app/warehouse/index'
 import { Route as AppWarehouseLotsRouteImport } from './routes/_app/warehouse/lots'
@@ -196,6 +199,21 @@ const AppPeopleNewRoute = AppPeopleNewRouteImport.update({
 const AppPeoplePendingRoute = AppPeoplePendingRouteImport.update({
   id: '/people/pending',
   path: '/people/pending',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSurveillanceIndexRoute = AppSurveillanceIndexRouteImport.update({
+  id: '/surveillance/',
+  path: '/surveillance/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSurveillanceAlertIdRoute = AppSurveillanceAlertIdRouteImport.update({
+  id: '/surveillance/$alertId',
+  path: '/surveillance/$alertId',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppSurveillanceRulesRoute = AppSurveillanceRulesRouteImport.update({
+  id: '/surveillance/rules',
+  path: '/surveillance/rules',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSystemIndexRoute = AppSystemIndexRouteImport.update({
@@ -393,6 +411,8 @@ export interface FileRoutesByFullPath {
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
   '/people/pending': typeof AppPeoplePendingRoute
+  '/surveillance/$alertId': typeof AppSurveillanceAlertIdRoute
+  '/surveillance/rules': typeof AppSurveillanceRulesRoute
   '/warehouse/lots': typeof AppWarehouseLotsRoute
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
@@ -403,6 +423,7 @@ export interface FileRoutesByFullPath {
   '/exchange/': typeof AppExchangeIndexRoute
   '/money/': typeof AppMoneyIndexRoute
   '/people/': typeof AppPeopleIndexRoute
+  '/surveillance/': typeof AppSurveillanceIndexRoute
   '/system/': typeof AppSystemIndexRoute
   '/warehouse/': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -453,6 +474,8 @@ export interface FileRoutesByTo {
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
   '/people/pending': typeof AppPeoplePendingRoute
+  '/surveillance/$alertId': typeof AppSurveillanceAlertIdRoute
+  '/surveillance/rules': typeof AppSurveillanceRulesRoute
   '/warehouse/lots': typeof AppWarehouseLotsRoute
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
@@ -463,6 +486,7 @@ export interface FileRoutesByTo {
   '/exchange': typeof AppExchangeIndexRoute
   '/money': typeof AppMoneyIndexRoute
   '/people': typeof AppPeopleIndexRoute
+  '/surveillance': typeof AppSurveillanceIndexRoute
   '/system': typeof AppSystemIndexRoute
   '/warehouse': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -515,6 +539,8 @@ export interface FileRoutesById {
   '/_app/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/_app/people/new': typeof AppPeopleNewRoute
   '/_app/people/pending': typeof AppPeoplePendingRoute
+  '/_app/surveillance/$alertId': typeof AppSurveillanceAlertIdRoute
+  '/_app/surveillance/rules': typeof AppSurveillanceRulesRoute
   '/_app/warehouse/lots': typeof AppWarehouseLotsRoute
   '/_app/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
@@ -525,6 +551,7 @@ export interface FileRoutesById {
   '/_app/exchange/': typeof AppExchangeIndexRoute
   '/_app/money/': typeof AppMoneyIndexRoute
   '/_app/people/': typeof AppPeopleIndexRoute
+  '/_app/surveillance/': typeof AppSurveillanceIndexRoute
   '/_app/system/': typeof AppSystemIndexRoute
   '/_app/warehouse/': typeof AppWarehouseIndexRoute
   '/_app/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
@@ -577,6 +604,8 @@ export interface FileRouteTypes {
     | '/people/bank-details'
     | '/people/new'
     | '/people/pending'
+    | '/surveillance/$alertId'
+    | '/surveillance/rules'
     | '/warehouse/lots'
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
@@ -587,6 +616,7 @@ export interface FileRouteTypes {
     | '/exchange/'
     | '/money/'
     | '/people/'
+    | '/surveillance/'
     | '/system/'
     | '/warehouse/'
     | '/audit/checks/$sweepId'
@@ -637,6 +667,8 @@ export interface FileRouteTypes {
     | '/people/bank-details'
     | '/people/new'
     | '/people/pending'
+    | '/surveillance/$alertId'
+    | '/surveillance/rules'
     | '/warehouse/lots'
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
@@ -647,6 +679,7 @@ export interface FileRouteTypes {
     | '/exchange'
     | '/money'
     | '/people'
+    | '/surveillance'
     | '/system'
     | '/warehouse'
     | '/audit/checks/$sweepId'
@@ -698,6 +731,8 @@ export interface FileRouteTypes {
     | '/_app/people/bank-details'
     | '/_app/people/new'
     | '/_app/people/pending'
+    | '/_app/surveillance/$alertId'
+    | '/_app/surveillance/rules'
     | '/_app/warehouse/lots'
     | '/_app/warehouse/sites'
     | '/verify/receipt/$receiptId'
@@ -708,6 +743,7 @@ export interface FileRouteTypes {
     | '/_app/exchange/'
     | '/_app/money/'
     | '/_app/people/'
+    | '/_app/surveillance/'
     | '/_app/system/'
     | '/_app/warehouse/'
     | '/_app/audit/checks/$sweepId'
@@ -934,6 +970,27 @@ declare module '@tanstack/react-router' {
       path: '/people/pending'
       fullPath: '/people/pending'
       preLoaderRoute: typeof AppPeoplePendingRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/surveillance/': {
+      id: '/_app/surveillance/'
+      path: '/surveillance'
+      fullPath: '/surveillance/'
+      preLoaderRoute: typeof AppSurveillanceIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/surveillance/$alertId': {
+      id: '/_app/surveillance/$alertId'
+      path: '/surveillance/$alertId'
+      fullPath: '/surveillance/$alertId'
+      preLoaderRoute: typeof AppSurveillanceAlertIdRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/surveillance/rules': {
+      id: '/_app/surveillance/rules'
+      path: '/surveillance/rules'
+      fullPath: '/surveillance/rules'
+      preLoaderRoute: typeof AppSurveillanceRulesRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/system/': {
@@ -1182,6 +1239,8 @@ interface AppRouteChildren {
   AppPeopleBankDetailsRoute: typeof AppPeopleBankDetailsRoute
   AppPeopleNewRoute: typeof AppPeopleNewRoute
   AppPeoplePendingRoute: typeof AppPeoplePendingRoute
+  AppSurveillanceAlertIdRoute: typeof AppSurveillanceAlertIdRoute
+  AppSurveillanceRulesRoute: typeof AppSurveillanceRulesRoute
   AppWarehouseLotsRoute: typeof AppWarehouseLotsRoute
   AppWarehouseSitesRoute: typeof AppWarehouseSitesRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
@@ -1191,6 +1250,7 @@ interface AppRouteChildren {
   AppExchangeIndexRoute: typeof AppExchangeIndexRoute
   AppMoneyIndexRoute: typeof AppMoneyIndexRoute
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
+  AppSurveillanceIndexRoute: typeof AppSurveillanceIndexRoute
   AppSystemIndexRoute: typeof AppSystemIndexRoute
   AppWarehouseIndexRoute: typeof AppWarehouseIndexRoute
   AppAuditChecksSweepIdRoute: typeof AppAuditChecksSweepIdRoute
@@ -1235,6 +1295,8 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleBankDetailsRoute: AppPeopleBankDetailsRoute,
   AppPeopleNewRoute: AppPeopleNewRoute,
   AppPeoplePendingRoute: AppPeoplePendingRoute,
+  AppSurveillanceAlertIdRoute: AppSurveillanceAlertIdRoute,
+  AppSurveillanceRulesRoute: AppSurveillanceRulesRoute,
   AppWarehouseLotsRoute: AppWarehouseLotsRoute,
   AppWarehouseSitesRoute: AppWarehouseSitesRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
@@ -1244,6 +1306,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExchangeIndexRoute: AppExchangeIndexRoute,
   AppMoneyIndexRoute: AppMoneyIndexRoute,
   AppPeopleIndexRoute: AppPeopleIndexRoute,
+  AppSurveillanceIndexRoute: AppSurveillanceIndexRoute,
   AppSystemIndexRoute: AppSystemIndexRoute,
   AppWarehouseIndexRoute: AppWarehouseIndexRoute,
   AppAuditChecksSweepIdRoute: AppAuditChecksSweepIdRoute,

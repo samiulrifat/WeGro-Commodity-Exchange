@@ -16,7 +16,8 @@ const str = (p: Params, k: string) => {
  * "৳5,000.00 paid in".
  */
 export function useItemText() {
-  const { t } = useTranslation();
+  const { t, i18n } = useTranslation();
+  const bengali = i18n.resolvedLanguage === 'bn';
   const fmt = useFormat();
   const district = useDistrictName();
   const districtName = (code: string) => district({ code, name: code });
@@ -45,6 +46,15 @@ export function useItemText() {
           }),
           site: str(p, 'site'),
         });
+      case 'surveillance.open': {
+        const rule = t(`surveillance.rule.${str(p, 'rule')}` as never, {
+          defaultValue: str(p, 'rule'),
+        });
+        const product = bengali
+          ? str(p, 'productBn') || str(p, 'product')
+          : str(p, 'product');
+        return product ? t('dashboard.item.alertOn', { rule, product }) : rule;
+      }
       case 'pay-ins.to-record':
       case 'pay-ins.to-approve':
         return t('dashboard.item.payIn', {

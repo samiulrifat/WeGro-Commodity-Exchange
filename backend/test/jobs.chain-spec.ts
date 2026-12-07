@@ -7,6 +7,8 @@ const JOBS = [
   'order-matching',
   'reminders',
   'sign-up-retry',
+  'surveillance-holdings',
+  'surveillance-trades',
 ];
 
 describe('Jobs (node + database)', () => {

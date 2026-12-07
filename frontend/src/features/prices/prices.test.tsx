@@ -278,7 +278,8 @@ describe('a product’s public prices', () => {
     const { sent } = await open();
     expect(screen.getByText('Last Price')).toBeTruthy();
     expect(screen.getByText(/29\.60.*–.*৳\s?30$/)).toBeTruthy();
-    expect(screen.getByText('1,200 kg')).toBeTruthy();
+    // Today's volume; the history's table may show it again once loaded.
+    expect(screen.getAllByText('1,200 kg')[0]!.closest('td')).toBeNull();
     expect(screen.getByText(/26\.60.*–.*32\.60/)).toBeTruthy();
     const bids = screen.getByRole('heading', {
       name: 'Buy Orders',

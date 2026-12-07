@@ -249,6 +249,18 @@ export class EnvironmentVariables {
   @Min(1000)
   SIGN_UP_RETRY_MS: number = 60_000;
 
+  /** How often new trades are checked by the surveillance rules. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  SURVEILLANCE_TRADES_MS: number = 60_000;
+
+  /** How often who holds how much of each product is checked. */
+  @Type(() => Number)
+  @IsInt()
+  @Min(1000)
+  SURVEILLANCE_HOLDINGS_MS: number = 900_000;
+
   /** How often the indexer watchdog checks that the database keeps up with the ledger. */
   @Type(() => Number)
   @IsInt()

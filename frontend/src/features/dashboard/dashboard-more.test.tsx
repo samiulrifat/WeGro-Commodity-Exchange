@@ -74,6 +74,18 @@ describe('waiting items in words', () => {
     expect(say('withdrawals.to-confirm', { amount: '1000.00' })).toBe(
       '৳ 1,000 to take out',
     );
+    // An alert: its rule, and the product when it is about one.
+    expect(
+      say('surveillance.open', {
+        rule: 'price-far',
+        product: 'Maize, Bogura',
+        productBn: 'ভুট্টা, বগুড়া',
+      }),
+    ).toBe('Far From the Recent Price: Maize, Bogura');
+    expect(say('surveillance.open', { rule: 'pair-trading' })).toBe(
+      'Two Accounts Trading Together',
+    );
+    expect(say('surveillance.open', { rule: 'new-rule' })).toBe('new-rule');
   });
 
   it('uses Bengali words and digits', async () => {
@@ -89,6 +101,20 @@ describe('waiting items in words', () => {
     expect(result.current('pay-ins.to-record', { amount: '10.00' })).toContain(
       '১০',
     );
+    expect(
+      result.current('surveillance.open', {
+        rule: 'holding',
+        product: 'Maize, Bogura',
+        productBn: 'ভুট্টা, বগুড়া',
+      }),
+    ).toContain('ভুট্টা, বগুড়া');
+    // A product without a Bengali name keeps its own.
+    expect(
+      result.current('surveillance.open', {
+        rule: 'holding',
+        product: 'Maize, Bogura',
+      }),
+    ).toContain('Maize, Bogura');
     await applyLanguage('en');
   });
 });
@@ -112,6 +138,8 @@ describe('where a waiting item opens', () => {
     expect(itemPath('releases.disputed', item())).toBe(
       `/warehouse/collections/${item().id}`,
     );
+    expect(itemPath('surveillance.open', item())).toBe('/surveillance/x1');
+    expect(QUEUE_LIST['surveillance.open']).toEqual({ to: '/surveillance' });
     expect(QUEUE_LIST['sites.no-inspector']).toEqual({
       to: '/warehouse/sites',
     });

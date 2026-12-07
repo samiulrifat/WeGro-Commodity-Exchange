@@ -209,6 +209,8 @@ export const bn: Translation = {
         'সংরক্ষিত হয়েছে, তবে লেজারে এখনও নিশ্চিত হয়নি। এটি নিজে থেকেই নিশ্চিত হবে।',
       PARTICIPANT_UNCONFIRMED: 'এই ব্যক্তির নিবন্ধন লেজারে এখনও নিশ্চিত হয়নি।',
       ALREADY_VERIFIED: 'এই ব্যক্তি আগেই যাচাই করা হয়েছে।',
+      ALERT_CLOSED: 'এই সতর্কতা আগেই বন্ধ হয়েছে।',
+      ALERT_NOT_FOUND: 'এই সতর্কতাটি খুঁজে পাওয়া যায়নি।',
       ALREADY_REJECTED: 'এই ব্যক্তিকে আগেই প্রত্যাখ্যান করা হয়েছে।',
       KEY_REPLACEMENT_PENDING: 'একটি চাবি বদলের কাজ আগে থেকেই চলছে।',
       NO_FINGERPRINT: 'এই ব্যক্তির কোনো লেজার ফিঙ্গারপ্রিন্ট সংরক্ষিত নেই।',
@@ -500,6 +502,12 @@ export const bn: Translation = {
         body: '{{reason}}',
       },
     },
+    surveillance: {
+      alert: {
+        title: 'নতুন নজরদারি সতর্কতা: {{rule, alertRule}}',
+        body: 'খতিয়ে দেখে নোটসহ বন্ধ করুন।',
+      },
+    },
     reconciliation: {
       mismatch: {
         title: 'ব্যাংক ও ক্যাশ লেজারের মধ্যে {{difference, taka}} পার্থক্য',
@@ -607,6 +615,7 @@ export const bn: Translation = {
     cash: 'ক্যাশ',
     money: 'আমার টাকা',
     catalog: 'ক্যাটালগ',
+    surveillance: 'নজরদারি',
     audit: 'ইতিহাস ও নিরীক্ষা',
     system: 'সিস্টেম',
     sub: {
@@ -635,6 +644,8 @@ export const bn: Translation = {
       trades: 'লেনদেন',
       myTrades: 'আমার লেনদেন',
       fees: 'ফি',
+      alerts: 'সতর্কতা',
+      surveillanceRules: 'নিয়ম',
       ledgerActivity: 'লেজারের কার্যক্রম',
       ledgerChecks: 'লেজার যাচাই',
       requestLog: 'অনুরোধের লগ',
@@ -2182,6 +2193,14 @@ export const bn: Translation = {
         title: 'অনুস্মারক',
         text: 'সংরক্ষণ শেষ হওয়ার আগে অনুস্মারক পাঠায়।',
       },
+      'surveillance-trades': {
+        title: 'নতুন লেনদেনে নজর',
+        text: 'প্রতিটি নতুন লেনদেনে দেখে: সাম্প্রতিক দর থেকে অনেক দূরের দর, হঠাৎ ওঠানামা, আর দুই অ্যাকাউন্টের বারবার লেনদেন।',
+      },
+      'surveillance-holdings': {
+        title: 'হাতে থাকা পরিমাণে নজর',
+        text: 'দেখে কোনো পণ্যের রসিদ, ক্রয় অর্ডার বা বিক্রয় অর্ডারের বেশির ভাগ এক অ্যাকাউন্টের হাতে কি না।',
+      },
       'sign-up-retry': {
         title: 'নিবন্ধন আবার পাঠানো',
         text: 'লেজার যেসব নিবন্ধন নিশ্চিত করেনি সেগুলো আবার পাঠায়, যাতে তাঁরা সাইন ইন করতে পারেন।',
@@ -2361,6 +2380,7 @@ export const bn: Translation = {
       participants: { pending: 'যাচাইয়ের অপেক্ষায় নিবন্ধন' },
       'bank-accounts': { pending: 'যাচাইয়ের অপেক্ষায় ব্যাংক তথ্য' },
       sites: { 'no-inspector': 'মান পরিদর্শক ছাড়া খোলা গুদাম' },
+      surveillance: { open: 'পর্যালোচনার অপেক্ষায় নজরদারি সতর্কতা' },
       releases: { disputed: 'অ্যাডমিনের অপেক্ষায় আপত্তি ওঠা পণ্য তোলা' },
       'pay-ins': {
         'to-record': 'ব্যাংক বিবরণীর সঙ্গে মেলানোর জন্য টাকা জমা',
@@ -2380,6 +2400,7 @@ export const bn: Translation = {
       bankNew: 'নতুন ব্যাংক তথ্য',
       bankChange: 'পরিবর্তিত ব্যাংক তথ্য',
       siteNoInspector: '{{site}}, {{district}}',
+      alertOn: '{{rule}}: {{product}}',
       releaseDisputed: '{{site}}-এ {{quantity}}',
       payIn: '{{amount}} জমা',
       withdrawal: '{{amount}} তোলা',
@@ -2446,6 +2467,113 @@ export const bn: Translation = {
     book: 'অর্ডার বই',
     bookIntro:
       'দুই দিকে অপেক্ষমাণ সেরা দর এবং প্রতিটিতে কত কেজি। কে অর্ডার দিয়েছেন তা কখনো দেখানো হয় না।',
+  },
+  surveillance: {
+    alertsIntro:
+      'বাজারের নিয়মে ওঠা সতর্কতা, যা একজন নিরীক্ষক খতিয়ে দেখে নোটসহ বন্ধ করবেন। সতর্কতা কখনো কোনো লেনদেন থামায় না।',
+    rulesIntro:
+      'বাজারের নিয়মগুলো সব পণ্যে কী খেয়াল রাখে। মাত্রা অ্যাডমিনরা ঠিক করেন; প্রতিটি পরিবর্তন নিচে রাখা থাকে।',
+    tabs: 'সতর্কতার অবস্থা',
+    tab: { open: 'খোলা', closed: 'বন্ধ', all: 'সব' },
+    ruleFilter: 'নিয়ম',
+    allRules: 'সব নিয়ম',
+    search: 'পণ্য, ব্যক্তি বা লেনদেন নম্বর',
+    noMatch: 'কোনো সতর্কতা মেলেনি।',
+    none: {
+      open: 'কোনো খোলা সতর্কতা নেই। পর্যালোচনার কিছু বাকি নেই।',
+      closed: 'এখনো কোনো সতর্কতা বন্ধ হয়নি।',
+      all: 'এখনো কোনো সতর্কতা নেই।',
+    },
+    rule: {
+      'price-far': 'সাম্প্রতিক দর থেকে অনেক দূরে',
+      'price-move': 'হঠাৎ দর ওঠানামা',
+      'pair-trading': 'দুই অ্যাকাউন্টের বারবার লেনদেন',
+      holding: 'এক অ্যাকাউন্টের হাতে বেশির ভাগ',
+    },
+    ruleText: {
+      'price-far':
+        'আগের কয়েক ঘণ্টায় পণ্যের গড় দর থেকে এর বেশি দূরের লেনদেন।',
+      'price-move':
+        'কোনো লেনদেনের আগের কয়েক মিনিটে পণ্যের দর এর বেশি ওঠা বা নামা।',
+      'pair-trading':
+        'আগের কয়েক দিনে একই দুই অ্যাকাউন্টের নিজেদের মধ্যে এতবার লেনদেন।',
+      holding:
+        'রসিদ, ক্রয় অর্ডার বা বিক্রয় অর্ডারে কোনো পণ্যের কেজির এর বেশি অংশ এক অ্যাকাউন্টের হাতে।',
+    },
+    status: { open: 'খোলা', closed: 'বন্ধ' },
+    outcome: {
+      'no-issue': 'কোনো সমস্যা নেই',
+      referred: 'ব্যবস্থার জন্য পাঠানো হয়েছে',
+    },
+    ended: 'আর প্রযোজ্য নয়',
+    endedAt: 'যখন থেকে আর প্রযোজ্য নয়',
+    raised: '{{when}} উঠেছে',
+    lastSeen: 'সর্বশেষ দেখা {{when}}',
+    lastSeenLabel: 'সর্বশেষ দেখা',
+    hits_one: '{{count, number}}টি লেনদেন',
+    hits_other: '{{count, number}}টি লেনদেন',
+    whyTitle: 'কেন তোলা হয়েছে',
+    why: {
+      'price-far': {
+        average:
+          '{{price}} দরের একটি লেনদেন {{hours}} ঘণ্টার গড় দর {{reference}} থেকে {{percent}} দূরে, যা {{limit}}-এর বেশি।',
+        last: '{{price}} দরের একটি লেনদেন আগের শেষ দর {{reference}} থেকে {{percent}} দূরে, যা {{limit}}-এর বেশি।',
+        opening:
+          '{{price}} দরের একটি লেনদেন শুরুর দর {{reference}} থেকে {{percent}} দূরে, যা {{limit}}-এর বেশি।',
+      },
+      'price-move': {
+        up: '{{minutes}} মিনিটের মধ্যে দর {{reference}} থেকে {{price}}-এ উঠেছে, {{percent}} বেড়েছে, যা {{limit}}-এর বেশি।',
+        down: '{{minutes}} মিনিটের মধ্যে দর {{reference}} থেকে {{price}}-এ নেমেছে, {{percent}} কমেছে, যা {{limit}}-এর বেশি।',
+      },
+      'pair-trading':
+        'এই দুই অ্যাকাউন্ট {{days}} দিনের মধ্যে নিজেদের মধ্যে {{trades}} বার লেনদেন করেছে, মোট {{kg}}; মাত্রা {{limitTrades}}টি লেনদেন।',
+      holding: {
+        receipts:
+          'রসিদে থাকা {{product}}-এর কেজির {{percent}} এই অ্যাকাউন্টের হাতে, {{total}}-এর মধ্যে {{held}}, যা {{limit}}-এর বেশি।',
+        bids: 'খোলা ক্রয় অর্ডারে থাকা {{product}}-এর কেজির {{percent}} এই অ্যাকাউন্টের, {{total}}-এর মধ্যে {{held}}, যা {{limit}}-এর বেশি।',
+        asks: 'খোলা বিক্রয় অর্ডারে থাকা {{product}}-এর কেজির {{percent}} এই অ্যাকাউন্টের, {{total}}-এর মধ্যে {{held}}, যা {{limit}}-এর বেশি।',
+      },
+    },
+    product: 'পণ্য',
+    accounts_one: 'অ্যাকাউন্ট',
+    accounts_other: 'অ্যাকাউন্ট',
+    trades: 'যেসব লেনদেনে সতর্কতা উঠেছে',
+    tradesShown: 'সর্বশেষ {{n}}টি দেখানো হচ্ছে।',
+    tradeNo: 'লেনদেন #{{id}}',
+    buyer: 'ক্রেতা',
+    seller: 'বিক্রেতা',
+    close: 'সতর্কতা বন্ধ করুন',
+    closeText:
+      'কী খতিয়ে দেখেছেন এবং কী পেয়েছেন লিখুন। বন্ধ করলে কোনো লেনদেন বদলায় না।',
+    outcomeLabel: 'আপনি কী পেলেন',
+    note: 'নোট',
+    noteRule: 'কী পেয়েছেন তা অন্তত কয়েকটি শব্দে লিখুন।',
+    closed: 'সতর্কতা বন্ধ হয়েছে।',
+    closedBy: 'বন্ধ করেছেন',
+    updatedBy: 'সর্বশেষ বদলেছেন',
+    neverChanged: 'কখনো বদলানো হয়নি: এগুলো শুরুর মান।',
+    readOnly: 'শুধু অ্যাডমিনরা এগুলো বদলান।',
+    field: {
+      priceFarPercent: 'এর বেশি (%)',
+      priceFarHours: 'গড় কত ঘণ্টার',
+      movePercent: 'এর বেশি (%)',
+      moveMinutes: 'কত মিনিটের মধ্যে',
+      pairTrades: 'নিজেদের মধ্যে লেনদেন',
+      pairDays: 'কত দিনের মধ্যে',
+      holdingPercent: 'কেজির এর বেশি (%)',
+      holdingMinKg: 'পণ্যের অন্তত কত কেজি থাকলে',
+    },
+    percentRule: '০.০১ থেকে ১০০, দশমিকের পর সর্বোচ্চ দুই ঘর।',
+    wholeRule:
+      '{{min, number}} থেকে {{max, number}} পর্যন্ত একটি পূর্ণ সংখ্যা।',
+    save: 'মাত্রা সংরক্ষণ করুন',
+    saved: 'মাত্রা সংরক্ষিত হয়েছে।',
+    changes: 'পরিবর্তন',
+    searchChanges: 'কে বদলেছেন',
+    noChanges: 'এখনো কোনো পরিবর্তন নেই।',
+    noChangeMatch: 'এই নামের কারো কোনো পরিবর্তন নেই।',
+    on: 'চালু',
+    off: 'বন্ধ',
   },
   verifyReceipt: {
     title: 'রসিদ যাচাই',

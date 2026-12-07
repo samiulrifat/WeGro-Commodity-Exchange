@@ -113,6 +113,7 @@ export type NotificationKind =
   | 'order.filled'
   | 'order.expired'
   | 'order.stopped'
+  | 'surveillance.alert'
   | 'bank-account.submitted'
   | 'bank-account.verified'
   | 'bank-account.rejected'

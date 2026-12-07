@@ -19,6 +19,10 @@ export enum ErrorCode {
   ACCOUNT_NOT_VERIFIED = 'ACCOUNT_NOT_VERIFIED',
   /** This account was not approved */
   ACCOUNT_REJECTED = 'ACCOUNT_REJECTED',
+  /** This alert is already closed */
+  ALERT_CLOSED = 'ALERT_CLOSED',
+  /** Alert not found */
+  ALERT_NOT_FOUND = 'ALERT_NOT_FOUND',
   /** Already rejected */
   ALREADY_REJECTED = 'ALREADY_REJECTED',
   /** Already verified */

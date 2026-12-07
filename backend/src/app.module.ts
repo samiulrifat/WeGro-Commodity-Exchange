@@ -29,6 +29,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { CashModule } from './modules/cash/cash.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ReleasesModule } from './modules/releases/releases.module';
+import { SurveillanceModule } from './modules/surveillance/surveillance.module';
 
 @Module({
   imports: [
@@ -55,6 +56,7 @@ import { ReleasesModule } from './modules/releases/releases.module';
     CashModule,
     OrdersModule,
     ReleasesModule,
+    SurveillanceModule,
     BankListModule,
     PaymentAccountsModule,
     BankAccountsModule,

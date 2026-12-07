@@ -7,6 +7,7 @@ import {
   Hourglass,
   LayoutDashboard,
   type LucideIcon,
+  ShieldAlert,
   Users,
   Wallet,
   Warehouse,
@@ -72,6 +73,7 @@ export const AREAS = {
   cash: { to: '/cash', icon: Landmark },
   money: { to: '/money', icon: Wallet },
   catalog: { to: '/catalog', icon: BookOpen },
+  surveillance: { to: '/surveillance', icon: ShieldAlert },
   audit: { to: '/audit', icon: History },
   system: { to: '/system', icon: Activity },
   status: { to: '/status', icon: Hourglass },
@@ -90,6 +92,7 @@ export type NavLabel =
   | 'cash'
   | 'money'
   | 'catalog'
+  | 'surveillance'
   | 'audit'
   | 'system'
   | 'status';
@@ -121,6 +124,8 @@ export type SubLabel =
   | 'payIns'
   | 'withdrawals'
   | 'reconciliation'
+  | 'alerts'
+  | 'surveillanceRules'
   | 'ledgerActivity'
   | 'ledgerChecks'
   | 'requestLog'
@@ -149,6 +154,8 @@ export type SubPath =
   | '/cash/withdrawals'
   | '/cash/reconciliation'
   | '/cash/payment-accounts'
+  | '/surveillance'
+  | '/surveillance/rules'
   | '/audit'
   | '/audit/checks'
   | '/audit/log'
@@ -239,6 +246,14 @@ const MY_EXCHANGE = item('exchange', 'exchange', [
   sub('/exchange/trades', 'myTrades'),
   FEES,
 ]);
+/**
+ * Market surveillance: auditors review the alerts the rules raise; admins
+ * set the rules' thresholds, and never see the alerts.
+ */
+const ALERTS = sub('/surveillance', 'alerts');
+const RULES = sub('/surveillance/rules', 'surveillanceRules');
+const SURVEILLANCE = item('surveillance', 'surveillance', [ALERTS, RULES]);
+const SURVEILLANCE_RULES = item('surveillance', 'surveillance', [RULES]);
 const LEDGER_ACTIVITY = sub('/audit', 'ledgerActivity');
 const LEDGER_CHECKS = sub('/audit/checks', 'ledgerChecks');
 const REQUEST_LOG = sub('/audit/log', 'requestLog');
@@ -260,6 +275,7 @@ const OFFICE: NavItem[] = [
   EXCHANGE,
   CASH,
   WHOLE_CATALOG,
+  SURVEILLANCE_RULES,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
   SYSTEM,
 ];
@@ -271,12 +287,15 @@ const OFFICE: NavItem[] = [
  */
 export const NAV: Record<Role, readonly NavItem[]> = {
   // The super admin also keeps WeGro's payment accounts and reads the request log.
+  // The super admin also reviews surveillance alerts, as auditors do.
   super_admin: OFFICE.map((n) =>
     n.area === 'cash'
       ? CASH_KEPT
       : n.area === 'audit'
         ? item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG])
-        : n,
+        : n.area === 'surveillance'
+          ? SURVEILLANCE
+          : n,
   ),
   admin: OFFICE,
   accounts: [
@@ -289,6 +308,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   ],
   auditor: [
     item('dashboard', 'dashboard'),
+    SURVEILLANCE,
     item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG]),
     item('people', 'people'),
     WAREHOUSE_OFFICE,
@@ -391,8 +411,11 @@ export function access(
   if (!area) return 'ok';
   const section = navFor(user).find((n) => n.area === area);
   if (!section) return 'no-access';
-  if (!page || page === AREAS[area].to) return 'ok';
-  return section.pages?.some((p) => p.to === page) ? 'ok' : 'no-access';
+  if (!page) return 'ok';
+  // A section with pages opens only those, its start too: an admin has
+  // Surveillance's rules, not its alerts at /surveillance.
+  if (!section.pages) return page === AREAS[area].to ? 'ok' : 'no-access';
+  return section.pages.some((p) => p.to === page) ? 'ok' : 'no-access';
 }
 
 /**

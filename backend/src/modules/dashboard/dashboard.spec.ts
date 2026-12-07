@@ -32,6 +32,7 @@ describe('queues by role', () => {
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
+      'surveillance.open',
       'pay-ins.to-record',
       'pay-ins.to-approve',
       'withdrawals.to-pay',

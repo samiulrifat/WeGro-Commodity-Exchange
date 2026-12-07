@@ -54,6 +54,13 @@ export async function initI18n(lang: Language): Promise<void> {
   f?.add('measure', (value: string, lng) =>
     i18n.t(`products.measure.${value}` as never, { lng, defaultValue: value }),
   );
+  // A surveillance rule by its value (price-far): its name.
+  f?.add('alertRule', (value: string, lng) =>
+    i18n.t(`surveillance.rule.${value}` as never, {
+      lng,
+      defaultValue: value,
+    }),
+  );
   // Statuses, stages and the like; a missing one reads "no longer active".
   f?.add('word', (value: string | null, lng) =>
     i18n.t(`words.${value || 'none'}` as never, {
