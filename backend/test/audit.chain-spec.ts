@@ -143,7 +143,7 @@ describe('Audit (node + database)', () => {
       ).body.data.accessToken,
     };
 
-    // The newcomer pays in: recorded by Accounts, approved by the super admin.
+    // The newcomer pays in: recorded by Accounts, which credits it.
     const account = (
       await as(t.accounts)
         .post('/payment-accounts', {
@@ -172,7 +172,6 @@ describe('Audit (node + database)', () => {
         amount: '20000',
       })
       .expect(200);
-    await as(t.super_admin).post(`/pay-ins/${payIn}/approve`).expect(200);
 
     // A seller's maize in store, asked for; the newcomer's bid takes part
     // of it, and a second bid is left to run out.

@@ -14,7 +14,7 @@ contract CashLedgerTest is Test {
     address superAdmin = makeAddr("superAdmin");
     address admin = makeAddr("tania");
     address farhana = makeAddr("farhana"); // Accounts
-    address jamal = makeAddr("jamal"); // Accounts, the second person
+    address jamal = makeAddr("jamal"); // Accounts, another person
     address sabbir = makeAddr("sabbir"); // buyer
     address rahim = makeAddr("rahim"); // seller
     address habib = makeAddr("habib"); // warehouse operator
@@ -57,12 +57,10 @@ contract CashLedgerTest is Test {
         registry.verifyParticipant(id);
     }
 
-    /// Sabbir paid in `amount`; Farhana recorded it and Jamal approved it.
+    /// `who` paid in `amount`; Farhana recorded it, which credits it.
     function _fund(bytes32 id, bytes32 ref, bytes32 who, uint256 amount) internal {
         vm.prank(farhana);
         cash.recordDeposit(id, who, amount, ref);
-        vm.prank(jamal);
-        cash.approveDeposit(id);
     }
 
     function _available(bytes32 who) internal view returns (uint256) {
@@ -75,70 +73,29 @@ contract CashLedgerTest is Test {
 
     // --- paying in ------------------------------------------------------------
 
-    function test_PayInNeedsTwoAccountsPeople() public {
+    function test_OneAccountsPersonRecordsAPayInAndItIsCredited() public {
         vm.expectEmit(address(cash));
         emit CashLedger.DepositRecorded(D1, SABBIR, 5_000 * TK, REF1, FARHANA);
+        vm.expectEmit(address(cash));
+        emit CashLedger.DepositApproved(D1, SABBIR, 5_000 * TK, FARHANA);
         vm.prank(farhana);
         cash.recordDeposit(D1, SABBIR, 5_000 * TK, REF1);
-        // Recorded, not yet credited.
-        assertEq(_available(SABBIR), 0);
-        assertEq(cash.total(), 0);
+        // Credited at once: no second person.
+        assertEq(_available(SABBIR), 5_000 * TK);
+        assertEq(cash.total(), 5_000 * TK);
         CashLedger.Deposit memory d = cash.getDeposit(D1);
         assertEq(d.participantId, SABBIR);
         assertEq(d.recordedBy, FARHANA);
-        assertEq(uint8(d.status), uint8(CashLedger.DepositStatus.Recorded));
+        assertEq(d.decidedBy, FARHANA);
+        assertEq(uint8(d.status), uint8(CashLedger.DepositStatus.Approved));
         assertTrue(cash.refUsed(REF1));
-
-        // Not the one who recorded it.
-        vm.prank(farhana);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.SamePerson.selector, FARHANA));
-        cash.approveDeposit(D1);
-
-        vm.expectEmit(address(cash));
-        emit CashLedger.DepositApproved(D1, SABBIR, 5_000 * TK, JAMAL);
-        vm.prank(jamal);
-        cash.approveDeposit(D1);
-        assertEq(_available(SABBIR), 5_000 * TK);
-        assertEq(cash.total(), 5_000 * TK);
-        assertEq(cash.getDeposit(D1).decidedBy, JAMAL);
-
-        // Decided: not again.
-        vm.prank(farhana);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.DepositNotRecorded.selector, D1));
-        cash.approveDeposit(D1);
     }
 
-    function test_SuperAdminCountsAsOneOfTheTwo() public {
+    function test_SuperAdminRecordsAPayInToo() public {
         vm.prank(superAdmin);
         cash.recordDeposit(D1, RAHIM, 100 * TK, REF1);
         assertEq(cash.getDeposit(D1).recordedBy, Roles.SUPER_ADMIN_ID);
-        vm.prank(superAdmin);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.SamePerson.selector, Roles.SUPER_ADMIN_ID));
-        cash.approveDeposit(D1);
-        vm.prank(farhana);
-        cash.approveDeposit(D1);
         assertEq(_available(RAHIM), 100 * TK);
-    }
-
-    function test_RejectedPayInFreesItsReference() public {
-        vm.prank(farhana);
-        cash.recordDeposit(D1, SABBIR, 500 * TK, REF1);
-        vm.prank(jamal);
-        vm.expectRevert(CashLedger.ZeroValue.selector);
-        cash.rejectDeposit(D1, bytes32(0));
-        vm.expectEmit(address(cash));
-        emit CashLedger.DepositRejected(D1, SABBIR, keccak256("no such credit"), JAMAL);
-        vm.prank(jamal);
-        cash.rejectDeposit(D1, keccak256("no such credit"));
-        assertEq(uint8(cash.getDeposit(D1).status), uint8(CashLedger.DepositStatus.Rejected));
-        assertFalse(cash.refUsed(REF1));
-        assertEq(_available(SABBIR), 0);
-        // Recorded again, rightly this time.
-        _fund(D2, REF1, SABBIR, 400 * TK);
-        assertEq(_available(SABBIR), 400 * TK);
-        vm.prank(farhana);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.DepositNotRecorded.selector, D1));
-        cash.rejectDeposit(D1, keccak256("x"));
     }
 
     function test_PayInGuards() public {
@@ -170,12 +127,12 @@ contract CashLedgerTest is Test {
         cash.recordDeposit(D2, SABBIR, 1, REF2);
         vm.prank(sabbir);
         vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, sabbir, accountsRole));
-        cash.approveDeposit(D1);
+        cash.recordDeposit(D2, SABBIR, 1, REF2);
     }
 
     // --- taking money out ------------------------------------------------------
 
-    function test_WithdrawalLocksThenTwoAccountsPeoplePayIt() public {
+    function test_WithdrawalLocksThenOneAccountsPersonPaysIt() public {
         _fund(D1, REF1, SABBIR, 1_000 * TK);
         vm.expectEmit(address(cash));
         emit CashLedger.WithdrawalRequested(W1, SABBIR, 600 * TK);
@@ -187,31 +144,26 @@ contract CashLedgerTest is Test {
 
         vm.expectEmit(address(cash));
         emit CashLedger.PayoutRecorded(W1, SABBIR, REF2, FARHANA);
+        vm.expectEmit(address(cash));
+        emit CashLedger.PayoutConfirmed(W1, SABBIR, 600 * TK, FARHANA);
         vm.prank(farhana);
         cash.recordPayout(W1, REF2);
         CashLedger.Withdrawal memory w = cash.getWithdrawal(W1);
-        assertEq(uint8(w.status), uint8(CashLedger.WithdrawalStatus.Paid));
+        assertEq(uint8(w.status), uint8(CashLedger.WithdrawalStatus.Confirmed));
         assertEq(w.paidBy, FARHANA);
+        assertEq(w.decidedBy, FARHANA);
         assertEq(w.refHash, REF2);
-        // Paid: no longer the trader's to cancel.
-        vm.prank(sabbir);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.WithdrawalNotRequested.selector, W1));
-        cash.cancelWithdrawal(W1);
-        vm.prank(farhana);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.SamePerson.selector, FARHANA));
-        cash.confirmPayout(W1);
-
-        vm.expectEmit(address(cash));
-        emit CashLedger.PayoutConfirmed(W1, SABBIR, 600 * TK, JAMAL);
-        vm.prank(jamal);
-        cash.confirmPayout(W1);
+        // The money has left at once.
         assertEq(_available(SABBIR), 400 * TK);
         assertEq(_locked(SABBIR), 0);
         assertEq(cash.total(), 400 * TK);
-        assertEq(cash.getWithdrawal(W1).decidedBy, JAMAL);
+        // Paid: no longer the trader's to cancel, nor to pay again.
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.WithdrawalNotRequested.selector, W1));
+        cash.cancelWithdrawal(W1);
         vm.prank(jamal);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.PayoutNotRecorded.selector, W1));
-        cash.confirmPayout(W1);
+        vm.expectRevert(abi.encodeWithSelector(CashLedger.WithdrawalNotRequested.selector, W1));
+        cash.recordPayout(W1, keccak256("another ref"));
     }
 
     function test_TraderCancelsAWithdrawalNotYetPaid() public {
@@ -248,39 +200,6 @@ contract CashLedgerTest is Test {
         assertEq(_available(SABBIR), 300 * TK);
         assertEq(_locked(SABBIR), 0);
         assertEq(cash.getWithdrawal(W1).decidedBy, FARHANA);
-    }
-
-    function test_SecondPersonSendsAPayoutBackToBePaidAgain() public {
-        _fund(D1, REF1, SABBIR, 300 * TK);
-        vm.prank(sabbir);
-        cash.requestWithdrawal(W1, 300 * TK);
-        vm.prank(farhana);
-        cash.recordPayout(W1, REF2);
-        // Not the one who paid it.
-        vm.prank(farhana);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.SamePerson.selector, FARHANA));
-        cash.returnPayout(W1, keccak256("x"));
-        vm.prank(jamal);
-        vm.expectRevert(CashLedger.ZeroValue.selector);
-        cash.returnPayout(W1, bytes32(0));
-        vm.expectEmit(address(cash));
-        emit CashLedger.PayoutReturned(W1, SABBIR, keccak256("transfer bounced"), JAMAL);
-        vm.prank(jamal);
-        cash.returnPayout(W1, keccak256("transfer bounced"));
-        CashLedger.Withdrawal memory w = cash.getWithdrawal(W1);
-        assertEq(uint8(w.status), uint8(CashLedger.WithdrawalStatus.Requested));
-        assertEq(w.paidBy, bytes32(0));
-        assertFalse(cash.refUsed(REF2));
-        assertEq(_locked(SABBIR), 300 * TK); // still locked
-        vm.prank(jamal);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.PayoutNotRecorded.selector, W1));
-        cash.returnPayout(W1, keccak256("x"));
-        // Paid again, this time by the other, and confirmed by the first.
-        vm.prank(jamal);
-        cash.recordPayout(W1, REF2);
-        vm.prank(farhana);
-        cash.confirmPayout(W1);
-        assertEq(cash.total(), 0);
     }
 
     function test_WithdrawalGuards() public {
@@ -336,8 +255,6 @@ contract CashLedgerTest is Test {
         } else {
             vm.prank(farhana);
             cash.recordPayout(W1, keccak256("payout"));
-            vm.prank(jamal);
-            cash.confirmPayout(W1);
         }
         CashLedger.Balance memory a = cash.balanceOf(SABBIR);
         CashLedger.Balance memory b = cash.balanceOf(RAHIM);

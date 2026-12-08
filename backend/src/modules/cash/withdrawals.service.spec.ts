@@ -12,7 +12,7 @@ import {
   Role,
 } from '../../../test/support/unit';
 import { WithdrawalStatus } from './cash.enums';
-import { reasonFingerprint, WithdrawalsService } from './withdrawals.service';
+import { WithdrawalsService } from './withdrawals.service';
 
 const TRADER = '22222222-2222-4222-8222-222222222222';
 const ID = '55555555-5555-4555-8555-555555555555';
@@ -167,7 +167,7 @@ describe('WithdrawalsService', () => {
       expect(down.withdrawals.update).toHaveBeenCalledTimes(1);
     });
 
-    it('takes back a refusal’s or a return’s reason the ledger would not take', async () => {
+    it('takes back a refusal’s reason the ledger would not take', async () => {
       const refusing = build();
       refusing.chain.fail(revert('WithdrawalNotRequested'));
       await expect(
@@ -176,24 +176,6 @@ describe('WithdrawalsService', () => {
       expect(refusing.withdrawals.update).toHaveBeenLastCalledWith(
         { id: ID },
         { refusalReason: null },
-      );
-      const returning = build({
-        row: stored({
-          status: WithdrawalStatus.PAID,
-          paidById: 'someone-else',
-          returnReason: 'earlier',
-        }),
-      });
-      returning.chain.fail(revert('PayoutNotRecorded'));
-      await expect(
-        returning.service.sendBack(accounts, ID, 'bounced'),
-      ).rejects.toThrow();
-      expect(returning.withdrawals.update).toHaveBeenLastCalledWith(
-        { id: ID },
-        { returnReason: 'earlier' },
-      );
-      expect(reasonFingerprint('return', ID, 'bounced')).not.toBe(
-        reasonFingerprint('refusal', ID, 'bounced'),
       );
     });
 

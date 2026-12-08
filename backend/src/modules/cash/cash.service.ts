@@ -15,7 +15,6 @@ import { ContractRevertException } from '../../blockchain/errors/contract-errors
 import type { CashLedger } from '../../blockchain/generated';
 import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import { TransactionService } from '../../blockchain/tx/transaction.service';
-import { fingerprint } from '../../blockchain/utils/fingerprint';
 import { uuidToBytes32 } from '../../blockchain/utils/ids';
 import { poishaToTaka, takaToPoisha } from '../../blockchain/utils/money';
 import {
@@ -283,8 +282,9 @@ export class CashService {
   }
 
   /**
-   * One Accounts person matches a pay-in to the bank statement: the amount
-   * found there and its reference go on the ledger, waiting for a second.
+   * An Accounts person matches a pay-in to the bank statement: the amount
+   * found there and its reference go on the ledger, which credits the
+   * trader's balance at once.
    */
   async record(
     actor: AuthUser,
@@ -344,63 +344,33 @@ export class CashService {
     return this.one(actor, id);
   }
 
-  /** A second Accounts person approves a recorded pay-in: the balance goes up. */
-  async approve(actor: AuthUser, id: string): Promise<PayInDto> {
-    const payIn = await this.inStatus(id, PayInStatus.RECORDED);
-    if (payIn.recordedById === actor.id) {
-      throw new ForbiddenException({
-        message: 'A second Accounts person approves what one recorded',
-        code: ErrorCode.SAME_ACCOUNTS_PERSON,
-      });
-    }
-    await this.send(actor, (c) =>
-      c.approveDeposit.populateTransaction(uuidToBytes32(id)),
-    );
-    return this.one(actor, id);
-  }
-
   /**
-   * Rejects a pay-in with a reason the trader reads: one not yet recorded,
-   * here; one recorded, on the ledger too (its reference may be used again).
+   * Rejects a pay-in not yet recorded, with a reason the trader reads. One
+   * recorded is credited already: it can no longer be rejected.
    */
   async reject(actor: AuthUser, id: string, reason: string): Promise<PayInDto> {
     const payIn = await this.payIns.findOneBy({ id });
     if (!payIn) throw notFound();
-    if (payIn.status === PayInStatus.SUBMITTED) {
-      const done = await this.payIns.update(
-        { id, status: PayInStatus.SUBMITTED },
-        {
-          status: PayInStatus.REJECTED,
-          rejectionReason: reason,
-          decidedById: actor.id,
-          decidedAt: new Date(),
-        },
-      );
-      if (done.affected !== 1) throw changedMeanwhile();
-      await this.notify([payIn.participantId], {
-        category: NotificationCategory.OUTCOME,
-        kind: NotificationKind.PAY_IN_REJECTED,
-        title: 'Your pay-in was not accepted',
-        body: reason,
-        params: { amount: poishaToTaka(payIn.amount), reason },
-        subject: { type: 'pay-in', id },
-        key: `pay-in:${id}:rejected`,
-      });
-      return this.one(actor, id);
-    }
-    if (payIn.status !== PayInStatus.RECORDED) throw wrongStatus(payIn);
-    await this.payIns.update({ id }, { rejectionReason: reason });
-    try {
-      await this.send(actor, (c) =>
-        c.rejectDeposit.populateTransaction(
-          uuidToBytes32(id),
-          rejectionFingerprint(id, reason),
-        ),
-      );
-    } catch (error) {
-      await this.payIns.update({ id }, { rejectionReason: null });
-      throw error;
-    }
+    if (payIn.status !== PayInStatus.SUBMITTED) throw wrongStatus(payIn);
+    const done = await this.payIns.update(
+      { id, status: PayInStatus.SUBMITTED },
+      {
+        status: PayInStatus.REJECTED,
+        rejectionReason: reason,
+        decidedById: actor.id,
+        decidedAt: new Date(),
+      },
+    );
+    if (done.affected !== 1) throw changedMeanwhile();
+    await this.notify([payIn.participantId], {
+      category: NotificationCategory.OUTCOME,
+      kind: NotificationKind.PAY_IN_REJECTED,
+      title: 'Your pay-in was not accepted',
+      body: reason,
+      params: { amount: poishaToTaka(payIn.amount), reason },
+      subject: { type: 'pay-in', id },
+      key: `pay-in:${id}:rejected`,
+    });
     return this.one(actor, id);
   }
 
@@ -554,11 +524,6 @@ export class CashService {
       );
     }
   }
-}
-
-/** What the ledger keeps of a reason for rejecting a pay-in. */
-export function rejectionFingerprint(id: string, reason: string): string {
-  return fingerprint('cash.pay-in-rejection', { v: 1, payInId: id, reason });
 }
 
 const referenceContext = (id: string) => `pay_ins.reference:${id}`;

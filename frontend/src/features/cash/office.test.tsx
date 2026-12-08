@@ -118,47 +118,49 @@ describe('pay-ins for Accounts', () => {
     );
   });
 
-  it('lets a second person approve, never the one who recorded it', async () => {
-    const recorded = (id: string, by: object) =>
-      payIn({
-        id,
-        trader,
-        status: 'recorded',
-        creditedAmount: '4990.00',
-        statementReference: 'STMT-1',
-        recordedBy: by,
-        recordedAt: '2026-12-02T05:00:00Z',
-      });
-    const { sent, router } = await office(
+  it('credits a pay-in as it is recorded: one person, one step', async () => {
+    const { router } = await office(
       'super_admin',
-      <PayInsQueue search={{ tab: 'recorded' }} />,
-      '/cash?tab=recorded',
+      <PayInsQueue search={{ tab: 'approved' }} />,
+      '/cash?tab=approved',
       {
         '/api/pay-ins': () =>
-          paged([recorded('p1', me), recorded('p2', other)]),
+          paged([
+            payIn({
+              trader,
+              status: 'approved',
+              creditedAmount: '4990.00',
+              statementReference: 'STMT-1',
+              recordedBy: other,
+              recordedAt: '2026-12-02T05:00:00Z',
+              decidedBy: other,
+              decidedAt: '2026-12-02T05:00:00Z',
+            }),
+            // One left half-way before the single step: nothing more to do.
+            payIn({
+              id: 'p2',
+              trader,
+              status: 'recorded',
+              recordedBy: me,
+              recordedAt: '2026-12-02T05:00:00Z',
+            }),
+          ]),
       },
     );
-    expect(
-      await screen.findByText(
-        'You took the last step; a second Accounts person takes the next.',
-      ),
-    ).toBeTruthy();
     // What the statement showed differs from what was sent.
-    expect(screen.getAllByText('Found on the Statement')).toHaveLength(2);
-    expect(screen.getAllByText(/recorded by Karim Accounts/)).toHaveLength(1);
-    const approve = screen.getAllByRole('button', { name: /Approve/ });
-    expect(approve).toHaveLength(1);
-    await userEvent.click(approve[0]!);
-    const dialog = await screen.findByRole('dialog');
-    expect(
-      within(dialog).getByText(/Add ৳.4,990 to the Balance\?/),
-    ).toBeTruthy();
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Approve' }),
-    );
-    await waitFor(() =>
-      expect(posted(sent, '/api/pay-ins/p2/approve')).toHaveLength(1),
-    );
+    expect(await screen.findByText('Found on the Statement')).toBeTruthy();
+    expect(screen.getByText(/recorded by Karim Accounts/)).toBeTruthy();
+    // The recorder credited it: no second name.
+    expect(screen.queryByText(/approved by/)).toBeNull();
+    expect(screen.queryByRole('button', { name: /Approve/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Record/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Reject/ })).toBeNull();
+    // No "To Approve" tab any more.
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'To Record',
+      'Approved',
+      'Rejected',
+    ]);
     await userEvent.click(screen.getByRole('tab', { name: 'To Record' }));
     expect(router.state.location.search).toEqual({});
     await userEvent.click(screen.getByRole('tab', { name: 'Rejected' }));
@@ -317,61 +319,59 @@ describe('withdrawals for Accounts', () => {
         reason: 'Account closed',
       }),
     );
-    await userEvent.click(screen.getByRole('tab', { name: 'To Confirm' }));
-    expect(router.state.location.search).toEqual({ tab: 'paid' });
+    // No "To Confirm" tab any more.
+    expect(screen.getAllByRole('tab').map((tab) => tab.textContent)).toEqual([
+      'To Pay',
+      'Confirmed',
+      'Refused',
+      'Taken Back',
+    ]);
+    await userEvent.click(screen.getByRole('tab', { name: 'Confirmed' }));
+    expect(router.state.location.search).toEqual({ tab: 'confirmed' });
     await userEvent.click(screen.getByRole('tab', { name: 'To Pay' }));
     expect(router.state.location.search).toEqual({});
   });
 
-  it('has a second person confirm a payout or send it back', async () => {
-    const paid = (id: string, by: object) =>
-      withdrawal({
-        id,
-        trader,
-        status: 'paid',
-        paymentReference: 'OUT-1',
-        paidBy: by,
-        paidAt: '2026-12-02T06:00:00Z',
-        returnReason: 'Bounced once',
-        account: { ...withdrawal().account, districtName: null },
-      });
-    const { sent } = await office(
+  it('settles a payout as it is paid: one person, one step', async () => {
+    await office(
       'accounts',
-      <WithdrawalsQueue search={{ tab: 'paid' }} />,
+      <WithdrawalsQueue search={{ tab: 'confirmed' }} />,
       '/cash/withdrawals',
-      { '/api/withdrawals': () => paged([paid('w1', me), paid('w2', other)]) },
+      {
+        '/api/withdrawals': () =>
+          paged([
+            withdrawal({
+              trader,
+              status: 'confirmed',
+              paymentReference: 'OUT-1',
+              paidBy: other,
+              paidAt: '2026-12-02T06:00:00Z',
+              decidedBy: other,
+              decidedAt: '2026-12-02T06:00:00Z',
+              account: { ...withdrawal().account, districtName: null },
+            }),
+            // One left half-way before the single step: nothing more to do.
+            withdrawal({
+              id: 'w2',
+              trader,
+              status: 'paid',
+              paymentReference: 'OUT-2',
+              paidBy: me,
+              paidAt: '2026-12-02T06:00:00Z',
+              returnReason: 'Bounced once',
+            }),
+          ]),
+      },
     );
+    expect(await screen.findAllByText(/paid by/)).toHaveLength(2);
+    // The payer settled it: no second name.
+    expect(screen.queryByText(/confirmed by/)).toBeNull();
     expect(
-      await screen.findAllByText(
-        'You took the last step; a second Accounts person takes the next.',
-      ),
-    ).toHaveLength(1);
-    expect(
-      screen.getAllByText(/Sent back to be paid again: Bounced once/),
-    ).toHaveLength(2);
-    await userEvent.click(screen.getByRole('button', { name: /Confirm/ }));
-    let dialog = await screen.findByRole('dialog');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Confirm' }),
-    );
-    await waitFor(() =>
-      expect(posted(sent, '/api/withdrawals/w2/confirm')).toHaveLength(1),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(screen.getByRole('button', { name: /Send Back/ }));
-    dialog = await screen.findByRole('dialog');
-    await userEvent.type(
-      within(dialog).getByLabelText('Reason'),
-      'Not in the bank',
-    );
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Send Back' }),
-    );
-    await waitFor(() =>
-      expect(posted(sent, '/api/withdrawals/w2/return')[0]?.body).toEqual({
-        reason: 'Not in the bank',
-      }),
-    );
+      screen.getByText(/Sent back to be paid again: Bounced once/),
+    ).toBeTruthy();
+    for (const name of [/Confirm/, /Send Back/, /^Pay$/, /Refuse/]) {
+      expect(screen.queryByRole('button', { name })).toBeNull();
+    }
   });
 
   it('shows how each ended, and an empty or failed list', async () => {

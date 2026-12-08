@@ -10,12 +10,10 @@ import { Withdrawal } from './entities/withdrawal.entity';
 const EVENTS = [
   'DepositRecorded',
   'DepositApproved',
-  'DepositRejected',
   'WithdrawalRequested',
   'WithdrawalCancelled',
   'WithdrawalRefused',
   'PayoutRecorded',
-  'PayoutReturned',
   'PayoutConfirmed',
   'FundsLocked',
   'FundsUnlocked',
@@ -65,9 +63,8 @@ export class CashLedgerSync implements OnModuleInit {
     }
     // Replaying the ledger from the start rebuilds the balances: approved
     // pay-ins go back to recorded, and their approvals credit them again
-    // (recorded and rejected ones stay: replaying their events changes
-    // nothing, and a rejected one's reference may since be recorded again);
-    // every withdrawal that reached the ledger is asked for again.
+    // (one rejected before it reached the ledger stays as it is); every
+    // withdrawal that reached the ledger is asked for again.
     this.handlers.onReset(async (m) => {
       await m.query('DELETE FROM "cash_balances"');
       await m.query('DELETE FROM "cash_moves"');
@@ -163,14 +160,6 @@ export class CashLedgerSync implements OnModuleInit {
         );
         return;
       }
-
-      case 'DepositRejected':
-        await m.query(
-          `UPDATE "pay_ins" SET "status" = 'rejected', "decided_by_id" = $2, "decided_at" = $3
-            WHERE "id" = $1 AND "status" = 'recorded'`,
-          [id, bytes32ToUuidOrNull(String(a.rejectedBy)), when],
-        );
-        return;
     }
   }
 
@@ -249,11 +238,9 @@ export class CashLedgerSync implements OnModuleInit {
           1n,
           -1n,
         );
+      // Recorded and confirmed in the same transaction: paid, then gone.
       case 'PayoutRecorded':
         await move(WithdrawalStatus.REQUESTED, WithdrawalStatus.PAID);
-        return;
-      case 'PayoutReturned':
-        await move(WithdrawalStatus.PAID, WithdrawalStatus.REQUESTED);
         return;
       case 'PayoutConfirmed':
         return shift(

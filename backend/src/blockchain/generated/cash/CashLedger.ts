@@ -23,14 +23,12 @@ export declare namespace CashLedger {
     }
 
   export interface CashLedgerInterface extends Interface {
-    getFunction(nameOrSignature: "approveDeposit" | "balanceOf" | "cancelWithdrawal" | "confirmPayout" | "feesEarned" | "getDeposit" | "getWithdrawal" | "isLinkedContract" | "lockFunds" | "recordDeposit" | "recordPayout" | "refUsed" | "refuseWithdrawal" | "registry" | "rejectDeposit" | "requestWithdrawal" | "returnPayout" | "setLinkedContract" | "settleTrade" | "total" | "unlockFunds"): FunctionFragment;
+    getFunction(nameOrSignature: "balanceOf" | "cancelWithdrawal" | "feesEarned" | "getDeposit" | "getWithdrawal" | "isLinkedContract" | "lockFunds" | "recordDeposit" | "recordPayout" | "refUsed" | "refuseWithdrawal" | "registry" | "requestWithdrawal" | "setLinkedContract" | "settleTrade" | "total" | "unlockFunds"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "DepositApproved" | "DepositRecorded" | "DepositRejected" | "FeesEarned" | "FundsLocked" | "FundsUnlocked" | "LinkedContractSet" | "PayoutConfirmed" | "PayoutRecorded" | "PayoutReturned" | "TradeCredited" | "TradePaid" | "WithdrawalCancelled" | "WithdrawalRefused" | "WithdrawalRequested"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "DepositApproved" | "DepositRecorded" | "FeesEarned" | "FundsLocked" | "FundsUnlocked" | "LinkedContractSet" | "PayoutConfirmed" | "PayoutRecorded" | "TradeCredited" | "TradePaid" | "WithdrawalCancelled" | "WithdrawalRefused" | "WithdrawalRequested"): EventFragment;
 
-    encodeFunctionData(functionFragment: 'approveDeposit', values: [BytesLike]): string;
-encodeFunctionData(functionFragment: 'balanceOf', values: [BytesLike]): string;
+    encodeFunctionData(functionFragment: 'balanceOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'cancelWithdrawal', values: [BytesLike]): string;
-encodeFunctionData(functionFragment: 'confirmPayout', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'feesEarned', values?: undefined): string;
 encodeFunctionData(functionFragment: 'getDeposit', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getWithdrawal', values: [BytesLike]): string;
@@ -41,18 +39,14 @@ encodeFunctionData(functionFragment: 'recordPayout', values: [BytesLike, BytesLi
 encodeFunctionData(functionFragment: 'refUsed', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'refuseWithdrawal', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
-encodeFunctionData(functionFragment: 'rejectDeposit', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'requestWithdrawal', values: [BytesLike, BigNumberish]): string;
-encodeFunctionData(functionFragment: 'returnPayout', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'setLinkedContract', values: [AddressLike, boolean]): string;
 encodeFunctionData(functionFragment: 'settleTrade', values: [BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BigNumberish, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'total', values?: undefined): string;
 encodeFunctionData(functionFragment: 'unlockFunds', values: [BytesLike, BigNumberish, BytesLike]): string;
 
-    decodeFunctionResult(functionFragment: 'approveDeposit', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'balanceOf', data: BytesLike): Result;
+    decodeFunctionResult(functionFragment: 'balanceOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'cancelWithdrawal', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'confirmPayout', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'feesEarned', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getDeposit', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getWithdrawal', data: BytesLike): Result;
@@ -63,9 +57,7 @@ decodeFunctionResult(functionFragment: 'recordPayout', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'refUsed', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'refuseWithdrawal', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registry', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'rejectDeposit', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'requestWithdrawal', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'returnPayout', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'settleTrade', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'total', data: BytesLike): Result;
@@ -89,18 +81,6 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
       export type InputTuple = [depositId: BytesLike, participantId: BytesLike, amount: BigNumberish, refHash: BytesLike, recordedBy: BytesLike];
       export type OutputTuple = [depositId: string, participantId: string, amount: bigint, refHash: string, recordedBy: string];
       export interface OutputObject {depositId: string, participantId: string, amount: bigint, refHash: string, recordedBy: string };
-      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
-      export type Filter = TypedDeferredTopicFilter<Event>
-      export type Log = TypedEventLog<Event>
-      export type LogDescription = TypedLogDescription<Event>
-    }
-
-  
-
-    export namespace DepositRejectedEvent {
-      export type InputTuple = [depositId: BytesLike, participantId: BytesLike, reasonHash: BytesLike, rejectedBy: BytesLike];
-      export type OutputTuple = [depositId: string, participantId: string, reasonHash: string, rejectedBy: string];
-      export interface OutputObject {depositId: string, participantId: string, reasonHash: string, rejectedBy: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -173,18 +153,6 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
       export type InputTuple = [withdrawalId: BytesLike, participantId: BytesLike, refHash: BytesLike, paidBy: BytesLike];
       export type OutputTuple = [withdrawalId: string, participantId: string, refHash: string, paidBy: string];
       export interface OutputObject {withdrawalId: string, participantId: string, refHash: string, paidBy: string };
-      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
-      export type Filter = TypedDeferredTopicFilter<Event>
-      export type Log = TypedEventLog<Event>
-      export type LogDescription = TypedLogDescription<Event>
-    }
-
-  
-
-    export namespace PayoutReturnedEvent {
-      export type InputTuple = [withdrawalId: BytesLike, participantId: BytesLike, reasonHash: BytesLike, returnedBy: BytesLike];
-      export type OutputTuple = [withdrawalId: string, participantId: string, reasonHash: string, returnedBy: string];
-      export interface OutputObject {withdrawalId: string, participantId: string, reasonHash: string, returnedBy: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -287,14 +255,6 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
 
     
     
-    approveDeposit: TypedContractMethod<
-      [depositId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
     balanceOf: TypedContractMethod<
       [participantId: BytesLike, ],
       [CashLedger.BalanceStructOutput],
@@ -304,14 +264,6 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
 
     
     cancelWithdrawal: TypedContractMethod<
-      [withdrawalId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    confirmPayout: TypedContractMethod<
       [withdrawalId: BytesLike, ],
       [void],
       'nonpayable'
@@ -399,24 +351,8 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
     
 
     
-    rejectDeposit: TypedContractMethod<
-      [depositId: BytesLike, reasonHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
     requestWithdrawal: TypedContractMethod<
       [withdrawalId: BytesLike, amount: BigNumberish, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
-    returnPayout: TypedContractMethod<
-      [withdrawalId: BytesLike, reasonHash: BytesLike, ],
       [void],
       'nonpayable'
     >
@@ -457,22 +393,12 @@ decodeFunctionResult(functionFragment: 'unlockFunds', data: BytesLike): Result;
 
     getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
-    getFunction(nameOrSignature: 'approveDeposit'): TypedContractMethod<
-      [depositId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'balanceOf'): TypedContractMethod<
+    getFunction(nameOrSignature: 'balanceOf'): TypedContractMethod<
       [participantId: BytesLike, ],
       [CashLedger.BalanceStructOutput],
       'view'
     >;
 getFunction(nameOrSignature: 'cancelWithdrawal'): TypedContractMethod<
-      [withdrawalId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'confirmPayout'): TypedContractMethod<
       [withdrawalId: BytesLike, ],
       [void],
       'nonpayable'
@@ -527,18 +453,8 @@ getFunction(nameOrSignature: 'registry'): TypedContractMethod<
       [string],
       'view'
     >;
-getFunction(nameOrSignature: 'rejectDeposit'): TypedContractMethod<
-      [depositId: BytesLike, reasonHash: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
 getFunction(nameOrSignature: 'requestWithdrawal'): TypedContractMethod<
       [withdrawalId: BytesLike, amount: BigNumberish, ],
-      [void],
-      'nonpayable'
-    >;
-getFunction(nameOrSignature: 'returnPayout'): TypedContractMethod<
-      [withdrawalId: BytesLike, reasonHash: BytesLike, ],
       [void],
       'nonpayable'
     >;
@@ -565,14 +481,12 @@ getFunction(nameOrSignature: 'unlockFunds'): TypedContractMethod<
 
     getEvent(key: 'DepositApproved'): TypedContractEvent<DepositApprovedEvent.InputTuple, DepositApprovedEvent.OutputTuple, DepositApprovedEvent.OutputObject>;
 getEvent(key: 'DepositRecorded'): TypedContractEvent<DepositRecordedEvent.InputTuple, DepositRecordedEvent.OutputTuple, DepositRecordedEvent.OutputObject>;
-getEvent(key: 'DepositRejected'): TypedContractEvent<DepositRejectedEvent.InputTuple, DepositRejectedEvent.OutputTuple, DepositRejectedEvent.OutputObject>;
 getEvent(key: 'FeesEarned'): TypedContractEvent<FeesEarnedEvent.InputTuple, FeesEarnedEvent.OutputTuple, FeesEarnedEvent.OutputObject>;
 getEvent(key: 'FundsLocked'): TypedContractEvent<FundsLockedEvent.InputTuple, FundsLockedEvent.OutputTuple, FundsLockedEvent.OutputObject>;
 getEvent(key: 'FundsUnlocked'): TypedContractEvent<FundsUnlockedEvent.InputTuple, FundsUnlockedEvent.OutputTuple, FundsUnlockedEvent.OutputObject>;
 getEvent(key: 'LinkedContractSet'): TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
 getEvent(key: 'PayoutConfirmed'): TypedContractEvent<PayoutConfirmedEvent.InputTuple, PayoutConfirmedEvent.OutputTuple, PayoutConfirmedEvent.OutputObject>;
 getEvent(key: 'PayoutRecorded'): TypedContractEvent<PayoutRecordedEvent.InputTuple, PayoutRecordedEvent.OutputTuple, PayoutRecordedEvent.OutputObject>;
-getEvent(key: 'PayoutReturned'): TypedContractEvent<PayoutReturnedEvent.InputTuple, PayoutReturnedEvent.OutputTuple, PayoutReturnedEvent.OutputObject>;
 getEvent(key: 'TradeCredited'): TypedContractEvent<TradeCreditedEvent.InputTuple, TradeCreditedEvent.OutputTuple, TradeCreditedEvent.OutputObject>;
 getEvent(key: 'TradePaid'): TypedContractEvent<TradePaidEvent.InputTuple, TradePaidEvent.OutputTuple, TradePaidEvent.OutputObject>;
 getEvent(key: 'WithdrawalCancelled'): TypedContractEvent<WithdrawalCancelledEvent.InputTuple, WithdrawalCancelledEvent.OutputTuple, WithdrawalCancelledEvent.OutputObject>;
@@ -587,10 +501,6 @@ getEvent(key: 'WithdrawalRequested'): TypedContractEvent<WithdrawalRequestedEven
 
       'DepositRecorded(bytes32,bytes32,uint256,bytes32,bytes32)': TypedContractEvent<DepositRecordedEvent.InputTuple, DepositRecordedEvent.OutputTuple, DepositRecordedEvent.OutputObject>;
       DepositRecorded: TypedContractEvent<DepositRecordedEvent.InputTuple, DepositRecordedEvent.OutputTuple, DepositRecordedEvent.OutputObject>;
-    
-
-      'DepositRejected(bytes32,bytes32,bytes32,bytes32)': TypedContractEvent<DepositRejectedEvent.InputTuple, DepositRejectedEvent.OutputTuple, DepositRejectedEvent.OutputObject>;
-      DepositRejected: TypedContractEvent<DepositRejectedEvent.InputTuple, DepositRejectedEvent.OutputTuple, DepositRejectedEvent.OutputObject>;
     
 
       'FeesEarned(bytes32,uint256)': TypedContractEvent<FeesEarnedEvent.InputTuple, FeesEarnedEvent.OutputTuple, FeesEarnedEvent.OutputObject>;
@@ -615,10 +525,6 @@ getEvent(key: 'WithdrawalRequested'): TypedContractEvent<WithdrawalRequestedEven
 
       'PayoutRecorded(bytes32,bytes32,bytes32,bytes32)': TypedContractEvent<PayoutRecordedEvent.InputTuple, PayoutRecordedEvent.OutputTuple, PayoutRecordedEvent.OutputObject>;
       PayoutRecorded: TypedContractEvent<PayoutRecordedEvent.InputTuple, PayoutRecordedEvent.OutputTuple, PayoutRecordedEvent.OutputObject>;
-    
-
-      'PayoutReturned(bytes32,bytes32,bytes32,bytes32)': TypedContractEvent<PayoutReturnedEvent.InputTuple, PayoutReturnedEvent.OutputTuple, PayoutReturnedEvent.OutputObject>;
-      PayoutReturned: TypedContractEvent<PayoutReturnedEvent.InputTuple, PayoutReturnedEvent.OutputTuple, PayoutReturnedEvent.OutputObject>;
     
 
       'TradeCredited(bytes32,bytes32,uint256)': TypedContractEvent<TradeCreditedEvent.InputTuple, TradeCreditedEvent.OutputTuple, TradeCreditedEvent.OutputObject>;

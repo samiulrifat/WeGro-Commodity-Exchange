@@ -178,11 +178,13 @@ describe('Cash accounts (node + database)', () => {
           amount: '4990',
         })
         .expect(200);
+      // Credited at once: one Accounts person is enough.
       expect(recorded.body.data).toMatchObject({
-        status: 'recorded',
+        status: 'approved',
         creditedAmount: '4990.00',
         statementReference: ref('STMT-1').toUpperCase(),
         recordedBy: { id: user.accounts.id },
+        decidedBy: { id: user.accounts.id },
       });
       const onLedger = await cash().getDeposit(uuidToBytes32(id));
       expect(onLedger.amount).toBe(499_000n);
@@ -193,15 +195,6 @@ describe('Cash accounts (node + database)', () => {
           .statementReference,
       ).toBeNull();
 
-      // Not by the one who recorded it.
-      const same = await as(t.accounts)
-        .post(`/pay-ins/${id}/approve`)
-        .expect(403);
-      expect(same.body.code).toBe('SAME_ACCOUNTS_PERSON');
-      const approved = await as(t.super_admin)
-        .post(`/pay-ins/${id}/approve`)
-        .expect(200);
-      expect(approved.body.data).toMatchObject({ status: 'approved' });
       expect(await balance()).toMatchObject({
         available: (Number(before.available) + 4990).toFixed(2),
         awaiting: before.awaiting,
@@ -210,13 +203,20 @@ describe('Cash accounts (node + database)', () => {
       expect(onChain.available).toBe(
         BigInt(Math.round(Number(before.available) * 100)) + 499_000n,
       );
+      // Credited: neither recorded again nor rejected.
       const again = await as(t.accounts)
-        .post(`/pay-ins/${id}/approve`)
+        .post(`/pay-ins/${id}/record`, {
+          statementReference: ref('STMT-1B'),
+          amount: '4990',
+        })
         .expect(409);
       expect(again.body.code).toBe('PAY_IN_WRONG_STATUS');
+      await as(t.accounts)
+        .post(`/pay-ins/${id}/reject`, { reason: 'Too late' })
+        .expect(409);
     });
 
-    it('rejects a pay-in before it is recorded, or after, freeing its reference', async () => {
+    it('rejects a pay-in before it is recorded, and takes each reference once', async () => {
       const first = (await cashDeposit('300').expect(201)).body.data.id;
       const no = await as(t.accounts)
         .post(`/pay-ins/${first}/reject`, { reason: 'No such deposit' })
@@ -233,28 +233,7 @@ describe('Cash accounts (node + database)', () => {
         })
         .expect(409);
 
-      const second = (await cashDeposit('400').expect(201)).body.data.id;
-      await as(t.accounts)
-        .post(`/pay-ins/${second}/record`, {
-          statementReference: ref('STMT-2'),
-          amount: '400',
-        })
-        .expect(200);
-      const rejected = await as(t.super_admin)
-        .post(`/pay-ins/${second}/reject`, { reason: 'Credited to another' })
-        .expect(200);
-      expect(rejected.body.data).toMatchObject({
-        status: 'rejected',
-        rejectionReason: 'Credited to another',
-      });
-      expect(
-        Number((await cash().getDeposit(uuidToBytes32(second))).status),
-      ).toBe(3);
-      await as(t.accounts)
-        .post(`/pay-ins/${second}/reject`, { reason: 'again' })
-        .expect(409);
-      // Its reference may be recorded again, rightly this time (by the
-      // super admin: Accounts is then asked to approve it).
+      // The super admin records one too.
       const third = (await cashDeposit('400').expect(201)).body.data.id;
       await as(t.super_admin)
         .post(`/pay-ins/${third}/record`, {
@@ -393,9 +372,10 @@ describe('Cash accounts (node + database)', () => {
             .data.items as Array<{ kind: string }>
         ).map((n) => n.kind);
       expect(await kinds(t.accounts)).toContain('pay-in.submitted');
-      expect(await kinds(t.accounts)).toContain('pay-in.recorded');
+      // No second person is asked to approve.
+      expect(await kinds(t.accounts)).not.toContain('pay-in.recorded');
       // The super admin is told only of what they alone act on.
-      expect(await kinds(t.super_admin)).not.toContain('pay-in.recorded');
+      expect(await kinds(t.super_admin)).not.toContain('pay-in.submitted');
       expect(await kinds(t.buyer)).toEqual(
         expect.arrayContaining(['pay-in.approved', 'pay-in.rejected']),
       );
@@ -489,7 +469,7 @@ describe('Cash accounts (node + database)', () => {
       });
     });
 
-    it('is paid by one Accounts person and confirmed by another, or sent back', async () => {
+    it('is paid by one Accounts person, and the money leaves at once', async () => {
       const before = await balance();
       const id = (await ask('1500').expect(201)).body.data.id;
       const queue = await as(t.accounts)
@@ -501,50 +481,24 @@ describe('Cash accounts (node + database)', () => {
         .post(`/withdrawals/${id}/pay`, { paymentReference: ref('OUT-1') })
         .expect(200);
       expect(paid.body.data).toMatchObject({
-        status: 'paid',
+        status: 'confirmed',
         paymentReference: ref('OUT-1').toUpperCase(),
         paidBy: { id: user.accounts.id },
-      });
-      // Paid: no longer the trader's to cancel, nor Accounts' to refuse.
-      await as(t.buyer).post(`/withdrawals/${id}/cancel`).expect(409);
-      await as(t.accounts)
-        .post(`/withdrawals/${id}/refuse`, { reason: 'late' })
-        .expect(409);
-      const same = await as(t.accounts)
-        .post(`/withdrawals/${id}/confirm`)
-        .expect(403);
-      expect(same.body.code).toBe('SAME_ACCOUNTS_PERSON');
-      await as(t.accounts)
-        .post(`/withdrawals/${id}/return`, { reason: 'mine' })
-        .expect(403);
-
-      // The second person sends it back: it waits to be paid again.
-      const returned = await as(t.super_admin)
-        .post(`/withdrawals/${id}/return`, { reason: 'Transfer bounced' })
-        .expect(200);
-      expect(returned.body.data).toMatchObject({
-        status: 'requested',
-        paymentReference: null,
-        paidBy: null,
-        returnReason: 'Transfer bounced',
-      });
-      expect((await balance()).locked).toBe('1500.00');
-
-      // Paid again (its reference free again), and confirmed by the other.
-      await as(t.super_admin)
-        .post(`/withdrawals/${id}/pay`, { paymentReference: ref('OUT-1') })
-        .expect(200);
-      const done = await as(t.accounts)
-        .post(`/withdrawals/${id}/confirm`)
-        .expect(200);
-      expect(done.body.data).toMatchObject({
-        status: 'confirmed',
         decidedBy: { id: user.accounts.id },
       });
       expect(await balance()).toMatchObject({
         available: (Number(before.available) - 1500).toFixed(2),
         locked: '0.00',
       });
+      // Paid: no longer the trader's to cancel, nor Accounts' to refuse or
+      // pay again.
+      await as(t.buyer).post(`/withdrawals/${id}/cancel`).expect(409);
+      await as(t.accounts)
+        .post(`/withdrawals/${id}/refuse`, { reason: 'late' })
+        .expect(409);
+      await as(t.super_admin)
+        .post(`/withdrawals/${id}/pay`, { paymentReference: ref('OUT-1B') })
+        .expect(409);
 
       // A payment reference is recorded once.
       const next = (await ask('10').expect(201)).body.data.id;
@@ -586,13 +540,10 @@ describe('Cash accounts (node + database)', () => {
             .data.items as Array<{ kind: string }>
         ).map((n) => n.kind);
       expect(await kinds(t.accounts)).toEqual(
-        expect.arrayContaining([
-          'withdrawal.requested',
-          'withdrawal.cancelled',
-          'withdrawal.paid',
-          'withdrawal.returned',
-        ]),
+        expect.arrayContaining(['withdrawal.requested', 'withdrawal.cancelled']),
       );
+      // No second person is asked to confirm a payout.
+      expect(await kinds(t.accounts)).not.toContain('withdrawal.paid');
       expect(await kinds(t.buyer)).toEqual(
         expect.arrayContaining(['withdrawal.refused', 'withdrawal.confirmed']),
       );
@@ -665,14 +616,15 @@ describe('Cash accounts (node + database)', () => {
       expect(await told(t.accounts)).toEqual([]);
     });
 
-    it('matches when the bank holds every balance, a pay-in not yet approved and less a payout not yet confirmed', async () => {
+    it('matches when the bank holds every balance, as each pay-in and payout is recorded', async () => {
       const bank = (extra: number) => (owed + extra).toFixed(2);
       expect(await reconcile(bank(0))).toMatchObject({
         status: 'matched',
         difference: '0.00',
       });
 
-      // Money arrives and is recorded: in the bank, not yet in a balance.
+      // Money arrives and is recorded: in the bank and in a balance at once.
+      const before = await reconcile(bank(0));
       const sent = await cashDeposit('700').expect(201);
       const id = sent.body.data.id as string;
       await as(t.accounts)
@@ -681,16 +633,13 @@ describe('Cash accounts (node + database)', () => {
           amount: '700',
         })
         .expect(200);
-      const pending = await reconcile(bank(700));
-      expect(pending).toMatchObject({ status: 'matched' });
-      await as(t.super_admin).post(`/pay-ins/${id}/approve`).expect(200);
       expect(await reconcile(bank(700))).toMatchObject({
         status: 'matched',
-        ledgerTotal: (Number(pending.ledgerTotal) + 700).toFixed(2),
-        pendingPayIns: (Number(pending.pendingPayIns) - 700).toFixed(2),
+        ledgerTotal: (Number(before.ledgerTotal) + 700).toFixed(2),
+        pendingPayIns: '0.00',
       });
 
-      // A payout leaves the bank before a second person confirms it.
+      // A payout leaves the bank and the balance together.
       const asked = await as(t.buyer)
         .post('/withdrawals', { amount: '300' })
         .expect(201);
@@ -698,8 +647,6 @@ describe('Cash accounts (node + database)', () => {
       await as(t.accounts)
         .post(`/withdrawals/${out}/pay`, { paymentReference: ref('OUT-REC') })
         .expect(200);
-      expect(await reconcile(bank(400))).toMatchObject({ status: 'matched' });
-      await as(t.super_admin).post(`/withdrawals/${out}/confirm`).expect(200);
       expect(await reconcile(bank(400))).toMatchObject({ status: 'matched' });
       // A poisha off is a mismatch.
       expect(await reconcile(bank(400.01))).toMatchObject({
@@ -826,12 +773,10 @@ describe('Cash accounts (node + database)', () => {
       const queues = (await as(t.accounts).get('/dashboard').expect(200)).body
         .data.queues as Array<{ key: string; count: number }>;
       const count = (key: string) => queues.find((q) => q.key === key)?.count;
-      const [submitted, recorded, requested, paid] = await Promise.all(
+      const [submitted, requested] = await Promise.all(
         [
           ['pay_ins', 'submitted'],
-          ['pay_ins', 'recorded'],
           ['withdrawals', 'requested'],
-          ['withdrawals', 'paid'],
         ].map(async ([table, status]) =>
           Number(
             (
@@ -844,10 +789,13 @@ describe('Cash accounts (node + database)', () => {
         ),
       );
       expect(count('pay-ins.to-record')).toBe(submitted);
-      expect(count('pay-ins.to-approve')).toBe(recorded);
       expect(count('withdrawals.to-pay')).toBe(requested);
-      expect(count('withdrawals.to-confirm')).toBe(paid);
-      expect(submitted + recorded + requested).toBeGreaterThan(0);
+      // No second steps any more.
+      expect(queues.map((q) => q.key)).toEqual([
+        'pay-ins.to-record',
+        'withdrawals.to-pay',
+      ]);
+      expect(submitted + requested).toBeGreaterThan(0);
     });
   });
 

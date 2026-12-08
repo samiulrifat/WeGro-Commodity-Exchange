@@ -1,14 +1,12 @@
 import { Link } from '@tanstack/react-router';
-import { BadgeCheck, Banknote, Undo2, X } from 'lucide-react';
+import { Banknote, Undo2, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type WithdrawalDto,
   useCashCancelWithdrawalMutation,
-  useCashConfirmWithdrawalMutation,
   useCashPayWithdrawalMutation,
   useCashRefuseWithdrawalMutation,
-  useCashReturnWithdrawalMutation,
 } from '@/api/generated/cash';
 import { actsAs } from '@/app/navigation';
 import { Amount } from '@/components/payments/payment-parts';
@@ -19,13 +17,13 @@ import { useAppSelector } from '@/store/hooks';
 import { StepDialog } from './cash-parts';
 import { WITHDRAWAL_TONE, withdrawalPath } from './cash-utils';
 
-type Step = 'cancel' | 'pay' | 'refuse' | 'confirm' | 'return';
+type Step = 'cancel' | 'pay' | 'refuse';
 
 /**
  * One withdrawal: the amount set aside, the bank account it goes to (as it
  * was when asked), and the next step: the trader may take it back until it
- * is paid; one Accounts person pays it or refuses it, another confirms the
- * payment or sends it back to be paid again.
+ * is paid; one Accounts person pays it, and it leaves the balance at once,
+ * or refuses it.
  */
 export function WithdrawalCard({
   withdrawal: w,
@@ -41,15 +39,14 @@ export function WithdrawalCard({
   const [cancel] = useCashCancelWithdrawalMutation();
   const [pay] = useCashPayWithdrawalMutation();
   const [refuse] = useCashRefuseWithdrawalMutation();
-  const [confirm] = useCashConfirmWithdrawalMutation();
-  const [sendBack] = useCashReturnWithdrawalMutation();
   const mine = user.id === w.trader.id;
   const accounts = actsAs(user.role, 'accounts');
-  const paidByMe = w.paidBy?.id === user.id;
   const title = mine
     ? t('cash.withdrawalOf', { amount: fmt.taka(w.amount) })
     : w.trader.fullName;
   const a = w.account;
+  // Paying now settles at once: the payer decided it too.
+  const samePerson = !!w.paidBy && w.decidedBy?.id === w.paidBy.id;
   return (
     <article className="grid gap-3 rounded-2xl border bg-card p-4">
       <div className="flex flex-wrap items-start justify-between gap-2">
@@ -95,9 +92,10 @@ export function WithdrawalCard({
           {w.paidBy &&
             w.paidAt &&
             t('cash.paidBy', { name: w.paidBy.fullName, at: w.paidAt })}
-          {w.paidBy && w.decidedBy && ' · '}
+          {w.paidBy && w.decidedBy && !samePerson && ' · '}
           {w.decidedBy &&
             w.decidedAt &&
+            !samePerson &&
             t(`cash.decidedBy.${w.status}`, {
               name: w.decidedBy.fullName,
               at: w.decidedAt,
@@ -137,23 +135,6 @@ export function WithdrawalCard({
             </Button>
           </>
         )}
-        {accounts &&
-          !mine &&
-          w.status === 'paid' &&
-          (paidByMe ? (
-            <p className="text-sm text-muted-foreground">
-              {t('cash.secondPerson')}
-            </p>
-          ) : (
-            <>
-              <Button onClick={() => setStep('confirm')}>
-                <BadgeCheck /> {t('cash.confirm')}
-              </Button>
-              <Button variant="outline" onClick={() => setStep('return')}>
-                <Undo2 /> {t('cash.sendBack')}
-              </Button>
-            </>
-          ))}
       </div>
       {step === 'cancel' && (
         <StepDialog
@@ -194,32 +175,6 @@ export function WithdrawalCard({
           done={t('cash.refused')}
           onSubmit={(v) =>
             refuse({ id: w.id, rejectProofDto: { reason: v.reason! } }).unwrap()
-          }
-          onClose={() => setStep(null)}
-        />
-      )}
-      {step === 'confirm' && (
-        <StepDialog
-          title={t('cash.confirmTitle', { amount: fmt.taka(w.amount) })}
-          text={t('cash.confirmText')}
-          confirm={t('cash.confirm')}
-          done={t('cash.confirmed')}
-          onSubmit={() => confirm({ id: w.id }).unwrap()}
-          onClose={() => setStep(null)}
-        />
-      )}
-      {step === 'return' && (
-        <StepDialog
-          title={t('cash.sendBackTitle')}
-          text={t('cash.sendBackText')}
-          fields={['reason']}
-          confirm={t('cash.sendBack')}
-          done={t('cash.sentBack')}
-          onSubmit={(v) =>
-            sendBack({
-              id: w.id,
-              rejectProofDto: { reason: v.reason! },
-            }).unwrap()
           }
           onClose={() => setStep(null)}
         />

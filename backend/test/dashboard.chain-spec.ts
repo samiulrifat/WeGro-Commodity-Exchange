@@ -46,9 +46,7 @@ const ALL_QUEUES = [
   'releases.disputed',
   'surveillance.open',
   'pay-ins.to-record',
-  'pay-ins.to-approve',
   'withdrawals.to-pay',
-  'withdrawals.to-confirm',
 ];
 
 describe('Dashboard (node + database)', () => {
@@ -167,14 +165,13 @@ describe('Dashboard (node + database)', () => {
           .attach('files', jpeg(`dash-${RUN}-${amount}`), 'slip.jpg')
           .expect(201)
       ).body.data.id as string;
-    const approved = await payIn('20000');
+    const credited = await payIn('20000');
     await as(t.accounts)
-      .post(`/pay-ins/${approved}/record`, {
+      .post(`/pay-ins/${credited}/record`, {
         statementReference: ref('STMT'),
         amount: '20000',
       })
       .expect(200);
-    await as(t.super_admin).post(`/pay-ins/${approved}/approve`).expect(200);
     sent = await payIn('500');
 
     // The seller's maize in store; the buyer's bid takes 100 kg of it.
@@ -213,14 +210,13 @@ describe('Dashboard (node + database)', () => {
       .data as { buy: { fee: string }; sell: { fee: string } };
     fees = Number(both.buy.fee) + Number(both.sell.fee);
 
-    // The buyer takes money out: once paid and confirmed, once waiting.
+    // The buyer takes money out: once paid, once waiting.
     const out = (
       await as(t.buyer).post('/withdrawals', { amount: '1000' }).expect(201)
     ).body.data.id as string;
     await as(t.accounts)
       .post(`/withdrawals/${out}/pay`, { paymentReference: ref('OUT') })
       .expect(200);
-    await as(t.super_admin).post(`/withdrawals/${out}/confirm`).expect(200);
     waiting = (
       await as(t.buyer).post('/withdrawals', { amount: '250' }).expect(201)
     ).body.data.id as string;
@@ -275,10 +271,6 @@ describe('Dashboard (node + database)', () => {
         },
       ],
     });
-    expect(queue(d, 'pay-ins.to-approve')).toMatchObject({
-      count: 0,
-      oldest: [],
-    });
     expect(queue(d, 'withdrawals.to-pay')).toMatchObject({
       count: 1,
       oldest: [{ id: waiting, params: { amount: '250.00' } }],
@@ -290,9 +282,7 @@ describe('Dashboard (node + database)', () => {
       (await dashboard(token)).queues.map((q: Queue) => q.key);
     expect(await keys(t.accounts)).toEqual([
       'pay-ins.to-record',
-      'pay-ins.to-approve',
       'withdrawals.to-pay',
-      'withdrawals.to-confirm',
     ]);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);
@@ -324,7 +314,6 @@ describe('Dashboard (node + database)', () => {
     await as(t.accounts)
       .post(`/withdrawals/${waiting}/pay`, { paymentReference: ref('OUT') })
       .expect(200);
-    await as(t.super_admin).post(`/withdrawals/${waiting}/confirm`).expect(200);
     let d = await dashboard(t.accounts);
     // The queue is live; the figures are a minute old at most.
     expect(queue(d, 'withdrawals.to-pay').count).toBe(0);

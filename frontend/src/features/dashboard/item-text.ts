@@ -56,12 +56,10 @@ export function useItemText() {
         return product ? t('dashboard.item.alertOn', { rule, product }) : rule;
       }
       case 'pay-ins.to-record':
-      case 'pay-ins.to-approve':
         return t('dashboard.item.payIn', {
           amount: fmt.taka(str(p, 'amount')),
         });
       case 'withdrawals.to-pay':
-      case 'withdrawals.to-confirm':
         return t('dashboard.item.withdrawal', {
           amount: fmt.taka(str(p, 'amount')),
         });

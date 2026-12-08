@@ -461,9 +461,42 @@ describe('Data tools (node + database)', () => {
   });
 
   describe('sample data', () => {
-    it('builds every story through the real services, all agreeing with the ledger', async () => {
-      const seeder = new Seeder(chain.app, { scale: 1, log: () => undefined });
+    it('builds the market past and every story through the real services, all agreeing with the ledger', async () => {
+      const seeder = new Seeder(chain.app, {
+        scale: 1,
+        historyDays: 31,
+        log: () => undefined,
+      });
       const summary = await seeder.run();
+      // The market past's people, apart from the stories'.
+      const past: string[] = (
+        await db.query(
+          `SELECT internal_id AS id FROM import_records
+            WHERE kind = 'person' AND (external_id LIKE 'S-FARMER-%' OR external_id LIKE 'S-TRADER-%')`,
+        )
+      ).map((r: { id: string }) => r.id);
+      expect(past).toHaveLength(8);
+      expect(summary.history.days).toBe(31);
+      expect(summary.history.trades).toBeGreaterThan(0);
+      // Every past trade between them, at the times planned: after the
+      // day the crop came in, in trading hours (10:00 to 17:00 Dhaka).
+      const pastTrades: Array<{ hour: number }> = await db.query(
+        `SELECT EXTRACT(HOUR FROM traded_at AT TIME ZONE 'Asia/Dhaka')::int AS hour
+           FROM trades WHERE buyer_id::text = ANY($1::text[])`,
+        [past],
+      );
+      expect(pastTrades).toHaveLength(summary.history.trades);
+      for (const t of pastTrades) {
+        expect(t.hour).toBeGreaterThanOrEqual(10);
+        expect(t.hour).toBeLessThan(17);
+      }
+      expect(
+        await db.query(
+          `SELECT COUNT(*)::int AS n FROM trades
+            WHERE seller_id::text = ANY($1::text[]) AND NOT buyer_id::text = ANY($1::text[])`,
+          [past],
+        ),
+      ).toEqual([{ n: 0 }]);
       // Everyone can sign in: one one-time password per sample person.
       expect(summary.credentials).toHaveLength(summary.people);
       expect(
@@ -483,10 +516,23 @@ describe('Data tools (node + database)', () => {
       const orders = Object.fromEntries(
         (
           await db.query(
-            `SELECT side || ' ' || status AS k, COUNT(*)::int AS n FROM orders GROUP BY 1`,
+            `SELECT side || ' ' || status AS k, COUNT(*)::int AS n FROM orders
+              WHERE NOT participant_id::text = ANY($1::text[]) GROUP BY 1`,
+            [past],
           )
         ).map((r: { k: string; n: number }) => [r.k, r.n]),
       );
+      // The past's orders all met in full.
+      expect(
+        await db.query(
+          `SELECT side || ' ' || status AS k, COUNT(*)::int AS n FROM orders
+            WHERE participant_id::text = ANY($1::text[]) GROUP BY 1 ORDER BY 1`,
+          [past],
+        ),
+      ).toEqual([
+        { k: 'ask filled', n: summary.history.trades },
+        { k: 'bid filled', n: summary.history.trades },
+      ]);
       // Traded: both filled. Part sold: the bid filled, the ask's rest
       // waiting. Open orders: an ask and a bid that do not meet.
       expect(orders).toEqual({
@@ -495,28 +541,48 @@ describe('Data tools (node + database)', () => {
         'ask open': 2,
         'bid open': 1,
       });
-      expect(await count(`SELECT COUNT(*) AS n FROM trades`)).toBe(2);
+      expect(await count(`SELECT COUNT(*) AS n FROM trades`)).toBe(
+        2 + summary.history.trades,
+      );
       // Collections: one waiting at the gate, one collected, one disputed.
+      // The past: on day 20 a trader collected 300 kg of what they bought;
+      // on day 25 a farmer took half their money out.
       expect(
         await db.query(
-          `SELECT status, quantity, handed_over FROM releases ORDER BY status`,
+          `SELECT status, quantity, handed_over FROM releases
+            WHERE holder_id::text = ANY($1::text[])`,
+          [past],
+        ),
+      ).toEqual([{ status: 'closed', quantity: 300, handed_over: 300 }]);
+      expect(
+        await db.query(
+          `SELECT status FROM withdrawals WHERE participant_id::text = ANY($1::text[])`,
+          [past],
+        ),
+      ).toEqual([{ status: 'confirmed' }]);
+      expect(
+        await db.query(
+          `SELECT status, quantity, handed_over FROM releases
+            WHERE NOT holder_id::text = ANY($1::text[]) ORDER BY status`,
+          [past],
         ),
       ).toEqual([
         { status: 'closed', quantity: 400, handed_over: 400 },
         { status: 'disputed', quantity: 500, handed_over: null },
         { status: 'requested', quantity: 1000, handed_over: null },
       ]);
-      // Five deposits, and a receipt for each buyer's part.
+      // Five deposits and the farmers' seven (one on day 30), and a receipt
+      // for each buyer's part.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
         ),
-      ).toBe(5);
+      ).toBe(12);
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NOT NULL`,
         ),
-      ).toBe(2);
+      ).toBe(2 + summary.history.trades);
 
       expect(await ledgerDisagreements(chain)).toEqual([]);
       await expect(seeder.run()).rejects.toThrow(/already loaded/);

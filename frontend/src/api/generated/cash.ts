@@ -64,16 +64,6 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Cash'],
       }),
-      cashApprovePayIn: build.mutation<
-        CashApprovePayInApiResponse,
-        CashApprovePayInApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/pay-ins/${queryArg.id}/approve`,
-          method: 'POST',
-        }),
-        invalidatesTags: ['Cash'],
-      }),
       cashRejectPayIn: build.mutation<
         CashRejectPayInApiResponse,
         CashRejectPayInApiArg
@@ -139,33 +129,12 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Cash'],
       }),
-      cashConfirmWithdrawal: build.mutation<
-        CashConfirmWithdrawalApiResponse,
-        CashConfirmWithdrawalApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/withdrawals/${queryArg.id}/confirm`,
-          method: 'POST',
-        }),
-        invalidatesTags: ['Cash'],
-      }),
       cashRefuseWithdrawal: build.mutation<
         CashRefuseWithdrawalApiResponse,
         CashRefuseWithdrawalApiArg
       >({
         query: (queryArg) => ({
           url: `/api/withdrawals/${queryArg.id}/refuse`,
-          method: 'POST',
-          body: queryArg.rejectProofDto,
-        }),
-        invalidatesTags: ['Cash'],
-      }),
-      cashReturnWithdrawal: build.mutation<
-        CashReturnWithdrawalApiResponse,
-        CashReturnWithdrawalApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/withdrawals/${queryArg.id}/return`,
           method: 'POST',
           body: queryArg.rejectProofDto,
         }),
@@ -268,19 +237,12 @@ export type CashPayInApiArg = {
   id: string;
 };
 export type CashRecordPayInApiResponse =
-  /** status 200 Matched to the bank statement and on the ledger, waiting for a second Accounts person */ {
+  /** status 200 Matched to the bank statement and on the ledger: the trader's balance goes up at once */ {
     data: PayInDto;
   };
 export type CashRecordPayInApiArg = {
   id: string;
   recordPayInDto: RecordPayInDto;
-};
-export type CashApprovePayInApiResponse =
-  /** status 200 By a second Accounts person: the balance goes up */ {
-    data: PayInDto;
-  };
-export type CashApprovePayInApiArg = {
-  id: string;
 };
 export type CashRejectPayInApiResponse = /** status 200  */ {
   data: PayInDto;
@@ -322,33 +284,18 @@ export type CashCancelWithdrawalApiArg = {
   id: string;
 };
 export type CashPayWithdrawalApiResponse =
-  /** status 200 Paid, waiting for a second Accounts person to confirm */ {
+  /** status 200 Paid: the money leaves the trader's balance at once */ {
     data: WithdrawalDto;
   };
 export type CashPayWithdrawalApiArg = {
   id: string;
   payWithdrawalDto: PayWithdrawalDto;
 };
-export type CashConfirmWithdrawalApiResponse =
-  /** status 200 By a second Accounts person: the money leaves the balance */ {
-    data: WithdrawalDto;
-  };
-export type CashConfirmWithdrawalApiArg = {
-  id: string;
-};
 export type CashRefuseWithdrawalApiResponse =
   /** status 200 Before it is paid, with a reason the trader reads: unlocked */ {
     data: WithdrawalDto;
   };
 export type CashRefuseWithdrawalApiArg = {
-  id: string;
-  rejectProofDto: RejectProofDto;
-};
-export type CashReturnWithdrawalApiResponse =
-  /** status 200 By a second Accounts person: the payout did not stand; it waits to be paid again */ {
-    data: WithdrawalDto;
-  };
-export type CashReturnWithdrawalApiArg = {
   id: string;
   rejectProofDto: RejectProofDto;
 };
@@ -571,7 +518,6 @@ export const {
   useCashPayInQuery,
   useLazyCashPayInQuery,
   useCashRecordPayInMutation,
-  useCashApprovePayInMutation,
   useCashRejectPayInMutation,
   useCashRequestWithdrawalMutation,
   useCashListWithdrawalsQuery,
@@ -580,9 +526,7 @@ export const {
   useLazyCashWithdrawalQuery,
   useCashCancelWithdrawalMutation,
   useCashPayWithdrawalMutation,
-  useCashConfirmWithdrawalMutation,
   useCashRefuseWithdrawalMutation,
-  useCashReturnWithdrawalMutation,
   useCashRecordReconciliationMutation,
   useCashReconciliationsQuery,
   useLazyCashReconciliationsQuery,

@@ -7,7 +7,7 @@ import { KEY_INDEX_SEQUENCE } from '../blockchain/keys/key.service';
 import { SnakeNamingStrategy } from '../database/snake-naming.strategy';
 import { appContext } from '../scripts/app-context';
 import { writeCredentials } from './credentials-file';
-import { assertLocal, bringClockToNow } from '../scripts/local-only';
+import { assertLocal, bringClockToNow, pastDays } from '../scripts/local-only';
 import { ensureSuperAdmin } from '../scripts/super-admin';
 import { Importer } from './import/importer';
 import { Seeder } from './seed/seeder';
@@ -108,9 +108,12 @@ export async function resetLocal(opts: ResetOptions): Promise<void> {
       rmSync(join(uploads, entry), { recursive: true, force: true });
   }
 
-  // Everything, sample data too, is entered as of today: orders end within
-  // 29 days, so the sample's would be over if it ran in the past.
-  await bringClockToNow(log);
+  // Everything is entered as of today (orders end within 29 days, so the
+  // sample's would be over if it ran in the past), except the market's past
+  // on a chain started in the past: the seeder enters it day by day and
+  // then brings the clock to today.
+  const historyDays = opts.seedScale ? await pastDays() : 0;
+  if (!historyDays) await bringClockToNow(log);
 
   // 5 and 6. Through the app.
   const app = await appContext();
@@ -141,6 +144,7 @@ export async function resetLocal(opts: ResetOptions): Promise<void> {
     if (opts.seedScale) {
       const summary = await new Seeder(app, {
         scale: opts.seedScale,
+        historyDays,
         log,
       }).run();
       const file = writeCredentials(
@@ -149,7 +153,7 @@ export async function resetLocal(opts: ResetOptions): Promise<void> {
         summary.credentials,
       );
       log(
-        `Sample data loaded: ${summary.people} people, ${summary.receipts} warehouse receipts. Sign-in details: ${file}`,
+        `Sample data loaded: ${summary.people} people, ${summary.receipts} warehouse receipts, ${summary.history.trades} trades over ${summary.history.days} past days. Sign-in details: ${file}`,
       );
     }
   } finally {

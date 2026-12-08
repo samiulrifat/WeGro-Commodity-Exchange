@@ -1,10 +1,9 @@
 import { Link } from '@tanstack/react-router';
-import { BadgeCheck, FileText, NotebookPen, X } from 'lucide-react';
+import { FileText, NotebookPen, X } from 'lucide-react';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import {
   type PayInDto,
-  useCashApprovePayInMutation,
   useCashRecordPayInMutation,
   useCashRejectPayInMutation,
 } from '@/api/generated/cash';
@@ -18,12 +17,12 @@ import { useAppSelector } from '@/store/hooks';
 import { StepDialog } from './cash-parts';
 import { PAY_IN_TONE, payInPath } from './cash-utils';
 
-type Step = 'record' | 'approve' | 'reject';
+type Step = 'record' | 'reject';
 
 /**
  * One pay-in: what the trader says they sent and its proof, what Accounts
- * found on the statement, and the next step for Accounts: record it (one
- * person), then approve it (another), or reject it.
+ * found on the statement, and the next step for Accounts: record it, which
+ * credits the trader at once, or reject it.
  */
 export function PayInCard({
   payIn: p,
@@ -38,12 +37,10 @@ export function PayInCard({
   const user = useAppSelector((s) => s.session.user!);
   const [step, setStep] = useState<Step | null>(null);
   const [record] = useCashRecordPayInMutation();
-  const [approve] = useCashApprovePayInMutation();
   const [reject] = useCashRejectPayInMutation();
   const accounts = actsAs(user.role, 'accounts');
   const office = user.id !== p.trader.id;
-  const open = p.status === 'submitted' || p.status === 'recorded';
-  const recordedByMe = p.recordedBy?.id === user.id;
+  const open = p.status === 'submitted';
   const title = office
     ? p.trader.fullName
     : t('cash.payInOf', { amount: fmt.taka(p.amount) });
@@ -124,6 +121,8 @@ export function PayInCard({
           ` · ${t('cash.recordedBy', { name: p.recordedBy.fullName, at: p.recordedAt })}`}
         {p.decidedBy &&
           p.decidedAt &&
+          // Recording now credits at once: the recorder decided it too.
+          p.decidedBy.id !== p.recordedBy?.id &&
           ` · ${t(p.status === 'rejected' ? 'payments.rejectedBy' : 'cash.approvedBy', { name: p.decidedBy.fullName, at: p.decidedAt })}`}
       </p>
       {p.statementReference && (
@@ -139,21 +138,9 @@ export function PayInCard({
       )}
       {accounts && open && (
         <div className="flex flex-wrap gap-2">
-          {p.status === 'submitted' && (
-            <Button onClick={() => setStep('record')}>
-              <NotebookPen /> {t('cash.record')}
-            </Button>
-          )}
-          {p.status === 'recorded' &&
-            (recordedByMe ? (
-              <p className="text-sm text-muted-foreground">
-                {t('cash.secondPerson')}
-              </p>
-            ) : (
-              <Button onClick={() => setStep('approve')}>
-                <BadgeCheck /> {t('cash.approve')}
-              </Button>
-            ))}
+          <Button onClick={() => setStep('record')}>
+            <NotebookPen /> {t('cash.record')}
+          </Button>
           <Button variant="destructive" onClick={() => setStep('reject')}>
             <X /> {t('payments.reject')}
           </Button>
@@ -179,18 +166,6 @@ export function PayInCard({
               },
             }).unwrap()
           }
-          onClose={() => setStep(null)}
-        />
-      )}
-      {step === 'approve' && (
-        <StepDialog
-          title={t('cash.approveTitle', {
-            amount: fmt.taka(p.creditedAmount ?? p.amount),
-          })}
-          text={t('cash.approveText')}
-          confirm={t('cash.approve')}
-          done={t('cash.approved')}
-          onSubmit={() => approve({ id: p.id }).unwrap()}
           onClose={() => setStep(null)}
         />
       )}

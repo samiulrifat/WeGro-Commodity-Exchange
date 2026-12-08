@@ -185,7 +185,10 @@ export class WithdrawalsService {
     return (await this.dtos(actor, [row]))[0]!;
   }
 
-  /** One Accounts person pays it and records the payment's reference. */
+  /**
+   * An Accounts person pays it and records the payment's reference: on the
+   * ledger, the money leaves the trader's balance at once.
+   */
   async pay(
     actor: AuthUser,
     id: string,
@@ -221,16 +224,6 @@ export class WithdrawalsService {
     return this.one(actor, id);
   }
 
-  /** A second Accounts person confirms the payout: the money leaves the balance. */
-  async confirm(actor: AuthUser, id: string): Promise<WithdrawalDto> {
-    const w = await this.inStatus(id, WithdrawalStatus.PAID);
-    notThePayer(w, actor);
-    await this.send(actor, (c) =>
-      c.confirmPayout.populateTransaction(uuidToBytes32(id)),
-    );
-    return this.one(actor, id);
-  }
-
   /** Accounts refuses one not yet paid, saying why: unlocked. */
   async refuse(
     actor: AuthUser,
@@ -250,33 +243,6 @@ export class WithdrawalsService {
       await this.withdrawals.update({ id }, { refusalReason: null });
       throw error;
     }
-    return this.one(actor, id);
-  }
-
-  /**
-   * The second Accounts person sends a recorded payout back (it did not go
-   * through, or was recorded wrong), saying why: it waits to be paid again.
-   */
-  async sendBack(
-    actor: AuthUser,
-    id: string,
-    reason: string,
-  ): Promise<WithdrawalDto> {
-    const w = await this.inStatus(id, WithdrawalStatus.PAID);
-    notThePayer(w, actor);
-    await this.withdrawals.update({ id }, { returnReason: reason });
-    try {
-      await this.send(actor, (c) =>
-        c.returnPayout.populateTransaction(
-          uuidToBytes32(id),
-          reasonFingerprint('return', id, reason),
-        ),
-      );
-    } catch (error) {
-      await this.withdrawals.update({ id }, { returnReason: w.returnReason });
-      throw error;
-    }
-    await this.unpaid(id);
     return this.one(actor, id);
   }
 
@@ -385,7 +351,7 @@ export class WithdrawalsService {
 
 /** What the ledger keeps of a reason for refusing or sending back a withdrawal. */
 export function reasonFingerprint(
-  kind: 'refusal' | 'return',
+  kind: 'refusal',
   id: string,
   reason: string,
 ): string {
@@ -398,15 +364,6 @@ export function reasonFingerprint(
 
 const accountContext = (id: string) => `withdrawals.account_number:${id}`;
 const refContext = (id: string) => `withdrawals.payout_ref:${id}`;
-
-function notThePayer(w: Withdrawal, actor: AuthUser): void {
-  if (w.paidById === actor.id) {
-    throw new ForbiddenException({
-      message: 'A second Accounts person confirms what one paid',
-      code: ErrorCode.SAME_ACCOUNTS_PERSON,
-    });
-  }
-}
 
 function normaliseRef(ref: string): string {
   try {

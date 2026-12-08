@@ -323,8 +323,6 @@ export enum ErrorCode {
   REVOCATION_NOTE_REQUIRED = 'REVOCATION_NOTE_REQUIRED',
   /** Your role cannot do this */
   ROLE_NOT_ALLOWED = 'ROLE_NOT_ALLOWED',
-  /** A second Accounts person approves what one recorded */
-  SAME_ACCOUNTS_PERSON = 'SAME_ACCOUNTS_PERSON',
   /** Details must be verified by someone other than who entered them */
   SAME_PERSON = 'SAME_PERSON',
   /** No verified seller matches: receipts go only to verified sellers */

@@ -34,9 +34,11 @@ const bringClockToNow = jest.fn(() => Promise.resolve());
 jest.mock('../scripts/app-context', () => ({
   appContext: jest.fn(() => Promise.resolve({ close })),
 }));
+const pastDays = jest.fn(() => Promise.resolve(0));
 jest.mock('../scripts/local-only', () => ({
   assertLocal: jest.fn(() => Promise.resolve()),
   bringClockToNow,
+  pastDays,
 }));
 jest.mock('../scripts/super-admin', () => ({
   ensureSuperAdmin: jest.fn(() => Promise.resolve({ id: 'sa-1' })),
@@ -171,13 +173,14 @@ describe('resetLocal', () => {
     seederRun.mockResolvedValueOnce({
       people: 46,
       receipts: 9,
+      history: { days: 0, trades: 0 },
       credentials: [],
     });
     await resetLocal(options({ seedScale: 1 }));
     expect(logs).toEqual(
       expect.arrayContaining([
         expect.stringMatching(
-          /^Sample data loaded: 46 people, 9 warehouse receipts\. Sign-in details: /,
+          /^Sample data loaded: 46 people, 9 warehouse receipts, 0 trades over 0 past days\. Sign-in details: /,
         ),
       ]),
     );
@@ -185,6 +188,25 @@ describe('resetLocal', () => {
     expect(bringClockToNow).toHaveBeenCalledTimes(1);
     expect(bringClockToNow.mock.invocationCallOrder[0]).toBeLessThan(
       seederRun.mock.invocationCallOrder[0]!,
+    );
+  });
+
+  it('on a chain started in the past, has the seeder enter the market past and bring the clock to today', async () => {
+    pastDays.mockResolvedValueOnce(90);
+    bringClockToNow.mockClear();
+    const { Seeder } = jest.requireMock<{ Seeder: jest.Mock }>('./seed/seeder');
+    Seeder.mockClear();
+    seederRun.mockResolvedValueOnce({
+      people: 54,
+      receipts: 5,
+      history: { days: 90, trades: 270 },
+      credentials: [],
+    });
+    await resetLocal(options({ seedScale: 1 }));
+    expect(bringClockToNow).not.toHaveBeenCalled();
+    expect(Seeder).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({ historyDays: 90 }),
     );
   });
 });

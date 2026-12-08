@@ -32,7 +32,10 @@ export interface Dataset {
   /** CSV text by file name, in the import's format. */
   files: Record<string, string>;
   deposits: DatasetDeposit[];
-  /** WeGro ids by role, in order. */
+  /**
+   * WeGro ids by role, in order; the market's past has its own groups,
+   * `farmer` (sellers) and `trader` (buyers).
+   */
   people: Record<string, string[]>;
 }
 
@@ -108,6 +111,10 @@ function random(seed: number) {
 }
 
 /** The stories with a bid: each takes the next buyer, three per showcase. */
+/** The people who made the market's past (the same at every size). */
+export const MARKET_FARMERS = 4;
+export const MARKET_TRADERS = 4;
+
 const BIDDING = new Set<Story>(['traded', 'part-sold', 'open-orders']);
 
 /**
@@ -123,10 +130,12 @@ export function buildDataset(scale: number): Dataset {
   const people: string[][] = [];
   const byRole: Record<string, string[]> = {};
   let serial = 0;
-  const person = (role: string) => {
+  // `group`: where the seed finds them (the market's farmers and traders
+  // are sellers and buyers kept apart from the stories').
+  const person = (role: string, group = role) => {
     serial++;
-    const id = `S-${role.toUpperCase().replace('_', '-')}-${String((byRole[role]?.length ?? 0) + 1).padStart(3, '0')}`;
-    (byRole[role] ??= []).push(id);
+    const id = `S-${group.toUpperCase().replace('_', '-')}-${String((byRole[group]?.length ?? 0) + 1).padStart(3, '0')}`;
+    (byRole[group] ??= []).push(id);
     const year = 1965 + Math.floor(next() * 35);
     const month = String(1 + Math.floor(next() * 12)).padStart(2, '0');
     const day = String(1 + Math.floor(next() * 28)).padStart(2, '0');
@@ -154,8 +163,11 @@ export function buildDataset(scale: number): Dataset {
   );
   for (let i = 0; i < BIDDING.size * scale; i++) person('buyer');
   for (const role of ['warehouse', 'warehouse']) person(role);
-  // Last, so everyone before keeps the same made-up details.
   person('inspector');
+  // Last, so everyone before keeps the same made-up details: the market's
+  // past, farmers who bring crop in and traders who buy and sell it on.
+  for (let i = 0; i < MARKET_FARMERS; i++) person('seller', 'farmer');
+  for (let i = 0; i < MARKET_TRADERS; i++) person('buyer', 'trader');
 
   // One deposit per depositing seller, the stories in turn; each bid by a
   // buyer of its own.

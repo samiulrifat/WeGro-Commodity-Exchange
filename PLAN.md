@@ -58,7 +58,7 @@ The receipt is now the crop. The warehouse cannot release that crop to anyone bu
 Trading uses money already in the exchange, so a trade can never fail for lack of payment.
 
 1. The buyer transfers money to one of the exchange's bank accounts and uploads the proof (bank, branch, reference, or cash), as WeGro's payment proofs work today.
-2. One Accounts person matches it to the bank statement and records it. A second Accounts person approves it.
+2. One Accounts person matches it to the bank statement and records it. No second person is needed.
 3. The buyer's **cash balance on the ledger** goes up by that amount, in poisha. The bank reference goes on the ledger only as a fingerprint.
 
 ### 2.4 Orders go into the order book
@@ -93,7 +93,7 @@ Before a receipt's storage term ends, the operator re-checks the crop and extend
 ### 2.7 The seller takes money out
 
 1. The seller asks to withdraw an amount to their verified bank account. The ledger locks that amount at once.
-2. One Accounts person pays it and records the payment reference. A second Accounts person confirms.
+2. One Accounts person pays it and records the payment reference. No second person is needed.
 3. The balance goes down on the ledger, with the reference stored as a fingerprint.
 
 The total of everyone's balances on the ledger must always equal what the exchange holds in its bank accounts for traders. Accounts reconcile it daily, and the auditor can see the result.
@@ -191,7 +191,7 @@ One step at a time, each finished with tests at the coverage floors (100% lines,
 1. **Cut the copy free of projects.** Remove every link to the left-out parts (find them with the TypeScript and Solidity compilers), take `projectId`, `saleIncome`, `buyBackIncome` and `openReceipts` out of the contracts, replace the old migrations with one fresh migration, and regenerate the contract bindings and API client. Done when it builds, runs and passes its tests with the marketplace working as in WeGro, minus projects.
 2. **Settle section 6** and write the step-by-step TODO.md for the steps below.
 3. **Standard products and receipts:** lot size, tick, quality limits, approved warehouses, price limits; receipts for any depositor, confirmed by an inspector, tradable again after a sale.
-4. **Cash balances:** paying in and taking out, each confirmed by two Accounts people, and the daily reconciliation.
+4. **Cash balances:** paying in and taking out, each one Accounts step (two people at first; one since 2026-12-08), and the daily reconciliation.
 5. **The order book, matching and settlement at match**, on the ledger. Then the old listings, offers, deals and buyer requests are removed.
 6. **Collection** with the holder's confirmation, re-checks and storage terms.
 7. **The public price page.**

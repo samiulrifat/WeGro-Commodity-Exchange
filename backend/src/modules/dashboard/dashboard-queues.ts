@@ -133,25 +133,10 @@ const QUEUES: QueueDef[] = [
     'Pay-in',
   ),
   cashQueue(
-    'pay-ins.to-approve',
-    'Recorded pay-ins awaiting a second Accounts person',
-    'pay_ins',
-    'recorded',
-    'Pay-in',
-    'credited_amount',
-  ),
-  cashQueue(
     'withdrawals.to-pay',
     'Traders’ withdrawals to pay',
     'withdrawals',
     'requested',
-    'Withdrawal',
-  ),
-  cashQueue(
-    'withdrawals.to-confirm',
-    'Paid withdrawals awaiting a second Accounts person',
-    'withdrawals',
-    'paid',
     'Withdrawal',
   ),
 ];
@@ -166,7 +151,6 @@ function cashQueue(
   table: 'pay_ins' | 'withdrawals',
   status: string,
   what: string,
-  amount = 'amount',
 ): QueueDef {
   const where = `status = '${status}'`;
   return {
@@ -177,7 +161,7 @@ function cashQueue(
     count: `SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`,
     items: `SELECT x.id::text AS id, '${what}' AS title, NULL AS detail,
                    x.participant_id AS person_id, x.created_at AS since,
-                   json_build_object('amount', x.${amount}::text) AS params
+                   json_build_object('amount', x.amount::text) AS params
               FROM ${table} x WHERE x.${where} ORDER BY x.created_at LIMIT 5`,
   };
 }

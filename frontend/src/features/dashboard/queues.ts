@@ -8,9 +8,7 @@ export const QUEUE_KEYS = [
   'releases.disputed',
   'surveillance.open',
   'pay-ins.to-record',
-  'pay-ins.to-approve',
   'withdrawals.to-pay',
-  'withdrawals.to-confirm',
 ] as const;
 
 export type QueueKey = (typeof QUEUE_KEYS)[number];
@@ -38,12 +36,7 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   },
   'surveillance.open': { to: '/surveillance' },
   'pay-ins.to-record': { to: '/cash' },
-  'pay-ins.to-approve': { to: '/cash', search: { tab: 'recorded' } },
   'withdrawals.to-pay': { to: '/cash/withdrawals' },
-  'withdrawals.to-confirm': {
-    to: '/cash/withdrawals',
-    search: { tab: 'paid' },
-  },
 };
 
 /** The page of one waiting item, where it is acted on. */
@@ -59,10 +52,8 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     case 'surveillance.open':
       return `/surveillance/${item.id}`;
     case 'pay-ins.to-record':
-    case 'pay-ins.to-approve':
       return `/cash/pay-ins/${item.id}`;
     case 'withdrawals.to-pay':
-    case 'withdrawals.to-confirm':
       return `/cash/withdrawals/${item.id}`;
   }
 }

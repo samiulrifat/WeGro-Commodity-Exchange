@@ -64,6 +64,9 @@ start_chain() {
   else
     echo "Starting a new chain…"
     NEW_CHAIN=1
+    # 91 days back: the sample data enters 90 days of the market's past,
+    # moving the clock forward, and ends at today.
+    args+=(--timestamp "$(($(date +%s) - 91 * 86400))")
   fi
   start chain "$ROOT/contracts" npx anvil "${args[@]}"
   wait_port 8545

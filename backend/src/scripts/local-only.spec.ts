@@ -1,7 +1,7 @@
 import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
-import { assertLocal, bringClockToNow, loadEnv } from './local-only';
+import { assertLocal, bringClockToNow, loadEnv, pastDays } from './local-only';
 
 // The node's answer, as each test sets it.
 let network: Promise<{ chainId: bigint }>;
@@ -53,6 +53,35 @@ describe('bringClockToNow', () => {
     expect(log).toHaveBeenCalledWith(
       expect.stringContaining('about 90 day(s) ahead'),
     );
+  });
+});
+
+describe('pastDays', () => {
+  const NOW = 1_800_000_000;
+  const behind = (seconds: number) => {
+    jest.spyOn(Date, 'now').mockReturnValue(NOW * 1000);
+    latest = { timestamp: NOW - seconds };
+  };
+  afterEach(() => jest.restoreAllMocks());
+
+  it('fits the market past between the clock and today, the crop day left out', async () => {
+    // npm run dev's new chain: 91 days back, 90 days of trading.
+    behind(91 * 86_400 + 300);
+    expect(await pastDays()).toBe(90);
+    behind(10 * 86_400);
+    expect(await pastDays()).toBe(9);
+    // Never more than 90 days, however far back.
+    behind(400 * 86_400);
+    expect(await pastDays()).toBe(90);
+  });
+
+  it('has none when the clock is at today or ahead', async () => {
+    behind(30);
+    expect(await pastDays()).toBe(0);
+    behind(86_400 + 60);
+    expect(await pastDays()).toBe(0);
+    behind(-5 * 86_400);
+    expect(await pastDays()).toBe(0);
   });
 });
 

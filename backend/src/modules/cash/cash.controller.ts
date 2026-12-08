@@ -190,7 +190,7 @@ export class CashController {
   @ApiOkResponse({
     type: PayInDto,
     description:
-      'Matched to the bank statement and on the ledger, waiting for a second Accounts person',
+      "Matched to the bank statement and on the ledger: the trader's balance goes up at once",
   })
   recordPayIn(
     @CurrentUser() actor: AuthUser,
@@ -198,20 +198,6 @@ export class CashController {
     @Body() dto: RecordPayInDto,
   ): Promise<PayInDto> {
     return this.cash.record(actor, id, dto);
-  }
-
-  @Post('pay-ins/:id/approve')
-  @Roles(Role.ACCOUNTS)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: PayInDto,
-    description: 'By a second Accounts person: the balance goes up',
-  })
-  approvePayIn(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', uuid) id: string,
-  ): Promise<PayInDto> {
-    return this.cash.approve(actor, id);
   }
 
   @Post('pay-ins/:id/reject')
@@ -286,7 +272,7 @@ export class CashController {
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: WithdrawalDto,
-    description: 'Paid, waiting for a second Accounts person to confirm',
+    description: "Paid: the money leaves the trader's balance at once",
   })
   payWithdrawal(
     @CurrentUser() actor: AuthUser,
@@ -294,20 +280,6 @@ export class CashController {
     @Body() dto: PayWithdrawalDto,
   ): Promise<WithdrawalDto> {
     return this.withdrawals.pay(actor, id, dto.paymentReference);
-  }
-
-  @Post('withdrawals/:id/confirm')
-  @Roles(Role.ACCOUNTS)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: WithdrawalDto,
-    description: 'By a second Accounts person: the money leaves the balance',
-  })
-  confirmWithdrawal(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', uuid) id: string,
-  ): Promise<WithdrawalDto> {
-    return this.withdrawals.confirm(actor, id);
   }
 
   @Post('withdrawals/:id/refuse')
@@ -323,22 +295,6 @@ export class CashController {
     @Body() dto: RejectProofDto,
   ): Promise<WithdrawalDto> {
     return this.withdrawals.refuse(actor, id, dto.reason);
-  }
-
-  @Post('withdrawals/:id/return')
-  @Roles(Role.ACCOUNTS)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: WithdrawalDto,
-    description:
-      'By a second Accounts person: the payout did not stand; it waits to be paid again',
-  })
-  returnWithdrawal(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', uuid) id: string,
-    @Body() dto: RejectProofDto,
-  ): Promise<WithdrawalDto> {
-    return this.withdrawals.sendBack(actor, id, dto.reason);
   }
 
   // --- The daily reconciliation ---

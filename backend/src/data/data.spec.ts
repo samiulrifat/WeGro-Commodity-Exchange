@@ -5,7 +5,7 @@ import { runIdCheck } from '../modules/participants/id-check/id-check';
 import { writeCredentials } from './credentials-file';
 import { CsvFormatError, readCsv } from './csv-read';
 import { IMPORT_FILES } from './import/import-files';
-import { buildDataset } from './seed/dataset';
+import { buildDataset, MARKET_FARMERS, MARKET_TRADERS } from './seed/dataset';
 
 describe('readCsv', () => {
   it('reads Excel output: BOM, CRLF, quoted commas, quotes and line breaks', () => {
@@ -88,9 +88,20 @@ describe('buildDataset', () => {
       }
 
       const people = csv['people.csv'].rows.map((r) => r.values);
-      const sellers = people.filter((p) => p.role === 'seller');
+      // The stories' sellers and buyers, and the market past's farmers
+      // (sellers) and traders (buyers), the same at every size.
+      const sellers = people.filter(
+        (p) => p.role === 'seller' && p.id.startsWith('S-SELLER-'),
+      );
       expect(sellers).toHaveLength(5 * scale);
-      expect(people.filter((p) => p.role === 'buyer')).toHaveLength(3 * scale);
+      expect(people.filter((p) => p.role === 'buyer')).toHaveLength(
+        3 * scale + MARKET_TRADERS,
+      );
+      expect(data.people.farmer).toHaveLength(MARKET_FARMERS);
+      expect(data.people.trader).toHaveLength(MARKET_TRADERS);
+      for (const id of data.people.farmer) {
+        expect(people.find((p) => p.id === id)?.role).toBe('seller');
+      }
       expect(people.filter((p) => p.role === 'warehouse')).toHaveLength(2);
       for (const key of ['phone', 'nid']) {
         expect(new Set(people.map((p) => p[key])).size).toBe(people.length);

@@ -33,17 +33,6 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
-        "internalType": "bytes32",
-        "name": "depositId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "DepositNotRecorded",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "uint256",
         "name": "requested",
         "type": "uint256"
@@ -126,33 +115,11 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "withdrawalId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "PayoutNotRecorded",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "refHash",
         "type": "bytes32"
       }
     ],
     "name": "RefAlreadyUsed",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "participantId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "SamePerson",
     "type": "error"
   },
   {
@@ -269,37 +236,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "DepositRecorded",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "depositId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "participantId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "rejectedBy",
-        "type": "bytes32"
-      }
-    ],
-    "name": "DepositRejected",
     "type": "event"
   },
   {
@@ -470,37 +406,6 @@ import type { NonPayableOverrides } from "../../common.js"
       {
         "indexed": true,
         "internalType": "bytes32",
-        "name": "withdrawalId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "participantId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "returnedBy",
-        "type": "bytes32"
-      }
-    ],
-    "name": "PayoutReturned",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
         "name": "participantId",
         "type": "bytes32"
       },
@@ -636,19 +541,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "depositId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "approveDeposit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "participantId",
         "type": "bytes32"
       }
@@ -685,19 +577,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "cancelWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "withdrawalId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "confirmPayout",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"
@@ -959,24 +838,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "depositId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "rejectDeposit",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "withdrawalId",
         "type": "bytes32"
       },
@@ -987,24 +848,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "requestWithdrawal",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "withdrawalId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "returnPayout",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

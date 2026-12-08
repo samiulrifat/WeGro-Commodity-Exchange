@@ -100,7 +100,6 @@ describe('The order book (node + database)', () => {
         amount,
       })
       .expect(200);
-    await as(t.super_admin).post(`/pay-ins/${id}/approve`).expect(200);
   }
 
   const bid = (

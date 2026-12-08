@@ -57,7 +57,7 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Pay-in | টাকা জমা | Money a trader pays into their balance |
 | Withdrawal | টাকা তোলা | Money taken out of the balance to the trader's bank. Not প্রত্যাহার, which is for taking back a permission or a role |
 | Statement | বিবরণী | Both the trader's own and the bank's |
-| Record (a step for a second person to check) | লিপিবদ্ধ করা | |
+| Record (an entry, e.g. a pay-in from the bank statement) | লিপিবদ্ধ করা | |
 | Reconciliation | হিসাব মেলানো | Menu name; one count is গণনা |
 | Amount | অঙ্ক | |
 | Order | অর্ডার | An order in the order book |

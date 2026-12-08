@@ -20,7 +20,7 @@ contract OrderBookTest is Test {
     address superAdmin = makeAddr("superAdmin");
     address admin = makeAddr("tania");
     address farhana = makeAddr("farhana"); // Accounts
-    address jamal = makeAddr("jamal"); // Accounts, the second person
+    address jamal = makeAddr("jamal"); // Accounts, another person
     address rahim = makeAddr("rahim"); // seller, depositor
     address karim = makeAddr("karim"); // another seller
     address sabbir = makeAddr("sabbir"); // buyer
@@ -115,13 +115,11 @@ contract OrderBookTest is Test {
         return ProductRegistry.Terms({lotSize: 1_000, priceUnitSize: unit, tick: tick, priceLimitBps: bps, active: true});
     }
 
-    /// `who` pays in `amount` poisha, recorded and approved by two Accounts people.
+    /// `who` pays in `amount` poisha, recorded (and so credited) by Accounts.
     function _fund(bytes32 who, uint256 amount) internal {
         bytes32 id = bytes32(++deposits);
         vm.prank(farhana);
         cash.recordDeposit(id, who, amount, keccak256(abi.encode("ref", id)));
-        vm.prank(jamal);
-        cash.approveDeposit(id);
     }
 
     /// Rahim's `kg` of maize, taken in and confirmed, held until `days_` from now.

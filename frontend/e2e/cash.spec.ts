@@ -3,7 +3,6 @@ import {
   expect,
   go,
   RUN,
-  SUPER_ADMIN,
   signInAs,
   signOut,
   test,
@@ -19,18 +18,16 @@ const created = (page: import('@playwright/test').Page, path: string) =>
     .then(async (r) => ((await r.json()) as { data: { id: string } }).data.id);
 
 /**
- * Money in and out of a trader's balance. Each step takes two different
- * Accounts people: the demo Accounts account does the first, the super admin
- * (who holds every office power) the second. A buyer pays in and sends
- * proof; it is recorded against the bank statement and approved, and shows
- * on the buyer's statement. Then the buyer takes part of it out to their
- * verified bank account; it is paid, the payout confirmed, and that shows too.
+ * Money in and out of a trader's balance, each in one Accounts step. A buyer
+ * pays in and sends proof; Accounts records it against the bank statement
+ * and it is credited at once, on the buyer's statement. Then the buyer takes
+ * part of it out to their verified bank account; Accounts pays it, and it
+ * leaves the balance at once, which shows too.
  */
-test('a buyer pays in and takes money out, each step checked by two Accounts people', async ({
+test('a buyer pays in and takes money out, each in one Accounts step', async ({
   page,
   errors,
 }) => {
-  test.skip(!SUPER_ADMIN.password, 'needs E2E_SUPER_ADMIN_PASSWORD');
   void errors;
   await demoBuyerBank(page);
   // Amounts unique to the run, so the statement shows this run's moves.
@@ -78,19 +75,11 @@ test('a buyer pays in and takes money out, each step checked by two Accounts peo
     .fill(`STMT-IN-${RUN}`);
   await record.getByRole('button', { name: 'Record', exact: true }).click();
   await expect(record).toBeHidden();
-  // Not by the same person a second time.
+  // Credited at once: nothing more for anyone to do.
+  await expect(page.getByText('Approved', { exact: true })).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Approve', exact: true }),
+    page.getByRole('button', { name: 'Reject', exact: true }),
   ).toBeHidden();
-  await signOut(page);
-
-  // A second Accounts person approves it.
-  await signInAs(page, 'super_admin');
-  await go(page, `/cash/pay-ins/${payInId}`);
-  await page.getByRole('button', { name: 'Approve', exact: true }).click();
-  const approve = page.getByRole('dialog');
-  await approve.getByRole('button', { name: 'Approve', exact: true }).click();
-  await expect(approve).toBeHidden();
   await signOut(page);
 
   // The buyer sees it on their statement, then takes some out.
@@ -117,15 +106,8 @@ test('a buyer pays in and takes money out, each step checked by two Accounts peo
     .fill(`PAY-OUT-${RUN}`);
   await pay.getByRole('button', { name: 'Pay', exact: true }).click();
   await expect(pay).toBeHidden();
-  await signOut(page);
-
-  // A second Accounts person confirms the money left.
-  await signInAs(page, 'super_admin');
-  await go(page, `/cash/withdrawals/${withdrawalId}`);
-  await page.getByRole('button', { name: 'Confirm', exact: true }).click();
-  const confirm = page.getByRole('dialog');
-  await confirm.getByRole('button', { name: 'Confirm', exact: true }).click();
-  await expect(confirm).toBeHidden();
+  // Settled at once: nothing more for anyone to do.
+  await expect(page.getByText('Confirmed', { exact: true })).toBeVisible();
   await signOut(page);
 
   // The buyer sees the payout on their statement.

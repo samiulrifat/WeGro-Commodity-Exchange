@@ -239,8 +239,6 @@ export const en = {
       PAYMENT_ACCOUNT_NOT_FOUND: 'This payment account was not found.',
       PAYMENT_ACCOUNT_EXISTS: 'This account is already listed.',
       NOT_A_BALANCE_ACCOUNT: 'Pay into one of the exchange’s balance accounts.',
-      SAME_ACCOUNTS_PERSON:
-        'A second Accounts person approves what one recorded.',
       NOT_A_TRADER: 'Only a verified buyer or seller holds money here.',
       PAY_IN_NOT_FOUND: 'This pay-in could not be found.',
       PAY_IN_WRONG_STATUS: 'This pay-in is {{status, word}}.',
@@ -1161,7 +1159,7 @@ export const en = {
       'Send money to one of these accounts from your bank, by cash deposit or by cheque. Then tell us which account you used and send the slip or receipt.',
     paidInto: 'I Paid Into This Account',
     proofText:
-      'Your payment into {{bank}}. Accounts checks it against the bank statement and a second person approves it; then it is added to your balance.',
+      'Your payment into {{bank}}. Accounts checks it against the bank statement; then it is added to your balance.',
     withdraw: 'Withdraw',
     withdrawText:
       'To {{holder}}, {{bank}} {{account}}. Up to {{available}}. It is set aside at once, and you may take the request back until it is paid.',
@@ -1201,13 +1199,11 @@ export const en = {
       counts: 'No counts yet',
       payIns: {
         submitted: 'No pay-ins to record',
-        recorded: 'No pay-ins to approve',
         approved: 'No approved pay-ins',
         rejected: 'No rejected pay-ins',
       },
       withdrawals: {
         requested: 'No withdrawals to pay',
-        paid: 'No payouts to confirm',
         confirmed: 'No confirmed payouts',
         refused: 'No refused withdrawals',
         cancelled: 'No withdrawals taken back',
@@ -1231,7 +1227,6 @@ export const en = {
     },
     payInTab: {
       submitted: 'To Record',
-      recorded: 'To Approve',
       approved: 'Approved',
       rejected: 'Rejected',
     },
@@ -1245,7 +1240,6 @@ export const en = {
     },
     withdrawalTab: {
       requested: 'To Pay',
-      paid: 'To Confirm',
       confirmed: 'Confirmed',
       refused: 'Refused',
       cancelled: 'Taken Back',
@@ -1255,18 +1249,11 @@ export const en = {
     record: 'Record',
     recordTitle: 'Record This Pay-In',
     recordText:
-      'The amount and reference as the bank statement shows them. A second Accounts person approves it next.',
-    recorded: 'Recorded; waiting for a second person.',
-    approve: 'Approve',
-    approveTitle: 'Add {{amount}} to the Balance?',
-    approveText:
-      'Another Accounts person recorded it from the statement. Once approved, the trader can use it.',
-    approved: 'Approved; added to the balance.',
+      'The amount and reference as the bank statement shows them. The amount is added to the trader’s balance at once.',
+    recorded: 'Recorded; added to the balance.',
     rejectTitle: 'Reject This Pay-In?',
     rejectText: 'The trader sees the reason.',
     rejected: 'Pay-in rejected.',
-    secondPerson:
-      'You took the last step; a second Accounts person takes the next.',
     asked: 'Asked {{at, datetime}}',
     payTo: 'Pay To',
     paidBy: 'paid by {{name}}, {{at, datetime}}',
@@ -1283,27 +1270,17 @@ export const en = {
     pay: 'Pay',
     payTitle: 'Pay {{amount}} to {{name}}',
     payText:
-      'Send it to the account shown, then record the bank’s reference. A second Accounts person confirms it.',
-    paid: 'Payment recorded; waiting for a second person.',
+      'Send it to the account shown, then record the bank’s reference. It leaves the trader’s balance at once.',
+    paid: 'Payment recorded; it has left the balance.',
     refuse: 'Refuse',
     refuseTitle: 'Refuse This Withdrawal?',
     refuseText:
       'The amount becomes available to the trader again; they see the reason.',
     refused: 'Withdrawal refused.',
-    confirm: 'Confirm',
-    confirmTitle: 'Confirm {{amount}} Was Paid?',
-    confirmText:
-      'Check that the bank shows the payment. Once confirmed, it leaves the trader’s balance.',
-    confirmed: 'Payout confirmed.',
-    sendBack: 'Send Back',
-    sendBackTitle: 'Send This Payout Back?',
-    sendBackText:
-      'If the payment did not go through, it goes back to be paid again.',
-    sentBack: 'Sent back to be paid again.',
     payInsIntro:
-      'Traders’ pay-ins: one Accounts person records each from the bank statement, and a second approves it.',
+      'Traders’ pay-ins: one Accounts person records each from the bank statement, and it is added to the balance at once.',
     withdrawalsIntro:
-      'Traders’ withdrawals: one Accounts person pays each, and a second confirms the payment.',
+      'Traders’ withdrawals: one Accounts person pays each and records the bank’s reference; it leaves the balance at once.',
     reconcileIntro:
       'What the balance accounts hold, compared with the cash ledger. Admins are told at once of a mismatch.',
     reconcileTab: { all: 'All', mismatch: 'Mismatch', matched: 'Matched' },
@@ -2417,11 +2394,9 @@ export const en = {
       releases: { disputed: 'Disputed Collections Awaiting an Admin' },
       'pay-ins': {
         'to-record': 'Pay-Ins to Check Against the Bank Statement',
-        'to-approve': 'Recorded Pay-Ins Awaiting Approval',
       },
       withdrawals: {
         'to-pay': 'Withdrawals to Pay',
-        'to-confirm': 'Paid Withdrawals Awaiting Confirmation',
       },
     },
     openAll: 'Open the List',

@@ -68,3 +68,26 @@ export async function bringClockToNow(
     provider.destroy();
   }
 }
+
+/** The most days of the market's past the sample data enters. */
+export const MAX_HISTORY_DAYS = 90;
+
+/**
+ * How many days of the market's past fit between the ledger's clock and
+ * today: whole days it is behind real time, less the day the farmers' crop
+ * comes in (at most 90; 0 when it is at today or ahead).
+ */
+export async function pastDays(): Promise<number> {
+  const url = process.env.CHAIN_RPC_URL ?? 'http://127.0.0.1:8545';
+  const provider = new JsonRpcProvider(url, undefined, { staticNetwork: true });
+  try {
+    const latest = await provider.getBlock('latest');
+    const behind = Math.floor(Date.now() / 1000) - latest!.timestamp;
+    return Math.max(
+      0,
+      Math.min(MAX_HISTORY_DAYS, Math.floor(behind / 86_400) - 1),
+    );
+  } finally {
+    provider.destroy();
+  }
+}

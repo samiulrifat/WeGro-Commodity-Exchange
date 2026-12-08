@@ -11,7 +11,7 @@ import { parseArgs } from 'node:util';
 import { writeCredentials } from '../data/credentials-file';
 import { SEED_SIZES as SIZES, Seeder } from '../data/seed/seeder';
 import { appContext, fail } from './app-context';
-import { assertLocal, bringClockToNow, loadEnv } from './local-only';
+import { assertLocal, bringClockToNow, loadEnv, pastDays } from './local-only';
 
 /** The command, given its arguments (what follows the script's name). */
 export async function main(
@@ -25,12 +25,16 @@ export async function main(
   if (!scale) fail('--size must be showcase or large');
   loadEnv();
   await assertLocal().catch((e: Error) => fail(e.message));
-  // As of today: the sample's orders end within 29 days.
-  await bringClockToNow((m) => console.log(m));
+  // A chain started in the past (npm run dev's new chain) gets the
+  // market's past, and the seeder brings it to today; otherwise everything
+  // is as of today: the sample's orders end within 29 days.
+  const historyDays = await pastDays();
+  if (!historyDays) await bringClockToNow((m) => console.log(m));
   const app = await appContext();
   try {
     const summary = await new Seeder(app, {
       scale,
+      historyDays,
       log: (m) => console.log(m),
     }).run();
     const file = writeCredentials(
@@ -39,7 +43,7 @@ export async function main(
       summary.credentials,
     );
     console.log(
-      `Sample data loaded: ${summary.people} people, ${summary.receipts} warehouse receipts.`,
+      `Sample data loaded: ${summary.people} people, ${summary.receipts} warehouse receipts, ${summary.history.trades} trades over ${summary.history.days} past days.`,
     );
     console.log(`Sign-in details (one-time passwords): ${file}`);
     for (const [story, n] of Object.entries(summary.stories))

@@ -493,35 +493,6 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
       });
     },
-    PayoutRecorded: async (e, _m, x) => {
-      const w = await x.one<{ amount: string }>(
-        'SELECT amount FROM withdrawals WHERE id = $1',
-        [uuid(e.args.withdrawalId)],
-      );
-      await x.send(await x.role([Role.ACCOUNTS], [uuid(e.args.paidBy)]), {
-        category: ACTION,
-        kind: NotificationKind.WITHDRAWAL_PAID,
-        title: 'A payout awaits your confirmation',
-        params: { amount: w ? taka(w.amount) : null },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
-    PayoutReturned: async (e, _m, x) => {
-      const w = await x.one<{
-        paid_by_id: string | null;
-        return_reason: string | null;
-      }>('SELECT paid_by_id, return_reason FROM withdrawals WHERE id = $1', [
-        uuid(e.args.withdrawalId),
-      ]);
-      await x.send([w?.paid_by_id], {
-        category: ACTION,
-        kind: NotificationKind.WITHDRAWAL_RETURNED,
-        title: 'A payout you recorded was sent back to be paid again',
-        body: w?.return_reason ?? undefined,
-        params: { reason: w?.return_reason ?? null },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
     PayoutConfirmed: async (e, _m, x) => {
       await x.send([uuid(e.args.participantId)], {
         category: OUTCOME,
@@ -548,41 +519,12 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
       });
     },
-    DepositRecorded: async (e, _m, x) => {
-      const recorder = uuid(e.args.recordedBy);
-      await x.send(await x.role([Role.ACCOUNTS], [recorder]), {
-        category: ACTION,
-        kind: NotificationKind.PAY_IN_RECORDED,
-        title: `A pay-in of ৳${taka(e.args.amount)} awaits your approval`,
-        params: { amount: taka(e.args.amount) },
-        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
-      });
-    },
     DepositApproved: async (e, _m, x) => {
       await x.send([uuid(e.args.participantId)], {
         category: OUTCOME,
         kind: NotificationKind.PAY_IN_APPROVED,
         title: `৳${taka(e.args.amount)} was added to your balance`,
         params: { amount: taka(e.args.amount) },
-        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
-      });
-    },
-    DepositRejected: async (e, _m, x) => {
-      const p = await x.one<{
-        amount: string;
-        rejection_reason: string | null;
-      }>('SELECT amount, rejection_reason FROM pay_ins WHERE id = $1', [
-        uuid(e.args.depositId),
-      ]);
-      await x.send([uuid(e.args.participantId)], {
-        category: OUTCOME,
-        kind: NotificationKind.PAY_IN_REJECTED,
-        title: 'Your pay-in was not accepted',
-        body: p?.rejection_reason ?? undefined,
-        params: {
-          amount: p ? taka(p.amount) : null,
-          reason: p?.rejection_reason ?? null,
-        },
         subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
       });
     },

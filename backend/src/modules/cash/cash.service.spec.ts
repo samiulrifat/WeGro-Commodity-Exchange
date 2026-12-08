@@ -13,7 +13,7 @@ import {
 } from '../../../test/support/unit';
 import { PaymentMethod } from '../payment-proofs/payment-proof.enums';
 import { PayInStatus } from './cash.enums';
-import { CashService, rejectionFingerprint } from './cash.service';
+import { CashService } from './cash.service';
 
 const TRADER = '22222222-2222-4222-8222-222222222222';
 const ACCOUNT = '33333333-3333-4333-8333-333333333333';
@@ -247,19 +247,6 @@ describe('CashService', () => {
         }),
       ).rejects.toThrow('node down');
       expect(payIns.update).toHaveBeenCalledTimes(1);
-    });
-
-    it('takes back a rejection’s reason the ledger would not take', async () => {
-      const { service, payIns, chain } = build({
-        row: stored({ status: PayInStatus.RECORDED }),
-      });
-      chain.fail(revert('DepositNotRecorded'));
-      await expect(service.reject(accounts, PAY_IN, 'wrong')).rejects.toThrow();
-      expect(payIns.update).toHaveBeenLastCalledWith(
-        { id: PAY_IN },
-        { rejectionReason: null },
-      );
-      expect(rejectionFingerprint(PAY_IN, 'wrong')).toMatch(/^0x[0-9a-f]{64}$/);
     });
   });
 

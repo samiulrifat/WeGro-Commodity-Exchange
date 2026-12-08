@@ -63,7 +63,7 @@ export enum NotificationKind {
   SITE_INSPECTION_ENDED = 'site.inspection-ended',
   /** To Accounts: a pay-in to check against the bank statement. */
   PAY_IN_SUBMITTED = 'pay-in.submitted',
-  /** To Accounts other than who recorded it: a pay-in to approve. */
+  /** No longer sent (a recorded pay-in is credited at once); kept for old ones. */
   PAY_IN_RECORDED = 'pay-in.recorded',
   /** To the trader: their balance went up. */
   PAY_IN_APPROVED = 'pay-in.approved',
@@ -73,9 +73,9 @@ export enum NotificationKind {
   WITHDRAWAL_REQUESTED = 'withdrawal.requested',
   /** To Accounts: a withdrawal the trader took back before it was paid. */
   WITHDRAWAL_CANCELLED = 'withdrawal.cancelled',
-  /** To Accounts other than who paid it: a payout to confirm. */
+  /** No longer sent (a paid withdrawal is done at once); kept for old ones. */
   WITHDRAWAL_PAID = 'withdrawal.paid',
-  /** To the one who paid it: sent back, with the reason, to be paid again. */
+  /** No longer sent (a payout can no longer be sent back); kept for old ones. */
   WITHDRAWAL_RETURNED = 'withdrawal.returned',
   /** To the trader: the money was sent to their bank account. */
   WITHDRAWAL_CONFIRMED = 'withdrawal.confirmed',

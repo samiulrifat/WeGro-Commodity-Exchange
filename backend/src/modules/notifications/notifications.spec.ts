@@ -37,7 +37,6 @@ describe('notification rules', () => {
       ['WarehouseReceipt', 'ReceiptIssued'],
       ['WarehouseReceipt', 'IntakeRecorded'],
       ['WarehouseReceipt', 'RecheckRecorded'],
-      ['CashLedger', 'DepositRecorded'],
       ['CashLedger', 'WithdrawalRequested'],
     ]) {
       expect(`${contract}.${name}: ${has(contract, name)}`).toBe(

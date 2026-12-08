@@ -20,13 +20,11 @@ import { WithdrawalCard } from './withdrawal-card';
 const PAGE_SIZE = 20;
 const PAY_IN_TABS = [
   'submitted',
-  'recorded',
   'approved',
   'rejected',
 ] as const satisfies readonly PayInStatus[];
 const WITHDRAWAL_TABS = [
   'requested',
-  'paid',
   'confirmed',
   'refused',
   'cancelled',
@@ -45,8 +43,8 @@ function useQueueNav(to: '/cash' | '/cash/withdrawals', search: CashSearch) {
 
 /**
  * Traders' pay-ins for Accounts: to check against the bank statement and
- * record, to approve (by a second person), and those decided. Waiting ones
- * come oldest first. Found by the trader or an amount.
+ * record (which credits the trader at once), and those decided. Waiting
+ * ones come oldest first. Found by the trader or an amount.
  */
 export function PayInsQueue({ search }: { search: CashSearch }) {
   const { t } = useTranslation();
@@ -118,8 +116,8 @@ export function PayInsQueue({ search }: { search: CashSearch }) {
 }
 
 /**
- * Traders' withdrawals for Accounts: to pay (or refuse), to confirm (by a
- * second person), and those ended. Found by the trader or an amount.
+ * Traders' withdrawals for Accounts: to pay (or refuse), and those ended:
+ * paid ones leave the balance at once. Found by the trader or an amount.
  */
 export function WithdrawalsQueue({ search }: { search: CashSearch }) {
   const { t } = useTranslation();

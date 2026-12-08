@@ -8,10 +8,10 @@ import {Roles} from "../access/Roles.sol";
 /// @title CashLedger
 /// @notice Each trader's money held by the exchange, in poisha: available to
 /// spend or take out, and locked (asked to be taken out, or held for buy orders
-/// by the order book, a linked contract). Money enters and leaves only with two different Accounts people:
-/// one records a pay-in against the bank statement and another approves it;
-/// one pays a withdrawal and records it, and another confirms it. Bank and
-/// payment references are kept only as fingerprints, each used once.
+/// by the order book, a linked contract). Money enters and leaves through one
+/// Accounts person: recording a pay-in against the bank statement credits it,
+/// and recording a withdrawal's payment completes it. Bank and payment
+/// references are kept only as fingerprints, each used once.
 contract CashLedger is AccessGuarded {
     struct Balance {
         uint256 available;
@@ -20,7 +20,7 @@ contract CashLedger is AccessGuarded {
 
     enum DepositStatus {
         None,
-        Recorded, // by one Accounts person, waiting for a second
+        Recorded, // no longer used: a recorded pay-in is credited at once
         Approved, // credited
         Rejected
     }
@@ -38,7 +38,7 @@ contract CashLedger is AccessGuarded {
     enum WithdrawalStatus {
         None,
         Requested, // the amount is locked
-        Paid, // one Accounts person paid it, waiting for a second
+        Paid, // no longer used: a recorded payment completes it at once
         Confirmed, // the money has left
         Refused, // by Accounts: unlocked
         Cancelled // by the trader, before payment: unlocked
@@ -73,14 +73,12 @@ contract CashLedger is AccessGuarded {
         bytes32 indexed depositId, bytes32 indexed participantId, uint256 amount, bytes32 refHash, bytes32 recordedBy
     );
     event DepositApproved(bytes32 indexed depositId, bytes32 indexed participantId, uint256 amount, bytes32 approvedBy);
-    event DepositRejected(bytes32 indexed depositId, bytes32 indexed participantId, bytes32 reasonHash, bytes32 rejectedBy);
     event WithdrawalRequested(bytes32 indexed withdrawalId, bytes32 indexed participantId, uint256 amount);
     event WithdrawalCancelled(bytes32 indexed withdrawalId, bytes32 indexed participantId, uint256 amount);
     event WithdrawalRefused(
         bytes32 indexed withdrawalId, bytes32 indexed participantId, bytes32 reasonHash, bytes32 refusedBy
     );
     event PayoutRecorded(bytes32 indexed withdrawalId, bytes32 indexed participantId, bytes32 refHash, bytes32 paidBy);
-    event PayoutReturned(bytes32 indexed withdrawalId, bytes32 indexed participantId, bytes32 reasonHash, bytes32 returnedBy);
     event PayoutConfirmed(bytes32 indexed withdrawalId, bytes32 indexed participantId, uint256 amount, bytes32 confirmedBy);
     event LinkedContractSet(address indexed account, bool allowed);
     /// @notice Money held for an order (`ref`) by a linked contract, and released.
@@ -97,12 +95,9 @@ contract CashLedger is AccessGuarded {
     error ZeroValue();
     error NotATrader(bytes32 participantId);
     error DepositExists(bytes32 depositId);
-    error DepositNotRecorded(bytes32 depositId);
     error WithdrawalExists(bytes32 withdrawalId);
     error WithdrawalNotRequested(bytes32 withdrawalId);
-    error PayoutNotRecorded(bytes32 withdrawalId);
     error RefAlreadyUsed(bytes32 refHash);
-    error SamePerson(bytes32 participantId);
     error NotYourWithdrawal(bytes32 withdrawalId);
     error InsufficientBalance(uint256 requested, uint256 available);
     error InsufficientLocked(uint256 requested, uint256 locked);
@@ -113,8 +108,8 @@ contract CashLedger is AccessGuarded {
 
     // --- Paying in ---
 
-    /// @notice One Accounts person records money a trader paid in, matched to
-    /// the bank statement. Nothing is credited until a second one approves.
+    /// @notice An Accounts person records money a trader paid in, matched to
+    /// the bank statement: the trader's available balance goes up at once.
     function recordDeposit(bytes32 depositId, bytes32 participantId, uint256 amount, bytes32 refHash)
         external
         onlyRole(Roles.ACCOUNTS)
@@ -129,35 +124,13 @@ contract CashLedger is AccessGuarded {
             amount: amount,
             refHash: refHash,
             recordedBy: by,
-            decidedBy: bytes32(0),
-            status: DepositStatus.Recorded
+            decidedBy: by,
+            status: DepositStatus.Approved
         });
+        _balances[participantId].available += amount;
+        total += amount;
         emit DepositRecorded(depositId, participantId, amount, refHash, by);
-    }
-
-    /// @notice A second Accounts person approves a recorded pay-in: the trader's
-    /// available balance goes up.
-    function approveDeposit(bytes32 depositId) external onlyRole(Roles.ACCOUNTS) {
-        Deposit storage d = _recorded(depositId);
-        bytes32 by = _callerId();
-        if (by == d.recordedBy) revert SamePerson(by);
-        d.status = DepositStatus.Approved;
-        d.decidedBy = by;
-        _balances[d.participantId].available += d.amount;
-        total += d.amount;
-        emit DepositApproved(depositId, d.participantId, d.amount, by);
-    }
-
-    /// @notice An Accounts person rejects a recorded pay-in, with the reason's
-    /// fingerprint; its reference may be recorded again, correctly.
-    function rejectDeposit(bytes32 depositId, bytes32 reasonHash) external onlyRole(Roles.ACCOUNTS) {
-        Deposit storage d = _recorded(depositId);
-        if (reasonHash == bytes32(0)) revert ZeroValue();
-        bytes32 by = _callerId();
-        d.status = DepositStatus.Rejected;
-        d.decidedBy = by;
-        refUsed[d.refHash] = false;
-        emit DepositRejected(depositId, d.participantId, reasonHash, by);
+        emit DepositApproved(depositId, participantId, amount, by);
     }
 
     // --- Taking money out ---
@@ -205,45 +178,21 @@ contract CashLedger is AccessGuarded {
         emit WithdrawalRefused(withdrawalId, w.participantId, reasonHash, by);
     }
 
-    /// @notice One Accounts person pays a withdrawal and records the payment
-    /// reference. The money stays locked until a second one confirms.
+    /// @notice An Accounts person pays a withdrawal and records the payment
+    /// reference: the locked amount leaves the trader's balance at once.
     function recordPayout(bytes32 withdrawalId, bytes32 refHash) external onlyRole(Roles.ACCOUNTS) {
         Withdrawal storage w = _requested(withdrawalId);
         if (refHash == bytes32(0)) revert ZeroValue();
         _useRef(refHash);
         bytes32 by = _callerId();
-        w.status = WithdrawalStatus.Paid;
+        w.status = WithdrawalStatus.Confirmed;
         w.refHash = refHash;
         w.paidBy = by;
-        emit PayoutRecorded(withdrawalId, w.participantId, refHash, by);
-    }
-
-    /// @notice A second Accounts person confirms the payout: the locked amount
-    /// leaves the trader's balance.
-    function confirmPayout(bytes32 withdrawalId) external onlyRole(Roles.ACCOUNTS) {
-        Withdrawal storage w = _paid(withdrawalId);
-        bytes32 by = _callerId();
-        if (by == w.paidBy) revert SamePerson(by);
-        w.status = WithdrawalStatus.Confirmed;
         w.decidedBy = by;
         _balances[w.participantId].locked -= w.amount;
         total -= w.amount;
+        emit PayoutRecorded(withdrawalId, w.participantId, refHash, by);
         emit PayoutConfirmed(withdrawalId, w.participantId, w.amount, by);
-    }
-
-    /// @notice A second Accounts person sends a recorded payout back (the
-    /// payment did not go through, or was recorded wrong), with the reason's
-    /// fingerprint: it waits to be paid again, still locked.
-    function returnPayout(bytes32 withdrawalId, bytes32 reasonHash) external onlyRole(Roles.ACCOUNTS) {
-        Withdrawal storage w = _paid(withdrawalId);
-        if (reasonHash == bytes32(0)) revert ZeroValue();
-        bytes32 by = _callerId();
-        if (by == w.paidBy) revert SamePerson(by);
-        refUsed[w.refHash] = false;
-        w.status = WithdrawalStatus.Requested;
-        w.refHash = bytes32(0);
-        w.paidBy = bytes32(0);
-        emit PayoutReturned(withdrawalId, w.participantId, reasonHash, by);
     }
 
     // --- Linked contracts ---
@@ -337,18 +286,9 @@ contract CashLedger is AccessGuarded {
         b.available += w.amount;
     }
 
-    function _recorded(bytes32 depositId) private view returns (Deposit storage d) {
-        d = _deposits[depositId];
-        if (d.status != DepositStatus.Recorded) revert DepositNotRecorded(depositId);
-    }
-
     function _requested(bytes32 withdrawalId) private view returns (Withdrawal storage w) {
         w = _withdrawals[withdrawalId];
         if (w.status != WithdrawalStatus.Requested) revert WithdrawalNotRequested(withdrawalId);
     }
 
-    function _paid(bytes32 withdrawalId) private view returns (Withdrawal storage w) {
-        w = _withdrawals[withdrawalId];
-        if (w.status != WithdrawalStatus.Paid) revert PayoutNotRecorded(withdrawalId);
-    }
 }

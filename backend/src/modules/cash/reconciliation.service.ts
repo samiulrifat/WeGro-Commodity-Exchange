@@ -31,10 +31,12 @@ import { Reconciliation } from './entities/reconciliation.entity';
 /**
  * The daily reconciliation: Accounts records what each of the exchange's
  * balance accounts holds; it is compared with the cash ledger at that
- * moment. The bank should hold every trader's balance, plus pay-ins
- * recorded but not yet approved (already in the bank), less payouts paid
- * but not yet confirmed (already gone). Anything else is a mismatch, and
- * admins are told at once. Auditors read every result.
+ * moment. The bank should hold every trader's balance: one Accounts person
+ * records a pay-in and it is credited, pays a withdrawal and it leaves, in
+ * one ledger step. Pay-ins recorded but not credited and payouts paid but
+ * not settled are still counted for the moment between the ledger's two
+ * events (and for rows from before the single step). Anything else is a
+ * mismatch, and admins are told at once. Auditors read every result.
  */
 @Injectable()
 export class ReconciliationService {
@@ -139,8 +141,9 @@ export class ReconciliationService {
 
   /**
    * What the bank should hold now: every trader's balance on the ledger,
-   * plus pay-ins recorded but not yet approved, less payouts paid but not
-   * yet confirmed. Not shown to Accounts before they count.
+   * plus pay-ins recorded but not yet credited, less payouts paid but not
+   * yet settled (both normally none). Not shown to Accounts before they
+   * count.
    */
   async expected(): Promise<{
     ledgerTotal: bigint;

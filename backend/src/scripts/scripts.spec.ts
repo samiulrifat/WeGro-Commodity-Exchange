@@ -36,10 +36,12 @@ const bringClockToNow = jest.fn((log: (m: string) => void) => {
   log('Clock moved to now');
   return Promise.resolve();
 });
+const pastDays = jest.fn(() => Promise.resolve(0));
 jest.mock('./local-only', () => ({
   loadEnv: jest.fn(),
   assertLocal,
   bringClockToNow,
+  pastDays,
 }));
 
 const ensureSuperAdmin = jest.fn(() =>
@@ -216,6 +218,7 @@ describe('command-line tools', () => {
         return Promise.resolve({
           people: 46,
           receipts: 9,
+          history: { days: 0, trades: 0 },
           credentials: [
             {
               role: 'farmer',
@@ -233,13 +236,31 @@ describe('command-line tools', () => {
       expect(r.logs[0]).toBe('Clock moved to now');
       expect(r.logs[1]).toBe('Story open: S-PROJECT-002');
       expect(r.logs[2]).toBe(
-        'Sample data loaded: 46 people, 9 warehouse receipts.',
+        'Sample data loaded: 46 people, 9 warehouse receipts, 0 trades over 0 past days.',
       );
       expect(r.logs).toEqual(expect.arrayContaining(['  open: S-PROJECT-002']));
       expect(
         readdirSync(dir).some((f) => f.startsWith('sample-credentials')),
       ).toBe(true);
       expect(close).toHaveBeenCalled();
+    });
+
+    it('enters the market past on a chain started in the past, leaving its clock to the seeder', async () => {
+      pastDays.mockResolvedValueOnce(90);
+      bringClockToNow.mockClear();
+      seederRun.mockImplementationOnce((opts: Logs & { historyDays: number }) =>
+        Promise.resolve({
+          people: 54,
+          receipts: 5,
+          history: { days: opts.historyDays, trades: 270 },
+          credentials: [],
+        }),
+      );
+      const r = await run('data-seed');
+      expect(bringClockToNow).not.toHaveBeenCalled();
+      expect(r.logs).toContain(
+        'Sample data loaded: 54 people, 5 warehouse receipts, 270 trades over 90 past days.',
+      );
     });
 
     it('says why seeding failed, and still closes the app', async () => {
