@@ -63,6 +63,17 @@ export function useItemText() {
         return t('dashboard.item.withdrawal', {
           amount: fmt.taka(str(p, 'amount')),
         });
+      // Crop at a site: how much of which product, and where.
+      default:
+        return t('dashboard.item.crop', {
+          quantity: t('collect.kg', {
+            quantity: fmt.number(str(p, 'quantity')),
+          }),
+          product: bengali
+            ? str(p, 'productBn') || str(p, 'product')
+            : str(p, 'product'),
+          site: str(p, 'site'),
+        });
     }
   };
 }

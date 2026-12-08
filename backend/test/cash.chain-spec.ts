@@ -540,7 +540,10 @@ describe('Cash accounts (node + database)', () => {
             .data.items as Array<{ kind: string }>
         ).map((n) => n.kind);
       expect(await kinds(t.accounts)).toEqual(
-        expect.arrayContaining(['withdrawal.requested', 'withdrawal.cancelled']),
+        expect.arrayContaining([
+          'withdrawal.requested',
+          'withdrawal.cancelled',
+        ]),
       );
       // No second person is asked to confirm a payout.
       expect(await kinds(t.accounts)).not.toContain('withdrawal.paid');

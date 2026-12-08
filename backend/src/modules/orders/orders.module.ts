@@ -39,5 +39,6 @@ import { OrdersService } from './orders.service';
     OrderExpiryJob,
     OrderMatchingJob,
   ],
+  exports: [OrdersService],
 })
 export class OrdersModule {}

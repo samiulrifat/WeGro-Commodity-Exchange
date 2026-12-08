@@ -50,6 +50,14 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Delivery | সরবরাহ † | Not ডেলিভারি. Not in use since the marketplace went; the test still rejects ডেলিভারি |
 | Fee | ফি | The trading fee each side of a trade pays |
 | Warehouse, receipt | গুদাম, রসিদ | |
+| Warehouse site | গুদাম | A site and a warehouse are one word |
+| Intake | গ্রহণ | Crop coming in, as the operator records it (the button is মাল গ্রহণ লিখুন); the intake date is গুদামে রাখার তারিখ |
+| Warehouse operator | গুদাম অপারেটর † | As warehouse staff say it; not পরিচালক, which reads as a director |
+| Quality inspector, inspection | মান পরিদর্শক, পরিদর্শন | Confirms or rejects intakes and re-checks |
+| Re-check | পুনঃযাচাই | As a verb, পুনরায় যাচাই করা |
+| Storage term / expired | সংরক্ষণের মেয়াদ / মেয়াদোত্তীর্ণ | A receipt past its term; an order past its end date is শেষ |
+| Lot | লট | 1 tonne at a site, as 10 units of 100 kg; the Lot Register is লট রেজিস্টার |
+| Unit (100 kg) | ইউনিট † | What lots, orders and collections count in (not একক, which is a unit of measure such as কেজি) |
 | Accounts (the team) | হিসাব বিভাগ | |
 | Auditor | নিরীক্ষক | |
 | Balance | ব্যালেন্স | A trader's money held by the exchange |
@@ -64,20 +72,25 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Buy order (bid) / sell order (ask) | ক্রয় অর্ডার / বিক্রয় অর্ডার | |
 | Order book | অর্ডার বই | |
 | Trade | লেনদেন | One bid meeting one ask, settled at once |
-| Price (per unit) | দর | |
+| Price (per unit) | দর † | Not দাম, which is kept for a cost: what is paid in all |
+| Cost (quantity × price) | দাম | What a bid sets aside before the fee |
+| Price unit | দরের একক † | What a price is per, such as কেজি; not দামের একক |
 | Opening price | শুরুর দর | Set by an admin before a product first trades |
 | Daily price limit | দৈনিক দরসীমা | |
 | Exchange (the menu section) | এক্সচেঞ্জ | As in ঢাকা স্টক এক্সচেঞ্জ |
 | Markets (the product price list) | বাজারদর | |
 | Last price | শেষ দর | The latest trade's price. A day's closing price is the same word: its last trade |
 | A day's first trade price (open) | প্রথম দর | In the price history; not শুরুর দর, which is the admin-set opening price |
-| Previous close | আগের শেষ দর | What today's change is measured from |
+| Previous close | আগের শেষ দর † | What today's change is measured from; also আগের দিনের শেষ দর. Not সমাপনী দাম |
 | Change (up / down / unchanged) | বেড়েছে / কমেছে / অপরিবর্তিত | |
 | Crop prices (the public price pages) | ফসলের দর | Open to anyone, without signing in |
 | Price history | দরের ইতিহাস | |
 | Quantity traded (volume) | পরিমাণ | In kilograms; "আজ লেনদেন হয়েছে" where it stands alone |
-| Price step (tick) | দরের ধাপ | |
+| Price step (tick) | দরের ধাপ † | Not দামের ধাপ |
 | Least at once (an ask's minimum) | একবারে সর্বনিম্ন | |
+| Open / filled / stopped / cancelled / ended (an order) | চালু / পূর্ণ / থামানো / বাতিল / শেষ | Stopped: the ledger took it off, with the reason shown |
+| Buyer / seller | ক্রেতা / বিক্রেতা | Never told who the other side is |
+| Fee slab | স্তর | One row of the fee table (ফি-তালিকা), up to its upper limit (ঊর্ধ্বসীমা). Not ধাপ, which is the price step |
 | Collect, collection (crop from the warehouse) | পণ্য তোলা | As টাকা তোলা is for money. A receipt that is all collected is তুলে নেওয়া |
 | Holder (of a receipt) | ধারক | Whoever holds the receipt now |
 | Gate code | গেটের কোড | The 6 digits whoever collects shows at the gate |
@@ -96,6 +109,10 @@ One word per idea, so a reader never wonders whether two words mean two things. 
 | Withdraw (a permission or role) | প্রত্যাহার | |
 | Notification | বিজ্ঞপ্তি † | Not নোটিফিকেশন |
 | Sign in | সাইন ইন | |
+| Set aside (money held for a withdrawal or a buy order) | আলাদা রাখা | On a trader's dashboard; My Money says তোলার জন্য আলাদা রাখা for withdrawals alone |
+| Crop in store | গুদামে থাকা ফসল | Kilograms on receipts still held |
+| Space used (a site's units holding crop) | ব্যবহৃত জায়গা | |
+| Term ends (a receipt's storage term) | মেয়াদ শেষ | |
 
 ## Open questions for the reviewer
 

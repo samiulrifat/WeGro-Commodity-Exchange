@@ -1,6 +1,7 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { expect, type Page, test as base } from '@playwright/test';
 import { AREAS, NAV } from '../src/app/navigation';
+import { bn } from '../src/i18n/bn';
 
 /** Roles with a demo account (DEMO_MODE on the backend). */
 export type Role =
@@ -55,6 +56,8 @@ export async function signInAs(
     if (wait > 0) await page.waitForTimeout(wait);
     lastSignIn = Date.now();
     await page.goto('/sign-in');
+    // The page keeps the last language used: find the buttons in English.
+    await switchLanguage(page, 'en');
     if (role === 'super_admin') {
       // Not a demo account: signs in with the phone and password set at reset.
       await page.locator('#sign-in-phone').fill(SUPER_ADMIN.phone);
@@ -91,7 +94,13 @@ export async function signInAs(
   throw new Error(`Could not sign in as ${role}`);
 }
 
-/** A demo account's calls to the API, for setting up what a story starts from. */
+/** A file sent in a form, as Playwright takes it. */
+type FormFile = { name: string; mimeType: string; buffer: Buffer };
+
+/**
+ * A demo account's calls to the API, for setting up what a story starts
+ * from. JSON by default; a call with `form` sends it as multipart instead.
+ */
 async function apiAs(page: Page, role: Exclude<Role, 'super_admin'>) {
   const wait = lastSignIn + SIGN_IN_GAP_MS - Date.now();
   if (wait > 0) await page.waitForTimeout(wait);
@@ -102,30 +111,40 @@ async function apiAs(page: Page, role: Exclude<Role, 'super_admin'>) {
   expect(signedIn.ok()).toBe(true);
   const token = ((await signedIn.json()) as { data: { accessToken: string } })
     .data.accessToken;
-  return async <T>(method: string, path: string, data?: object) => {
+  return async <T>(
+    method: string,
+    path: string,
+    data?: object,
+    form?: Record<string, string | FormFile>,
+  ) => {
     const res = await page.request.fetch(`/api${path}`, {
       method,
       headers: { authorization: `Bearer ${token}` },
-      data,
+      ...(form ? { multipart: form } : { data }),
     });
     expect(res.ok(), `${method} ${path}: ${res.status()}`).toBe(true);
     return ((await res.json()) as { data: T }).data;
   };
 }
+type Api = Awaited<ReturnType<typeof apiAs>>;
 
 const bdDay = (offset: number) =>
   new Date(Date.now() + 6 * 3_600_000 + offset * 86_400_000)
     .toISOString()
     .slice(0, 10);
 
+type Product = {
+  code: string;
+  name: string;
+  qualityLimits: Array<{ measure: string }>;
+};
+
 /**
- * A fresh receipt of the demo seller's, through the API: the demo operator
- * (put on a site if they have none) records `quantity` kg of their crop as a
- * product kept there, and the demo inspector (put on the site too) confirms
- * it. Gives the receipt's id, the product, and the API calls of the seller
- * and the admin for what the story sets up next.
+ * The demo operator's site, through the API: the demo operator is put on a
+ * site if they have none, and the demo inspector on it too. Gives the
+ * active products kept there and the API calls of the three.
  */
-async function demoSellerReceipt(page: Page, quantity: number) {
+async function demoSite(page: Page) {
   const operator = await apiAs(page, 'warehouse');
   const admin = await apiAs(page, 'admin');
   let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
@@ -140,10 +159,39 @@ async function demoSellerReceipt(page: Page, quantity: number) {
     '/auth/me',
   );
   await admin('PUT', `/warehouse-sites/${site!.id}/inspectors/${inspectorId}`);
-  const [product] = await operator<
-    Array<{ code: string; qualityLimits: Array<{ measure: string }> }>
-  >('GET', `/products?siteId=${site!.id}&status=active`);
-  const code = product!.code;
+  const products = await operator<Product[]>(
+    'GET',
+    `/products?siteId=${site!.id}&status=active`,
+  );
+  return { products, operator, inspector, admin };
+}
+
+/** A product's book as a story needs it. */
+type Book = {
+  referencePrice?: string | null;
+  high?: string | null;
+  bids: unknown[];
+  asks: unknown[];
+};
+
+/** A product's book, with an opening price set first if it has none. */
+async function bookOf(trader: Api, admin: Api, code: string): Promise<Book> {
+  const book = await trader<Book>('GET', `/products/${code}/book`);
+  if (book.referencePrice) return book;
+  await admin('PUT', `/products/${code}/opening-price`, { price: '30' });
+  return trader<Book>('GET', `/products/${code}/book`);
+}
+
+/**
+ * A fresh receipt of the demo seller's, through the API: the demo operator
+ * records `quantity` kg of their crop as a product kept at their site, and
+ * the demo inspector confirms it. Gives the receipt's id, the product, and
+ * the API calls of the seller and the admin for what the story sets up next.
+ */
+async function demoSellerReceipt(page: Page, quantity: number) {
+  const { products, operator, inspector, admin } = await demoSite(page);
+  const product = products[0]!;
+  const code = product.code;
   const seller = await apiAs(page, 'seller');
   const { id: sellerId } = await seller<{ id: string }>('GET', '/auth/me');
   const receipt = await operator<{ id: string }>(
@@ -153,7 +201,7 @@ async function demoSellerReceipt(page: Page, quantity: number) {
       sellerId,
       productCode: code,
       // Nothing found: within any limit.
-      readings: product!.qualityLimits.map((l) => ({
+      readings: product.qualityLimits.map((l) => ({
         measure: l.measure,
         value: '0',
       })),
@@ -165,6 +213,89 @@ async function demoSellerReceipt(page: Page, quantity: number) {
   );
   await inspector('POST', `/warehouse-receipts/${receipt.id}/confirm`);
   return { receipt: receipt.id, product: code, seller, admin };
+}
+
+/**
+ * Where a story trades the demo seller's crop to the demo buyer, set up
+ * through the API: a product kept at the demo operator's site whose book is
+ * empty, so the two orders can only meet each other; its price for the
+ * day; and the demo buyer paid in enough (recorded by Accounts) for a bid
+ * of `quantity` kg at that price. Gives the product, its quality measures,
+ * the price, both people's names (which the other must never see) and the
+ * demo seller's phone, which the operator looks them up by.
+ */
+export async function demoMarket(page: Page, quantity: number) {
+  const { products, admin } = await demoSite(page);
+  const buyer = await apiAs(page, 'buyer');
+  let found: { product: Product; book: Book } | null = null;
+  for (const product of products) {
+    const book = await bookOf(buyer, admin, product.code);
+    if (book.bids.length === 0 && book.asks.length === 0) {
+      found = { product, book };
+      break;
+    }
+  }
+  expect(
+    found,
+    'a product at the demo site with nothing waiting in its book',
+  ).not.toBeNull();
+  const { product, book } = found!;
+  const price = book.referencePrice!;
+  const cost = await buyer<{ locked: string }>(
+    'GET',
+    `/orders/bid-cost?productCode=${product.code}&quantity=${quantity}&price=${price}`,
+  );
+  const { fullName: buyerName } = await buyer<{ fullName: string }>(
+    'GET',
+    '/auth/me',
+  );
+  const { available } = await buyer<{ available: string }>(
+    'GET',
+    '/me/balance',
+  );
+  const short = Math.ceil(Number(cost.locked) - Number(available));
+  if (short > 0) await payIn(page, buyer, short + 1000);
+  const seller = await apiAs(page, 'seller');
+  const me = await seller<{ phone: string; fullName: string }>(
+    'GET',
+    '/auth/me',
+  );
+  await page.context().clearCookies();
+  return {
+    product: product.code,
+    productName: product.name,
+    measures: product.qualityLimits.map((l) => l.measure),
+    price,
+    sellerPhone: me.phone,
+    sellerName: me.fullName,
+    buyerName,
+  };
+}
+
+/** `taka` paid in by `trader` with a slip, and recorded by Accounts. */
+async function payIn(page: Page, trader: Api, taka: number) {
+  const [account] = await trader<Array<{ id: string }>>(
+    'GET',
+    '/payment-accounts?for=balances',
+  );
+  const payIn = await trader<{ id: string }>('POST', '/pay-ins', undefined, {
+    paymentAccountId: account!.id,
+    amount: String(taka),
+    transferredOn: bdDay(0),
+    method: 'cash',
+    files: {
+      name: 'slip.pdf',
+      mimeType: 'application/pdf',
+      buffer: Buffer.from(
+        '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
+      ),
+    },
+  });
+  const accounts = await apiAs(page, 'accounts');
+  await accounts('POST', `/pay-ins/${payIn.id}/record`, {
+    amount: String(taka),
+    statementReference: `E2E-${RUN}-${Date.now()}`,
+  });
 }
 
 /**
@@ -181,12 +312,7 @@ export async function demoSellerAsk(
     seller,
     admin,
   } = await demoSellerReceipt(page, 100);
-  type Book = { referencePrice?: string | null; high?: string | null };
-  let book = await seller<Book>('GET', `/products/${code}/book`);
-  if (!book.referencePrice) {
-    await admin('PUT', `/products/${code}/opening-price`, { price: '30' });
-    book = await seller<Book>('GET', `/products/${code}/book`);
-  }
+  const book = await bookOf(seller, admin, code);
   const ask = await seller<{ id: string }>('POST', '/orders/asks', {
     receiptId: receipt,
     quantity: 100,
@@ -234,10 +360,16 @@ export async function demoBuyerBank(page: Page): Promise<void> {
   await page.context().clearCookies();
 }
 
-/** Signs out through the account menu, as a person would. */
+/** Signs out through the account menu, as a person would, in either language. */
 export async function signOut(page: Page) {
-  await page.getByRole('button', { name: /^Account/ }).click();
-  await page.getByRole('menuitem', { name: 'Sign Out' }).click();
+  await page
+    .getByRole('button', { name: new RegExp(`^(Account|${bn.shell.account})`) })
+    .click();
+  await page
+    .getByRole('menuitem', {
+      name: new RegExp(`^(Sign Out|${bn.shell.signOut})$`),
+    })
+    .click();
   await page.waitForURL((u) => u.pathname.startsWith('/sign-in'));
 }
 

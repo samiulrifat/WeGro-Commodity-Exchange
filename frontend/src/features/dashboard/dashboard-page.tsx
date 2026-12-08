@@ -1,5 +1,4 @@
 import { RefreshCw } from 'lucide-react';
-import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toApiError } from '@/api/errors';
 import {
@@ -11,6 +10,7 @@ import { StatCard } from '@/components/stat-card';
 import { ErrorState, LoadingState } from '@/components/states';
 import { Button } from '@/components/ui/button';
 import { useFormat } from '@/i18n/use-format';
+import { Section } from './dashboard-section';
 import { TrendChart } from './trend-chart';
 import { WaitingSection } from './waiting-section';
 
@@ -104,37 +104,6 @@ function Dashboard({ d }: { d: DashboardDto }) {
       <Figures d={d} />
       <Trends d={d} />
     </>
-  );
-}
-
-function Section({
-  id,
-  title,
-  description,
-  children,
-}: {
-  id: string;
-  title: string;
-  description?: string;
-  children: ReactNode;
-}) {
-  // Laid out only once scrolled near: on a phone the page opens with what
-  // is on screen, not the charts below.
-  return (
-    <section
-      aria-labelledby={id}
-      className="grid gap-4 [contain-intrinsic-size:auto_480px] [content-visibility:auto]"
-    >
-      <div>
-        <h2 id={id} className="text-xl font-bold">
-          {title}
-        </h2>
-        {description && (
-          <p className="mt-1 text-sm text-muted-foreground">{description}</p>
-        )}
-      </div>
-      {children}
-    </section>
   );
 }
 

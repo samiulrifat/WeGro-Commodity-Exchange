@@ -1,4 +1,4 @@
-/** The staff dashboard end to end, against the local chain and a throwaway schema. */
+/** The dashboards end to end (the office’s and everyone else’s own), against the local chain and a throwaway schema. */
 import { randomBytes, randomInt } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
@@ -343,6 +343,220 @@ describe('Dashboard (node + database)', () => {
           params: { quantity: 500, site: expect.any(String) },
         },
       ],
+    });
+  });
+
+  describe('everyone else’s own dashboard', () => {
+    const mine = async (token: string) =>
+      (await as(token).get('/dashboard/mine').expect(200)).body.data;
+    let ending: string;
+    let collection: string;
+
+    it('shows a seller their money, orders, trades and receipts, never the buyer', async () => {
+      const d = await mine(t.seller);
+      const balance = (await as(t.seller).get('/me/balance').expect(200)).body
+        .data;
+      expect(d.trading.balance).toEqual(balance);
+      // The ask, 100 kg of it sold.
+      expect(d.trading.openOrders.total).toBe(1);
+      expect(d.trading.openOrders.latest[0]).toMatchObject({
+        side: 'ask',
+        status: 'open',
+        remaining: 900,
+      });
+      expect(d.trading.recentTrades.total).toBe(1);
+      const [sold] = d.trading.recentTrades.latest;
+      expect(sold).toMatchObject({ mySide: 'sold', quantity: 100 });
+      expect(sold.buy).toBeUndefined();
+      expect(JSON.stringify(d)).not.toContain(user.buyer.id);
+      // Every receipt they hold, the one ending first first.
+      const [held] = await db.query(
+        `SELECT COUNT(*)::int AS n, SUM(quantity)::int AS kg FROM warehouse_receipts
+          WHERE owner_id = $1 AND status = 'issued'`,
+        [user.seller.id],
+      );
+      expect(d.trading.receipts).toMatchObject({
+        total: held.n,
+        kg: held.kg,
+      });
+      const ends = d.trading.receipts.endingFirst.map(
+        (r: { expiresOn: string }) => r.expiresOn,
+      );
+      expect(ends).toEqual([...ends].sort((a, b) => a.localeCompare(b)));
+      expect(d.sites).toBeNull();
+      expect(d.queues.map((q: Queue) => q.key)).toEqual([
+        'my-collections.at-gate',
+        'my-receipts.ending',
+      ]);
+      expect(d.deadlines).toEqual(['my-receipts.ending']);
+    });
+
+    it('shows a buyer what they bought, never the seller', async () => {
+      const d = await mine(t.buyer);
+      expect(d.trading.recentTrades.latest[0]).toMatchObject({
+        mySide: 'bought',
+        quantity: 100,
+      });
+      expect(d.trading.recentTrades.latest[0].sell).toBeUndefined();
+      expect(d.trading.receipts).toMatchObject({ total: 1, kg: 100 });
+      expect(d.trading.openOrders).toEqual({ total: 0, latest: [] });
+      expect(JSON.stringify(d)).not.toContain(user.seller.id);
+      expect(JSON.stringify(d)).not.toContain('Demo Seller');
+    });
+
+    it('tells a holder of a collection at the gate and a term ending soon', async () => {
+      // Crop kept for ten days only.
+      ending = (
+        await as(t.warehouse)
+          .post('/warehouse-receipts', {
+            sellerId: user.seller.id,
+            productCode: await m.product('MAIZE'),
+            readings: [{ measure: 'MOISTURE', value: '13.5' }],
+            quantity: 300,
+            bagCount: 6,
+            intakeDate: await day(),
+            expiresOn: await day(10),
+          })
+          .expect(201)
+      ).body.data.id as string;
+      await as(t.inspector)
+        .post(`/warehouse-receipts/${ending}/confirm`)
+        .expect(200);
+      collection = (
+        await as(t.seller)
+          .post('/releases', { receiptId: ending, quantity: 100 })
+          .expect(201)
+      ).body.data.id as string;
+      const d = await mine(t.seller);
+      expect(queue(d, 'my-collections.at-gate')).toMatchObject({
+        count: 1,
+        oldest: [
+          {
+            id: collection,
+            person: null,
+            params: { quantity: 100, site: `Test Store ${m.run}` },
+          },
+        ],
+      });
+      const soon = queue(d, 'my-receipts.ending');
+      expect(soon).toMatchObject({
+        count: 1,
+        oldest: [
+          {
+            id: ending,
+            params: { quantity: 300, expiresOn: await day(10) },
+          },
+        ],
+      });
+      // Its deadline: when the term ends.
+      expect(bdDate(new Date(soon.oldest[0].since))).toBe(await day(10));
+      // Not the buyer's.
+      const theirs = await mine(t.buyer);
+      expect(queue(theirs, 'my-collections.at-gate').count).toBe(0);
+      expect(queue(theirs, 'my-receipts.ending').count).toBe(0);
+    });
+
+    it('shows an operator their site and what waits there', async () => {
+      // An intake and a re-check, both left for the inspector.
+      const intake = (
+        await as(t.warehouse)
+          .post('/warehouse-receipts', {
+            sellerId: user.seller.id,
+            productCode: await m.product('MAIZE'),
+            readings: [{ measure: 'MOISTURE', value: '13' }],
+            quantity: 200,
+            bagCount: 4,
+            intakeDate: await day(),
+            expiresOn: await day(180),
+          })
+          .expect(201)
+      ).body.data.id as string;
+      const rechecked = await m.receipt({ quantity: 400 });
+      await as(t.warehouse)
+        .post(`/warehouse-receipts/${rechecked}/extend`, {
+          checkedOn: await day(),
+          newExpiresOn: await day(300),
+          readings: [{ measure: 'MOISTURE', value: '12' }],
+          notes: 'Dry and clean',
+        })
+        .expect(200);
+
+      const d = await mine(t.warehouse);
+      expect(d.trading).toBeNull();
+      const site = await m.siteId();
+      expect(d.sites).toHaveLength(1);
+      const [stock] = await db.query(
+        `SELECT COUNT(*)::int AS n, SUM(quantity)::int AS kg FROM warehouse_receipts
+          WHERE site_id = $1 AND status = 'issued'`,
+        [site],
+      );
+      expect(d.sites[0]).toMatchObject({
+        site: { id: site, name: `Test Store ${m.run}`, lotCount: 1000 },
+        receipts: stock.n,
+        kg: stock.kg,
+      });
+      expect(d.sites[0].site.unitsUsed).toBeGreaterThan(0);
+      expect(d.queues.map((q: Queue) => q.key)).toEqual([
+        'site-collections.to-hand-over',
+        'site-receipts.to-recheck',
+        'site-intakes.with-inspector',
+        'site-rechecks.with-inspector',
+      ]);
+      expect(d.deadlines).toEqual(['site-receipts.to-recheck']);
+      expect(queue(d, 'site-collections.to-hand-over')).toMatchObject({
+        count: 1,
+        oldest: [{ id: collection, params: { quantity: 100 } }],
+      });
+      expect(queue(d, 'site-receipts.to-recheck')).toMatchObject({
+        count: 1,
+        oldest: [{ id: ending }],
+      });
+      expect(queue(d, 'site-intakes.with-inspector')).toMatchObject({
+        count: 1,
+        oldest: [{ id: intake, params: { quantity: 200 } }],
+      });
+      expect(queue(d, 'site-rechecks.with-inspector')).toMatchObject({
+        count: 1,
+        oldest: [{ id: rechecked, params: { quantity: 400 } }],
+      });
+      // A receipt with its re-check waiting is not due for another.
+      await as(t.warehouse)
+        .post(`/warehouse-receipts/${ending}/extend`, {
+          checkedOn: await day(),
+          newExpiresOn: await day(200),
+          readings: [{ measure: 'MOISTURE', value: '12' }],
+          notes: 'Still dry',
+        })
+        .expect(200);
+      const after = await mine(t.warehouse);
+      expect(queue(after, 'site-receipts.to-recheck').count).toBe(0);
+      expect(queue(after, 'site-rechecks.with-inspector').count).toBe(2);
+    });
+
+    it('shows an inspector only the sites they cover and what waits to be confirmed', async () => {
+      const d = await mine(t.inspector);
+      expect(d.trading).toBeNull();
+      expect(d.sites.map((s: { site: { id: string } }) => s.site.id)).toEqual([
+        await m.siteId(),
+      ]);
+      expect(d.queues.map((q: Queue) => q.key)).toEqual([
+        'site-intakes.to-confirm',
+        'site-rechecks.to-confirm',
+      ]);
+      expect(d.deadlines).toEqual([]);
+      expect(queue(d, 'site-intakes.to-confirm').count).toBe(1);
+      expect(queue(d, 'site-rechecks.to-confirm').count).toBe(2);
+      // The uncovered store's work is not theirs.
+      expect(JSON.stringify(d)).not.toContain(storeName);
+    });
+
+    it('is not the office’s, and the office’s is not theirs', async () => {
+      for (const token of [t.super_admin, t.admin, t.accounts, t.auditor]) {
+        await as(token).get('/dashboard/mine').expect(403);
+      }
+      for (const token of [t.buyer, t.seller, t.warehouse, t.inspector]) {
+        await as(token).get('/dashboard').expect(403);
+      }
     });
   });
 });

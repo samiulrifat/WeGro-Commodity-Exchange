@@ -13,3 +13,7 @@ export function columnPath(x: number, y: number, w: number, h: number): string {
   const r = Math.min(4, h, w / 2);
   return `M${x},${y + h}V${y + r}Q${x},${y} ${x + r},${y}H${x + w - r}Q${x + w},${y} ${x + w},${y + r}V${y + h}Z`;
 }
+
+/** `part` of `whole` as a whole percentage (0 of nothing). */
+export const share = (part: number, whole: number) =>
+  whole ? Math.round((part / whole) * 100) : 0;

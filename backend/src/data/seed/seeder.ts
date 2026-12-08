@@ -235,6 +235,9 @@ export class Seeder {
    */
   private readonly tag = randomBytes(3).toString('hex').toUpperCase();
 
+  /** The first receipt of each story, for the work left at the sites. */
+  private readonly storyReceipts = new Map<DatasetDeposit['story'], string>();
+
   /** The latest block's time, seconds: the past is entered after it. */
   private lastBlock = 0;
 
@@ -331,6 +334,7 @@ export class Seeder {
       summary.stories[deposit.story] =
         (summary.stories[deposit.story] ?? 0) + 1;
     }
+    await this.siteWork(data);
 
     // 5. Money paid in and taken out, and the day's count.
     await this.cash(data);
@@ -344,7 +348,14 @@ export class Seeder {
   // --- Stories -------------------------------------------------------------------
 
   private async story(data: Dataset, d: DatasetDeposit): Promise<void> {
-    const receipt = await this.deposit(data, d);
+    // The stored crop's term ends soon: its re-check is due.
+    const receipt = await this.deposit(
+      data,
+      d,
+      d.story === 'stored' ? 10 : 180,
+    );
+    if (!this.storyReceipts.has(d.story))
+      this.storyReceipts.set(d.story, receipt);
     const seller = await this.as(d.sellerId);
     const orders = this.get(OrdersService);
     const endsOn = this.day(await this.today(), 20);
@@ -787,10 +798,44 @@ export class Seeder {
   }
 
   /**
-   * The seller brings the crop in; the site's operator records it with a
-   * reading for each of the product's limits, and the inspector confirms it.
+   * Work left waiting at the sites, so the operators' and the inspector's
+   * dashboards have some: an intake and a re-check for the inspector to
+   * confirm (the stored story's receipt, ending in ten days, waits for the
+   * operator to re-check it).
    */
-  private async deposit(data: Dataset, d: DatasetDeposit): Promise<string> {
+  private async siteWork(data: Dataset): Promise<void> {
+    const stored = data.deposits.find((d) => d.story === 'stored');
+    const open = data.deposits.find((d) => d.story === 'open-orders');
+    if (stored) {
+      // The same seller brings half a tonne more.
+      await this.deposit(data, { ...stored, quantity: 500 }, 180, false);
+    }
+    if (open) {
+      const today = await this.today();
+      await this.get(WarehouseService).extend(
+        await this.operator(data, open.site),
+        this.storyReceipts.get('open-orders')!,
+        {
+          checkedOn: today,
+          newExpiresOn: this.day(today, 270),
+          readings: READINGS[open.productCode],
+          notes: 'Moisture steady; bags restacked',
+        } as never,
+      );
+    }
+  }
+
+  /**
+   * The seller brings the crop in; the site's operator records it with a
+   * reading for each of the product's limits, and the inspector confirms it
+   * (unless `confirm` is false: it waits for them). Valid for `days`.
+   */
+  private async deposit(
+    data: Dataset,
+    d: DatasetDeposit,
+    days = 180,
+    confirm = true,
+  ): Promise<string> {
     const today = await this.today();
     const warehouse = this.get(WarehouseService);
     const receipt = await warehouse.issue(await this.operator(data, d.site), {
@@ -799,15 +844,17 @@ export class Seeder {
       readings: READINGS[d.productCode],
       quantity: d.quantity,
       intakeDate: today,
-      expiresOn: this.day(today, 180),
+      expiresOn: this.day(today, days),
       bagCount: Math.ceil(d.quantity / 50),
       storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
     } as never);
     this.refCount++;
-    await warehouse.confirm(
-      await this.as(data.people.inspector[0]),
-      receipt.id,
-    );
+    if (confirm) {
+      await warehouse.confirm(
+        await this.as(data.people.inspector[0]),
+        receipt.id,
+      );
+    }
     return receipt.id;
   }
 

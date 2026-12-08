@@ -1,6 +1,6 @@
 import type { QueueDto, QueueItemDto } from '@/api/generated/dashboard';
 
-/** Every queue the dashboard may list, in the backend's order. */
+/** Every queue a dashboard may list, in the backend's order. */
 export const QUEUE_KEYS = [
   'participants.pending',
   'bank-accounts.pending',
@@ -9,6 +9,17 @@ export const QUEUE_KEYS = [
   'surveillance.open',
   'pay-ins.to-record',
   'withdrawals.to-pay',
+  // A buyer's or seller's own.
+  'my-collections.at-gate',
+  'my-receipts.ending',
+  // At an operator's site.
+  'site-collections.to-hand-over',
+  'site-receipts.to-recheck',
+  'site-intakes.with-inspector',
+  'site-rechecks.with-inspector',
+  // At an inspector's sites.
+  'site-intakes.to-confirm',
+  'site-rechecks.to-confirm',
 ] as const;
 
 export type QueueKey = (typeof QUEUE_KEYS)[number];
@@ -37,6 +48,20 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   'surveillance.open': { to: '/surveillance' },
   'pay-ins.to-record': { to: '/cash' },
   'withdrawals.to-pay': { to: '/cash/withdrawals' },
+  'my-collections.at-gate': { to: '/warehouse/collections' },
+  'my-receipts.ending': { to: '/warehouse', search: { tab: 'expiring' } },
+  'site-collections.to-hand-over': { to: '/warehouse/collections' },
+  'site-receipts.to-recheck': { to: '/warehouse', search: { tab: 'expiring' } },
+  'site-intakes.with-inspector': {
+    to: '/warehouse',
+    search: { tab: 'pending' },
+  },
+  'site-rechecks.with-inspector': {
+    to: '/warehouse',
+    search: { tab: 'recheck' },
+  },
+  'site-intakes.to-confirm': { to: '/warehouse', search: { tab: 'pending' } },
+  'site-rechecks.to-confirm': { to: '/warehouse', search: { tab: 'recheck' } },
 };
 
 /** The page of one waiting item, where it is acted on. */
@@ -55,5 +80,15 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
       return `/cash/pay-ins/${item.id}`;
     case 'withdrawals.to-pay':
       return `/cash/withdrawals/${item.id}`;
+    case 'my-collections.at-gate':
+    case 'site-collections.to-hand-over':
+      return `/warehouse/collections/${item.id}`;
+    case 'my-receipts.ending':
+    case 'site-receipts.to-recheck':
+    case 'site-intakes.with-inspector':
+    case 'site-rechecks.with-inspector':
+    case 'site-intakes.to-confirm':
+    case 'site-rechecks.to-confirm':
+      return `/warehouse/receipts/${item.id}`;
   }
 }

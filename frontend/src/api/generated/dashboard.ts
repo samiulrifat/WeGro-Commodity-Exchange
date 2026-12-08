@@ -10,6 +10,12 @@ const injectedRtkApi = api
         query: () => ({ url: `/api/dashboard` }),
         providesTags: ['Dashboard'],
       }),
+      dashboardMine: build.query<DashboardMineApiResponse, DashboardMineApiArg>(
+        {
+          query: () => ({ url: `/api/dashboard/mine` }),
+          providesTags: ['Dashboard'],
+        },
+      ),
     }),
     overrideExisting: false,
   });
@@ -19,6 +25,11 @@ export type DashboardGetApiResponse =
     data: DashboardDto;
   };
 export type DashboardGetApiArg = void;
+export type DashboardMineApiResponse =
+  /** status 200 What waits for you or at your sites; for a buyer or seller also their balance, open orders, latest trades and receipts; for an operator or inspector their sites */ {
+    data: MyDashboardDto;
+  };
+export type DashboardMineApiArg = void;
 export type DashRefDto = {
   id: string;
   name: string;
@@ -79,5 +90,256 @@ export type DashboardDto = {
   /** When figures and trends were computed (cached up to 60 s) */
   figuresAsOf: string;
 };
-export const { useDashboardGetQuery, useLazyDashboardGetQuery } =
-  injectedRtkApi;
+export type BalanceDto = {
+  /** Taka to spend or take out */
+  available: string;
+  /** Taka asked to be taken out, not yet paid */
+  locked: string;
+  /** Taka paid in and waiting for Accounts (not in the balance yet) */
+  awaiting: string;
+};
+export type NamedCodeDto = {
+  code: string;
+  name: string;
+  nameBn?: string;
+};
+export type OrderSide = 'bid' | 'ask';
+export type OrderStatus =
+  'submitted' | 'open' | 'filled' | 'cancelled' | 'expired' | 'stopped';
+export type PersonRefDto = {
+  id: string;
+  fullName: string;
+};
+export type OrderDto = {
+  id: string;
+  product: NamedCodeDto;
+  side: OrderSide;
+  /** open, filled, cancelled, expired (its end passed) or stopped */
+  status: OrderStatus;
+  stopReason?: ('short_of_money' | 'owner_not_verified') | null;
+  /** An ask's receipt */
+  receiptId?: string | null;
+  /** Taka per the price unit */
+  price: string;
+  /** What the price is per: the unit's catalog code */
+  priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
+  /** Kilograms in the price unit */
+  priceUnitSize: number;
+  /** Kilograms */
+  quantity: number;
+  /** Kilograms traded */
+  filled: number;
+  /** Kilograms still to trade */
+  remaining: number;
+  /** An ask's least to one buyer; 0 for a bid */
+  minQuantity: number;
+  /** A bid's money still held, fee included; 0 for an ask */
+  locked: string;
+  /** Its last day */
+  endsOn: string;
+  /** When it ends */
+  expiresAt: string;
+  placedAt?: string | null;
+  closedAt?: string | null;
+  txHash?: string | null;
+  /** Whose it is: shown to the office only */
+  owner?: PersonRefDto | null;
+};
+export type OpenOrdersDto = {
+  /** Your open orders, all of them */
+  total: number;
+  /** The 5 placed last */
+  latest: OrderDto[];
+};
+export type TradeSideDto = {
+  orderId: string;
+  /** The receipt: the seller's the kg came from, or the buyer's new one */
+  receiptId: string;
+  fee: string;
+  /** Shown to the office only */
+  person?: PersonRefDto;
+};
+export type TradeDto = {
+  /** The ledger's trade number */
+  id: number;
+  product: NamedCodeDto;
+  /** Kilograms */
+  quantity: number;
+  /** Taka per the price unit */
+  price: string;
+  /** The price unit's catalog code */
+  priceUnit: string;
+  /** The price unit's symbol */
+  priceUnitSymbol: string;
+  /** The price unit's Bengali symbol */
+  priceUnitSymbolBn: string;
+  priceUnitSize: number;
+  /** Taka: the kg at the price */
+  total: string;
+  tradedAt: string;
+  txHash: string;
+  /** A trader's side of it. The other side is the exchange: never who */
+  mySide?: 'bought' | 'sold';
+  /** A trader’s money for it: paid with the fee (bought), or credited less the fee (sold) */
+  net?: string;
+  /** A trader sees their own side only */
+  buy?: TradeSideDto;
+  sell?: TradeSideDto;
+};
+export type RecentTradesDto = {
+  /** Your trades, all time */
+  total: number;
+  /** The 5 latest, your side only */
+  latest: TradeDto[];
+};
+export type NamedDto = {
+  id: string;
+  name: string;
+};
+export type OwnerDto = {
+  /** The depositing seller, or a buyer of a part */
+  kind: 'seller' | 'buyer';
+  id: string;
+  name: string;
+};
+export type ProduceRefDto = {
+  code: string;
+  name: string;
+  nameBn?: string;
+  unit: string;
+  unitBn: string;
+};
+export type ProductRefDto = {
+  code: string;
+  name: string;
+  nameBn: string;
+};
+export type QualityMeasure =
+  | 'MOISTURE'
+  | 'FOREIGN_MATTER'
+  | 'BROKEN_GRAINS'
+  | 'DAMAGED_GRAINS'
+  | 'IMMATURE_GRAINS'
+  | 'OTHER_VARIETIES'
+  | 'AFLATOXIN';
+export type ReadingViewDto = {
+  measure: QualityMeasure;
+  value: string;
+};
+export type PlacementDto = {
+  /** Lot number at the site */
+  lot: number;
+  /** Its units (1-10, 100 kg each) taken at intake */
+  units: number[];
+};
+export type IntakeDto = {
+  readings: ReadingViewDto[];
+  placements: PlacementDto[];
+  /** The inspector who confirmed or rejected it */
+  decidedBy?: NamedDto | null;
+  decidedAt?: string | null;
+  rejectionReason?: string | null;
+  bagCount?: number | null;
+  moisturePercent?: string | null;
+  storageBay?: string | null;
+  intakeDate: string;
+  notes?: string | null;
+};
+export type ReceiptDto = {
+  /** Ledger id; what the QR encodes */
+  id: string;
+  site: NamedDto;
+  owner: OwnerDto;
+  produce: ProduceRefDto;
+  /** The standard product; null on receipts from before products */
+  product?: ProductRefDto | null;
+  /** Still held under this receipt */
+  quantity: number;
+  originalQuantity: number;
+  status:
+    'submitted' | 'pending' | 'rejected' | 'issued' | 'collected' | 'sold_out';
+  /** Split off from this receipt by a sale */
+  parentId?: string | null;
+  intake: IntakeDto;
+  /** The lot units holding its crop now (a part sold moves its units to the new receipt) */
+  heldIn: PlacementDto[];
+  /** Kilograms held for open sell orders */
+  heldForOrders: number;
+  /** Kilograms set aside for an open collection request */
+  releasing: number;
+  /** The open collection request, if any */
+  openReleaseId?: string | null;
+  expiresOn: string;
+  /** A re-check waits for an inspector to extend the term */
+  recheckPending: boolean;
+  /** Past the last valid day, by the ledger clock */
+  expired: boolean;
+  issuedAt?: string | null;
+  collectedAt?: string | null;
+  detailsHash: string;
+  verifyUrl: string;
+};
+export type HeldReceiptsDto = {
+  /** Receipts you hold with crop in store */
+  total: number;
+  /** Kilograms on them */
+  kg: number;
+  /** The 5 whose storage term ends first */
+  endingFirst: ReceiptDto[];
+};
+export type TradingDto = {
+  balance: BalanceDto;
+  openOrders: OpenOrdersDto;
+  recentTrades: RecentTradesDto;
+  receipts: HeldReceiptsDto;
+};
+export type SiteDto = {
+  id: string;
+  name: string;
+  districtCode: string;
+  districtName: string;
+  address: string;
+  storageType: 'warehouse' | 'cold_storage';
+  /** Lots × 1,000 kg */
+  capacityKg?: number | null;
+  /** Lots of 1 tonne (10 units of 100 kg each) */
+  lotCount: number;
+  /** Units of 100 kg holding crop now */
+  unitsUsed: number;
+  status: 'submitted' | 'registered';
+  /** Takes no new goods or operators */
+  closed: boolean;
+  closedAt?: string | null;
+  operators: NamedDto[];
+  /** Quality inspectors assigned to it */
+  inspectors: NamedDto[];
+};
+export type SiteStockDto = {
+  site: SiteDto;
+  /** Receipts with crop in store there */
+  receipts: number;
+  /** Kilograms in store there */
+  kg: number;
+};
+export type MyDashboardDto = {
+  /** The ledger's time it was worked out at */
+  asOf: string;
+  /** What waits for you or at your sites, each with the 5 waiting longest (or ending first) */
+  queues: QueueDto[];
+  /** Keys of the queues whose items' `since` is when they end, not when they started waiting */
+  deadlines: string[];
+  /** For buyers and sellers */
+  trading?: TradingDto | null;
+  /** For warehouse operators (their site) and inspectors */
+  sites?: SiteStockDto[] | null;
+};
+export const {
+  useDashboardGetQuery,
+  useLazyDashboardGetQuery,
+  useDashboardMineQuery,
+  useLazyDashboardMineQuery,
+} = injectedRtkApi;

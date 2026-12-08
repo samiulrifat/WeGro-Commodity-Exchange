@@ -45,6 +45,10 @@ describe('translations', () => {
       [/নোটিফিকেশন/, 'বিজ্ঞপ্তি (notification)'],
       [/পেআউট|রাউন্ড(?!িং)/, 'অর্থ প্রদান পর্ব (payout round)'],
       [/খামার আপডেট|খামার হালনাগাদ/, 'খামারের হালনাগাদ (farm update)'],
+      [/দামের (ধাপ|একক)|সমাপনী দাম/, 'দর (price, tick, price unit, close)'],
+      [/কেজির (পূর্ণ )?একক/, 'ইউনিট (a 100 kg unit)'],
+      [/ধাপ (সরান|যোগ)|প্রতিটি ধাপে|শেষ ধাপের/, 'স্তর (fee slab)'],
+      [/পরিচালক/, 'অপারেটর (warehouse operator)'],
     ];
     const found = [...leaves(bn)].flatMap(([key, text]) =>
       retired
@@ -165,7 +169,7 @@ describe('server text in the reader’s language', () => {
         },
         i18n,
       ),
-    ).toBe('গুদাম পরিচালক-এর জন্য এখনও কোনো ডেমো অ্যাকাউন্ট নেই।');
+    ).toBe('গুদাম অপারেটর-এর জন্য এখনও কোনো ডেমো অ্যাকাউন্ট নেই।');
   });
 
   it('words a status inside the sentence, and a missing one', async () => {

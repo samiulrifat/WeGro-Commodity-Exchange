@@ -35,6 +35,10 @@ const OFFICE_ROLES: ReadonlySet<Role> = new Set<Role>([
   'auditor',
 ]);
 
+/** The office's dashboard (queues, figures, trends); everyone else has their own. */
+export const hasOfficeDashboard = (role: Role) =>
+  role === 'super_admin' || OFFICE_ROLES.has(role);
+
 /**
  * Whether someone with `role` may act as `as`: the role itself, or the
  * super admin for an office role (never for people outside the office).
@@ -318,6 +322,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     SYSTEM,
   ],
   warehouse: [
+    item('dashboard', 'dashboard'),
     item('warehouse', 'receipts', [
       RECEIPTS,
       COLLECTIONS,
@@ -328,6 +333,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   ],
   // A quality inspector: what is stored at the sites they cover.
   inspector: [
+    item('dashboard', 'dashboard'),
     item('warehouse', 'receipts', [
       RECEIPTS,
       LOTS,
@@ -335,9 +341,21 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     ]),
     PRODUCE_ONLY,
   ],
-  // Traders land on the markets; their stored produce is on receipts.
-  buyer: [MY_EXCHANGE, MONEY, MY_WAREHOUSE, PRODUCE_ONLY],
-  seller: [MY_EXCHANGE, MONEY, MY_WAREHOUSE, PRODUCE_ONLY],
+  // Traders land on their own dashboard; their stored produce is on receipts.
+  buyer: [
+    item('dashboard', 'dashboard'),
+    MY_EXCHANGE,
+    MONEY,
+    MY_WAREHOUSE,
+    PRODUCE_ONLY,
+  ],
+  seller: [
+    item('dashboard', 'dashboard'),
+    MY_EXCHANGE,
+    MONEY,
+    MY_WAREHOUSE,
+    PRODUCE_ONLY,
+  ],
 };
 
 /** Someone not verified yet sees only where their registration stands. */

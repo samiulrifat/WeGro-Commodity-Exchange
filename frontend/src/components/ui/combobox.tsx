@@ -54,7 +54,7 @@ function SearchSelect({
       <Combobox.InputGroup
         data-slot="combobox-input-group"
         className={cn(
-          'relative flex h-10 w-full items-center rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 pointer-coarse:h-11 dark:bg-input/30',
+          'relative flex h-10 w-full items-center rounded-md border border-input bg-transparent shadow-xs transition-[color,box-shadow] focus-within:border-ring focus-within:ring-3 focus-within:ring-ring/50 has-disabled:cursor-not-allowed has-disabled:opacity-50 has-aria-invalid:border-destructive has-aria-invalid:ring-3 has-aria-invalid:ring-destructive/20 pointer-coarse:h-auto dark:bg-input/30',
           className,
         )}
       >
@@ -62,11 +62,11 @@ function SearchSelect({
           id={id}
           placeholder={placeholder}
           aria-invalid={invalid || undefined}
-          className="h-full w-full min-w-0 rounded-md bg-transparent pr-9 pl-2.5 text-sm outline-none placeholder:text-muted-foreground pointer-coarse:text-base"
+          className="h-full w-full min-w-0 rounded-md bg-transparent pr-9 pl-2.5 text-sm outline-none placeholder:text-muted-foreground pointer-coarse:h-11 pointer-coarse:pr-11 pointer-coarse:text-base"
         />
         <Combobox.Trigger
           aria-label={placeholder}
-          className="absolute right-0 flex h-full w-9 items-center justify-center text-muted-foreground"
+          className="absolute right-0 flex h-full w-9 items-center justify-center text-muted-foreground pointer-coarse:w-11"
         >
           <ChevronDownIcon className="size-4" />
         </Combobox.Trigger>

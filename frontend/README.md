@@ -75,6 +75,8 @@ Public price pages, open without signing in (a link on the sign-in page leads th
 
 Surveillance pages, for auditors and the super admin: Alerts (`/surveillance`), with Open, Closed and All tabs and a tab for each rule, found by product, trade number or person; each alert says why it was raised in one sentence from its figures, names the accounts, lists the trades that set it off and is closed in a dialog with an outcome and a note. Rules (`/surveillance/rules`), each rule switched on or off with its thresholds, and every change with who made it; admins edit it and see only this page, auditors read it.
 
+Dashboards: everyone lands on their own at `/dashboard`. The office's (super admin, admins, Accounts, auditors) leads with the queues their role acts on, then all-time figures and 12-month trends. A buyer's or seller's shows their balance, open orders, latest trades and receipts held (those ending first), with their collections waiting at the gate and receipts whose term ends soon. An operator's or inspector's shows what waits at their sites (collections to hand over, re-checks due, intakes and re-checks for the inspector) and how full each site is. Both are built from the office dashboard's parts.
+
 Money pages: My Money for buyers and sellers (the balance, Pay In into one of the exchange's balance accounts with proof, Withdraw to their verified bank account, and tabs for the Statement, each move with the balance after it, and their pay-ins and withdrawals), and the Cash section for the office: Pay-Ins and Withdrawals with their queues as tabs (one Accounts step each: recording a pay-in credits it, paying a withdrawal settles it), Reconciliation (the day's counts against what the bank should hold, and each count's workings) and Payment Accounts. A pay-in or withdrawal opens at `/cash/…` for the office and `/money/…` for its trader.
 
 Every list has a search box with a Find button ([search-box.tsx](src/components/search-box.tsx)), with filters and pages kept in the address; people are found by any whole word of their name, a mobile number or an NID.
@@ -140,16 +142,19 @@ What keeps it fast, and should be kept:
 
 **Unit and page tests** (`npm test`, Vitest): page tests run in jsdom with Testing Library through [src/test/render.tsx](src/test/render.tsx) (the app's store, a memory router, a fake server per test); everything else runs in Node. They need nothing running.
 
-**End-to-end** (`npm run e2e`, Playwright, [e2e/](e2e)): a real browser against the running dev stack, desktop (1280 px) and phone (390 px), one test at a time. About 21 minutes for the full run.
+**End-to-end** (`npm run e2e`, Playwright, [e2e/](e2e)): a real browser against the running dev stack, desktop (1280 px) and phone (390 px), one test at a time. About 25 minutes for the full run.
 
 | File | What it checks |
 |---|---|
 | `onboard.spec.ts` | An admin registers a seller and verifies them |
-| `exchange.spec.ts` | The demo seller's sell order (a fresh receipt and ask, set up through the API) waits on the product's book; the seller lands on the markets, opens the order and cancels it. A buyer reads the Fees page, without the super admin's Edit Fees |
+| `exchange.spec.ts` | The demo seller's sell order (a fresh receipt and ask, set up through the API) waits on the product's book; the seller lands on their dashboard, which lists it, opens the order and cancels it. A buyer reads the Fees page, without the super admin's Edit Fees |
 | `collect.spec.ts` | The demo seller asks to collect a fresh 200 kg receipt (set up through the API) and reads the gate code; the operator hands over 100 kg with it, which closes the collection, and the other 100 kg stay on the receipt |
+| `market.spec.ts` | Crop through the whole exchange on the screens: the operator records the demo seller's intake (found by phone); the site's inspector confirms it, in Bengali; the seller sells it at the day's price; the demo buyer, in Bengali, buys it, opens the trade and the new receipt, and asks to collect; the operator hands it all over with the buyer's gate code; the seller sees the sale filled. Each dialog and page on the way passes axe (and on the phone 44 px targets), the Bengali ones show no English, and neither side ever sees the other's name. Set up through the API: a product at the demo site with an empty book (so the two orders meet), its price for the day, and the buyer paid in enough |
 | `cash.spec.ts` | A buyer pays into a balance account and sends proof; Accounts records it and it is credited at once; it shows on the buyer's statement. The buyer then takes part out to their bank account (bank details set up and verified through the API if missing); Accounts pays it, it leaves the balance at once, and that shows too |
 | `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page and the public price pages in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali, the public price pages too: no English sentence or English dictionary string shows, nothing scrolls sideways |
+
+The checks themselves (axe, small targets, English in Bengali) live in [e2e/checks.ts](e2e/checks.ts), so the stories run them on the dialogs and records the sweeps cannot reach.
 | `speed.spec.ts` | Run by `npm run e2e:speed` only (above) |
 
 Before running them:
@@ -162,7 +167,7 @@ Notes:
 
 - Sign-ins are paced under the backend's limit of 10 a minute, so runs take a while; that is why there is one worker.
 - Each run adds its own records (receipts, orders, pay-ins and people tagged with the run), so the tests can run again on the same data.
-- Demo accounts remember their language; the tests set the one they expect at each sign-in.
+- Demo accounts remember their language; the tests set the one they expect at each sign-in (signing in from the English sign-in page, and signing out in either language).
 - A failure leaves a screenshot, the page as text and a trace in `e2e-results/`; the HTML report is in `e2e-report/` (`npx playwright show-report e2e-report`). Both are ignored by git and by the dev server's reload.
 - Run part: `npx playwright test e2e/exchange.spec.ts --project=phone`, or `-g "seller"`.
 

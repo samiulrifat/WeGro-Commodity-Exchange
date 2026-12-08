@@ -13,9 +13,16 @@ type Known = QueueDto & { key: QueueKey };
 /**
  * The queues the role acts on or oversees: each with something waiting as
  * a card of its oldest items, linking to them and to the whole list; the
- * empty ones named on one line, so nothing is hidden.
+ * empty ones named on one line, so nothing is hidden. A queue among
+ * `deadlines` lists what ends first, each with the day it ends.
  */
-export function WaitingSection({ queues }: { queues: readonly QueueDto[] }) {
+export function WaitingSection({
+  queues,
+  deadlines = [],
+}: {
+  queues: readonly QueueDto[];
+  deadlines?: readonly string[];
+}) {
   const { t } = useTranslation();
   const known = queues.filter(isKnownQueue);
   const busy = known.filter((q) => q.count > 0);
@@ -34,7 +41,7 @@ export function WaitingSection({ queues }: { queues: readonly QueueDto[] }) {
         <ul className="grid gap-4 md:grid-cols-2 2xl:grid-cols-3">
           {busy.map((q) => (
             <li key={q.key}>
-              <QueueCard queue={q} />
+              <QueueCard queue={q} deadline={deadlines.includes(q.key)} />
             </li>
           ))}
         </ul>
@@ -57,7 +64,13 @@ export function WaitingSection({ queues }: { queues: readonly QueueDto[] }) {
   );
 }
 
-function QueueCard({ queue: q }: { queue: Known }) {
+function QueueCard({
+  queue: q,
+  deadline,
+}: {
+  queue: Known;
+  deadline: boolean;
+}) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const user = useAppSelector((s) => s.session.user!);
@@ -77,7 +90,7 @@ function QueueCard({ queue: q }: { queue: Known }) {
       <ul className="divide-y">
         {q.oldest.map((item) => (
           <li key={item.id} className="py-1">
-            <QueueItem queueKey={q.key} item={item} />
+            <QueueItem queueKey={q.key} item={item} deadline={deadline} />
           </li>
         ))}
       </ul>
@@ -100,9 +113,11 @@ function QueueCard({ queue: q }: { queue: Known }) {
 function QueueItem({
   queueKey,
   item,
+  deadline,
 }: {
   queueKey: QueueKey;
   item: QueueItemDto;
+  deadline: boolean;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -110,7 +125,9 @@ function QueueItem({
   const text = useItemText();
   const path = itemPath(queueKey, item);
   const line = text(queueKey, item.params);
-  const when = t('dashboard.waitingWhen', { when: fmt.relative(item.since) });
+  const when = deadline
+    ? t('dashboard.endsOn', { date: fmt.date(String(item.params.expiresOn)) })
+    : t('dashboard.waitingWhen', { when: fmt.relative(item.since) });
   return (
     <div className="grid gap-0.5 text-sm">
       {path && mayOpen(user, path) ? (
