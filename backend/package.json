@@ -30,7 +30,8 @@
     "user:super-admin": "nest build && node dist/scripts/create-super-admin.js",
     "data:import": "nest build && node dist/scripts/data-import.js",
     "data:seed": "nest build && node dist/scripts/data-seed.js",
-    "data:reset": "nest build && node dist/scripts/data-reset.js"
+    "data:reset": "nest build && node dist/scripts/data-reset.js",
+    "load": "bash load/run.sh"
   },
   "dependencies": {
     "@nestjs/common": "^12.0.1",

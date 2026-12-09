@@ -488,6 +488,17 @@ describe('an operator’s or inspector’s own dashboard', () => {
       '0%',
     );
   });
+
+  it('links only to lists the person may open', async () => {
+    // A buyer is never sent a site, but if one came, the lot register
+    // (warehouse staff and office only) would not be offered.
+    await show('buyer', mine({ sites: [site()] }));
+    const sites = (await screen.findByText('Your Site')).closest('section')!;
+    expect(within(sites).getByText('Bogura Central')).toBeTruthy();
+    expect(
+      within(sites).queryByRole('link', { name: /Open the Lot Register/ }),
+    ).toBeNull();
+  });
 });
 
 describe('a share', () => {

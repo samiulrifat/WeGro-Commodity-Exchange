@@ -324,6 +324,34 @@ Chain tests run one file at a time. Each run starts its own Hardhat node on port
 
 The chain suite fails if code sends a second query on a database connection that is still busy with one, such as two queries at once inside a transaction. pg only warns about this today, and its next major version will make it an error.
 
+## Load test
+
+`npm run load` (with `K6=/path/to/k6` if k6 is not on the path) runs a mixed day against a throwaway copy of the exchange and writes a report. Nothing touches your chain, backend, schema or uploads. [load/run.sh](load/run.sh) does it all:
+
+1. Starts its own Anvil chain on port 8546 (run as the dev chain is: 15 s blocks, mixed mining) and deploys the contracts there (deployment id `load-test`).
+2. Resets its own schema, `load_test`, in your database with the sample data. [load/setup.cjs](load/setup.cjs) then adds 200 sellers, each holding a confirmed 1,000 kg receipt, and 200 buyers, each paid in ৳5,000,000. All of it goes through the real services. Change the numbers with `LOAD_SELLERS`, `LOAD_BUYERS`, `LOAD_SELLER_KG`, `LOAD_BUYER_TAKA` and `LOAD_LOTS`.
+3. Starts a second backend from the build on port 3100, with every rate limit raised: all the traffic comes from one address.
+4. Runs [load/day.js](load/day.js) under k6. Half the people are visitors to the public price pages and 35% browse signed in. The other 15% trade: they place buy and sell orders at the day's price, so the orders meet, and sometimes take one back. Everyone waits 2 to 5 s between pages. The number of people ramps through [load/stages.json](load/stages.json): 10, 25, 50, 100, 200, 400, 600, 800, with 2 minutes at each (`LOAD_STAGES` names another schedule). [load/watch.mjs](load/watch.mjs) samples every 5 s: the CPU of the backend, the chain and Postgres, database connections, orders waiting for the ledger, and how far the indexer trails.
+5. [load/report.mjs](load/report.mjs) writes `report.md` to the work folder (`LOAD_WORK`, else a temporary one). Then the chain, the backend, the schema and the deployment are removed. The raw results are kept only with `LOAD_KEEP=1`.
+
+Ports 8546 and 3100 must be free, so don't run it alongside the chain tests. **It writes several GB to the database while it runs, and a full disk takes Postgres down with it.** It refuses to start with less than 10 GB free on the database's disk (`LOAD_MIN_FREE_GB`).
+
+**Last run (9 Dec 2026, everything on one 8-core laptop):**
+
+| People | Requests/s | Median | 95th | 99th | Failed | Placing an order (median / 95th) | Chain CPU |
+|---:|---:|---:|---:|---:|---:|---:|---:|
+| 10 | 4 | 2 ms | 14 ms | 32 ms | 0 | – | 0% |
+| 50 | 21 | 2 ms | 17 ms | 278 ms | 0 | 243 ms / 349 ms | 6% |
+| 100 | 40 | 4 ms | 205 ms | 416 ms | 0 | 271 ms / 4.2 s | 19% |
+| 200 | 80 | 4 ms | 106 ms | 2.5 s | 0 | 533 ms / 4.3 s | 39% |
+| 400 | 149 | 5 ms | 1.2 s | 5.1 s | 3 of 17,800 | 4.0 s / 6.9 s | 78% |
+| 600 (first minute) | 225 | 5 ms | 914 ms | 5.2 s | 0 | 4.4 s / 6.9 s | 100–110% |
+
+- **Where answers pass 2 s:** only placing an order does. Its slowest 5% pass 2 s from 100 people, and the typical one from 400 people. Everything else stays fast up to 600 people: pages, prices, books, dashboards and sign-in, with 95% answered in under 1.5 s. The 95th percentile of all requests never passed 2 s.
+- **Where errors start:** nothing gave way under load up to 600 people. At 400, three orders of about 17,800 requests got a 500. Two trades settling at once updated the same balances in opposite order and deadlocked in `CashLedgerSync.orderMove`. The ledger was right and the database copy was retried, but the trader saw an error. Taking the balance rows in a fixed order would end it.
+- **What gives first:** the chain node. At 400 people it used 78% of a core, and at 600 a full core. A buy order is answered once the ledger has it, so orders queue behind the node. The backend reached about 70% of its one core, Postgres about 25%, and at most 11 database connections were busy. The pool has pg's default of 10, so it would be the next limit.
+- **Not measured:** the run was stopped at 600 people, because the laptop's disk filled. Postgres went down, and the 800-person step measured only that. A real ledger network has its own block times and limits, so these numbers say where this code gives, not what production will carry. The machine running the load also ran everything else.
+
 ## Troubleshooting
 
 | Symptom | Cause and fix |

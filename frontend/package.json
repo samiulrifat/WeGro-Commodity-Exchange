@@ -19,6 +19,7 @@
     "api:check": "npm run api:generate && git diff --exit-code -- src/api/generated",
     "i18n:review": "node scripts/translation-review.mjs",
     "e2e": "playwright test",
+    "overview": "node docs/overview/build.mjs",
     "e2e:speed": "vite build && E2E_SPEED=1 playwright test speed",
     "test:cov": "vitest run --coverage",
     "e2e:cov": "rm -rf coverage/e2e-raw && E2E_COVERAGE=1 playwright test",

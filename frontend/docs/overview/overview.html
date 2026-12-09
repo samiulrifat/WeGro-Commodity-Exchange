@@ -1,0 +1,351 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Commodity Exchange: Platform Overview</title>
+<!--
+  The source of Commodity-Exchange-Platform-Overview.pdf (at the repository's
+  root). Printed to A4 by build.mjs: `npm run overview` in frontend/. The
+  screenshots in shots/ come from the sample market (`npm run overview -- --shots`).
+-->
+<style>
+@font-face {
+  font-family: 'Manrope';
+  src: url('../../node_modules/@fontsource-variable/manrope/files/manrope-latin-wght-normal.woff2') format('woff2');
+  font-weight: 200 800;
+}
+@page { size: A4; margin: 0; }
+:root {
+  --green-50: #e8f3f0; --green-100: #c9e3dc; --green-500: #0b7a63; --green-700: #045747;
+  --green-800: #03463a; --green-900: #02352c; --leaf-500: #64a30c; --leaf-600: #51840a;
+  --leaf-50: #f1f8e6; --navy: #0e192b; --slate: #4f565c; --grey-200: #e6e6e6; --grey-100: #f4f5f6;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+html { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+body { font-family: 'Manrope', sans-serif; color: var(--navy); font-size: 10.5pt; line-height: 1.5; }
+.page { width: 210mm; height: 297mm; padding: 18mm 18mm 16mm; position: relative; page-break-after: always; overflow: hidden; display: flex; flex-direction: column; gap: 5mm; }
+.page:last-child { page-break-after: auto; }
+.eyebrow { font-size: 8pt; font-weight: 700; letter-spacing: 0.18em; text-transform: uppercase; color: var(--leaf-600); }
+h1 { font-size: 30pt; line-height: 1.1; font-weight: 800; }
+h2 { font-size: 21pt; line-height: 1.2; font-weight: 800; color: var(--green-700); }
+h3 { font-size: 11.5pt; font-weight: 700; margin-bottom: 1.5mm; }
+.lead { font-size: 12.5pt; line-height: 1.5; color: var(--navy); }
+p + p { margin-top: 2mm; }
+.muted { color: var(--slate); }
+.small { font-size: 9pt; }
+.footer { position: absolute; left: 18mm; right: 18mm; bottom: 9mm; display: flex; justify-content: space-between; font-size: 7.5pt; color: var(--slate); border-top: 1px solid var(--grey-200); padding-top: 2mm; }
+.grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 5mm; }
+.grid3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4mm; }
+.card { border: 1px solid var(--grey-200); border-radius: 4mm; padding: 5mm; background: #fff; }
+.card.soft { background: var(--green-50); border-color: var(--green-100); }
+.card.leaf { background: var(--leaf-50); border-color: #ddefc2; }
+ul.ticks { list-style: none; display: grid; gap: 1.6mm; }
+ul.ticks li { padding-left: 5mm; position: relative; }
+ul.ticks li::before { content: ''; position: absolute; left: 0; top: 2.1mm; width: 2mm; height: 2mm; border-radius: 50%; background: var(--leaf-500); }
+.num { display: grid; grid-template-columns: 9mm 1fr; gap: 3mm; align-items: start; }
+.num b.n { width: 9mm; height: 9mm; border-radius: 50%; background: var(--green-700); color: #fff; display: grid; place-items: center; font-size: 10pt; }
+.quote { border-left: 1.2mm solid var(--leaf-500); padding: 3mm 0 3mm 5mm; font-size: 13pt; font-weight: 700; color: var(--green-700); }
+.pill { display: inline-block; border: 1px solid rgba(255,255,255,.45); border-radius: 99px; padding: 1.4mm 4mm; font-size: 8.5pt; margin-right: 2mm; }
+table { width: 100%; border-collapse: collapse; font-size: 9.5pt; }
+th, td { text-align: left; padding: 2.2mm 3mm; vertical-align: top; border-bottom: 1px solid var(--grey-200); }
+th { font-size: 7.5pt; letter-spacing: .14em; text-transform: uppercase; color: var(--slate); font-weight: 700; }
+td:first-child { font-weight: 700; width: 30%; }
+figure { display: flex; flex-direction: column; gap: 2mm; }
+figure img { width: 100%; border-radius: 3mm; border: 1px solid var(--grey-200); display: block; object-fit: cover; object-position: top; }
+figcaption { font-size: 8.5pt; color: var(--slate); }
+.steps { display: grid; grid-template-columns: repeat(5, 1fr); gap: 3mm; position: relative; }
+.steps::before { content: ''; position: absolute; left: 10%; right: 10%; top: 5mm; height: .6mm; background: var(--green-100); }
+.step { text-align: center; position: relative; }
+.step b.n { width: 10mm; height: 10mm; border-radius: 50%; background: var(--green-700); color: #fff; display: grid; place-items: center; margin: 0 auto 2mm; font-size: 11pt; }
+.step h3 { font-size: 10pt; }
+.step p { font-size: 8.5pt; color: var(--slate); line-height: 1.45; }
+.cover { background: radial-gradient(120% 80% at 100% 0%, #2f6b1f 0%, var(--green-800) 45%, var(--green-900) 100%); color: #fff; justify-content: space-between; padding: 22mm 20mm 18mm; }
+.cover h1 { font-size: 44pt; color: #fff; }
+.cover .rule { width: 22mm; height: 1.4mm; background: var(--leaf-500); border-radius: 1mm; margin: 6mm 0; }
+.cover .eyebrow { color: #cfe8c0; }
+.cover .lead { color: #e6f2ea; max-width: 150mm; }
+.cover .by { display: flex; justify-content: space-between; border-top: 1px solid rgba(255,255,255,.25); padding-top: 4mm; font-size: 8.5pt; color: #cfe2d8; }
+.banner { background: var(--green-700); color: #fff; border-radius: 4mm; padding: 5mm 6mm; display: grid; grid-template-columns: 38mm 1fr; gap: 5mm; align-items: center; }
+.banner b { font-size: 10pt; letter-spacing: .12em; }
+.stat { text-align: center; }
+.stat b { display: block; font-size: 20pt; font-weight: 800; color: var(--green-700); line-height: 1.1; }
+.stat span { font-size: 8.5pt; color: var(--slate); }
+.who { display: grid; grid-template-columns: 42mm 1fr; gap: 4mm; padding: 3mm 0; border-bottom: 1px solid var(--grey-200); }
+.who:last-child { border-bottom: 0; }
+.cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0 5mm; }
+</style>
+</head>
+<body>
+
+<!-- 1. Cover -->
+<section class="page cover">
+  <img src="../../src/assets/brand/wegro-logo-on-dark.svg" alt="WeGro" style="width:46mm">
+  <div>
+    <div class="eyebrow">Platform Overview</div>
+    <h1 style="margin-top:4mm">Commodity<br>Exchange</h1>
+    <div class="rule"></div>
+    <p class="lead">A trusted, open market where Bangladesh's crops are stored safely, traded at fair prices and paid for in an instant, with every step recorded on a blockchain ledger.</p>
+    <div style="margin-top:7mm">
+      <span class="pill">Stored Safely</span><span class="pill">Traded Fairly</span><span class="pill">Paid Instantly</span><span class="pill">Recorded for Good</span>
+    </div>
+  </div>
+  <div class="by">
+    <div><b style="color:#fff">Prepared by WeGro</b><br>For partners, investors and decision makers</div>
+    <div style="align-self:end">December 2026</div>
+  </div>
+</section>
+
+<!-- 2. At a glance -->
+<section class="page">
+  <div class="eyebrow">At a Glance</div>
+  <h2>A fair market for crops, built on trust</h2>
+  <p class="lead">The WeGro Commodity Exchange is a working digital market for crops. Farmers and traders store their harvest in approved warehouses and receive a digital warehouse receipt. That receipt can be sold to buyers anywhere in the country, at a fair, public price, without anyone inspecting the bags or chasing a payment.</p>
+  <p>Every receipt, every trade and every payment is recorded on a blockchain ledger: a shared record that cannot be secretly changed. The crop in the warehouse, the money in the account and the record on the ledger always agree. The first version of the platform is complete, and runs today on a sample market of three crops, two warehouses and ninety days of trading.</p>
+  <div class="grid2" style="margin-top:2mm">
+    <div class="card soft"><h3>Stored Safely</h3><p class="small">Crop is kept in approved warehouses, weighed and checked against a set standard, and confirmed by a second person, a quality inspector.</p></div>
+    <div class="card soft"><h3>Traded Fairly</h3><p class="small">Buyers and sellers meet in one open market. Orders are matched by price alone, and everyone sees what crops are selling for.</p></div>
+    <div class="card soft"><h3>Paid Instantly</h3><p class="small">Money and ownership change hands in the same moment. Nobody is left waiting to be paid or waiting for goods.</p></div>
+    <div class="card soft"><h3>Recorded for Good</h3><p class="small">A permanent, checkable record of every receipt, trade and payment, so disputes are settled by facts.</p></div>
+  </div>
+  <div class="quote">"The receipt is the crop. Whoever holds the receipt owns the crop, and can sell it or collect it."</div>
+  <p class="small muted" style="margin-top:-3mm">The simple idea at the heart of every successful commodity exchange.</p>
+  <div class="card" style="margin-top:auto">
+    <div class="eyebrow" style="margin-bottom:2mm">Built For</div>
+    <div class="grid3 small" style="grid-template-columns:repeat(6,1fr);text-align:center;font-weight:700">
+      <div>Farmers</div><div>Traders</div><div>Millers and Processors</div><div>Exporters</div><div>Warehouses</div><div>Banks</div>
+    </div>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>1 / 9</span></div>
+</section>
+
+<!-- 3. The problem -->
+<section class="page">
+  <div class="eyebrow">The Problem Today</div>
+  <h2>Crops are still sold the hard way</h2>
+  <p class="lead">Most crops in Bangladesh are sold face to face, one lot at a time, through a chain of middlemen. It works, but it costs farmers and buyers dearly.</p>
+  <div style="display:grid;gap:4mm;margin-top:2mm">
+    <div class="num"><b class="n">1</b><div><h3>Selling at the worst time</h3><p class="muted">Without safe storage or quick access to cash, many farmers must sell right after harvest, when prices are at their lowest.</p></div></div>
+    <div class="num"><b class="n">2</b><div><h3>Prices nobody can see</h3><p class="muted">Every deal is negotiated privately. The person with the least information, usually the farmer, ends up with the worst price.</p></div></div>
+    <div class="num"><b class="n">3</b><div><h3>Inspecting every lot</h3><p class="muted">Buyers have to see the goods before they pay. That costs time and travel, and arguments about quality are common.</p></div></div>
+    <div class="num"><b class="n">4</b><div><h3>Payment risk on both sides</h3><p class="muted">A seller who hands over goods first may wait weeks, or never be paid. A buyer who pays first may not receive what was promised.</p></div></div>
+    <div class="num"><b class="n">5</b><div><h3>Records that can be lost or altered</h3><p class="muted">Paper receipts and private account books can be forged, misplaced or quietly changed, and there is no single version of the truth.</p></div></div>
+  </div>
+  <div class="card soft" style="margin-top:auto">
+    <h3>A proven answer: the commodity exchange</h3>
+    <p class="small">Commodity exchanges solve these problems by defining standard products, storing them in trusted warehouses and running one open market. The model has worked at national scale, for example at the Ethiopia Commodity Exchange since 2008. We are bringing it to Bangladesh, built digitally from the first day.</p>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>2 / 9</span></div>
+</section>
+
+<!-- 4. How it works -->
+<section class="page">
+  <div class="eyebrow">How It Works</div>
+  <h2>From warehouse to buyer in five steps</h2>
+  <p class="lead">Selling crop on the exchange is as simple as depositing it. After that, the receipt does the travelling, not the bags.</p>
+  <div class="steps" style="margin-top:3mm">
+    <div class="step"><b class="n">1</b><h3>Deposit</h3><p>The seller brings crop to an approved warehouse. The operator weighs it and records its quality; a quality inspector confirms the check.</p></div>
+    <div class="step"><b class="n">2</b><h3>Receipt</h3><p>A digital warehouse receipt is issued to the seller, stating exactly what is stored, how much, where, and until when.</p></div>
+    <div class="step"><b class="n">3</b><h3>Trade</h3><p>Sellers post the price they want; buyers post the price they will pay. When the prices meet, the trade happens automatically.</p></div>
+    <div class="step"><b class="n">4</b><h3>Settle</h3><p>In the same instant, the money moves to the seller and the receipt moves to the buyer. No waiting, no chasing.</p></div>
+    <div class="step"><b class="n">5</b><h3>Collect or Resell</h3><p>The new owner sells the receipt on, or collects the crop: a six-digit gate code goes by SMS to whoever collects.</p></div>
+  </div>
+  <div class="grid2" style="margin-top:4mm">
+    <div class="card">
+      <h3>Buying without inspecting</h3>
+      <p class="small">Every product on the exchange is defined in advance: the crop, its variety, the quality limits, the lot size and the warehouse. A buyer knows exactly what they are getting before they buy. A different quality is a different product, with its own price.</p>
+      <div class="card leaf small" style="margin-top:3mm;padding:3mm 4mm"><b>Example:</b> Paddy BRRI-28, moisture at most 14%, stored at the Bogura warehouse in 1-tonne lots, traded in 100 kg units.</div>
+    </div>
+    <div class="card">
+      <h3>Safe for both sides</h3>
+      <p class="small">Buyers pay money into their exchange account before they bid, and sellers' crop is already in the warehouse. So every trade is backed by real money and real crop.</p>
+      <p class="small">Buyers and sellers never learn who the other is, not even after the trade. Every trade is decided on price alone, with no favouritism and no side deals.</p>
+    </div>
+  </div>
+  <figure style="margin-top:4mm">
+    <img src="shots/receipt.jpg" alt="A warehouse receipt" style="height:42mm">
+    <figcaption>A receipt in its holder's account: the crop, how much, where it is stored and until when. Collecting sends a gate code by SMS.</figcaption>
+  </figure>
+  <div class="grid3" style="margin-top:auto">
+    <div class="card stat"><b>100 kg</b><span>the unit everything is traded and collected in</span></div>
+    <div class="card stat"><b>Same moment</b><span>money and receipt change hands together</span></div>
+    <div class="card stat"><b>Each day</b><span>a price limit keeps moves orderly</span></div>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>3 / 9</span></div>
+</section>
+
+<!-- 5. In pictures: prices -->
+<section class="page">
+  <div class="eyebrow">The Platform</div>
+  <h2>Prices anyone can see</h2>
+  <p class="lead">The public price board needs no sign-in. Farmers, traders and the press can see what each crop is selling for, and how the price has moved.</p>
+  <figure>
+    <img src="shots/prices.jpg" alt="The public price board" style="height:88mm">
+    <figcaption>The public price board: each product's last price, its change on the day, and the best buying and selling prices waiting.</figcaption>
+  </figure>
+  <figure>
+    <img src="shots/chart.jpg" alt="A product's price history" style="height:88mm">
+    <figcaption>A product's price history from real trades: the closing price each day, and how much was traded. From the sample market's ninety days.</figcaption>
+  </figure>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>4 / 9</span></div>
+</section>
+
+<!-- 6. In pictures: trading -->
+<section class="page">
+  <div class="eyebrow">The Platform</div>
+  <h2>Trading, on a computer or a phone</h2>
+  <p class="lead">Every person lands on their own dashboard: what waits for them, their money, their orders and their crop in store.</p>
+  <div style="display:grid;grid-template-columns:1fr 52mm;gap:5mm">
+    <div style="display:grid;gap:5mm">
+      <figure>
+        <img src="shots/sell.jpg" alt="Placing a sell order" style="height:72mm">
+        <figcaption>Placing a sell order from a receipt: how much, the least sold to any one buyer, a price within the day's limit, and when it ends.</figcaption>
+      </figure>
+      <figure>
+        <img src="shots/dashboard.jpg" alt="A trader's dashboard" style="height:72mm">
+        <figcaption>A trader's dashboard: money available and set aside, open orders, latest trades, and receipts whose storage term ends first.</figcaption>
+      </figure>
+    </div>
+    <figure>
+      <img src="shots/phone-bn.jpg" alt="The app on a phone, in Bangla" style="height:auto">
+      <figcaption>The same app on a phone, in Bangla: every screen, amount and date.</figcaption>
+    </figure>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>5 / 9</span></div>
+</section>
+
+<!-- 7. Features -->
+<section class="page">
+  <div class="eyebrow">Features</div>
+  <h2>What the platform does today</h2>
+  <p class="lead">One platform for everyone in the trade, on phones and computers, in English and Bangla.</p>
+  <div class="grid2">
+    <div class="card"><h3>For Sellers</h3><ul class="ticks small">
+      <li>Deposit crop at an approved warehouse and receive a digital receipt</li>
+      <li>Set your own price, and sell all of a receipt or just part of it</li>
+      <li>Money in your exchange account the moment you sell</li>
+      <li>Withdraw to your own verified bank account</li></ul></div>
+    <div class="card"><h3>For Buyers</h3><ul class="ticks small">
+      <li>Buy standard, quality-checked crop without travelling to inspect it</li>
+      <li>Pay in once, by bank deposit, cash or cheque, then trade freely</li>
+      <li>Receive the receipt the instant your trade happens</li>
+      <li>Collect when you choose, or send someone else with the gate code</li></ul></div>
+    <div class="card"><h3>For Warehouses</h3><ul class="ticks small">
+      <li>Record intake, quality readings and hand-overs digitally</li>
+      <li>Every receipt tied to real crop, unit by unit, in a lot register</li>
+      <li>Storage terms, re-checks and reminders tracked automatically</li>
+      <li>Crop handed over only against the holder's gate code</li></ul></div>
+    <div class="card"><h3>Public Price Board</h3><ul class="ticks small">
+      <li>Prices for every product, open to anyone, with no sign-in</li>
+      <li>Best buying and selling prices, and how much is on offer</li>
+      <li>Daily price history and trading volumes</li>
+      <li>Every price comes from real trades, so it can be trusted</li></ul></div>
+    <div class="card"><h3>For the Exchange Team</h3><ul class="ticks small">
+      <li>Each pay-in matched to the bank statement before it is credited</li>
+      <li>A daily count of the bank against every balance on the ledger</li>
+      <li>Market surveillance: unusual prices, accounts that keep trading together, and outsized holdings flagged for auditors</li>
+      <li>A full history of every action, by whom and when</li></ul></div>
+    <div class="card"><h3>For Everyone</h3><ul class="ticks small">
+      <li>Sign in with a mobile number, or an email address once confirmed</li>
+      <li>A dashboard for every role, with what waits for them</li>
+      <li>Notifications at every step, in English or Bangla</li>
+      <li>Personal details kept private, never shown to the other side</li></ul></div>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>6 / 9</span></div>
+</section>
+
+<!-- 8. Why blockchain -->
+<section class="page">
+  <div class="eyebrow">Why Blockchain</div>
+  <h2>A record everyone can trust</h2>
+  <p class="lead">A blockchain is a shared digital record book. Each entry is permanent, time-stamped and linked to the one before it, so nobody, not even the exchange's own staff, can quietly change or delete it.</p>
+  <div class="grid2">
+    <div class="num"><b class="n">1</b><div><h3>A receipt cannot be forged or sold twice</h3><p class="small muted">Each receipt exists once on the ledger, with one owner at a time. A copy is worthless, and a sold receipt cannot be sold again.</p></div></div>
+    <div class="num"><b class="n">2</b><div><h3>Money and crop change hands together</h3><p class="small muted">The payment and the receipt move in a single step. Either both happen or neither does, so nobody is left unpaid or empty-handed.</p></div></div>
+    <div class="num"><b class="n">3</b><div><h3>No one person can move crop</h3><p class="small muted">Crop comes in only when an operator records it and an inspector confirms it, and goes out only with the holder's gate code. The ledger enforces both.</p></div></div>
+    <div class="num"><b class="n">4</b><div><h3>Every taka accounted for</h3><p class="small muted">Each pay-in and payout is recorded on the ledger by a named Accounts person against the bank statement, and the bank is counted against the ledger daily.</p></div></div>
+    <div class="num"><b class="n">5</b><div><h3>Prices anyone can check</h3><p class="small muted">Every published price comes from real trades on the ledger, so the price board cannot be manipulated behind the scenes.</p></div></div>
+    <div class="num"><b class="n">6</b><div><h3>History that cannot be rewritten</h3><p class="small muted">Every receipt, order, trade and payment is kept for good, with who did it and when, ready for auditors and, in future, for banks.</p></div></div>
+  </div>
+  <table style="margin-top:2mm">
+    <tr><th></th><th>The usual way</th><th>On the exchange</th></tr>
+    <tr><td>Proof of ownership</td><td>A paper slip that can be lost or forged</td><td>A digital receipt with one owner, checkable by anyone</td></tr>
+    <tr><td>Payment</td><td>One side always takes the risk</td><td>Money and crop swap at the same moment</td></tr>
+    <tr><td>Price</td><td>Negotiated privately, deal by deal</td><td>Public, set by open bids and offers</td></tr>
+    <tr><td>Records</td><td>Can be altered quietly</td><td>Permanent and open to checking</td></tr>
+  </table>
+  <div class="banner" style="margin-top:auto">
+    <b>NO CRYPTO&shy;CURRENCY</b>
+    <span class="small">All money is ordinary taka, held in the exchange's bank accounts. The blockchain is the record, not the currency. Personal details are kept private and never written to the ledger.</span>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>7 / 9</span></div>
+</section>
+
+<!-- 9. Who benefits -->
+<section class="page">
+  <div class="eyebrow">Who Benefits</div>
+  <h2>Value for everyone in the chain</h2>
+  <p class="lead">An exchange grows the whole market, not one side of it. Every participant has a clear reason to join.</p>
+  <div class="card" style="padding:2mm 5mm">
+    <div class="who"><div><h3>Farmers</h3><span class="small muted">Growers and farmer groups</span></div><p class="small">Better prices and choice. Store the harvest instead of selling in a rush, sell when prices are better, reach buyers across the country, and get paid the moment the trade happens.</p></div>
+    <div class="who"><div><h3>Buyers</h3><span class="small muted">Millers, processors, exporters, traders</span></div><p class="small">Reliable supply without the risk. Quality-checked crop in standard lots, no inspection trips, no payment disputes, and transparent prices to plan with.</p></div>
+    <div class="who"><div><h3>Warehouses</h3><span class="small muted">Approved storage operators</span></div><p class="small">More business and a trusted name. A steady flow of deposits, and a digital record that proves exactly what they hold for whom.</p></div>
+    <div class="who"><div><h3>Banks</h3><span class="small muted">A future stage</span></div><p class="small">Safe security for lending. A receipt backed by real, checked crop is reliable collateral, opening the door to loans for farmers who have none today.</p></div>
+    <div class="who"><div><h3>The Market</h3><span class="small muted">The industry and the country</span></div><p class="small">Fair prices in the open. Public prices, less fraud, less waste, and reliable data on what is grown, stored and sold.</p></div>
+  </div>
+  <h3 style="margin-top:2mm">One harvest, two ways</h3>
+  <p class="small muted" style="margin-top:-3mm">An illustration: a paddy farmer in Bogura with five tonnes of harvest.</p>
+  <div class="grid2">
+    <div class="card"><div class="eyebrow" style="color:var(--slate);margin-bottom:2mm">Today</div><ul class="ticks small">
+      <li>Sells everything to the local trader in harvest week, when prices are lowest</li>
+      <li>Takes the price offered, with no way to know if it is fair</li>
+      <li>Is paid in parts, sometimes weeks later</li>
+      <li>Has nothing to show for the sale but a handwritten slip</li></ul></div>
+    <div class="card soft"><div class="eyebrow" style="margin-bottom:2mm">On the Exchange</div><ul class="ticks small">
+      <li>Deposits at the Bogura warehouse and gets a receipt the same day</li>
+      <li>Sells two tonnes now to cover costs, and holds three for a better price</li>
+      <li>Sees the market price on the public board before deciding</li>
+      <li>Is paid the moment each sale happens, to a miller she never has to meet</li></ul></div>
+  </div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>8 / 9</span></div>
+</section>
+
+<!-- 10. Built and tested; the road ahead -->
+<section class="page">
+  <div class="eyebrow">Where We Are</div>
+  <h2>Built, tested, and ready for a pilot</h2>
+  <p class="lead">The first version of the exchange is complete. It builds on WeGro's crop-financing platform, and adds standard products, the open market with automatic matching, instant settlement, collection at the gate, the public price board and market surveillance.</p>
+  <div class="grid3">
+    <div class="card stat"><b>1,600+</b><span>automated tests, run on every change, from the ledger to the screens</span></div>
+    <div class="card stat"><b>2 languages</b><span>every screen checked for any English left in Bangla, and for accessibility</span></div>
+    <div class="card stat"><b>600 people</b><span>using it at once on a single laptop in a load test, pages answering in milliseconds</span></div>
+  </div>
+  <div class="grid2">
+    <div class="card soft"><div class="eyebrow" style="margin-bottom:2mm">Built: First Version</div><ul class="ticks small">
+      <li>Deposits, quality checks and digital receipts</li>
+      <li>Open buying and selling, matched automatically</li>
+      <li>Instant settlement of money and receipts</li>
+      <li>Collection at the warehouse gate with a code</li>
+      <li>Pay-ins, withdrawals and a daily bank count</li>
+      <li>Public price board and market surveillance</li>
+      <li>A dashboard for every role, in English and Bangla</li></ul></div>
+    <div class="card"><div class="eyebrow" style="margin-bottom:2mm">Possible Next Stages</div><ul class="ticks small">
+      <li>Forward contracts: agree a price today, deliver later</li>
+      <li>Bank loans against warehouse receipts</li>
+      <li>Registered trading members who trade for clients</li>
+      <li>Harvests from WeGro-financed farms sold on the exchange</li></ul></div>
+  </div>
+  <div class="card">
+    <h3>The Road to Launch</h3>
+    <ol class="small" style="padding-left:5mm;display:grid;gap:1mm">
+      <li>Choose the first crops and the first approved warehouses.</li>
+      <li>Agree the regulatory route for operating the exchange.</li>
+      <li>Size the servers and the ledger network for launch, and test them under load.</li>
+      <li>Run a pilot with a small group of sellers, buyers and one or two warehouses.</li>
+      <li>Open to more crops, warehouses and districts.</li>
+    </ol>
+  </div>
+  <div class="quote" style="margin-top:auto;text-align:center;border:0;padding:0">A fair market starts with a record everyone can trust.</div>
+  <div class="footer"><span>WeGro · Commodity Exchange: Platform Overview</span><span>9 / 9</span></div>
+</section>
+</body>
+</html>

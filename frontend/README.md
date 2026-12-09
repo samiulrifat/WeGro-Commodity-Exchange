@@ -2,7 +2,7 @@
 
 The WeGro web app: every role's screens, in English and Bengali, on desktops and phones, installable and usable offline for field work. React 19 and TypeScript on Vite, Tailwind CSS with shadcn/ui (Base UI), TanStack Router, Redux Toolkit with RTK Query, i18next. It talks only to the backend's REST API (`/api`); the backend does everything with the ledger.
 
-How it was built, item by item, is in [TODO.md](TODO.md).
+How it was built, item by item, is in [TODO.md](../TODO.md).
 
 ## Running it
 

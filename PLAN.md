@@ -4,7 +4,7 @@ A blockchain-based exchange where crops are bought and sold through warehouse re
 
 The first version is **spot trading**: buy now, pay now, collect when you like. The model is the Ethiopia Commodity Exchange.
 
-This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (`/home/rifraff/commodity-platform`, which stays untouched), keeping the shared platform, catalog, warehouses and marketplace, and leaving project financing out. The copy does not build yet; section 7, step 1 fixes that.
+This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (`/home/rifraff/commodity-platform`, which stays untouched), keeping the shared platform, catalog, warehouses and marketplace, and leaving project financing out. All nine steps of section 7 were done by 2026-12-09: the first version is complete, with a 90-day sample market, a load test and a reviewed Bengali text. Its overview for partners is [Commodity-Exchange-Platform-Overview.pdf](Commodity-Exchange-Platform-Overview.pdf).
 
 ---
 
@@ -16,7 +16,7 @@ This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (
 | **Buyer** | Pays money into their exchange account, posts bids, receives receipts, resells them or collects the crop. Signs up themselves. One account can be both buyer and seller. |
 | **Warehouse operator** | Works at one approved warehouse. Weighs and checks crop at intake, issues receipts, re-checks stored crop, hands crop over at collection. |
 | **Quality inspector** | Confirms each intake the operator records, so one person can never create a receipt alone. Who this is (an exchange employee, a government grader, a second operator) is open: section 6, question 3. |
-| **Accounts** | Records money arriving in and leaving the exchange's bank accounts. Every money entry needs two different Accounts people. |
+| **Accounts** | Records money arriving in and leaving the exchange's bank accounts, each in one step matched to the bank statement (two people at first; one since 2026-12-08), and reconciles the balances daily. |
 | **Admin** | Defines the standard products, approves warehouses and assigns operators, sets fees and price limits, handles disputes. |
 | **Auditor** | Reads everything, checks records against the ledger, receives market surveillance alerts. |
 | **Super admin** | Creates staff, and holds every office power. Never acts as a buyer, seller or operator. |
@@ -86,7 +86,7 @@ Fees stay as WeGro's slabs: a fixed amount per trade chosen by its value, on bot
 
 The buyer now holds a receipt and can:
 - **sell it again** by posting an ask, as often as they like while the storage term lasts
-- **collect the crop**: request release of some or all of a receipt's kilograms at the warehouse. The operator hands the crop over and records it, the holder (or someone they name) confirms receiving it, and only when both have confirmed does the ledger close those kilograms. A disputed collection goes to an admin.
+- **collect the crop**: request release of some or all of a receipt's kilograms, in whole 100 kg units. The kilograms are set aside at once and whoever collects (the holder or someone they name) gets a code by SMS. The site's operator enters the code at the gate with what was handed over (less than asked is allowed), which closes those kilograms on the ledger there and then. A disputed collection goes to an admin.
 
 Before a receipt's storage term ends, the operator re-checks the crop and extends the term, or the holder must collect. A receipt past its term cannot be traded.
 
@@ -129,7 +129,7 @@ Carried over from WeGro and kept working throughout:
 ## 3. Rules that hold everywhere
 
 - Everything that changes hands (receipts, orders, trades, money in and out) is on the ledger.
-- **No one person alone can record that money was paid or goods were handed over.** Every such entry needs a second, different person.
+- **No one person alone can create or release crop.** An intake needs an operator and a different inspector; crop leaves only against the code sent to whoever collects. Each money entry is matched to the bank statement by Accounts, and the balances are reconciled daily against the bank.
 - Money on the ledger is whole poisha. Bank and payment references are stored only as fingerprints.
 - Buyers and sellers never learn each other's identity, enforced in the API, not just on screen. Staff see names.
 - Each person has their own ledger key, held by the platform. Contracts identify people by participant id.
@@ -186,7 +186,7 @@ Put to the user's senior on 2026-11-26. On 2026-11-28 the user adopted the "assu
 
 ## 7. Order of work
 
-One step at a time, each finished with tests at the coverage floors (100% lines, 90% branches), English and Bengali text, and sample data. [TODO.md](TODO.md) breaks these steps into numbered items to tick off.
+All nine steps are done (2026-12-09). One step at a time, each finished with tests at the coverage floors (100% lines, 90% branches), English and Bengali text, and sample data. [TODO.md](TODO.md) breaks these steps into numbered items to tick off.
 
 1. **Cut the copy free of projects.** Remove every link to the left-out parts (find them with the TypeScript and Solidity compilers), take `projectId`, `saleIncome`, `buyBackIncome` and `openReceipts` out of the contracts, replace the old migrations with one fresh migration, and regenerate the contract bindings and API client. Done when it builds, runs and passes its tests with the marketplace working as in WeGro, minus projects.
 2. **Settle section 6** and write the step-by-step TODO.md for the steps below.
@@ -208,4 +208,4 @@ One step at a time, each finished with tests at the coverage floors (100% lines,
 - Root: `npm run dev`, `npm run dev:stop` and `npm run dev:reset`. The chain saves to `~/.local/state/commodity-exchange-dev/`.
 - The database is `commodity_exchange_db`, never WeGro's `commodity_db`. It uses the same ports as WeGro (8545, 3000, 5173), so run one at a time.
 - Secrets stay in `backend/.env` and the root `.env.local`; never print them.
-- No git repository here until the user makes one.
+- The user commits; nothing is committed or pushed for them.
