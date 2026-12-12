@@ -5,6 +5,7 @@ import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
 import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.registry';
 import { bytes32ToCode, bytes32ToUuid } from '../../blockchain/utils/ids';
 import { poishaToTaka } from '../../blockchain/utils/money';
+import { bdLastDay } from '../../common/time/bd-dates';
 import { ROLE_BY_CHAIN_ID, Role, STAFF_ROLES } from '../users/roles';
 import { type Note, NotificationWriter } from './notification-writer';
 import { NotificationCategory, NotificationKind } from './notification.enums';
@@ -212,67 +213,66 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
   },
 
   WarehouseReceipt: {
-    IntakeRecorded: async (e, _m, x) => {
-      const site = uuid(e.args.siteId);
-      const product = code(e.args.productId);
-      const p = await x.one<{ name: string; name_bn: string }>(
-        'SELECT name, name_bn FROM products WHERE code = $1',
-        [product],
-      );
+    QualityCheckIssued: async (e, _m, x) => {
       const params = {
-        quantity: String(e.args.quantity),
-        product: p?.name ?? product,
-        productBn: p?.name_bn ?? null,
+        ...(await qcParams(x, code(e.args.productId), e.args.quantity)),
+        validUntil: bdLastDay(Number(e.args.validUntil) + 1),
       };
-      const subject = { type: 'receipt', id: String(e.args.receiptId) };
-      const inspectors = await x.many<{ inspector_id: string }>(
-        'SELECT inspector_id FROM warehouse_inspectors WHERE site_id = $1 AND assigned',
-        [site],
-      );
-      await x.send(
-        inspectors.map((i) => i.inspector_id),
-        {
-          category: ACTION,
-          kind: NotificationKind.INTAKE_AWAITING_INSPECTION,
-          title: `An intake of ${params.quantity} ${params.product} awaits your inspection`,
-          params,
-          subject,
-        },
-      );
+      const subject = { type: 'quality-check', id: String(e.args.qcId) };
       await x.send([uuid(e.args.owner)], {
-        category: OUTCOME,
-        kind: NotificationKind.INTAKE_RECORDED,
-        title: 'Your deposit was recorded and awaits inspection',
+        category: ACTION,
+        kind: NotificationKind.QC_ISSUED,
+        title: `Your crop passed its quality check: take the QC to the warehouse by ${params.validUntil}`,
+        params,
+        subject,
+      });
+      await x.send(await siteOperators(x, uuid(e.args.siteId)), {
+        category: ACTION,
+        kind: NotificationKind.QC_AWAITING_INTAKE,
+        title: `A QC for ${params.quantity} ${params.product} awaits intake`,
         params,
         subject,
       });
     },
-    IntakeConfirmed: async (e, _m, x) => {
-      const r = await x.one<{ issued_by_id: string | null }>(
-        'SELECT issued_by_id FROM warehouse_receipts WHERE id = $1',
-        [String(e.args.receiptId)],
-      );
-      await x.send([r?.issued_by_id], {
-        category: OUTCOME,
-        kind: NotificationKind.INTAKE_CONFIRMED,
-        title: 'An intake you recorded was confirmed',
-        params: {},
-        subject: { type: 'receipt', id: String(e.args.receiptId) },
-      });
-    },
-    IntakeRejected: async (e, _m, x) => {
-      const r = await x.one<{
-        issued_by_id: string | null;
-        owner_id: string | null;
+    QualityCheckWithdrawn: async (e, _m, x) => {
+      const qc = await x.one<{
+        site_id: string;
+        seller_id: string;
+        product_code: string;
+        quantity: string;
       }>(
-        'SELECT issued_by_id, owner_id FROM warehouse_receipts WHERE id = $1',
-        [String(e.args.receiptId)],
+        'SELECT site_id, seller_id, product_code, quantity FROM quality_checks WHERE id = $1',
+        [String(e.args.qcId)],
       );
-      await x.send([r?.issued_by_id, r?.owner_id], {
+      if (!qc) return;
+      const params = await qcParams(x, qc.product_code, qc.quantity);
+      await x.send(
+        [qc.seller_id, ...(await siteOperators(x, qc.site_id))],
+        {
+          category: OUTCOME,
+          kind: NotificationKind.QC_WITHDRAWN,
+          title: `The QC for ${params.quantity} ${params.product} was withdrawn`,
+          params,
+          subject: { type: 'quality-check', id: String(e.args.qcId) },
+        },
+      );
+    },
+    QualityCheckUsed: async (e, _m, x) => {
+      const qc = await x.one<{
+        inspector_id: string;
+        product_code: string;
+        quantity: string;
+      }>(
+        'SELECT inspector_id, product_code, quantity FROM quality_checks WHERE id = $1',
+        [String(e.args.qcId)],
+      );
+      if (!qc) return;
+      const params = await qcParams(x, qc.product_code, qc.quantity);
+      await x.send([qc.inspector_id], {
         category: OUTCOME,
-        kind: NotificationKind.INTAKE_REJECTED,
-        title: 'An intake was rejected by the inspector',
-        params: {},
+        kind: NotificationKind.QC_USED,
+        title: `Crop you checked was taken in: ${params.quantity} ${params.product}`,
+        params,
         subject: { type: 'receipt', id: String(e.args.receiptId) },
       });
     },
@@ -586,6 +586,28 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
 };
 
 // --- Shared rule shapes ---
+
+/** A QC's words: how much of which product. */
+async function qcParams(x: Context, product: string, quantity: unknown) {
+  const p = await x.one<{ name: string; name_bn: string }>(
+    'SELECT name, name_bn FROM products WHERE code = $1',
+    [product],
+  );
+  return {
+    quantity: String(quantity),
+    product: p?.name ?? product,
+    productBn: p?.name_bn ?? null,
+  };
+}
+
+/** The operators of a site. */
+async function siteOperators(x: Context, site: string | null) {
+  const rows = await x.many<{ operator_id: string }>(
+    'SELECT operator_id FROM warehouse_operators WHERE site_id = $1',
+    [site],
+  );
+  return rows.map((r) => r.operator_id);
+}
 
 /** To the holder and the site: how an admin settled a dispute (0 kg: cancelled). */
 async function settled(

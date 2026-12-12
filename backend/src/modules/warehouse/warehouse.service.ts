@@ -25,11 +25,7 @@ import type { WarehouseReceipt as ReceiptContract } from '../../blockchain/gener
 import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import { TransactionService } from '../../blockchain/tx/transaction.service';
 import { fingerprint } from '../../blockchain/utils/fingerprint';
-import {
-  codeToBytes32,
-  uuidToBytes32,
-  ZERO_BYTES32,
-} from '../../blockchain/utils/ids';
+import { uuidToBytes32, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { Paginated } from '../../common/dto/pagination.dto';
 import {
   matchesWord,
@@ -45,19 +41,13 @@ import type { EnvironmentVariables } from '../../config/env.validation';
 import type { AuthUser } from '../auth/auth-user';
 import { CatalogService } from '../catalog/catalog.service';
 import { Product } from '../products/entities/product.entity';
-import {
-  MEASURES,
-  type QualityLimit,
-  type QualityMeasure,
-} from '../products/product.enums';
-import { normaliseDecimal } from '../../common/text/measurements';
 import { PersonRefDto } from '../../common/dto/refs.dto';
 import { normalisePhone } from '../participants/id-check/id-check';
 import { PeopleNames } from '../users/people-names';
 import { PersonalDetailsCodec } from '../users/personal-details.codec';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PersonSearch } from '../users/person-search';
-import { holdsRole, ParticipantStatus, Role } from '../users/roles';
+import { ParticipantStatus, Role } from '../users/roles';
 import type {
   CreateSiteDto,
   IssueReceiptDto,
@@ -65,7 +55,7 @@ import type {
   ListReceiptsQueryDto,
   ListSitesQueryDto,
   LotDto,
-  QualityReadingDto,
+  QcRefDto,
   RecheckDto,
   ReceiptDetailDto,
   ReceiptDto,
@@ -73,6 +63,7 @@ import type {
   SiteDto,
   UpdateSiteDto,
 } from './dto/warehouse.dto';
+import { QcStatus, QualityCheck } from './entities/quality-check.entity';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
@@ -84,10 +75,15 @@ import {
 } from './entities/lot-unit.entity';
 import {
   type LotPlacement,
-  type QualityReading,
   WarehouseReceipt,
 } from './entities/warehouse-receipt.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
+import {
+  checkReadings,
+  intakeValues,
+  invalid,
+  isDepositor,
+} from './intake-checks';
 import { RECEIPT_ID, ReceiptStatus } from './warehouse.enums';
 import { ErrorCode } from '../../common/errors/error-code';
 import { type Problem, problem } from '../../common/errors/problem';
@@ -98,14 +94,6 @@ const STAFF: ReadonlySet<Role> = new Set([
   Role.ACCOUNTS,
   Role.AUDITOR,
 ]);
-
-/** Intake or re-check values as stored and fingerprinted. */
-interface IntakeValues {
-  bagCount: number | null;
-  moisturePercent: string | null;
-  storageBay: string | null;
-  notes: string | null;
-}
 
 /**
  * Warehouse sites, their operators, and receipts (WarehouseReceipt). The
@@ -128,6 +116,8 @@ export class WarehouseService {
     private readonly receipts: Repository<WarehouseReceipt>,
     @InjectRepository(ReceiptRecheck)
     private readonly rechecks: Repository<ReceiptRecheck>,
+    @InjectRepository(QualityCheck)
+    private readonly qualityChecks: Repository<QualityCheck>,
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(Product) private readonly products: Repository<Product>,
     private readonly catalog: CatalogService,
@@ -392,7 +382,7 @@ export class WarehouseService {
               nameBn: p?.nameBn ?? u.product_code,
             },
             owner: { id: u.owner_id, name: names.get(u.owner_id) ?? '' },
-            pending: ['submitted', 'pending'].includes(u.status),
+            pending: u.status === 'submitted',
           };
         }),
     }));
@@ -480,15 +470,18 @@ export class WarehouseService {
   // --- Receipts ---
 
   /**
-   * The verified seller with this phone number, for an operator taking in
-   * their crop: the seller is at the counter and gives it. Only an exact
-   * number matches, and only the name comes back.
+   * The verified seller with this phone number, for an inspector checking
+   * their crop or an operator taking it in: the seller is at the counter and
+   * gives it. Only an exact number matches, and only the name comes back.
    */
   async depositor(actor: AuthUser, phone: string): Promise<PersonRefDto> {
-    if (!(await this.siteOf(actor.id))) {
+    if (!(await this.ownSites(actor))?.length) {
       throw new UnprocessableEntityException({
         message: 'You are not assigned to a warehouse site',
-        code: ErrorCode.NOT_SITE_OPERATOR,
+        code:
+          actor.role === Role.INSPECTOR
+            ? ErrorCode.NOT_SITE_INSPECTOR
+            : ErrorCode.NOT_SITE_OPERATOR,
       });
     }
     const normal = normalisePhone(phone);
@@ -507,13 +500,11 @@ export class WarehouseService {
     return { id: seller.id, fullName: names.get(seller.id) ?? '' };
   }
 
-  /** An operator records intake at their own site and issues the receipt to the depositing seller. */
   /**
-   * An operator records crop a verified seller brought in, as a standard
-   * product kept at their site: a reading for each of its quality limits
-   * (crop over a limit is refused, or recorded as another product it meets)
-   * and the lots it goes into. The ledger holds it as a pending intake until
-   * an inspector of the site confirms it; only then is the receipt issued.
+   * An operator takes in crop a seller brought with an inspector's QC of
+   * their own site: the receipt is issued at once for the QC's product,
+   * weight and readings, and the crop goes into the site's lots (partly
+   * filled lots first). The QC is used up; one QC, one receipt.
    */
   async issue(
     actor: AuthUser,
@@ -529,44 +520,52 @@ export class WarehouseService {
     if ((await this.sites.findOneBy({ id: siteId }))?.closed) {
       throw siteClosed();
     }
-    const seller = await this.users.findOneBy({ id: dto.sellerId });
+    const qcId = dto.qualityCheckId.toLowerCase();
+    const qc = await this.qualityChecks.findOneBy({ id: qcId });
+    if (!qc || qc.status === QcStatus.SUBMITTED || qc.siteId !== siteId) {
+      throw new NotFoundException({
+        message: 'No QC of your site has this number',
+        code: ErrorCode.QC_NOT_FOUND,
+      });
+    }
+    if (qc.status !== QcStatus.ISSUED) {
+      throw new ConflictException({
+        message: 'This QC was already used or withdrawn',
+        code: ErrorCode.QC_NOT_OPEN,
+        details: { status: qc.status },
+      });
+    }
+    const today = bdDate(await this.clock.now());
+    if (qc.validUntil < today) {
+      throw new ConflictException({
+        message: `This QC could be taken in until ${qc.validUntil}`,
+        code: ErrorCode.QC_EXPIRED,
+        details: { validUntil: qc.validUntil },
+      });
+    }
+    const seller = await this.users.findOneBy({ id: qc.sellerId });
     if (!isDepositor(seller)) {
       throw new UnprocessableEntityException({
         message: 'Receipts are issued only to a verified seller',
         code: ErrorCode.SELLER_NOT_FOUND,
       });
     }
-    const product = await this.products.findOneBy({ code: dto.productCode });
-    if (!product) {
-      throw new NotFoundException({
-        message: 'Product not found',
-        code: ErrorCode.PRODUCT_NOT_FOUND,
-      });
-    }
-    if (product.siteId !== siteId) {
-      throw new UnprocessableEntityException({
-        message: `Product ${product.code} is not kept at your site`,
-        code: ErrorCode.PRODUCT_NOT_AT_SITE,
-        details: { product: product.code },
-      });
-    }
 
-    const today = bdDate(await this.clock.now());
     const problems: Problem[] = [];
-    if (dto.produceCode && dto.produceCode !== product.produceCode) {
-      problems.push(
-        problem(
-          ErrorCode.PRODUCT_CROP_MISMATCH,
-          `Product ${product.code} is not of crop ${dto.produceCode}`,
-          { product: product.code, produce: dto.produceCode },
-        ),
-      );
-    }
     if (dto.intakeDate > today) {
       problems.push(
         problem(
           ErrorCode.INTAKE_IN_FUTURE,
           'intakeDate cannot be in the future',
+        ),
+      );
+    }
+    if (dto.intakeDate < qc.checkedOn) {
+      problems.push(
+        problem(
+          ErrorCode.INTAKE_BEFORE_CHECK,
+          `intakeDate cannot be before the QC's day, ${qc.checkedOn}`,
+          { checkedOn: qc.checkedOn },
         ),
       );
     }
@@ -583,32 +582,31 @@ export class WarehouseService {
         ),
       );
     }
-    if (dto.quantity % UNIT_KG !== 0) {
-      problems.push(
-        problem(
-          ErrorCode.QUANTITY_NOT_WHOLE_UNITS,
-          `The quantity must be a multiple of ${UNIT_KG} kg`,
-          { unit: UNIT_KG },
-        ),
-      );
-    }
-    const readings = this.readings(product, dto.readings, problems);
-    const intake = this.intake(dto, problems);
+    const intake = intakeValues(
+      {
+        bagCount: qc.bagCount,
+        moisturePercent: qc.moisturePercent,
+        storageBay: dto.storageBay,
+        notes: dto.notes,
+      },
+      problems,
+    );
     if (problems.length > 0) throw invalid(problems);
 
     const receipt = await this.receipts.manager.transaction(async (m) => {
       const id = `0x${randomBytes(32).toString('hex')}`;
-      const placed = await placeInUnits(m, siteId, dto.quantity / UNIT_KG);
+      const placed = await placeInUnits(m, siteId, qc.quantity / UNIT_KG);
       const row = m.create(WarehouseReceipt, {
         id,
         siteId,
-        ownerId: seller.id,
-        produceCode: product.produceCode,
-        productCode: product.code,
-        quantity: dto.quantity,
-        originalQuantity: dto.quantity,
+        ownerId: qc.sellerId,
+        produceCode: qc.produceCode,
+        productCode: qc.productCode,
+        quantity: qc.quantity,
+        originalQuantity: qc.quantity,
         status: ReceiptStatus.SUBMITTED,
-        readings,
+        qualityCheckId: qc.id,
+        readings: qc.readings,
         placements: placed,
         ...intake,
         intakeDate: dto.intakeDate,
@@ -625,7 +623,7 @@ export class WarehouseService {
             lot: p.lot,
             unit,
             receiptId: id,
-            productCode: product.code,
+            productCode: qc.productCode,
           })),
         ),
       );
@@ -636,9 +634,7 @@ export class WarehouseService {
       await this.send(actor, (c) =>
         c.recordIntake.populateTransaction(
           receipt.id,
-          uuidToBytes32(seller.id),
-          codeToBytes32(product.code),
-          dto.quantity,
+          qc.id,
           bdDayEnd(dto.expiresOn),
           receipt.detailsHash,
         ),
@@ -650,31 +646,6 @@ export class WarehouseService {
       throw error;
     }
     return this.findOne(actor, receipt.id);
-  }
-
-  /** An inspector of the site confirms a pending intake: the receipt is issued. */
-  async confirm(actor: AuthUser, id: string): Promise<ReceiptDetailDto> {
-    await this.pendingAtMySite(actor, id);
-    await this.send(actor, (c) => c.confirmIntake.populateTransaction(id));
-    return this.findOne(actor, id);
-  }
-
-  /**
-   * An inspector of the site rejects a pending intake, saying why: no
-   * receipt is issued and its lot places are freed. The ledger keeps the
-   * reason's fingerprint.
-   */
-  async reject(
-    actor: AuthUser,
-    id: string,
-    reason: string,
-  ): Promise<ReceiptDetailDto> {
-    await this.pendingAtMySite(actor, id);
-    await this.send(actor, (c) =>
-      c.rejectIntake.populateTransaction(id, rejectionFingerprint(id, reason)),
-    );
-    await this.receipts.update({ id }, { rejectionReason: reason });
-    return this.findOne(actor, id);
   }
 
   /** The issuing site extends the storage term after a quality re-check. */
@@ -723,9 +694,9 @@ export class WarehouseService {
       : null;
     // The crop must still meet its product's limits to stay stored as it.
     const readings = product
-      ? this.readings(product, dto.readings ?? [], problems)
+      ? checkReadings(product, dto.readings ?? [], problems)
       : [];
-    const values = this.intake(dto, problems);
+    const values = intakeValues(dto, problems);
     if (problems.length > 0) throw invalid(problems);
     const waiting = await this.rechecks.existsBy({
       receiptId: id,
@@ -938,106 +909,6 @@ export class WarehouseService {
 
   // --- Helpers ---
 
-  /** Bags, moisture (one decimal place, 0-100), bay and notes in canonical form. */
-  private intake(
-    dto: {
-      bagCount?: number | null;
-      moisturePercent?: unknown;
-      storageBay?: string | null;
-      notes?: string | null;
-    },
-    problems: Problem[],
-  ): IntakeValues {
-    let moisture: string | null = null;
-    if (
-      dto.moisturePercent !== undefined &&
-      dto.moisturePercent !== null &&
-      dto.moisturePercent !== ''
-    ) {
-      const m = normaliseDecimal(dto.moisturePercent, 1, 0, 100, {
-        key: 'moisturePercent',
-        label: 'Moisture',
-        labelBn: 'আর্দ্রতা',
-      });
-      if (typeof m === 'string') moisture = m;
-      else problems.push(m.problem);
-    }
-    return {
-      bagCount: dto.bagCount ?? null,
-      moisturePercent: moisture,
-      storageBay: dto.storageBay ?? null,
-      notes: dto.notes ?? null,
-    };
-  }
-
-  /** A reading for each of the product's limits, each within it, in its order. */
-  private readings(
-    product: Product,
-    input: QualityReadingDto[],
-    problems: Problem[],
-  ): QualityReading[] {
-    const limits = new Map<QualityMeasure, QualityLimit>(
-      product.qualityLimits.map((l) => [l.measure, l]),
-    );
-    const found = new Map<QualityMeasure, string>();
-    for (const r of input) {
-      const def = MEASURES[r.measure];
-      if (found.has(r.measure)) {
-        problems.push(
-          problem(
-            ErrorCode.READING_REPEATED,
-            `${def.label} is read more than once`,
-            { measure: r.measure },
-          ),
-        );
-        continue;
-      }
-      const limit = limits.get(r.measure);
-      if (!limit) {
-        problems.push(
-          problem(
-            ErrorCode.READING_NOT_LIMITED,
-            `Product ${product.code} has no limit for ${def.label}`,
-            { product: product.code, measure: r.measure },
-          ),
-        );
-        continue;
-      }
-      const value = normaliseDecimal(r.value, def.decimals, 0, def.max, {
-        key: `readings.${r.measure}`,
-        label: def.label,
-        labelBn: def.labelBn,
-      });
-      if (typeof value !== 'string') {
-        problems.push(value.problem);
-        continue;
-      }
-      found.set(r.measure, value);
-      if (Number(value) > Number(limit.max)) {
-        problems.push(
-          problem(
-            ErrorCode.READING_OVER_LIMIT,
-            `${def.label} is ${value}, above this product's limit of ${limit.max}`,
-            { measure: r.measure, value, max: limit.max },
-          ),
-        );
-      }
-    }
-    for (const l of product.qualityLimits) {
-      if (!found.has(l.measure) && !input.some((r) => r.measure === l.measure))
-        problems.push(
-          problem(
-            ErrorCode.READING_MISSING,
-            `A reading of ${MEASURES[l.measure].label} is needed`,
-            { measure: l.measure },
-          ),
-        );
-    }
-    return product.qualityLimits
-      .filter((l) => found.has(l.measure))
-      .map((l) => ({ measure: l.measure, value: found.get(l.measure)! }));
-  }
-
   /** The actor must inspect at the site. */
   private async inspectsAt(actor: AuthUser, siteId: string): Promise<void> {
     const covers = await this.inspectors.existsBy({
@@ -1071,24 +942,6 @@ export class WarehouseService {
       });
     }
     return recheck;
-  }
-
-  /** A pending intake at a site the actor inspects. */
-  private async pendingAtMySite(
-    actor: AuthUser,
-    id: string,
-  ): Promise<WarehouseReceipt> {
-    const receipt = await this.load(id);
-    await this.inspectsAt(actor, receipt.siteId);
-    if (receipt.status !== ReceiptStatus.PENDING) {
-      throw new ConflictException({
-        message:
-          'Only an intake waiting for an inspector can be confirmed or rejected',
-        code: ErrorCode.INTAKE_NOT_PENDING,
-        details: { status: receipt.status },
-      });
-    }
-    return receipt;
   }
 
   private async registeredSite(id: string): Promise<WarehouseSite> {
@@ -1312,12 +1165,21 @@ export class WarehouseService {
     const codes = [
       ...new Set(rows.map((r) => r.productCode).filter((c) => c !== null)),
     ];
+    const qcIds = [
+      ...new Set(rows.map((r) => r.qualityCheckId).filter((c) => c !== null)),
+    ];
+    const qcs = qcIds.length
+      ? await this.qualityChecks.find({
+          where: { id: In(qcIds) },
+          select: { id: true, inspectorId: true, checkedOn: true },
+        })
+      : [];
+    const qcOf = new Map(qcs.map((q) => [q.id, q]));
     const [names, products] = await Promise.all([
-      this.people.names(
-        rows.flatMap((r) =>
-          r.decidedById ? [r.ownerId, r.decidedById] : [r.ownerId],
-        ),
-      ),
+      this.people.names([
+        ...rows.map((r) => r.ownerId),
+        ...qcs.map((q) => q.inspectorId),
+      ]),
       codes.length
         ? this.products.find({
             where: { code: In(codes) },
@@ -1406,11 +1268,7 @@ export class WarehouseService {
         intake: {
           readings: r.readings,
           placements: r.placements,
-          decidedBy: r.decidedById
-            ? { id: r.decidedById, name: names.get(r.decidedById) ?? '' }
-            : null,
-          decidedAt: r.decidedAt,
-          rejectionReason: r.rejectionReason,
+          qualityCheck: qcRef(r.qualityCheckId, qcOf, names),
           bagCount: r.bagCount,
           moisturePercent: r.moisturePercent,
           storageBay: r.storageBay,
@@ -1435,19 +1293,30 @@ export class WarehouseService {
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
 
+/** A receipt's QC, as its intake shows it. */
+function qcRef(
+  id: string | null,
+  qcOf: Map<string, Pick<QualityCheck, 'id' | 'inspectorId' | 'checkedOn'>>,
+  names: Map<string, string>,
+): QcRefDto | null {
+  const qc = id ? qcOf.get(id) : undefined;
+  return qc
+    ? {
+        id: qc.id,
+        checkedOn: qc.checkedOn,
+        inspector: {
+          id: qc.inspectorId,
+          name: names.get(qc.inspectorId) ?? '',
+        },
+      }
+    : null;
+}
+
 /** A list for `IN (...)`: never empty, matching nothing when it would be. */
 const orNone = (ids: string[]): string[] => (ids.length ? ids : [ZERO_UUID]);
 
 function districtName(code: string): string {
   return isDistrictCode(code) ? BD_DISTRICTS[code].name : code;
-}
-
-function invalid(problems: Problem[]) {
-  return new UnprocessableEntityException({
-    message: 'Some details are not valid',
-    code: ErrorCode.INVALID_DETAILS,
-    details: { problems },
-  });
 }
 
 export function siteFingerprint(
@@ -1479,6 +1348,7 @@ export function intakeFingerprint(
     | 'readings'
     | 'placements'
     | 'originalQuantity'
+    | 'qualityCheckId'
     | 'bagCount'
     | 'moisturePercent'
     | 'storageBay'
@@ -1487,8 +1357,9 @@ export function intakeFingerprint(
   >,
 ): string {
   return fingerprint('warehouse.intake', {
-    v: 4,
+    v: 5,
     receiptId: r.id,
+    qualityCheckId: r.qualityCheckId,
     sellerId: r.ownerId,
     siteId: r.siteId,
     produceCode: r.produceCode,
@@ -1528,14 +1399,6 @@ export function recheckFingerprint(
     storageBay: c.storageBay,
     notes: c.notes,
   });
-}
-
-/** What the ledger keeps of an inspector's reason for rejecting an intake. */
-export function rejectionFingerprint(
-  receiptId: string,
-  reason: string,
-): string {
-  return fingerprint('warehouse.intake-rejection', { v: 1, receiptId, reason });
 }
 
 /**
@@ -1623,14 +1486,4 @@ function nameTaken(error: unknown): ConflictException | null {
         code: ErrorCode.SITE_NAME_EXISTS,
       })
     : null;
-}
-
-/** Who may deposit goods for a receipt: a verified seller, on the ledger. */
-function isDepositor(u: User | null): u is User {
-  return (
-    !!u &&
-    holdsRole(u, Role.SELLER) &&
-    u.status === ParticipantStatus.VERIFIED &&
-    u.chainState === ChainState.CONFIRMED
-  );
 }

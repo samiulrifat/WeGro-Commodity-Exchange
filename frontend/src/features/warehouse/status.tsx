@@ -5,8 +5,6 @@ import { expiringSoon } from './receipt-utils';
 
 const TONE = {
   submitted: 'neutral',
-  pending: 'warning',
-  rejected: 'danger',
   issued: 'success',
   pending_handover: 'warning',
   collected: 'neutral',
@@ -20,14 +18,8 @@ export function ReceiptStatus({
   receipt: Pick<ReceiptDto, 'status' | 'expiresOn' | 'expired'>;
 }) {
   const { t } = useTranslation();
-  // Only a receipt still held can run out (not an intake, nor what has left).
-  const held = ![
-    'collected',
-    'sold_out',
-    'submitted',
-    'pending',
-    'rejected',
-  ].includes(r.status);
+  // Only a receipt still held can run out (not one on its way, nor what has left).
+  const held = !['collected', 'sold_out', 'submitted'].includes(r.status);
   return (
     <span className="flex flex-wrap gap-1.5">
       <StatusPill tone={TONE[r.status]} appearance="soft">

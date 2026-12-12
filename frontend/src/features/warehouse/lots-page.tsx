@@ -203,7 +203,7 @@ function LotCard({ lot }: { lot: LotDto }) {
                     </span>
                     {u.pending && (
                       <StatusPill tone="warning" appearance="soft">
-                        {t('warehouse.status.pending')}
+                        {t('warehouse.status.submitted')}
                       </StatusPill>
                     )}
                   </Link>

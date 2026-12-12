@@ -44,6 +44,12 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
     `status = 'registered'`,
   ),
   receipt: keyset('warehouse_receipts', 'id', 'text', `status <> 'submitted'`),
+  'quality-check': keyset(
+    'quality_checks',
+    'id',
+    'text',
+    `status <> 'submitted'`,
+  ),
   product: keyset('products', 'code', 'text', `chain_state = 'registered'`),
   'pay-in': keyset('pay_ins', 'id', 'uuid', `recorded_by_id IS NOT NULL`),
   withdrawal: keyset('withdrawals', 'id', 'uuid', `status <> 'submitted'`),

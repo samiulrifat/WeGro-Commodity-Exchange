@@ -125,9 +125,16 @@ function QueueItem({
   const text = useItemText();
   const path = itemPath(queueKey, item);
   const line = text(queueKey, item.params);
-  const when = deadline
-    ? t('dashboard.endsOn', { date: fmt.date(String(item.params.expiresOn)) })
-    : t('dashboard.waitingWhen', { when: fmt.relative(item.since) });
+  // A QC is good until a day; a receipt's term ends on one.
+  const when = !deadline
+    ? t('dashboard.waitingWhen', { when: fmt.relative(item.since) })
+    : item.params.validUntil
+      ? t('dashboard.goodUntil', {
+          date: fmt.date(String(item.params.validUntil)),
+        })
+      : t('dashboard.endsOn', {
+          date: fmt.date(String(item.params.expiresOn)),
+        });
   return (
     <div className="grid gap-0.5 text-sm">
       {path && mayOpen(user, path) ? (

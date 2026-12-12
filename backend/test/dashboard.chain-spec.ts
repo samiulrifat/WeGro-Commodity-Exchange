@@ -36,6 +36,7 @@ interface Queue {
     title: string;
     params: Record<string, unknown>;
     person: { id: string; name: string } | null;
+    since: string;
   }>;
 }
 
@@ -387,8 +388,11 @@ describe('Dashboard (node + database)', () => {
       expect(d.queues.map((q: Queue) => q.key)).toEqual([
         'my-collections.at-gate',
         'my-receipts.ending',
+        'my-qcs.to-bring',
       ]);
-      expect(d.deadlines).toEqual(['my-receipts.ending']);
+      expect(d.deadlines).toEqual(['my-receipts.ending', 'my-qcs.to-bring']);
+      // Nothing checked and waiting to be taken in yet.
+      expect(queue(d, 'my-qcs.to-bring').count).toBe(0);
     });
 
     it('shows a buyer what they bought, never the seller', async () => {
@@ -406,22 +410,7 @@ describe('Dashboard (node + database)', () => {
 
     it('tells a holder of a collection at the gate and a term ending soon', async () => {
       // Crop kept for ten days only.
-      ending = (
-        await as(t.warehouse)
-          .post('/warehouse-receipts', {
-            sellerId: user.seller.id,
-            productCode: await m.product('MAIZE'),
-            readings: [{ measure: 'MOISTURE', value: '13.5' }],
-            quantity: 300,
-            bagCount: 6,
-            intakeDate: await day(),
-            expiresOn: await day(10),
-          })
-          .expect(201)
-      ).body.data.id as string;
-      await as(t.inspector)
-        .post(`/warehouse-receipts/${ending}/confirm`)
-        .expect(200);
+      ending = await m.receipt({ quantity: 300, days: 10 });
       collection = (
         await as(t.seller)
           .post('/releases', { receiptId: ending, quantity: 100 })
@@ -457,20 +446,8 @@ describe('Dashboard (node + database)', () => {
     });
 
     it('shows an operator their site and what waits there', async () => {
-      // An intake and a re-check, both left for the inspector.
-      const intake = (
-        await as(t.warehouse)
-          .post('/warehouse-receipts', {
-            sellerId: user.seller.id,
-            productCode: await m.product('MAIZE'),
-            readings: [{ measure: 'MOISTURE', value: '13' }],
-            quantity: 200,
-            bagCount: 4,
-            intakeDate: await day(),
-            expiresOn: await day(180),
-          })
-          .expect(201)
-      ).body.data.id as string;
+      // A QC whose crop waits to be taken in, and a re-check left for the inspector.
+      const waiting = await m.qc({ quantity: 200 });
       const rechecked = await m.receipt({ quantity: 400 });
       await as(t.warehouse)
         .post(`/warehouse-receipts/${rechecked}/extend`, {
@@ -497,12 +474,15 @@ describe('Dashboard (node + database)', () => {
       });
       expect(d.sites[0].site.unitsUsed).toBeGreaterThan(0);
       expect(d.queues.map((q: Queue) => q.key)).toEqual([
+        'site-qcs.to-take-in',
         'site-collections.to-hand-over',
         'site-receipts.to-recheck',
-        'site-intakes.with-inspector',
         'site-rechecks.with-inspector',
       ]);
-      expect(d.deadlines).toEqual(['site-receipts.to-recheck']);
+      expect(d.deadlines).toEqual([
+        'site-qcs.to-take-in',
+        'site-receipts.to-recheck',
+      ]);
       expect(queue(d, 'site-collections.to-hand-over')).toMatchObject({
         count: 1,
         oldest: [{ id: collection, params: { quantity: 100 } }],
@@ -511,9 +491,17 @@ describe('Dashboard (node + database)', () => {
         count: 1,
         oldest: [{ id: ending }],
       });
-      expect(queue(d, 'site-intakes.with-inspector')).toMatchObject({
+      const toTakeIn = queue(d, 'site-qcs.to-take-in');
+      expect(toTakeIn).toMatchObject({
         count: 1,
-        oldest: [{ id: intake, params: { quantity: 200 } }],
+        oldest: [{ id: waiting, params: { quantity: 200 } }],
+      });
+      // Its deadline: the QC's last day.
+      expect(bdDate(new Date(toTakeIn.oldest[0].since))).toBe(await day(6));
+      // The seller is told to bring it.
+      expect(queue(await mine(t.seller), 'my-qcs.to-bring')).toMatchObject({
+        count: 1,
+        oldest: [{ id: waiting, params: { quantity: 200 } }],
       });
       expect(queue(d, 'site-rechecks.with-inspector')).toMatchObject({
         count: 1,
@@ -533,18 +521,16 @@ describe('Dashboard (node + database)', () => {
       expect(queue(after, 'site-rechecks.with-inspector').count).toBe(2);
     });
 
-    it('shows an inspector only the sites they cover and what waits to be confirmed', async () => {
+    it('shows an inspector only the sites they cover and the re-checks waiting for them', async () => {
       const d = await mine(t.inspector);
       expect(d.trading).toBeNull();
       expect(d.sites.map((s: { site: { id: string } }) => s.site.id)).toEqual([
         await m.siteId(),
       ]);
       expect(d.queues.map((q: Queue) => q.key)).toEqual([
-        'site-intakes.to-confirm',
         'site-rechecks.to-confirm',
       ]);
       expect(d.deadlines).toEqual([]);
-      expect(queue(d, 'site-intakes.to-confirm').count).toBe(1);
       expect(queue(d, 'site-rechecks.to-confirm').count).toBe(2);
       // The uncovered store's work is not theirs.
       expect(JSON.stringify(d)).not.toContain(storeName);

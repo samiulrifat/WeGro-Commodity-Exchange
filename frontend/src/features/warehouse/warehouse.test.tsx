@@ -72,9 +72,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   intake: {
     readings: [],
     placements: [],
-    decidedBy: null,
-    decidedAt: null,
-    rejectionReason: null,
+    qualityCheck: null,
     bagCount: 40,
     moisturePercent: '13.5',
     storageBay: 'Bay C-4',
@@ -166,7 +164,7 @@ describe('receipt list', () => {
       '/warehouse',
     );
     expect(await screen.findByText(/Potato · 2,000 kg/)).toBeTruthy();
-    expect(screen.getByRole('button', { name: /Record Intake/ })).toBeTruthy();
+    expect(screen.getByRole('button', { name: /Take In Crop/ })).toBeTruthy();
     const params = sent.find(
       (s) => s.url.pathname === '/api/warehouse-receipts',
     )!.url.searchParams;
@@ -287,12 +285,11 @@ describe('receipt page', () => {
   });
 });
 
-describe('inspecting an intake', () => {
+describe('the crop a receipt came in on', () => {
   const INSPECTOR = '33333333-3333-4333-8333-333333333333';
-  const pending = () =>
+  const QC = `0x5c0ffee1${'2'.repeat(56)}`;
+  const taken = (over: Partial<ReceiptDetailDto> = {}) =>
     receipt({
-      status: 'pending',
-      issuedAt: null,
       product: {
         code: 'POTATO-BOG',
         name: 'Potato, Bogura',
@@ -307,51 +304,31 @@ describe('inspecting an intake', () => {
           { lot: 6, units: [8, 9, 10] },
           { lot: 7, units: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
         ],
-        decidedBy: null,
-        decidedAt: null,
-        rejectionReason: null,
+        qualityCheck: {
+          id: QC,
+          checkedOn: '2026-09-30',
+          inspector: { id: INSPECTOR, name: 'Nasrin Akter' },
+        },
         bagCount: 40,
         moisturePercent: null,
         storageBay: null,
         intakeDate: '2026-10-01',
         notes: null,
       },
+      ...over,
     });
 
-  it('lets an inspector of the site confirm it, or reject it with a reason', async () => {
-    await signedInAs('inspector');
-    let refuse = true;
-    const sent = fakeServer(({ method, url }) => {
-      if (url.pathname === `/api/warehouse-receipts/${ID}`)
-        return { body: { data: pending() } };
-      if (url.pathname === '/api/warehouse-sites')
-        return { body: { data: [site()] } };
-      if (method === 'POST' && url.pathname.endsWith('/confirm'))
-        return refuse
-          ? {
-              status: 409,
-              body: {
-                statusCode: 409,
-                code: 'INTAKE_NOT_PENDING',
-                message: 'x',
-              },
-            }
-          : { body: { data: receipt() } };
-      if (method === 'POST' && url.pathname.endsWith('/reject'))
-        return refuse
-          ? {
-              status: 403,
-              body: {
-                statusCode: 403,
-                code: 'NOT_SITE_INSPECTOR',
-                message: 'x',
-              },
-            }
-          : { body: { data: pending() } };
-      return undefined;
-    });
-    await renderPage(<ReceiptPage id={ID} />, `/warehouse/receipts/${ID}`);
-    // The product, each reading and the units it took.
+  it('shows its product, readings and units, and the QC it was taken in against', async () => {
+    await signedInAs('seller');
+    fakeServer(({ url }) =>
+      url.pathname === `/api/warehouse-receipts/${ID}`
+        ? { body: { data: taken() } }
+        : undefined,
+    );
+    const { router } = await renderPage(
+      <ReceiptPage id={ID} />,
+      `/warehouse/receipts/${ID}`,
+    );
     expect(
       await screen.findByRole('heading', { name: /Potato, Bogura/ }),
     ).toBeTruthy();
@@ -359,153 +336,46 @@ describe('inspecting an intake', () => {
     expect(screen.getByText('8 ppb')).toBeTruthy();
     expect(screen.getByText('Lot 6, units 8–10')).toBeTruthy();
     expect(screen.getByText('Lot 7, units 1–10')).toBeTruthy();
-    expect(screen.getByText(/No receipt is issued until then/)).toBeTruthy();
-
-    const confirm = await screen.findByRole('button', {
-      name: 'Confirm Intake',
-    });
-    await userEvent.click(confirm);
-    expect(
-      await screen.findByText(
-        'This intake has already been confirmed or rejected.',
-      ),
-    ).toBeTruthy();
-    refuse = false;
-    await userEvent.click(confirm);
+    expect(screen.getByText('Quality Check')).toBeTruthy();
+    expect(screen.getByText(/^Checked by Nasrin Akter on/)).toBeTruthy();
+    // No inspection waits on a receipt taken in against a QC.
+    expect(screen.queryByRole('button', { name: /Confirm/ })).toBeNull();
+    await userEvent.click(screen.getByRole('link', { name: 'QC-5C0FFEE1' }));
     await waitFor(() =>
-      expect(
-        sent.filter((s) => s.url.pathname.endsWith('/confirm')),
-      ).toHaveLength(2),
-    );
-
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Reject Intake' }),
-    );
-    const dialog = screen.getByRole('dialog');
-    const reject = within(dialog).getByRole('button', {
-      name: 'Reject Intake',
-    });
-    await userEvent.type(within(dialog).getByLabelText('Reason'), 'no');
-    await userEvent.click(reject);
-    expect(
-      within(dialog).getByText('Say why, in at least 3 characters.'),
-    ).toBeTruthy();
-    await userEvent.type(
-      within(dialog).getByLabelText('Reason'),
-      't dry enough',
-    );
-    refuse = true;
-    await userEvent.click(reject);
-    expect(
-      await within(dialog).findByText(
-        'You don’t inspect at the site of this receipt.',
+      expect(router.state.location.pathname).toBe(
+        `/warehouse/quality-checks/${QC}`,
       ),
-    ).toBeTruthy();
-    refuse = false;
-    await userEvent.click(reject);
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    expect(
-      sent.filter((s) => s.url.pathname.endsWith('/reject')).at(-1)?.body,
-    ).toEqual({ reason: 'not dry enough' });
-    // Cancel or Escape closes it without sending.
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Reject Intake' }),
     );
-    await userEvent.click(
-      within(screen.getByRole('dialog')).getByRole('button', {
-        name: 'Cancel',
-      }),
-    );
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Reject Intake' }),
-    );
-    await screen.findByRole('dialog');
-    await userEvent.keyboard('{Escape}');
-    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
-  it('shows an inspector of another site, and the operator, only that it waits', async () => {
-    await signedInAs('inspector');
-    fakeServer(({ url }) => {
-      if (url.pathname === `/api/warehouse-receipts/${ID}`)
-        return { body: { data: pending() } };
-      if (url.pathname === '/api/warehouse-sites')
-        return {
-          body: {
-            data: [site({ id: '22222222-2222-4222-8222-222222222222' })],
-          },
-        };
-      return undefined;
-    });
-    await renderPage(<ReceiptPage id={ID} />, `/warehouse/receipts/${ID}`);
-    expect(
-      await screen.findByText(/No receipt is issued until then/),
-    ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: 'Confirm Intake' })).toBeNull();
-  });
-
-  it('says who rejected an intake, when and why', async () => {
+  it('says where its crop is held now once a part was sold, and names no QC it lacks', async () => {
     await signedInAs('seller');
     fakeServer(({ url }) =>
       url.pathname === `/api/warehouse-receipts/${ID}`
         ? {
             body: {
-              data: {
-                ...pending(),
-                status: 'rejected',
-                intake: {
-                  ...pending().intake,
-                  decidedBy: { id: INSPECTOR, name: 'Nasrin Akter' },
-                  decidedAt: '2026-10-02T05:00:00.000Z',
-                  rejectionReason: 'Moisture 16.2% on re-sampling',
-                },
-              },
+              data: taken({
+                // Part sold: its crop is now in fewer units than at intake.
+                heldIn: [{ lot: 7, units: [1, 2] }],
+              }),
             },
           }
         : undefined,
     );
     await renderPage(<ReceiptPage id={ID} />, `/warehouse/receipts/${ID}`);
-    expect(
-      await screen.findByText('Moisture 16.2% on re-sampling'),
-    ).toBeTruthy();
-    expect(screen.getByText(/Rejected on/)).toBeTruthy();
-    expect(screen.getByText('Rejected By')).toBeTruthy();
-    expect(screen.getByText('Nasrin Akter')).toBeTruthy();
-  });
-
-  it('names the inspector who confirmed a receipt, and says rejected without a date', async () => {
-    await signedInAs('seller');
-    const OTHER = `0x4f9a2c1b${'0'.repeat(56)}`;
-    fakeServer(({ url }) =>
-      url.pathname === `/api/warehouse-receipts/${ID}`
-        ? {
-            body: {
-              data: {
-                ...receipt(),
-                // Part sold: its crop is now in fewer units than at intake.
-                heldIn: [{ lot: 7, units: [1, 2] }],
-                intake: {
-                  ...pending().intake,
-                  decidedBy: { id: INSPECTOR, name: 'Nasrin Akter' },
-                },
-              },
-            },
-          }
-        : url.pathname === `/api/warehouse-receipts/${OTHER}`
-          ? { body: { data: { ...pending(), id: OTHER, status: 'rejected' } } }
-          : undefined,
-    );
-    await renderPage(<ReceiptPage id={ID} />, `/warehouse/receipts/${ID}`);
-    expect(await screen.findByText('Confirmed By')).toBeTruthy();
-    expect(screen.getByText('Held In Now')).toBeTruthy();
+    expect(await screen.findByText('Held In Now')).toBeTruthy();
     expect(screen.getByText('Lot 7, units 1–2')).toBeTruthy();
     cleanup();
-    await renderPage(
-      <ReceiptPage id={OTHER} />,
-      `/warehouse/receipts/${OTHER}`,
+    // Another receipt, with no QC behind it.
+    const BARE = `0x6b6b6b6b${'0'.repeat(56)}`;
+    fakeServer(({ url }) =>
+      url.pathname === `/api/warehouse-receipts/${BARE}`
+        ? { body: { data: receipt({ id: BARE }) } }
+        : undefined,
     );
-    expect(await screen.findAllByText('Rejected')).not.toHaveLength(0);
+    await renderPage(<ReceiptPage id={BARE} />, `/warehouse/receipts/${BARE}`);
+    expect(await screen.findByText('Receipt Details')).toBeTruthy();
+    expect(screen.queryByText('Quality Check')).toBeNull();
   });
 });
 
@@ -579,23 +449,39 @@ describe('re-checking a product’s receipt', () => {
 
   it('lets an inspector of the site confirm or reject the re-check waiting', async () => {
     await signedInAs('inspector');
+    let refuse = true;
     const sent = fakeServer(({ method, url }) => {
       if (url.pathname === `/api/warehouse-receipts/${ID}`)
         return { body: { data: ofProduct({ recheckPending: true }) } };
       if (url.pathname === '/api/warehouse-sites')
         return { body: { data: [site()] } };
-      if (method === 'POST') return { body: { data: ofProduct() } };
+      if (method === 'POST')
+        return refuse
+          ? {
+              status: 403,
+              body: {
+                statusCode: 403,
+                code: 'NOT_SITE_INSPECTOR',
+                message: 'x',
+              },
+            }
+          : { body: { data: ofProduct() } };
       return undefined;
     });
     await renderPage(<ReceiptPage id={ID} />, `/warehouse/receipts/${ID}`);
     expect(await screen.findByText('Inspect Re-Check')).toBeTruthy();
-    await userEvent.click(
-      screen.getByRole('button', { name: 'Confirm Re-Check' }),
-    );
+    const confirm = screen.getByRole('button', { name: 'Confirm Re-Check' });
+    // Refused: it says why and stays.
+    await userEvent.click(confirm);
+    expect(
+      await screen.findByText('You don’t inspect at the site of this receipt.'),
+    ).toBeTruthy();
+    refuse = false;
+    await userEvent.click(confirm);
     await waitFor(() =>
       expect(
-        sent.some((s) => s.url.pathname.endsWith('/recheck/confirm')),
-      ).toBe(true),
+        sent.filter((s) => s.url.pathname.endsWith('/recheck/confirm')),
+      ).toHaveLength(2),
     );
     await userEvent.click(
       screen.getByRole('button', { name: 'Reject Re-Check' }),
@@ -604,18 +490,40 @@ describe('re-checking a product’s receipt', () => {
     expect(
       within(dialog).getByText('Reject the Re-Check of WR-3F9A2C1B?'),
     ).toBeTruthy();
+    const reject = within(dialog).getByRole('button', {
+      name: 'Reject Re-Check',
+    });
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'no');
+    await userEvent.click(reject);
+    expect(
+      within(dialog).getByText('Say why, in at least 3 characters.'),
+    ).toBeTruthy();
+    await userEvent.clear(within(dialog).getByLabelText('Reason'));
     await userEvent.type(
       within(dialog).getByLabelText('Reason'),
       'Damp in two bags',
     );
+    refuse = true;
+    await userEvent.click(reject);
+    expect(
+      await within(dialog).findByText(
+        'You don’t inspect at the site of this receipt.',
+      ),
+    ).toBeTruthy();
+    refuse = false;
+    await userEvent.click(reject);
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(
+      sent.filter((s) => s.url.pathname.endsWith('/recheck/reject')).at(-1)
+        ?.body,
+    ).toEqual({ reason: 'Damp in two bags' });
+    // Escape closes it without sending.
     await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Reject Re-Check' }),
+      screen.getByRole('button', { name: 'Reject Re-Check' }),
     );
-    await waitFor(() =>
-      expect(
-        sent.find((s) => s.url.pathname.endsWith('/recheck/reject'))?.body,
-      ).toEqual({ reason: 'Damp in two bags' }),
-    );
+    await screen.findByRole('dialog');
+    await userEvent.keyboard('{Escape}');
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 });
 

@@ -1,8 +1,8 @@
 /**
  * Builds warehouse records through the API for the chain suites, the way
  * people would: a warehouse site with the demo operator and inspector, a
- * standard product there, a seller's crop recorded by the operator and
- * confirmed by the inspector, and the seller's ask for it.
+ * standard product there, a seller's crop checked by the inspector (a QC)
+ * and taken in by the operator, and the seller's ask for it.
  */
 import { randomBytes } from 'node:crypto';
 import type request from 'supertest';
@@ -82,27 +82,44 @@ export function market(
     return code;
   };
 
-  /** The seller's crop taken in at the site; returns the receipt id. */
-  const receipt = async (
+  /** The inspector's QC for the seller's crop at the site; returns its id. */
+  const qc = async (
     over: { produceCode?: string; quantity?: number; sellerId?: string } = {},
   ): Promise<string> => {
     const productCode = await product(over.produceCode ?? 'MAIZE');
-    const id = (
-      await as(t.warehouse)
-        .post('/warehouse-receipts', {
+    return (
+      await as(t.inspector)
+        .post('/quality-checks', {
+          siteId: await siteId(),
           sellerId: over.sellerId ?? people.sellerId,
           productCode,
           readings: [{ measure: 'MOISTURE', value: '13.5' }],
           quantity: over.quantity ?? 5000,
           bagCount: 100,
-          intakeDate: await day(),
-          expiresOn: await day(180),
+          checkedOn: await day(),
         })
         .expect(201)
     ).body.data.id as string;
-    await as(t.inspector).post(`/warehouse-receipts/${id}/confirm`).expect(200);
-    return id;
   };
+
+  /** The seller's crop checked and taken in at the site; returns the receipt id. */
+  const receipt = async (
+    over: {
+      produceCode?: string;
+      quantity?: number;
+      sellerId?: string;
+      days?: number;
+    } = {},
+  ): Promise<string> =>
+    (
+      await as(t.warehouse)
+        .post('/warehouse-receipts', {
+          qualityCheckId: await qc(over),
+          intakeDate: await day(),
+          expiresOn: await day(over.days ?? 180),
+        })
+        .expect(201)
+    ).body.data.id as string;
 
   /**
    * The seller asks for a tonne of a fresh receipt at the product's opening
@@ -127,5 +144,5 @@ export function market(
     ).body.data.id as string;
   };
 
-  return { siteId, product, receipt, ask, run };
+  return { siteId, product, qc, receipt, ask, run };
 }

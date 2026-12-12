@@ -26,13 +26,14 @@ export enum NotificationKind {
   PARTICIPANT_REJECTED = 'participant.rejected',
   /** A verified person's role was taken away (they left, were dismissed...). */
   PARTICIPANT_ACCESS_REVOKED = 'participant.access-revoked',
-  /** To the site's inspectors (to check it) and the depositor (it waits). */
-  INTAKE_AWAITING_INSPECTION = 'intake.awaiting-inspection',
-  INTAKE_RECORDED = 'intake.recorded',
-  /** To the operator who recorded it. */
-  INTAKE_CONFIRMED = 'intake.confirmed',
-  /** To the operator who recorded it and the depositor. */
-  INTAKE_REJECTED = 'intake.rejected',
+  /** To the seller: their crop passed, take the QC to the warehouse. */
+  QC_ISSUED = 'qc.issued',
+  /** To the site's operators: crop with a QC to take in. */
+  QC_AWAITING_INTAKE = 'qc.awaiting-intake',
+  /** To the seller and the site's operators. */
+  QC_WITHDRAWN = 'qc.withdrawn',
+  /** To the inspector who issued it: the crop was taken in. */
+  QC_USED = 'qc.used',
   RECEIPT_ISSUED = 'receipt.issued',
   /** To the new holder of part of a receipt. */
   RECEIPT_RECEIVED = 'receipt.received',

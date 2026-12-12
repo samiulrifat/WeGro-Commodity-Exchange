@@ -1,21 +1,19 @@
 import { useNavigate } from '@tanstack/react-router';
-import { type FormEvent, useMemo, useState } from 'react';
+import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
-import { useCatalogGetQuery } from '@/api/generated/catalog';
-import type { QualityMeasure } from '@/api/generated/codes';
-import { useProductsListQuery } from '@/api/generated/products';
 import {
   type PersonRefDto,
+  type QualityCheckDto,
   useLazyWarehouseDepositorQuery,
+  useQualityChecksListQuery,
   useWarehouseIssueMutation,
   useWarehouseListSitesQuery,
 } from '@/api/generated/warehouse';
 import { FormError } from '@/app/auth/form-error';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Button } from '@/components/ui/button';
-import { SearchSelect } from '@/components/ui/combobox';
 import {
   Dialog,
   DialogContent,
@@ -31,33 +29,24 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { Textarea } from '@/components/ui/textarea';
+import { useFormat } from '@/i18n/use-format';
 import { todayBd } from '@/lib/format';
-import { useProductWords } from '@/features/products/use-product-words';
-import { useUnit } from '@/i18n/use-unit';
-import { ReadingFields } from './readings';
-import {
-  dayAfter,
-  meetsLimits,
-  readingsOf,
-  UNIT_KG,
-  wholeNumber,
-} from './receipt-utils';
+import { qcNumber } from './qc-utils';
+import { dayAfter } from './receipt-utils';
 
 /** Default storage term offered: about six months. */
 const DEFAULT_TERM_DAYS = 180;
-const MAX_QUANTITY = 1_000_000_000_000;
 
 /**
- * An operator records crop coming in at their site as one of the standard
- * products kept there, for the seller who brought it (found by the phone
- * number they give at the counter), with a reading for each of the
- * product's quality limits. Crop over a limit is refused, or recorded as
- * another product it meets. The receipt is issued once an inspector of the
- * site confirms the intake.
+ * An operator takes in crop a seller brings with its QC: they find the
+ * seller by the phone number given at the counter, pick the QC the
+ * inspector issued for this crop at their site, and set the storage term.
+ * The product, readings and weight come from the QC; the receipt is issued
+ * at once.
  */
 export function IssueDialog({ onClose }: { onClose: () => void }) {
-  const unitWord = useUnit();
   const { t } = useTranslation();
   const navigate = useNavigate();
   // Fresh each time it opens: the site may have closed meanwhile.
@@ -65,20 +54,13 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
     {},
     { refetchOnMountOrArgChange: true },
   );
-  const catalog = useCatalogGetQuery({}).data?.data;
-  const words = useProductWords();
   const [lookUp, lookingUp] = useLazyWarehouseDepositorQuery();
   const [issue, issuing] = useWarehouseIssueMutation();
   const today = todayBd();
   const [phone, setPhone] = useState('');
   const [seller, setSeller] = useState<PersonRefDto | null>(null);
   const [notFound, setNotFound] = useState(false);
-  const [productCode, setProductCode] = useState<string | null>(null);
-  const [readings, setReadings] = useState<
-    Partial<Record<QualityMeasure, string>>
-  >({});
-  const [quantity, setQuantity] = useState('');
-  const [bags, setBags] = useState('');
+  const [qcId, setQcId] = useState<string | null>(null);
   const [bay, setBay] = useState('');
   const [intakeDate, setIntakeDate] = useState(today);
   const [expiresOn, setExpiresOn] = useState(
@@ -89,55 +71,27 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
   const [error, setError] = useState<ApiError | null>(null);
 
   const site = sites.data?.data[0];
-  const kept = useProductsListQuery(
-    { siteId: site?.id, limit: 100 },
-    { skip: !site },
-  ).data?.data;
-  const products = useMemo(() => kept ?? [], [kept]);
-  const options = products.map((p) => ({
-    value: p.code,
-    label:
-      p.status === 'paused'
-        ? `${words.name(p)} (${t('products.status.paused')})`
-        : words.name(p),
-  }));
-  const product = products.find((p) => p.code === productCode);
-  const produce = catalog?.produceTypes.find(
-    (c) => c.code === product?.produceCode,
+  // The seller's QCs at this site still waiting to be taken in.
+  const checks = useQualityChecksListQuery(
+    { siteId: site?.id, sellerId: seller?.id, status: 'issued', limit: 50 },
+    { skip: !site || !seller, refetchOnMountOrArgChange: true },
   );
-  const produceUnit = catalog?.units.find((u) => u.code === produce?.unitCode);
-  const qty = wholeNumber(quantity);
-  const bagCount = wholeNumber(bags);
-  const limits = product?.qualityLimits ?? [];
-  const { read, over, ok: readingsOk, values } = readingsOf(limits, readings);
-  // Other products here the crop meets, for crop over this one's limits.
-  const fits = over.length
-    ? products.filter(
-        (p) =>
-          p.code !== product?.code &&
-          p.produceCode === product?.produceCode &&
-          p.qualityLimits.length > 0 &&
-          meetsLimits(p.qualityLimits, read),
-      )
-    : [];
+  const open = (checks.data?.data ?? []).filter((q) => !q.expired);
+  const qc = open.find((q) => q.id === qcId);
   const missing = {
     seller: !seller,
-    produce: !product,
-    readings: !readingsOk,
-    quantity:
-      qty === null ||
-      Number.isNaN(qty) ||
-      qty < UNIT_KG ||
-      qty > MAX_QUANTITY ||
-      qty % UNIT_KG !== 0,
-    bags: bagCount !== null && (Number.isNaN(bagCount) || bagCount < 1),
-    intakeDate: !intakeDate || intakeDate > today,
+    qc: !qc,
+    intakeDate:
+      !intakeDate ||
+      intakeDate > today ||
+      (qc !== undefined && intakeDate < qc.checkedOn),
     expiresOn: !expiresOn || expiresOn <= today || expiresOn < intakeDate,
   };
   const show = (k: keyof typeof missing) => tried && missing[k];
 
   async function find() {
     setNotFound(false);
+    setQcId(null);
     try {
       const res = await lookUp({ phone: phone.trim() }).unwrap();
       setSeller(res.data);
@@ -155,13 +109,9 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
     try {
       const res = await issue({
         issueReceiptDto: {
-          sellerId: seller!.id,
-          productCode: product!.code,
-          readings: values,
-          quantity: qty!,
+          qualityCheckId: qc!.id,
           intakeDate,
           expiresOn,
-          ...(bagCount ? { bagCount } : {}),
           ...(bay.trim() ? { storageBay: bay.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
@@ -177,9 +127,6 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
     }
   }
 
-  const unit = produceUnit
-    ? unitWord(produceUnit.symbol, produceUnit.symbolBn)
-    : '';
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
@@ -217,6 +164,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
                   setPhone(e.target.value);
                   setSeller(null);
                   setNotFound(false);
+                  setQcId(null);
                 }}
                 aria-invalid={show('seller') || undefined}
               />
@@ -243,97 +191,37 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
               </FieldDescription>
             )}
           </Field>
-          <Field data-invalid={show('produce') || undefined}>
-            <FieldLabel htmlFor="receipt-product">
-              {t('warehouse.product')}
-            </FieldLabel>
-            <SearchSelect
-              id="receipt-product"
-              options={options}
-              value={productCode}
-              onValueChange={(code) => {
-                setProductCode(code);
-                setReadings({});
-              }}
-              placeholder={t('warehouse.chooseProduct')}
-              emptyText={t('warehouse.noProductsHere')}
-              invalid={show('produce')}
-            />
-            {show('produce') ? (
-              <FieldError>{t('warehouse.required.product')}</FieldError>
-            ) : (
-              <FieldDescription>{t('warehouse.productHint')}</FieldDescription>
-            )}
-          </Field>
-          <ReadingFields
-            idPrefix="reading"
-            limits={limits}
-            texts={readings}
-            onChange={setReadings}
-            tried={tried}
-          >
-            {over.length > 0 && (
-              <Alert>
-                <AlertDescription>
-                  {fits.length > 0
-                    ? t('warehouse.meetsOther', {
-                        products: fits.map((p) => words.name(p)).join(', '),
-                      })
-                    : t('warehouse.meetsNone')}
-                </AlertDescription>
-              </Alert>
-            )}
-          </ReadingFields>
+          {seller && (
+            <fieldset
+              className="grid gap-2"
+              aria-invalid={show('qc') || undefined}
+            >
+              <legend className="mb-1 text-sm font-medium">
+                {t('warehouse.qcToTakeIn')}
+              </legend>
+              {checks.isFetching ? null : open.length === 0 ? (
+                <p className="text-sm text-muted-foreground">
+                  {t('warehouse.noOpenQc')}
+                </p>
+              ) : (
+                <RadioGroup
+                  value={qcId}
+                  onValueChange={(v) => setQcId(v as string)}
+                  className="grid gap-2"
+                >
+                  {open.map((q) => (
+                    <QcChoice key={q.id} qc={q} />
+                  ))}
+                </RadioGroup>
+              )}
+              {show('qc') && open.length > 0 && (
+                <p className="text-sm text-destructive">
+                  {t('warehouse.required.qc')}
+                </p>
+              )}
+            </fieldset>
+          )}
           <div className="grid gap-5 sm:grid-cols-2">
-            <Field data-invalid={show('quantity') || undefined}>
-              <FieldLabel htmlFor="receipt-quantity">
-                {t('warehouse.quantity')}
-                {unit && ` (${unit})`}
-              </FieldLabel>
-              <Input
-                id="receipt-quantity"
-                inputMode="numeric"
-                value={quantity}
-                onChange={(e) => setQuantity(e.target.value)}
-                aria-invalid={show('quantity') || undefined}
-              />
-              {show('quantity') ? (
-                <FieldError>{t('warehouse.required.wholeUnits')}</FieldError>
-              ) : (
-                <FieldDescription>
-                  {t('warehouse.quantityHint')}
-                </FieldDescription>
-              )}
-            </Field>
-            <Field data-invalid={show('bags') || undefined}>
-              <FieldLabel htmlFor="receipt-bags">
-                {t('warehouse.bags')}
-              </FieldLabel>
-              <Input
-                id="receipt-bags"
-                inputMode="numeric"
-                value={bags}
-                onChange={(e) => setBags(e.target.value)}
-                aria-invalid={show('bags') || undefined}
-              />
-              {show('bags') ? (
-                <FieldError>{t('warehouse.required.bags')}</FieldError>
-              ) : (
-                <FieldDescription>{t('warehouse.optional')}</FieldDescription>
-              )}
-            </Field>
-            <Field>
-              <FieldLabel htmlFor="receipt-bay">
-                {t('warehouse.bay')}
-              </FieldLabel>
-              <Input
-                id="receipt-bay"
-                maxLength={40}
-                value={bay}
-                onChange={(e) => setBay(e.target.value)}
-              />
-              <FieldDescription>{t('warehouse.optional')}</FieldDescription>
-            </Field>
             <Field data-invalid={show('intakeDate') || undefined}>
               <FieldLabel htmlFor="receipt-intake">
                 {t('warehouse.intakeDate')}
@@ -341,6 +229,7 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
               <Input
                 id="receipt-intake"
                 type="date"
+                min={qc?.checkedOn}
                 max={today}
                 value={intakeDate}
                 onChange={(e) => setIntakeDate(e.target.value)}
@@ -369,6 +258,18 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
                   {t('warehouse.expiresHint')}
                 </FieldDescription>
               )}
+            </Field>
+            <Field>
+              <FieldLabel htmlFor="receipt-bay">
+                {t('warehouse.bay')}
+              </FieldLabel>
+              <Input
+                id="receipt-bay"
+                maxLength={40}
+                value={bay}
+                onChange={(e) => setBay(e.target.value)}
+              />
+              <FieldDescription>{t('warehouse.optional')}</FieldDescription>
             </Field>
           </div>
           <Field>
@@ -399,5 +300,37 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
         </form>
       </DialogContent>
     </Dialog>
+  );
+}
+
+/** One of the seller's open QCs, to pick. */
+function QcChoice({ qc: q }: { qc: QualityCheckDto }) {
+  const { t, i18n } = useTranslation();
+  const fmt = useFormat();
+  const product =
+    i18n.resolvedLanguage === 'bn'
+      ? (q.product.nameBn ?? q.product.name)
+      : q.product.name;
+  const id = `receipt-qc-${q.id}`;
+  return (
+    <Field orientation="horizontal" className="rounded-lg border px-3 py-2">
+      <RadioGroupItem id={id} value={q.id} className="mt-0.5" />
+      <FieldLabel htmlFor={id} className="grid gap-0.5 font-normal">
+        <span className="font-semibold">
+          {qcNumber(q.id)} · {product} ·{' '}
+          {t('warehouse.quantityOf', {
+            quantity: fmt.number(q.quantity),
+            unit: q.produce.unit,
+          })}
+        </span>
+        <span className="text-muted-foreground">
+          {t('qc.checkedBy', {
+            name: q.inspector.name,
+            date: fmt.date(q.checkedOn),
+          })}{' '}
+          · {t('qc.goodUntil', { date: fmt.date(q.validUntil) })}
+        </span>
+      </FieldLabel>
+    </Field>
   );
 }

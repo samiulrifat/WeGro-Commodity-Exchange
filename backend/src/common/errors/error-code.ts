@@ -75,6 +75,8 @@ export enum ErrorCode {
   CHANGE_OWN_REQUEST = 'CHANGE_OWN_REQUEST',
   /** checkedOn cannot be in the future */
   CHECK_IN_FUTURE = 'CHECK_IN_FUTURE',
+  /** A QC is valid for {days} days from its check */
+  CHECK_TOO_OLD = 'CHECK_TOO_OLD',
   /** This code has expired (or had too many wrong tries). Ask for a new one. */
   CODE_EXPIRED = 'CODE_EXPIRED',
   /** Too many codes for this number or address. Try again in {minutes} minutes. */
@@ -115,10 +117,10 @@ export enum ErrorCode {
   INSPECTOR_INVALID = 'INSPECTOR_INVALID',
   /** The amount must be above zero and at most {available}, what is available */
   INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE',
+  /** intakeDate cannot be before the QC's day, {checkedOn} */
+  INTAKE_BEFORE_CHECK = 'INTAKE_BEFORE_CHECK',
   /** intakeDate cannot be in the future */
   INTAKE_IN_FUTURE = 'INTAKE_IN_FUTURE',
-  /** Only an intake waiting for an inspector can be confirmed or rejected */
-  INTAKE_NOT_PENDING = 'INTAKE_NOT_PENDING',
   /** Some details are not valid */
   INVALID_DETAILS = 'INVALID_DETAILS',
   /** Some values are missing or not valid (see details.fields) */
@@ -265,6 +267,12 @@ export enum ErrorCode {
   PROOF_FILE_SIZE = 'PROOF_FILE_SIZE',
   /** Proofs must be photos (JPEG, PNG, WebP) or PDFs */
   PROOF_FILE_TYPE = 'PROOF_FILE_TYPE',
+  /** This QC could be taken in until {validUntil} */
+  QC_EXPIRED = 'QC_EXPIRED',
+  /** QC not found */
+  QC_NOT_FOUND = 'QC_NOT_FOUND',
+  /** This QC was already used or withdrawn */
+  QC_NOT_OPEN = 'QC_NOT_OPEN',
   /** A quality measure is limited more than once */
   QUALITY_LIMIT_REPEATED = 'QUALITY_LIMIT_REPEATED',
   /** The quantity must be a multiple of {unit} kg */
@@ -289,20 +297,6 @@ export enum ErrorCode {
   RECEIPT_WRONG_STATUS = 'RECEIPT_WRONG_STATUS',
   /** A re-check of this receipt already waits for an inspector */
   RECHECK_PENDING = 'RECHECK_PENDING',
-  /** Too many wrong codes: the holder must send a new one */
-  RELEASE_CODE_LOCKED = 'RELEASE_CODE_LOCKED',
-  /** A new code can be sent in {seconds} seconds */
-  RELEASE_CODE_TOO_SOON = 'RELEASE_CODE_TOO_SOON',
-  /** That code is wrong: {triesLeft} tries left */
-  RELEASE_CODE_WRONG = 'RELEASE_CODE_WRONG',
-  /** Collection request not found */
-  RELEASE_NOT_FOUND = 'RELEASE_NOT_FOUND',
-  /** This receipt already has an open collection request */
-  RELEASE_OPEN = 'RELEASE_OPEN',
-  /** Give whole 100 kg units, at most {available} kg */
-  RELEASE_QUANTITY_INVALID = 'RELEASE_QUANTITY_INVALID',
-  /** This collection request is {status} */
-  RELEASE_WRONG_STATUS = 'RELEASE_WRONG_STATUS',
   /** Give one balance for each balance account in use, and only those */
   RECONCILIATION_ACCOUNTS_MISMATCH = 'RECONCILIATION_ACCOUNTS_MISMATCH',
   /** Reconciliation not found */
@@ -317,6 +311,20 @@ export enum ErrorCode {
   REGISTRATION_UNCONFIRMED = 'REGISTRATION_UNCONFIRMED',
   /** This person is verified: revoke their access instead */
   REJECT_VERIFIED = 'REJECT_VERIFIED',
+  /** Too many wrong codes: the holder must send a new one */
+  RELEASE_CODE_LOCKED = 'RELEASE_CODE_LOCKED',
+  /** A new code can be sent in {seconds} seconds */
+  RELEASE_CODE_TOO_SOON = 'RELEASE_CODE_TOO_SOON',
+  /** That code is wrong: {triesLeft} tries left */
+  RELEASE_CODE_WRONG = 'RELEASE_CODE_WRONG',
+  /** Collection request not found */
+  RELEASE_NOT_FOUND = 'RELEASE_NOT_FOUND',
+  /** This receipt already has an open collection request */
+  RELEASE_OPEN = 'RELEASE_OPEN',
+  /** Give whole 100 kg units, at most {available} kg */
+  RELEASE_QUANTITY_INVALID = 'RELEASE_QUANTITY_INVALID',
+  /** This collection request is {status} */
+  RELEASE_WRONG_STATUS = 'RELEASE_WRONG_STATUS',
   /** The request or file is too large */
   REQUEST_TOO_LARGE = 'REQUEST_TOO_LARGE',
   /** Write a note saying why when the reason is other */

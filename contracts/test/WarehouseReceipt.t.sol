@@ -97,17 +97,30 @@ contract WarehouseReceiptTest is Test {
         registry.verifyParticipant(id);
     }
 
-    /// Habib records 5,000 kg of Rahim's maize for 6 months; it waits for an inspector.
-    function _record(bytes32 id) internal {
-        vm.prank(habib);
-        receipts.recordIntake(id, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 180 days), keccak256("intake"));
+    /// The QC id used for receipt `id`.
+    function _qcId(bytes32 id) internal pure returns (bytes32) {
+        return keccak256(abi.encode("QC", id));
     }
 
-    /// ...and Nasrin, the site's inspector, confirms it: the receipt is issued.
-    function _issue(bytes32 id) internal {
-        _record(id);
+    /// Nasrin, Bogura's inspector, checks 5,000 kg of Rahim's maize: a QC valid for a week.
+    function _qc(bytes32 qc) internal {
         vm.prank(nasrin);
-        receipts.confirmIntake(id);
+        receipts.issueQualityCheck(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 7 days), keccak256("qc"));
+    }
+
+    /// ...and Habib takes it in for 6 months: the receipt is issued.
+    function _issue(bytes32 id) internal {
+        _qc(_qcId(id));
+        vm.prank(habib);
+        receipts.recordIntake(id, _qcId(id), uint64(block.timestamp + 180 days), keccak256("intake"));
+    }
+
+    function _qcStatus(bytes32 qc) internal view returns (uint8) {
+        return uint8(receipts.getQualityCheck(qc).status);
+    }
+
+    function _qcErr(bytes32 qc, WarehouseReceipt.QcStatus st) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(WarehouseReceipt.WrongQcStatus.selector, qc, st);
     }
 
     /// Setup puts Nasrin at Bogura; assignment tests start from no site.
@@ -138,10 +151,6 @@ contract WarehouseReceiptTest is Test {
 
     function _relErr(bytes32 rel, WarehouseReceipt.ReleaseStatus st) internal pure returns (bytes memory) {
         return abi.encodeWithSelector(WarehouseReceipt.WrongReleaseStatus.selector, rel, st);
-    }
-
-    function _intakeStatus(bytes32 id) internal view returns (uint8) {
-        return uint8(receipts.getIntake(id).status);
     }
 
     function _status(bytes32 id) internal view returns (uint8) {
@@ -270,16 +279,20 @@ contract WarehouseReceiptTest is Test {
 
     function test_ClosedSiteTakesNoNewGoodsButKeepsItsReceipts() public {
         _issue(R1);
+        _qc(_qcId(R2));
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.SiteClosedSet(BOGURA, true);
         vm.prank(admin);
         receipts.setSiteClosed(BOGURA, true);
         assertTrue(receipts.siteClosed(BOGURA));
 
-        uint64 expiry = uint64(block.timestamp + 180 days);
+        // No new QC, and none issued before it closed is taken in.
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
+        receipts.issueQualityCheck("QC-X", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
-        receipts.recordIntake(R2, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        receipts.recordIntake(R2, _qcId(R2), uint64(block.timestamp + 180 days), keccak256("x"));
         vm.prank(admin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
         receipts.assignOperator(FLOATING, BOGURA);
@@ -294,7 +307,9 @@ contract WarehouseReceiptTest is Test {
 
         vm.prank(admin);
         receipts.setSiteClosed(BOGURA, false);
-        _issue(R2);
+        vm.prank(habib);
+        receipts.recordIntake(R2, _qcId(R2), uint64(block.timestamp + 180 days), keccak256("intake"));
+        assertEq(_status(R2), uint8(WarehouseReceipt.Status.Issued));
 
         vm.prank(admin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteNotFound.selector, bytes32("WH-NONE")));
@@ -333,14 +348,14 @@ contract WarehouseReceiptTest is Test {
         fresh.setProductRegistry(ProductRegistry(address(0)));
         vm.stopPrank();
 
-        // Until it is linked, nothing can be taken in.
-        vm.prank(admin);
+        // Until it is linked, no crop can be checked.
+        vm.startPrank(admin);
         fresh.registerSite(BOGURA, keccak256("bogura"));
-        vm.prank(admin);
-        fresh.assignOperator(HABIB, BOGURA);
-        vm.prank(habib);
+        fresh.setInspector(NASRIN, BOGURA, true);
+        vm.stopPrank();
+        vm.prank(nasrin);
         vm.expectRevert(WarehouseReceipt.ProductRegistryNotSet.selector);
-        fresh.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+        fresh.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
 
         vm.expectEmit(address(fresh));
         emit WarehouseReceipt.ProductRegistrySet(address(products));
@@ -351,31 +366,35 @@ contract WarehouseReceiptTest is Test {
 
     // --- issuing -------------------------------------------------------------------
 
-    function test_OperatorRecordsAndInspectorConfirms() public {
+    function test_InspectorIssuesAQcAndAnOperatorTakesItIn() public {
+        bytes32 qc = _qcId(R1);
+        uint64 until = uint64(block.timestamp + 7 days);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.QualityCheckIssued(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, until, keccak256("qc"), NASRIN);
+        _qc(qc);
+
+        // Checked, but nothing is issued yet.
+        WarehouseReceipt.QualityCheck memory q = receipts.getQualityCheck(qc);
+        assertEq(q.siteId, BOGURA);
+        assertEq(q.owner, RAHIM);
+        assertEq(q.productId, MAIZE_BOG);
+        assertEq(q.quantity, 5_000);
+        assertEq(q.issuedAt, block.timestamp);
+        assertEq(q.validUntil, until);
+        assertEq(q.detailsHash, keccak256("qc"));
+        assertEq(q.inspectorId, NASRIN);
+        assertEq(q.receiptId, bytes32(0));
+        assertEq(_qcStatus(qc), uint8(WarehouseReceipt.QcStatus.Issued));
+
+        // Two days later the seller brings it to Habib, who takes it in.
+        vm.warp(block.timestamp + 2 days);
         uint64 expiry = uint64(block.timestamp + 180 days);
         vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.IntakeRecorded(R1, BOGURA, RAHIM, MAIZE_BOG, 5_000, expiry, keccak256("intake"), HABIB);
-        _record(R1);
-
-        // Recorded, but nothing is issued yet.
-        WarehouseReceipt.Intake memory i = receipts.getIntake(R1);
-        assertEq(i.siteId, BOGURA);
-        assertEq(i.owner, RAHIM);
-        assertEq(i.productId, MAIZE_BOG);
-        assertEq(i.quantity, 5_000);
-        assertEq(i.expiresAt, expiry);
-        assertEq(i.recordedBy, HABIB);
-        assertEq(i.decidedBy, bytes32(0));
-        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Pending));
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.None));
-
-        vm.warp(block.timestamp + 1 days);
-        vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.IntakeConfirmed(R1, NASRIN);
+        emit WarehouseReceipt.QualityCheckUsed(qc, R1, HABIB);
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.ReceiptIssued(R1, BOGURA, RAHIM, "MAIZE", 5_000, expiry, keccak256("intake"), HABIB);
-        vm.prank(nasrin);
-        receipts.confirmIntake(R1);
+        vm.prank(habib);
+        receipts.recordIntake(R1, qc, expiry, keccak256("intake"));
 
         WarehouseReceipt.Receipt memory r = receipts.getReceipt(R1);
         assertEq(r.owner, RAHIM);
@@ -383,69 +402,78 @@ contract WarehouseReceiptTest is Test {
         assertEq(r.quantity, 5_000);
         assertEq(r.produceCode, bytes32("MAIZE"));
         assertEq(r.productId, MAIZE_BOG);
+        assertEq(r.detailsHash, keccak256("intake"));
         assertEq(r.parentId, bytes32(0));
         assertEq(r.issuedAt, block.timestamp);
+        assertEq(r.expiresAt, expiry);
         assertEq(uint8(r.status), uint8(WarehouseReceipt.Status.Issued));
         assertEq(receipts.ownerOf(R1), RAHIM);
-        assertEq(receipts.getIntake(R1).decidedBy, NASRIN);
-        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Confirmed));
+        assertEq(_qcStatus(qc), uint8(WarehouseReceipt.QcStatus.Used));
+        assertEq(receipts.getQualityCheck(qc).receiptId, R1);
+
+        // Used once.
+        vm.prank(rafiq);
+        vm.expectRevert(_qcErr(qc, WarehouseReceipt.QcStatus.Used));
+        receipts.recordIntake(R2, qc, expiry, keccak256("intake"));
     }
 
-    function test_RecordGuards() public {
-        uint64 expiry = uint64(block.timestamp + 180 days);
-        vm.startPrank(habib);
+    function test_QcGuards() public {
+        uint64 until = uint64(block.timestamp + 7 days);
+        vm.startPrank(nasrin);
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.recordIntake(bytes32(0), RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        receipts.issueQualityCheck(bytes32(0), BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.recordIntake(R1, RAHIM, bytes32(0), 100, expiry, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, bytes32(0), 100, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 0, expiry, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 0, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, bytes32(0));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, bytes32(0));
         // Only whole 100 kg units are stored.
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 150, expiry, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 150, until, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, block.timestamp));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp), keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp), keccak256("x"));
         // A product that does not exist, or is kept at another warehouse.
         vm.expectRevert(abi.encodeWithSelector(ProductRegistry.ProductNotFound.selector, bytes32("NOPE")));
-        receipts.recordIntake(R1, RAHIM, "NOPE", 100, expiry, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, "NOPE", 100, until, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ProductNotAtSite.selector, MAIZE_DHK, BOGURA));
-        receipts.recordIntake(R1, RAHIM, MAIZE_DHK, 100, expiry, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
         vm.stopPrank();
 
-        // An id is used once: pending, issued or rejected alike.
-        _record(R1);
-        vm.prank(habib);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        // An id is used once: issued, used or withdrawn alike.
+        _qc("QC-1");
         vm.prank(nasrin);
-        receipts.confirmIntake(R1);
-        vm.prank(habib);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.QualityCheckExists.selector, bytes32("QC-1")));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+        vm.prank(nasrin);
+        receipts.withdrawQualityCheck("QC-1", keccak256("wrong weight"));
+        vm.prank(nasrin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.QualityCheckExists.selector, bytes32("QC-1")));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
     }
 
-    function test_OnlySiteOperatorsRecord() public {
-        uint64 expiry = uint64(block.timestamp + 180 days);
-        vm.prank(floating);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, floating));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
-
-        vm.prank(rahim);
-        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, rahim, WAREHOUSE));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
-
-        // An inspector cannot record, so one person never does both.
-        bytes32 inspector = registry.INSPECTOR_ROLE();
-        assertTrue(inspector != WAREHOUSE);
+    function test_OnlyAnInspectorOfTheSiteIssuesAQc() public {
+        uint64 until = uint64(block.timestamp + 7 days);
+        // An operator, a seller, an inspector not yet verified, the super admin: none of them.
+        address[4] memory others = [habib, rahim, shapla, superAdmin];
+        for (uint256 i = 0; i < others.length; i++) {
+            vm.prank(others[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
+            receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+        }
+        // Nasrin inspects at Bogura, not Dhaka.
         vm.prank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, nasrin, WAREHOUSE));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, expiry, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, nasrin));
+        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
+        vm.prank(admin);
+        receipts.setInspector(NASRIN, DHAKA, true);
+        vm.prank(nasrin);
+        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
+        assertEq(receipts.getQualityCheck("QC-1").siteId, DHAKA);
     }
 
-    function test_ReceiptGoesOnlyToAVerifiedSeller() public {
-        uint64 expiry = uint64(block.timestamp + 180 days);
+    function test_QcGoesOnlyToAVerifiedSeller() public {
+        uint64 until = uint64(block.timestamp + 7 days);
         bytes32 nadia = keccak256("SELLER-0003"); // registered, not yet verified
         vm.startPrank(admin);
         registry.registerParticipant(nadia, registry.SELLER_ROLE(), makeAddr("nadia"), keccak256("nadia"));
@@ -453,120 +481,127 @@ contract WarehouseReceiptTest is Test {
 
         bytes32[4] memory notSellers = [SABBIR, HABIB, nadia, keccak256("NOBODY")];
         for (uint256 i = 0; i < notSellers.length; i++) {
-            vm.prank(habib);
+            vm.prank(nasrin);
             vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, notSellers[i]));
-            receipts.recordIntake(R1, notSellers[i], MAIZE_BOG, 100, expiry, keccak256("x"));
+            receipts.issueQualityCheck("QC-1", BOGURA, notSellers[i], MAIZE_BOG, 100, until, keccak256("x"));
         }
 
         vm.prank(admin);
         registry.verifyParticipant(nadia);
-        vm.prank(habib);
-        receipts.recordIntake(R1, nadia, MAIZE_BOG, 100, expiry, keccak256("x"));
         vm.prank(nasrin);
-        receipts.confirmIntake(R1);
+        receipts.issueQualityCheck("QC-1", BOGURA, nadia, MAIZE_BOG, 100, until, keccak256("x"));
+        vm.prank(habib);
+        receipts.recordIntake(R1, "QC-1", uint64(block.timestamp + 180 days), keccak256("intake"));
         assertEq(receipts.ownerOf(R1), nadia);
     }
 
-    function test_OnlyAnInspectorOfTheSiteDecides() public {
-        _record(R1);
-        // The operator who recorded it, another operator, an inspector not yet
-        // verified, and a seller: none of them.
-        address[4] memory others = [habib, rafiq, shapla, rahim];
-        for (uint256 i = 0; i < others.length; i++) {
-            vm.startPrank(others[i]);
-            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
-            receipts.confirmIntake(R1);
-            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
-            receipts.rejectIntake(R1, keccak256("wet"));
-            vm.stopPrank();
-        }
-
-        // An inspector of another site cannot either.
-        vm.startPrank(admin);
-        receipts.setInspector(NASRIN, BOGURA, false);
-        receipts.setInspector(NASRIN, DHAKA, true);
-        vm.stopPrank();
-        vm.prank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, nasrin));
-        receipts.confirmIntake(R1);
-
-        vm.prank(admin);
-        receipts.setInspector(NASRIN, BOGURA, true);
-        vm.prank(nasrin);
-        receipts.confirmIntake(R1);
-    }
-
-    function test_InspectorRejectsAnIntake() public {
-        _record(R1);
-        vm.prank(nasrin);
+    function test_IntakeGuards() public {
+        bytes32 qc = _qcId(R1);
+        _qc(qc);
+        uint64 expiry = uint64(block.timestamp + 180 days);
+        vm.startPrank(habib);
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.rejectIntake(R1, bytes32(0));
-
-        vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.IntakeRejected(R1, NASRIN, keccak256("too wet"));
-        vm.prank(nasrin);
-        receipts.rejectIntake(R1, keccak256("too wet"));
-        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Rejected));
-        assertEq(receipts.getIntake(R1).decidedBy, NASRIN);
-        assertEq(_status(R1), uint8(WarehouseReceipt.Status.None));
-
-        // Final: neither confirmed nor rejected again, and its id stays used.
-        vm.startPrank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
-        receipts.confirmIntake(R1);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
-        receipts.rejectIntake(R1, keccak256("again"));
+        receipts.recordIntake(bytes32(0), qc, expiry, keccak256("x"));
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.recordIntake(R1, qc, expiry, bytes32(0));
+        // No such QC.
+        vm.expectRevert(_qcErr("QC-NONE", WarehouseReceipt.QcStatus.None));
+        receipts.recordIntake(R1, "QC-NONE", expiry, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, block.timestamp));
+        receipts.recordIntake(R1, qc, uint64(block.timestamp), keccak256("x"));
         vm.stopPrank();
+
+        // A receipt id is used once.
+        _issue(R2);
         vm.prank(habib);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R1));
-        receipts.recordIntake(R1, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExists.selector, R2));
+        receipts.recordIntake(R2, qc, expiry, keccak256("x"));
+
+        // Taken in on its last moment, but not after.
+        _qc("QC-LATE");
+        vm.warp(receipts.getQualityCheck("QC-LATE").validUntil + 1);
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.QualityCheckExpired.selector, bytes32("QC-LATE")));
+        receipts.recordIntake("RCPT-LATE", "QC-LATE", uint64(block.timestamp + 180 days), keccak256("x"));
+        vm.warp(receipts.getQualityCheck(qc).validUntil);
+        vm.prank(habib);
+        receipts.recordIntake(R1, qc, uint64(block.timestamp + 180 days), keccak256("x"));
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
     }
 
-    function test_DecidingNeedsAPendingIntake() public {
-        vm.startPrank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
-        receipts.confirmIntake(R1);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
-        receipts.rejectIntake(R1, keccak256("x"));
-        vm.stopPrank();
-
-        _issue(R1);
-        vm.prank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.IntakeNotPending.selector, R1));
-        receipts.confirmIntake(R1);
+    function test_OnlyAnOperatorOfTheQcsSiteTakesItIn() public {
+        bytes32 qc = _qcId(R1);
+        _qc(qc);
+        uint64 expiry = uint64(block.timestamp + 180 days);
+        // An operator with no site, or of another site.
+        address[2] memory elsewhere = [floating, dalia];
+        for (uint256 i = 0; i < elsewhere.length; i++) {
+            vm.prank(elsewhere[i]);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteOperator.selector, elsewhere[i]));
+            receipts.recordIntake(R1, qc, expiry, keccak256("x"));
+        }
+        // The seller, and the inspector who checked it: they are not operators.
+        address[2] memory notOperators = [rahim, nasrin];
+        for (uint256 i = 0; i < notOperators.length; i++) {
+            vm.prank(notOperators[i]);
+            vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, notOperators[i], WAREHOUSE));
+            receipts.recordIntake(R1, qc, expiry, keccak256("x"));
+        }
+        // Any operator of the site may.
+        vm.prank(rafiq);
+        receipts.recordIntake(R1, qc, expiry, keccak256("x"));
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
     }
 
-    function test_ConfirmingChecksAgainAtThatMoment() public {
-        // The site closed while the intake waited.
-        _record(R1);
-        vm.prank(admin);
-        receipts.setSiteClosed(BOGURA, true);
-        vm.prank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
-        receipts.confirmIntake(R1);
-        vm.prank(admin);
-        receipts.setSiteClosed(BOGURA, false);
+    function test_TakingInChecksAgainAtThatMoment() public {
+        bytes32 qc = _qcId(R1);
+        _qc(qc);
+        uint64 expiry = uint64(block.timestamp + 180 days);
 
-        // The seller lost access while it waited.
+        // The seller lost access since the check.
         vm.prank(admin);
         registry.rejectParticipant(RAHIM);
-        vm.prank(nasrin);
+        vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, RAHIM));
-        receipts.confirmIntake(R1);
+        receipts.recordIntake(R1, qc, expiry, keccak256("x"));
         vm.prank(admin);
         registry.verifyParticipant(RAHIM);
 
-        // The storage term ran out while it waited.
-        uint64 expiry = uint64(block.timestamp + 180 days);
-        vm.warp(expiry);
-        vm.prank(nasrin);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, expiry));
-        receipts.confirmIntake(R1);
+        vm.prank(habib);
+        receipts.recordIntake(R1, qc, expiry, keccak256("x"));
+        assertEq(_status(R1), uint8(WarehouseReceipt.Status.Issued));
+    }
 
-        // A rejection still closes it.
+    function test_InspectorWithdrawsAnUnusedQc() public {
+        bytes32 qc = _qcId(R1);
+        _qc(qc);
+        // Only an inspector of its site, with a reason.
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, habib));
+        receipts.withdrawQualityCheck(qc, keccak256("x"));
         vm.prank(nasrin);
-        receipts.rejectIntake(R1, keccak256("term ran out"));
-        assertEq(_intakeStatus(R1), uint8(WarehouseReceipt.IntakeStatus.Rejected));
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.withdrawQualityCheck(qc, bytes32(0));
+
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.QualityCheckWithdrawn(qc, NASRIN, keccak256("wrong weight"));
+        vm.prank(nasrin);
+        receipts.withdrawQualityCheck(qc, keccak256("wrong weight"));
+        assertEq(_qcStatus(qc), uint8(WarehouseReceipt.QcStatus.Withdrawn));
+
+        // Withdrawn is final: not taken in, not withdrawn again.
+        vm.prank(habib);
+        vm.expectRevert(_qcErr(qc, WarehouseReceipt.QcStatus.Withdrawn));
+        receipts.recordIntake(R1, qc, uint64(block.timestamp + 180 days), keccak256("x"));
+        vm.prank(nasrin);
+        vm.expectRevert(_qcErr(qc, WarehouseReceipt.QcStatus.Withdrawn));
+        receipts.withdrawQualityCheck(qc, keccak256("x"));
+
+        // A used QC can't be withdrawn.
+        _issue(R2);
+        vm.prank(nasrin);
+        vm.expectRevert(_qcErr(_qcId(R2), WarehouseReceipt.QcStatus.Used));
+        receipts.withdrawQualityCheck(_qcId(R2), keccak256("x"));
     }
 
     function test_PausedProductsAreStillTakenIn() public {
@@ -1082,13 +1117,13 @@ contract WarehouseReceiptTest is Test {
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReleaseExists.selector, first));
         receipts.requestRelease(first, R1, 100, keccak256("x"));
 
-        // A recorded intake is not a receipt yet; a sold-out receipt has nothing left.
-        _record(R2);
+        // A QC is not a receipt yet; a sold-out receipt has nothing left.
+        _qc(_qcId(R2));
         vm.prank(rahim);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R2));
         receipts.requestRelease("REL-B", R2, 100, keccak256("x"));
-        vm.prank(nasrin);
-        receipts.confirmIntake(R2);
+        vm.prank(habib);
+        receipts.recordIntake(R2, _qcId(R2), uint64(block.timestamp + 180 days), keccak256("intake"));
         vm.prank(trade);
         receipts.transferPart(R2, 5_000, SABBIR);
         vm.prank(rahim);

@@ -232,11 +232,14 @@ describe('OrdersService', () => {
   });
 
   it('sells only an issued receipt within its term, ending no later than its last day', async () => {
-    const pending = setup({ receipt: { status: ReceiptStatus.PENDING } });
+    const collected = setup({ receipt: { status: ReceiptStatus.COLLECTED } });
     await expect(
-      pending.service.placeAsk(pending.me, ask),
+      collected.service.placeAsk(collected.me, ask),
     ).rejects.toMatchObject({
-      response: { code: 'RECEIPT_NOT_ISSUED', details: { status: 'pending' } },
+      response: {
+        code: 'RECEIPT_NOT_ISSUED',
+        details: { status: 'collected' },
+      },
     });
     const expired = setup({
       receipt: {

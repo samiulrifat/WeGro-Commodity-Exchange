@@ -8,7 +8,11 @@ import {
 } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import type { ReceiptDetailDto, SiteDto } from '@/api/generated/warehouse';
+import type {
+  QualityCheckDto,
+  ReceiptDetailDto,
+  SiteDto,
+} from '@/api/generated/warehouse';
 import type { Role } from '@/app/navigation';
 import { todayBd } from '@/lib/format';
 import {
@@ -80,9 +84,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   intake: {
     readings: [],
     placements: [],
-    decidedBy: null,
-    decidedAt: null,
-    rejectionReason: null,
+    qualityCheck: null,
     bagCount: 40,
     moisturePercent: '13.5',
     storageBay: 'Bay C-4',
@@ -139,98 +141,52 @@ describe('the site search', () => {
   });
 });
 
-describe('issuing a receipt', () => {
-  const crops: Reply = {
-    body: {
-      data: {
-        version: '1',
-        units: [
-          {
-            code: 'KG',
-            name: 'Kilogram',
-            nameBn: 'কিলোগ্রাম',
-            symbol: 'kg',
-            symbolBn: 'কেজি',
-            kind: 'mass',
-            active: true,
-            sortOrder: 1,
-          },
-        ],
-        produceTypes: [
-          {
-            code: 'POTATO',
-            name: 'Potato',
-            nameBn: 'আলু',
-            unitCode: 'KG',
-            category: 'storable_crop',
-            active: true,
-            sortOrder: 1,
-          },
-          {
-            code: 'TOMATO',
-            name: 'Tomato',
-            nameBn: 'টমেটো',
-            unitCode: 'KG',
-            category: 'perishable',
-            active: true,
-            sortOrder: 2,
-          },
-        ],
-        districts: [],
-      },
-    },
-  };
+describe('taking crop in against a QC', () => {
   const SELLER = '22222222-2222-4222-8222-222222222222';
-  // Kept at the site: potato (two qualities, one paused) and paddy.
-  const product = (over: object) => ({
-    code: 'POTATO-BOG',
-    name: 'Potato, Bogura',
-    nameBn: 'আলু, বগুড়া',
-    produceCode: 'POTATO',
-    variety: null,
-    varietyBn: null,
-    qualityLimits: [
-      { measure: 'MOISTURE', max: '14.0' },
-      { measure: 'AFLATOXIN', max: '20' },
-    ],
-    lotSize: 1000,
-    priceUnitCode: 'KG',
-    priceUnitSize: 1,
-    tick: '0.10',
-    priceLimitPercent: '10.00',
-    site: { id: SITE, name: 'Bogura Central', districtCode: 'BOGURA' },
-    status: 'active',
-    sortOrder: 0,
-    chainState: 'registered',
-    version: 1,
-    createdAt: '2026-11-01T00:00:00Z',
-    updatedAt: '2026-11-01T00:00:00Z',
+  const QC = `0x9c9c9c9c${'3'.repeat(56)}`;
+  const LATE = `0x8d8d8d8d${'4'.repeat(56)}`;
+  const qc = (over: Partial<QualityCheckDto> = {}): QualityCheckDto => ({
+    id: QC,
+    site: { id: SITE, name: 'Bogura Central' },
+    seller: { id: SELLER, name: 'Karim Islam' },
+    produce: {
+      code: 'POTATO',
+      name: 'Potato',
+      nameBn: 'আলু',
+      unit: 'kg',
+      unitBn: 'কেজি',
+    },
+    product: {
+      code: 'POTATO-BOG',
+      name: 'Potato, Bogura',
+      nameBn: 'আলু, বগুড়া',
+    },
+    quantity: 2000,
+    readings: [{ measure: 'MOISTURE', value: '13.5' }],
+    bagCount: 40,
+    moisturePercent: null,
+    notes: null,
+    checkedOn: dayAfter(-1),
+    validUntil: dayAfter(5),
+    expired: false,
+    inspector: { id: 'i1', name: 'Nasrin Akter' },
+    status: 'issued',
+    receiptId: null,
+    issuedAt: '2026-12-11T05:00:00.000Z',
+    usedAt: null,
+    withdrawnAt: null,
+    withdrawalReason: null,
+    detailsHash: '0x2',
     ...over,
   });
-  const kept = [
-    product({}),
-    product({
-      code: 'POTATO-BOG-2',
-      name: 'Potato Second, Bogura',
-      qualityLimits: [{ measure: 'MOISTURE', max: '16.0' }],
-      status: 'paused',
-    }),
-    product({
-      code: 'PADDY-BOG',
-      name: 'Paddy, Bogura',
-      produceCode: 'PADDY',
-      qualityLimits: [{ measure: 'MOISTURE', max: '18.0' }],
-    }),
-  ];
   const answer =
-    (sites: SiteDto[], write?: () => Reply) =>
+    (sites: SiteDto[], open: QualityCheckDto[], write?: () => Reply) =>
     (s: Sent): Reply | undefined => {
       if (s.method === 'POST')
         return write?.() ?? { status: 201, body: { data: receipt() } };
       if (s.url.pathname === '/api/warehouse-sites')
         return { body: { data: sites } };
-      if (s.url.pathname === '/api/catalog') return crops;
-      if (s.url.pathname === '/api/products') return { body: page(kept) };
+      if (s.url.pathname === '/api/quality-checks') return { body: page(open) };
       if (s.url.pathname === '/api/warehouse-receipts/depositor')
         return s.url.searchParams.get('phone') === '01711000001'
           ? { body: { data: { id: SELLER, fullName: 'Karim Islam' } } }
@@ -238,24 +194,27 @@ describe('issuing a receipt', () => {
       return undefined;
     };
 
-  it('names what is wrong, checks each reading against the product, then records it and opens it', async () => {
+  it('names what is wrong, finds the seller’s open QCs here, then takes the crop in and opens the receipt', async () => {
     let refuse = true;
     const { sent, router } = await show(
       'warehouse',
       <IssueDialog onClose={() => undefined} />,
       '/warehouse',
-      answer([site()], () =>
-        refuse
-          ? failure(422, 'PRODUCT_NOT_AT_SITE')
-          : { status: 201, body: { data: receipt() } },
+      answer(
+        [site()],
+        // One QC past its last day is not offered.
+        [qc(), qc({ id: LATE, expired: true })],
+        () =>
+          refuse
+            ? failure(409, 'QC_EXPIRED')
+            : { status: 201, body: { data: receipt() } },
       ),
     );
     const dialog = screen.getByRole('dialog');
     expect(await within(dialog).findByText(/Bogura Central/)).toBeTruthy();
     const record = within(dialog).getByRole('button', {
-      name: 'Record Intake',
+      name: 'Take In and Issue Receipt',
     });
-    await userEvent.type(within(dialog).getByLabelText('Bags'), '0');
     fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
       target: { value: dayAfter(2) },
     });
@@ -265,10 +224,7 @@ describe('issuing a receipt', () => {
     await userEvent.click(record);
     for (const m of [
       'Find the seller by their mobile number.',
-      'Choose the product.',
-      'Enter a multiple of 100 kg, at least 100.',
-      'Enter a whole number of bags, or leave it empty.',
-      'The intake date cannot be in the future.',
+      'The intake date cannot be in the future, nor before the crop was checked.',
       'Choose a day after today, not before the intake date.',
     ])
       expect(within(dialog).getByText(m)).toBeTruthy();
@@ -287,129 +243,91 @@ describe('issuing a receipt', () => {
     expect(
       await within(dialog).findByText('Receipt for Karim Islam.'),
     ).toBeTruthy();
-
-    // Only the products kept at the site; a paused one says so.
-    await userEvent.click(
-      within(dialog).getByLabelText('Product', { selector: 'input' }),
-    );
+    // Their QCs here waiting to be taken in.
+    const choice = await within(dialog).findByRole('radio', {
+      name: /QC-9C9C9C9C · Potato, Bogura · 2,000 kg/,
+    });
+    expect(within(dialog).queryByText(/QC-8D8D8D8D/)).toBeNull();
+    expect(within(dialog).getByText(/Checked by Nasrin Akter on/)).toBeTruthy();
     expect(
-      await screen.findByRole('option', {
-        name: 'Potato Second, Bogura (Paused)',
-      }),
-    ).toBeTruthy();
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'Potato, Bogura' }),
-    );
-    expect(within(dialog).getByText('Quantity (kg)')).toBeTruthy();
-    // A reading for each of its limits, each checked as typed.
-    const moist = within(dialog).getByLabelText('Moisture (%)');
-    const afla = within(dialog).getByLabelText('Aflatoxin (ppb)');
-    // Already tried once: each empty reading is asked for.
-    expect(within(dialog).getAllByText('Enter the reading.')).toHaveLength(2);
-    await userEvent.type(moist, 'wet');
-    await userEvent.type(afla, '2.5');
-    expect(
-      within(dialog).getByText(
-        'Enter a number with at most one decimal place.',
-      ),
-    ).toBeTruthy();
-    expect(within(dialog).getByText('Enter a whole number.')).toBeTruthy();
-    await userEvent.clear(afla);
-    await userEvent.type(afla, '8');
-    // Over its limit: the potato it does meet is named, never the paddy.
-    await userEvent.clear(moist);
-    await userEvent.type(moist, '15.0');
-    expect(
-      within(dialog).getByText('Above this product’s limit of 14.0.'),
-    ).toBeTruthy();
-    expect(
-      within(dialog).getByText(/It meets Potato Second, Bogura: record it/),
-    ).toBeTruthy();
+      sent
+        .find((x) => x.url.pathname === '/api/quality-checks')!
+        .url.searchParams.get('sellerId'),
+    ).toBe(SELLER);
     await userEvent.click(record);
-    expect(writes(sent)).toEqual([]);
-    await userEvent.clear(moist);
-    await userEvent.type(moist, '17.0');
     expect(
-      within(dialog).getByText(/meets no other product kept here/),
+      within(dialog).getByText('Choose the QC for this crop.'),
     ).toBeTruthy();
-    // In Bengali digits too.
-    await userEvent.clear(moist);
-    await userEvent.type(moist, '১৩.৫');
-
-    await userEvent.type(within(dialog).getByLabelText(/^Quantity/), '২০০০');
-    await userEvent.clear(within(dialog).getByLabelText('Bags'));
-    await userEvent.type(within(dialog).getByLabelText('Bags'), '40');
-    await userEvent.type(within(dialog).getByLabelText('Storage Bay'), ' C-4 ');
-    await userEvent.type(within(dialog).getByLabelText('Notes'), ' Dry ');
+    await userEvent.click(choice);
+    // Not before the crop was checked.
     fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
-      target: { value: todayBd() },
+      target: { value: dayAfter(-2) },
     });
     fireEvent.change(within(dialog).getByLabelText('Valid Until'), {
       target: { value: dayAfter(180) },
     });
     await userEvent.click(record);
-    expect(await within(dialog).findByRole('alert')).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        'The intake date cannot be in the future, nor before the crop was checked.',
+      ),
+    ).toBeTruthy();
+    expect(writes(sent)).toEqual([]);
+    fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
+      target: { value: todayBd() },
+    });
+    await userEvent.type(within(dialog).getByLabelText('Storage Bay'), ' C-4 ');
+    await userEvent.type(within(dialog).getByLabelText('Notes'), ' Dry ');
+    await userEvent.click(record);
+    expect(
+      await within(dialog).findByText(/past its last good day/),
+    ).toBeTruthy();
     refuse = false;
     await userEvent.click(record);
     await waitFor(() =>
       expect(router.state.location.pathname).toBe(`/warehouse/receipts/${ID}`),
     );
     expect(writes(sent).at(-1)!.body).toEqual({
-      sellerId: SELLER,
-      productCode: 'POTATO-BOG',
-      readings: [
-        { measure: 'MOISTURE', value: '13.5' },
-        { measure: 'AFLATOXIN', value: '8' },
-      ],
-      quantity: 2000,
+      qualityCheckId: QC,
       intakeDate: todayBd(),
       expiresOn: dayAfter(180),
-      bagCount: 40,
       storageBay: 'C-4',
       notes: 'Dry',
     });
   });
 
-  it('asks for a reading left empty, and starts the readings over for another product', async () => {
-    await show(
+  it('says when the seller has no QC here, and sends nothing bare', async () => {
+    const { sent } = await show(
       'warehouse',
       <IssueDialog onClose={() => undefined} />,
       '/warehouse',
-      answer([site()]),
+      answer([site()], []),
     );
     const dialog = screen.getByRole('dialog');
-    await userEvent.click(
-      await within(dialog).findByLabelText('Product', { selector: 'input' }),
+    await userEvent.type(
+      await within(dialog).findByLabelText('Seller’s Mobile Number'),
+      '01711000001',
     );
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Find' }));
+    expect(
+      await within(dialog).findByText(/This seller has no QC at your site/),
+    ).toBeTruthy();
     await userEvent.click(
-      await screen.findByRole('option', { name: 'Potato, Bogura' }),
-    );
-    // Each limit is shown beside its reading.
-    expect(within(dialog).getByText('Moisture: at most 14.0%')).toBeTruthy();
-    await userEvent.type(within(dialog).getByLabelText('Moisture (%)'), '13');
-    await userEvent.click(
-      within(dialog).getByRole('button', { name: 'Record Intake' }),
-    );
-    expect(within(dialog).getByText('Enter the reading.')).toBeTruthy();
-    await userEvent.click(
-      within(dialog).getByLabelText('Product', { selector: 'input' }),
-    );
-    await userEvent.click(
-      await screen.findByRole('option', { name: 'Paddy, Bogura' }),
+      within(dialog).getByRole('button', { name: 'Take In and Issue Receipt' }),
     );
     expect(
-      (within(dialog).getByLabelText('Moisture (%)') as HTMLInputElement).value,
-    ).toBe('');
-    expect(within(dialog).queryByLabelText('Aflatoxin (ppb)')).toBeNull();
+      within(dialog).queryByText('Choose the QC for this crop.'),
+    ).toBeNull();
+    expect(writes(sent)).toEqual([]);
   });
 
-  it('cannot issue without a site, or at a closed one, and closes on Escape', async () => {
+  it('cannot take in without a site, or at a closed one, and closes on Escape', async () => {
     const onClose = vi.fn();
     await show(
       'warehouse',
       <IssueDialog onClose={onClose} />,
       '/warehouse',
-      answer([]),
+      answer([], []),
     );
     expect(
       await screen.findByText(
@@ -418,7 +336,7 @@ describe('issuing a receipt', () => {
     ).toBeTruthy();
     expect(
       screen
-        .getByRole('button', { name: 'Record Intake' })
+        .getByRole('button', { name: 'Take In and Issue Receipt' })
         .hasAttribute('disabled'),
     ).toBe(true);
     cleanup();
@@ -426,7 +344,7 @@ describe('issuing a receipt', () => {
       'warehouse',
       <IssueDialog onClose={onClose} />,
       '/warehouse',
-      answer([site({ closed: true })]),
+      answer([site({ closed: true })], []),
     );
     expect(
       await screen.findByText('Your site is closed: it takes no new goods.'),
@@ -437,7 +355,7 @@ describe('issuing a receipt', () => {
 });
 
 describe('the receipts list, further', () => {
-  it('shows an inspector the receipts at the sites they cover, without intake', async () => {
+  it('shows an inspector the receipts at the sites they cover, without taking crop in', async () => {
     await show('inspector', <ReceiptsList search={{}} />, '/warehouse', (s) =>
       s.url.pathname === '/api/warehouse-receipts'
         ? { body: page([receipt()]) }
@@ -445,10 +363,10 @@ describe('the receipts list, further', () => {
     );
     expect(
       await screen.findByText(
-        'Intakes and receipts at the sites you inspect. Confirm each intake waiting for you, or reject it with a reason.',
+        'Receipts at the sites you inspect. Check new crop under Quality Checks; confirm each re-check waiting for you, or reject it with a reason.',
       ),
     ).toBeTruthy();
-    expect(screen.queryByRole('button', { name: /Record Intake/ })).toBeNull();
+    expect(screen.queryByRole('button', { name: /Take In Crop/ })).toBeNull();
   });
 
   it('moves between tabs and pages, searches, and lets the operator issue', async () => {
@@ -473,9 +391,7 @@ describe('the receipts list, further', () => {
     expect(router.state.location.search).toEqual({ q: 'karim' });
     await userEvent.click(screen.getByRole('button', { name: 'Next' }));
     expect(router.state.location.search).toEqual({ page: 2 });
-    await userEvent.click(
-      screen.getByRole('button', { name: /Record Intake/ }),
-    );
+    await userEvent.click(screen.getByRole('button', { name: /Take In Crop/ }));
     await userEvent.click(
       within(screen.getByRole('dialog')).getByRole('button', {
         name: 'Cancel',

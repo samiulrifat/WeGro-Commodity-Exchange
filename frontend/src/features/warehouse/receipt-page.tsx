@@ -7,12 +7,10 @@ import { type ApiError, toApiError } from '@/api/errors';
 import { useApiFile } from '@/api/files';
 import {
   type ReceiptDetailDto,
-  useWarehouseConfirmMutation,
   useWarehouseConfirmRecheckMutation,
   useWarehouseExtendMutation,
   useWarehouseFindOneQuery,
   useWarehouseListSitesQuery,
-  useWarehouseRejectMutation,
   useWarehouseRejectRecheckMutation,
 } from '@/api/generated/warehouse';
 import { FormError } from '@/app/auth/form-error';
@@ -57,6 +55,7 @@ import {
   type ReadingTexts,
   readingsOf,
 } from './receipt-utils';
+import { qcNumber } from './qc-utils';
 import { ReceiptStatus } from './status';
 import { HistoryButton } from '@/features/audit/history-button';
 import { useProductsOneQuery } from '@/api/generated/products';
@@ -107,7 +106,6 @@ export function ReceiptPage({ id }: { id: string }) {
       <Header receipt={r} />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <div className="grid gap-6">
-          <IntakeState receipt={r} />
           <Details receipt={r} />
           <Rechecks receipt={r} />
         </div>
@@ -249,15 +247,23 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
             {fmt.date(r.intake.intakeDate)}
           </Row>
           <Row label={t('warehouse.expiresOn')}>{fmt.date(r.expiresOn)}</Row>
-          {r.intake.decidedBy && (
-            <Row
-              label={
-                r.status === 'rejected'
-                  ? t('warehouse.rejectedBy')
-                  : t('warehouse.confirmedBy')
-              }
-            >
-              {r.intake.decidedBy.name}
+          {r.intake.qualityCheck && (
+            <Row label={t('warehouse.qualityCheck')}>
+              <span className="grid gap-0.5">
+                <Link
+                  to="/warehouse/quality-checks/$qcId"
+                  params={{ qcId: r.intake.qualityCheck.id }}
+                  className="underline underline-offset-4"
+                >
+                  {qcNumber(r.intake.qualityCheck.id)}
+                </Link>
+                <span className="text-sm font-normal text-muted-foreground">
+                  {t('qc.checkedBy', {
+                    name: r.intake.qualityCheck.inspector.name,
+                    date: fmt.date(r.intake.qualityCheck.checkedOn),
+                  })}
+                </span>
+              </span>
             </Row>
           )}
           {r.issuedAt && (
@@ -318,64 +324,27 @@ function heldElsewhere(r: ReceiptDetailDto): boolean {
   return key(r.heldIn) !== key(r.intake.placements);
 }
 
-/** Before it is a receipt: waiting for an inspector, or turned down by one. */
-function IntakeState({ receipt: r }: { receipt: ReceiptDetailDto }) {
-  const { t } = useTranslation();
-  const fmt = useFormat();
-  if (r.status === 'pending') {
-    return (
-      <Alert>
-        <AlertDescription>{t('warehouse.awaitingInspection')}</AlertDescription>
-      </Alert>
-    );
-  }
-  if (r.status !== 'rejected') return null;
-  return (
-    <Alert variant="destructive">
-      <AlertDescription className="grid gap-1">
-        <span className="font-semibold">
-          {r.intake.decidedAt
-            ? t('warehouse.rejectedOn', {
-                date: fmt.date(r.intake.decidedAt),
-              })
-            : t('warehouse.status.rejected')}
-        </span>
-        {r.intake.rejectionReason && (
-          <span translate="no" className="whitespace-pre-line">
-            {r.intake.rejectionReason}
-          </span>
-        )}
-      </AlertDescription>
-    </Alert>
-  );
-}
-
-/** An inspector of the site confirms a pending intake, or rejects it with a reason. */
+/** An inspector of the site confirms a waiting re-check, or rejects it with a reason. */
 function Inspection({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const { t } = useTranslation();
   const role = useAppSelector((s) => s.session.user!.role);
-  // An intake, or a re-check, waiting for an inspector.
-  const kind: Decision | null =
-    r.status === 'pending' ? 'intake' : r.recheckPending ? 'recheck' : null;
+  const waiting = r.recheckPending;
   const mine = useWarehouseListSitesQuery(
     {},
-    { skip: role !== 'inspector' || !kind },
+    { skip: role !== 'inspector' || !waiting },
   ).data?.data;
-  const [confirm, confirming] = useWarehouseConfirmMutation();
   const [confirmRecheck, confirmingRecheck] =
     useWarehouseConfirmRecheckMutation();
   const [rejecting, setRejecting] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  if (!kind || !mine?.some((s) => s.id === r.site.id)) return null;
-  const decision: Decision = kind;
-  const busy = confirming.isLoading || confirmingRecheck.isLoading;
+  if (!waiting || !mine?.some((s) => s.id === r.site.id)) return null;
+  const decision: Decision = 'recheck';
+  const busy = confirmingRecheck.isLoading;
 
   async function go() {
     setError(null);
     try {
-      await (decision === 'intake' ? confirm : confirmRecheck)({
-        id: r.id,
-      }).unwrap();
+      await confirmRecheck({ id: r.id }).unwrap();
       toast.success(t(`warehouse.decision.${decision}.confirmed`));
     } catch (e) {
       setError(toApiError(e as never));
@@ -414,7 +383,7 @@ function Inspection({ receipt: r }: { receipt: ReceiptDetailDto }) {
   );
 }
 
-type Decision = 'intake' | 'recheck';
+type Decision = 'recheck';
 
 function RejectDialog({
   receipt: r,
@@ -426,12 +395,7 @@ function RejectDialog({
   onClose: () => void;
 }) {
   const { t } = useTranslation();
-  const [rejectIntake, rejectingIntake] = useWarehouseRejectMutation();
-  const [rejectRecheck, rejectingRecheck] = useWarehouseRejectRecheckMutation();
-  const rejecting = {
-    isLoading: rejectingIntake.isLoading || rejectingRecheck.isLoading,
-  };
-  const reject = kind === 'intake' ? rejectIntake : rejectRecheck;
+  const [reject, rejecting] = useWarehouseRejectRecheckMutation();
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -445,7 +409,7 @@ function RejectDialog({
     try {
       await reject({
         id: r.id,
-        rejectIntakeDto: { reason: reason.trim() },
+        reasonDto: { reason: reason.trim() },
       }).unwrap();
       toast.success(t(`warehouse.decision.${kind}.rejected`));
       onClose();

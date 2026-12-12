@@ -8,9 +8,12 @@ import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 
 /// @title WarehouseReceipt
 /// @notice One-of-a-kind receipts for stored crops and spices. Issuing takes two
-/// people: an operator of an approved warehouse site records the intake of a
-/// standard product (pending), and a quality inspector of that site confirms it,
-/// which issues the receipt to the seller who deposited the crop, or rejects it.
+/// people: a quality inspector of an approved warehouse site checks the crop
+/// first and issues a quality certificate (QC) for a standard product of that
+/// site: its weight and readings, for the seller who brought it. The seller
+/// presents it to an operator of the same site, who takes the crop in against
+/// it, which issues the receipt to the seller at once. A QC is used once and is
+/// valid until its last day; an inspector of the site may withdraw it unused.
 /// Ownership moves only through linked contracts: the order book holds
 /// kilograms for sell orders (`lockUnits`) and moves whole units to a new
 /// holder (`transferLocked`, `transferPart`); the receipt shrinks, and is
@@ -50,25 +53,26 @@ contract WarehouseReceipt is AccessGuarded {
         bytes32 recordedBy; // operator; zero when none is waiting
     }
 
-    enum IntakeStatus {
+    enum QcStatus {
         None,
-        Pending,
-        Confirmed,
-        Rejected
+        Issued, // waiting for the operator's intake
+        Used, // the receipt it was taken in under is `receiptId`
+        Withdrawn // taken back by an inspector of the site, unused
     }
 
-    /// @notice An intake an operator recorded, waiting for an inspector of the
-    /// same site. Its id is the receipt id it will be issued under.
-    struct Intake {
+    /// @notice A quality certificate: an inspector of the site checked the
+    /// crop a seller brought and found it meets a standard product of the site.
+    struct QualityCheck {
         bytes32 siteId;
-        bytes32 owner; // the depositing seller
+        bytes32 owner; // the seller who brought the crop
         bytes32 productId;
-        uint256 quantity; // in the catalog unit of the product's crop
-        uint64 expiresAt;
-        bytes32 detailsHash; // intake record: readings, lots, bags, notes
-        bytes32 recordedBy; // operator
-        bytes32 decidedBy; // inspector, once confirmed or rejected
-        IntakeStatus status;
+        uint256 quantity; // weighed by the inspector, whole units
+        uint64 issuedAt;
+        uint64 validUntil; // the operator takes it in by then
+        bytes32 detailsHash; // the QC record: readings, bags, notes
+        bytes32 inspectorId;
+        QcStatus status;
+        bytes32 receiptId; // once used
     }
 
     enum ReleaseStatus {
@@ -106,7 +110,7 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 siteId => mapping(bytes32 inspectorId => bool)) public inspects;
     mapping(bytes32 receiptId => Receipt) private _receipts;
     mapping(bytes32 receiptId => uint256) public splitCount;
-    mapping(bytes32 receiptId => Intake) private _intakes;
+    mapping(bytes32 qcId => QualityCheck) private _qualityChecks;
     mapping(bytes32 receiptId => Recheck) private _rechecks;
     /// @notice The standard products receipts are issued for; set once.
     ProductRegistry public products;
@@ -131,20 +135,21 @@ contract WarehouseReceipt is AccessGuarded {
     event InspectorAssigned(bytes32 indexed inspectorId, bytes32 indexed siteId, bool assigned);
     event LinkedContractSet(address indexed account, bool allowed);
     event ProductRegistrySet(address registry);
-    event IntakeRecorded(
-        bytes32 indexed receiptId,
+    event QualityCheckIssued(
+        bytes32 indexed qcId,
         bytes32 indexed siteId,
         bytes32 indexed owner,
         bytes32 productId,
         uint256 quantity,
-        uint64 expiresAt,
+        uint64 validUntil,
         bytes32 detailsHash,
-        bytes32 recordedBy
+        bytes32 inspectorId
     );
-    event IntakeConfirmed(bytes32 indexed receiptId, bytes32 indexed inspectorId);
+    event QualityCheckWithdrawn(bytes32 indexed qcId, bytes32 indexed inspectorId, bytes32 reasonHash);
+    /// @notice The operator took the QC's crop in: `receiptId` is issued.
+    event QualityCheckUsed(bytes32 indexed qcId, bytes32 indexed receiptId, bytes32 indexed operatorId);
     event RecheckRecorded(bytes32 indexed receiptId, uint64 newExpiresAt, bytes32 recheckHash, bytes32 recordedBy);
     event RecheckRejected(bytes32 indexed receiptId, bytes32 indexed inspectorId, bytes32 reasonHash);
-    event IntakeRejected(bytes32 indexed receiptId, bytes32 indexed inspectorId, bytes32 reasonHash);
     event ReceiptIssued(
         bytes32 indexed receiptId,
         bytes32 indexed siteId,
@@ -197,7 +202,9 @@ contract WarehouseReceipt is AccessGuarded {
     error ProductRegistryNotSet();
     error ProductNotAtSite(bytes32 productId, bytes32 siteId);
     error NotSiteInspector(address account);
-    error IntakeNotPending(bytes32 receiptId);
+    error QualityCheckExists(bytes32 qcId);
+    error WrongQcStatus(bytes32 qcId, QcStatus status);
+    error QualityCheckExpired(bytes32 qcId);
     error NotWholeUnits(uint256 quantity);
     error RecheckPending(bytes32 receiptId);
     error NoRecheckPending(bytes32 receiptId);
@@ -271,94 +278,90 @@ contract WarehouseReceipt is AccessGuarded {
 
     // --- Issuing ---
 
-    /// @notice An operator records crop brought in by a verified seller as a
-    /// standard product of their own site. Nothing is issued until an inspector
-    /// of the site confirms it. Whether the crop meets the product's quality
-    /// limits is checked by the backend and fingerprinted in `detailsHash`.
-    function recordIntake(
-        bytes32 receiptId,
+    /// @notice A quality inspector of the site checks crop a verified seller
+    /// brought, weighs it, and issues a QC for a standard product of the site.
+    /// Whether the crop meets the product's quality limits is checked by the
+    /// backend and fingerprinted in `detailsHash`.
+    function issueQualityCheck(
+        bytes32 qcId,
+        bytes32 siteId,
         bytes32 owner,
         bytes32 productId,
         uint256 quantity,
-        uint64 expiresAt,
+        uint64 validUntil,
         bytes32 detailsHash
-    ) external onlyRole(Roles.WAREHOUSE) {
-        if (receiptId == bytes32(0) || productId == bytes32(0) || quantity == 0 || detailsHash == bytes32(0)) {
+    ) external {
+        bytes32 inspectorId = _siteInspector(siteId);
+        if (qcId == bytes32(0) || productId == bytes32(0) || quantity == 0 || detailsHash == bytes32(0)) {
             revert ZeroValue();
         }
-        if (_intakes[receiptId].status != IntakeStatus.None || _receipts[receiptId].status != Status.None) {
-            revert ReceiptExists(receiptId);
-        }
+        if (_qualityChecks[qcId].status != QcStatus.None) revert QualityCheckExists(qcId);
         if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
-        if (expiresAt <= block.timestamp) revert InvalidExpiry(expiresAt);
-        bytes32 operatorId = _callerId();
-        bytes32 siteId = siteOf[operatorId];
-        if (siteId == bytes32(0)) revert NotSiteOperator(msg.sender);
+        if (validUntil <= block.timestamp) revert InvalidExpiry(validUntil);
         if (siteClosed[siteId]) revert SiteIsClosed(siteId);
         if (!registry.isVerifiedAs(owner, Roles.SELLER)) revert NotASeller(owner);
         _productAt(productId, siteId);
 
-        _intakes[receiptId] = Intake({
+        _qualityChecks[qcId] = QualityCheck({
             siteId: siteId,
             owner: owner,
             productId: productId,
             quantity: quantity,
-            expiresAt: expiresAt,
+            issuedAt: uint64(block.timestamp),
+            validUntil: validUntil,
             detailsHash: detailsHash,
-            recordedBy: operatorId,
-            decidedBy: bytes32(0),
-            status: IntakeStatus.Pending
+            inspectorId: inspectorId,
+            status: QcStatus.Issued,
+            receiptId: bytes32(0)
         });
-        emit IntakeRecorded(receiptId, siteId, owner, productId, quantity, expiresAt, detailsHash, operatorId);
+        emit QualityCheckIssued(qcId, siteId, owner, productId, quantity, validUntil, detailsHash, inspectorId);
     }
 
-    /// @notice A quality inspector of the intake's site confirms it, and the
-    /// receipt is issued to the depositor. The operator who recorded it can
-    /// never confirm it: inspectors and operators are different people.
-    function confirmIntake(bytes32 receiptId) external {
-        Intake storage i = _pending(receiptId);
-        bytes32 inspectorId = _siteInspector(i.siteId);
-        if (siteClosed[i.siteId]) revert SiteIsClosed(i.siteId);
-        if (i.expiresAt <= block.timestamp) revert InvalidExpiry(i.expiresAt);
-        if (!registry.isVerifiedAs(i.owner, Roles.SELLER)) revert NotASeller(i.owner);
-        bytes32 produceCode = _productAt(i.productId, i.siteId);
+    /// @notice An inspector of the site takes back a QC not yet used (a wrong
+    /// weight, the wrong seller); the reason is kept off the ledger.
+    function withdrawQualityCheck(bytes32 qcId, bytes32 reasonHash) external {
+        QualityCheck storage q = _issuedQc(qcId);
+        bytes32 inspectorId = _siteInspector(q.siteId);
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        q.status = QcStatus.Withdrawn;
+        emit QualityCheckWithdrawn(qcId, inspectorId, reasonHash);
+    }
 
-        i.status = IntakeStatus.Confirmed;
-        i.decidedBy = inspectorId;
+    /// @notice An operator of the QC's site takes its crop in: the seller's
+    /// receipt is issued at once, for the QC's product and weight. Inspectors
+    /// and operators are different people, so it takes two. `detailsHash` fingerprints the intake
+    /// record (the QC, lots, bay, notes).
+    function recordIntake(bytes32 receiptId, bytes32 qcId, uint64 expiresAt, bytes32 detailsHash)
+        external
+        onlyRole(Roles.WAREHOUSE)
+    {
+        if (receiptId == bytes32(0) || detailsHash == bytes32(0)) revert ZeroValue();
+        if (_receipts[receiptId].status != Status.None) revert ReceiptExists(receiptId);
+        QualityCheck storage q = _issuedQc(qcId);
+        if (block.timestamp > q.validUntil) revert QualityCheckExpired(qcId);
+        if (expiresAt <= block.timestamp) revert InvalidExpiry(expiresAt);
+        bytes32 operatorId = _callerId();
+        if (siteOf[operatorId] != q.siteId) revert NotSiteOperator(msg.sender);
+        if (siteClosed[q.siteId]) revert SiteIsClosed(q.siteId);
+        if (!registry.isVerifiedAs(q.owner, Roles.SELLER)) revert NotASeller(q.owner);
+        bytes32 produceCode = _productAt(q.productId, q.siteId);
+
+        q.status = QcStatus.Used;
+        q.receiptId = receiptId;
         _receipts[receiptId] = Receipt({
-            siteId: i.siteId,
-            owner: i.owner,
+            siteId: q.siteId,
+            owner: q.owner,
             produceCode: produceCode,
-            quantity: i.quantity,
-            detailsHash: i.detailsHash,
+            quantity: q.quantity,
+            detailsHash: detailsHash,
             issuedAt: uint64(block.timestamp),
-            expiresAt: i.expiresAt,
+            expiresAt: expiresAt,
             status: Status.Issued,
             parentId: bytes32(0),
-            productId: i.productId
+            productId: q.productId
         });
-        emit IntakeConfirmed(receiptId, inspectorId);
-        emit ReceiptIssued(
-            receiptId,
-            i.siteId,
-            i.owner,
-            produceCode,
-            i.quantity,
-            i.expiresAt,
-            i.detailsHash,
-            i.recordedBy
-        );
-    }
-
-    /// @notice A quality inspector of the intake's site rejects it; the reason
-    /// is kept off the ledger and fingerprinted. Final: no receipt is issued.
-    function rejectIntake(bytes32 receiptId, bytes32 reasonHash) external {
-        Intake storage i = _pending(receiptId);
-        bytes32 inspectorId = _siteInspector(i.siteId);
-        if (reasonHash == bytes32(0)) revert ZeroValue();
-        i.status = IntakeStatus.Rejected;
-        i.decidedBy = inspectorId;
-        emit IntakeRejected(receiptId, inspectorId, reasonHash);
+        emit QualityCheckUsed(qcId, receiptId, operatorId);
+        emit ReceiptIssued(receiptId, q.siteId, q.owner, produceCode, q.quantity, expiresAt, detailsHash, operatorId);
     }
 
     /// @notice An operator of the receipt's site re-checks the crop and records a
@@ -583,8 +586,8 @@ contract WarehouseReceipt is AccessGuarded {
         return _releases[releaseId];
     }
 
-    function getIntake(bytes32 receiptId) external view returns (Intake memory) {
-        return _intakes[receiptId];
+    function getQualityCheck(bytes32 qcId) external view returns (QualityCheck memory) {
+        return _qualityChecks[qcId];
     }
 
     function ownerOf(bytes32 receiptId) external view returns (bytes32) {
@@ -623,9 +626,9 @@ contract WarehouseReceipt is AccessGuarded {
         inspectorId = _siteInspector(r.siteId);
     }
 
-    function _pending(bytes32 receiptId) private view returns (Intake storage i) {
-        i = _intakes[receiptId];
-        if (i.status != IntakeStatus.Pending) revert IntakeNotPending(receiptId);
+    function _issuedQc(bytes32 qcId) private view returns (QualityCheck storage q) {
+        q = _qualityChecks[qcId];
+        if (q.status != QcStatus.Issued) revert WrongQcStatus(qcId, q.status);
     }
 
     /// @dev The product must be registered at `siteId`. Returns its crop.

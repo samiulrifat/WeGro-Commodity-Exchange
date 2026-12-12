@@ -13,7 +13,9 @@ import { Product } from '../../products/entities/product.entity';
 import { ProductStatus } from '../../products/product.enums';
 import { productFingerprint } from '../../products/products.service';
 import { ParticipantsService } from '../../participants/participants.service';
+import { QualityCheck } from '../../warehouse/entities/quality-check.entity';
 import { WarehouseReceipt } from '../../warehouse/entities/warehouse-receipt.entity';
+import { qcFingerprint } from '../../warehouse/quality-checks.service';
 import { WarehouseSite } from '../../warehouse/entities/warehouse-site.entity';
 import {
   intakeFingerprint,
@@ -39,8 +41,8 @@ export interface Verification {
 }
 
 /** Chain enum index -> database status name, for the ledgers' status enums. */
-/** WarehouseReceipt.IntakeStatus; a confirmed intake is checked as its receipt. */
-const INTAKE_STATUS = ['none', 'pending', 'issued', 'rejected'];
+/** WarehouseReceipt.QcStatus, as QCs name them. */
+const QC_STATUS = ['none', 'issued', 'used', 'withdrawn'];
 
 /** CashLedger.WithdrawalStatus, as withdrawals name them. */
 const WITHDRAWAL_STATUS = [
@@ -70,6 +72,7 @@ export const VERIFY_TYPES = [
   'participant',
   'warehouse-site',
   'receipt',
+  'quality-check',
   'product',
   'pay-in',
   'withdrawal',
@@ -107,6 +110,8 @@ export class VerifyService {
         return this.site(uuid(id));
       case 'receipt':
         return this.receipt(bytes32(id));
+      case 'quality-check':
+        return this.qualityCheck(bytes32(id));
       case 'product':
         return this.product(code(id));
       case 'pay-in':
@@ -165,7 +170,7 @@ export class VerifyService {
   private async receipt(id: string): Promise<Verification> {
     const r = await this.row(WarehouseReceipt, { id });
     const c = await this.c('WarehouseReceipt').getReceipt(id);
-    if (Number(c.status) === 0) return this.intake(r);
+    if (Number(c.status) === 0) return missing();
     const m = new Mismatches();
     // A part moved to a new holder carries its original receipt's intake record.
     let intake = r;
@@ -186,21 +191,20 @@ export class VerifyService {
     return m.done();
   }
 
-  /** An intake not (or never to be) issued: pending, or rejected. */
-  private async intake(r: WarehouseReceipt): Promise<Verification> {
-    const i = await this.c('WarehouseReceipt').getIntake(r.id);
-    if (Number(i.status) === 0) return missing();
+  /** A QC: the check's fingerprint, whose, what, how much, where it stands. */
+  private async qualityCheck(id: string): Promise<Verification> {
+    const q = await this.row(QualityCheck, { id });
+    const c = await this.c('WarehouseReceipt').getQualityCheck(id);
+    if (Number(c.status) === 0) return missing();
     const m = new Mismatches();
-    m.fingerprint(intakeFingerprint(r), r.detailsHash, i.detailsHash);
-    m.check('status', r.status, INTAKE_STATUS[Number(i.status)]);
-    m.check('quantity', BigInt(r.originalQuantity), i.quantity);
-    m.check('owner', uuidToBytes32(r.ownerId), i.owner);
-    m.check('siteId', uuidToBytes32(r.siteId), i.siteId);
-    m.check(
-      'productId',
-      r.productCode ? codeToBytes32(r.productCode) : ZERO_BYTES32,
-      i.productId,
-    );
+    m.fingerprint(qcFingerprint(q), q.detailsHash, c.detailsHash);
+    m.check('status', q.status, QC_STATUS[Number(c.status)]);
+    m.check('quantity', BigInt(q.quantity), c.quantity);
+    m.check('owner', uuidToBytes32(q.sellerId), c.owner);
+    m.check('siteId', uuidToBytes32(q.siteId), c.siteId);
+    m.check('productId', codeToBytes32(q.productCode), c.productId);
+    m.check('inspectorId', uuidToBytes32(q.inspectorId), c.inspectorId);
+    m.check('receiptId', q.receiptId ?? ZERO_BYTES32, c.receiptId);
     return m.done();
   }
 

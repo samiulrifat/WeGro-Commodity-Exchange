@@ -22,9 +22,9 @@ const latin = (text: string) =>
   text.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
 
 /**
- * Crop through the whole exchange, every step on the screens: the operator
- * records a seller's intake; the site's inspector confirms it, in Bengali;
- * the seller puts it up for sale; a buyer, in Bengali, buys it; the buyer
+ * Crop through the whole exchange, every step on the screens: the site's
+ * inspector checks a seller's crop and issues a QC, in Bengali; the
+ * operator takes the crop in against it; the seller puts it up for sale; a buyer, in Bengali, buys it; the buyer
  * asks to collect from the receipt the trade gave them; the operator hands
  * it over at the gate with their code. Each dialog and the pages around it
  * pass axe (and on the phone, 44 px targets), the Bengali ones show no
@@ -47,44 +47,68 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   };
   const main = page.getByRole('main');
 
-  // Deposit: the operator records the crop the seller brought.
+  // Quality check: the site's inspector checks the crop the seller brought
+  // and issues a QC, in Bengali.
+  await signInAs(page, 'inspector', 'bn');
+  await go(page, '/warehouse/quality-checks');
+  await page.getByRole('button', { name: bn.qc.new }).click();
+  const checking = page.getByRole('dialog');
+  // An inspector of several sites picks this one.
+  const siteField = checking.locator('#qc-site');
+  if (await siteField.isVisible()) {
+    await siteField.fill(market.siteName);
+    await page
+      .getByRole('option', { name: market.siteName, exact: true })
+      .click();
+  }
+  await checking.getByLabel(bn.warehouse.sellerPhone).fill(market.sellerPhone);
+  await checking
+    .getByRole('button', { name: bn.warehouse.findSeller, exact: true })
+    .click();
+  await expect(
+    checking.getByText(`${market.sellerName}-এর কিউসি।`),
+  ).toBeVisible();
+  // Named in Bengali, as the inspector reads it.
+  await checking.locator('#qc-product').fill(market.productNameBn);
+  await page
+    .getByRole('option', { name: market.productNameBn, exact: true })
+    .click();
+  // Nothing found: within any limit.
+  for (const measure of market.measures)
+    await checking.locator(`#reading-${measure}`).fill('0');
+  await checking.locator('#qc-quantity').fill(String(KG));
+  await check('new quality check dialog', true);
+  await checking
+    .getByRole('button', { name: bn.qc.issue, exact: true })
+    .click();
+  const qcPage = await landedOn(
+    page,
+    /\/warehouse\/quality-checks\/0x[0-9a-f]+$/,
+  );
+  await expect(main.getByText(bn.qc.status.issued).first()).toBeVisible();
+  await check(`quality check ${qcPage}`, true);
+  await signOut(page);
+
+  // Intake: the operator takes the crop in against the QC the seller shows.
   await signInAs(page, 'warehouse');
   await go(page, '/warehouse');
-  await page.getByRole('button', { name: 'Record Intake' }).click();
+  await page.getByRole('button', { name: 'Take In Crop' }).click();
   const intake = page.getByRole('dialog');
   await intake.getByLabel('Seller’s Mobile Number').fill(market.sellerPhone);
   await intake.getByRole('button', { name: 'Find', exact: true }).click();
   await expect(
     intake.getByText(`Receipt for ${market.sellerName}.`),
   ).toBeVisible();
-  await intake.locator('#receipt-product').fill(market.productName);
-  await page
-    .getByRole('option', { name: market.productName, exact: true })
-    .click();
-  // Nothing found: within any limit.
-  for (const measure of market.measures)
-    await intake.locator(`#reading-${measure}`).fill('0');
-  await intake.locator('#receipt-quantity').fill(String(KG));
+  const qcNumber = `QC-${qcPage.split('/').pop()!.slice(2, 10).toUpperCase()}`;
+  await intake.getByRole('radio', { name: new RegExp(qcNumber) }).check();
   await intake.locator('#receipt-bay').fill(`E2E ${RUN}`);
-  await check('record intake dialog');
-  await intake.getByRole('button', { name: 'Record Intake' }).click();
+  await check('take in crop dialog');
+  await intake
+    .getByRole('button', { name: 'Take In and Issue Receipt' })
+    .click();
   const receipt = await landedOn(page, /\/warehouse\/receipts\/0x[0-9a-f]+$/);
-  await expect(main.getByText('Awaiting Inspection').first()).toBeVisible();
-  await signOut(page);
-
-  // The site's inspector checks the crop and confirms it, in Bengali.
-  await signInAs(page, 'inspector', 'bn');
-  await go(page, receipt);
-  const confirm = page.getByRole('button', {
-    name: bn.warehouse.decision.intake.confirm,
-  });
-  await expect(confirm).toBeVisible();
-  await check(`intake to inspect ${receipt}`, true);
-  await confirm.click();
-  await expect(
-    page.getByText(bn.warehouse.decision.intake.confirmed).first(),
-  ).toBeVisible();
-  await expect(confirm).toBeHidden();
+  await expect(main.getByText('In Storage').first()).toBeVisible();
+  await expect(main.getByRole('link', { name: qcNumber })).toBeVisible();
   await signOut(page);
 
   // Trade: the seller puts the receipt up for sale at the day's price.

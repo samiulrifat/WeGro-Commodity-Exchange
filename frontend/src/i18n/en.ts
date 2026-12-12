@@ -351,7 +351,15 @@ export const en = {
       INTAKE_IN_FUTURE: 'The intake date can’t be in the future.',
       EXPIRY_IN_PAST: 'The end date can’t be in the past.',
       EXPIRES_BEFORE_INTAKE: 'The end date can’t be before the intake date.',
-      CHECK_IN_FUTURE: 'The re-check date can’t be in the future.',
+      CHECK_IN_FUTURE: 'The check date can’t be in the future.',
+      CHECK_TOO_OLD:
+        'The crop was checked too long ago: a QC is good for a week from the check. Check it again.',
+      INTAKE_BEFORE_CHECK:
+        'The intake date can’t be before the day the crop was checked.',
+      QC_EXPIRED:
+        'This QC is past its last good day. The inspector checks the crop again.',
+      QC_NOT_FOUND: 'No such QC at your site.',
+      QC_NOT_OPEN: 'This QC was already taken in or withdrawn.',
       NEW_EXPIRY_NOT_LATER: 'The new end date must be after {{current, date}}.',
       QUALITY_LIMIT_REPEATED:
         'A quality measure is limited more than once: keep one.',
@@ -364,7 +372,6 @@ export const en = {
       READING_OVER_LIMIT:
         '{{measure, measure}} is {{value, number}}, above this product’s limit of {{max, number}}.',
       READING_REPEATED: '{{measure, measure}} is read more than once.',
-      INTAKE_NOT_PENDING: 'This intake has already been confirmed or rejected.',
       NOT_SITE_INSPECTOR: 'You don’t inspect at the site of this receipt.',
       RECHECK_PENDING:
         'A re-check of this receipt already waits for an inspector.',
@@ -573,18 +580,24 @@ export const en = {
         title: 'A re-check was rejected: the storage term was not extended',
       },
     },
-    intake: {
-      'awaiting-inspection': {
+    qc: {
+      issued: {
         title:
-          'An intake of {{quantity, number}} {{product}} awaits your inspection',
-        body: 'Confirm it to issue the receipt, or reject it with a reason',
+          'Your {{quantity, number}} kg of {{product}} passed its quality check',
+        body: 'Take the QC to the warehouse by {{validUntil, date}} to have the crop taken in',
       },
-      recorded: {
-        title: 'Your deposit of {{quantity, number}} {{product}} was recorded',
-        body: 'A quality inspector checks it; the receipt is issued once confirmed',
+      'awaiting-intake': {
+        title: 'A QC for {{quantity, number}} kg of {{product}} awaits intake',
+        body: 'Take the crop in when the seller brings it, by {{validUntil, date}}',
       },
-      confirmed: { title: 'An intake you recorded was confirmed' },
-      rejected: { title: 'An intake was rejected by the inspector' },
+      withdrawn: {
+        title:
+          'The QC for {{quantity, number}} kg of {{product}} was withdrawn',
+      },
+      used: {
+        title:
+          'Crop you checked was taken in: {{quantity, number}} kg of {{product}}',
+      },
     },
     site: {
       assigned: { title: 'You were placed at {{site}}' },
@@ -647,6 +660,8 @@ export const en = {
       withdrawals: 'Withdrawals',
       reconciliation: 'Reconciliation',
       allReceipts: 'Receipts',
+      qualityChecks: 'Quality Checks',
+      myQualityChecks: 'My Quality Checks',
       lotRegister: 'Lot Register',
       collections: 'Collections',
       myCollections: 'My Collections',
@@ -1655,26 +1670,111 @@ export const en = {
       sortOrder: 'Enter a whole number.',
     },
   },
+  qc: {
+    intro: {
+      inspector:
+        'Crop you checked at the sites you cover. Check new crop with New Quality Check; the seller takes the QC to the site’s operator within a week.',
+      operator:
+        'QCs the inspectors issued for crop coming to your site. Take the crop in against its QC under Receipts.',
+      seller:
+        'The QCs issued for the crop you brought. Show the QC number to the warehouse operator within a week to have the crop taken in.',
+      office: 'Every QC the quality inspectors issued, and what became of it.',
+    },
+    new: 'New Quality Check',
+    newText:
+      'Check the crop a seller brought: the standard product it is, its quality readings and its weight. The QC goes on the ledger at once.',
+    noSite: 'You do not inspect at an open site yet. Ask an admin.',
+    site: 'Site',
+    chooseSite: 'Choose the site',
+    atSite: 'At {{site}}.',
+    sellerFound: 'QC for {{name}}.',
+    weight: 'Weight',
+    checkedOn: 'Checked On',
+    checkedOnHint:
+      'Within the last week: a QC is good for a week from the check.',
+    issue: 'Issue QC',
+    issued: 'QC issued. Give the seller its number.',
+    required: {
+      site: 'Choose the site.',
+      checkedOn: 'Choose a day in the last week, not in the future.',
+    },
+    tabs: 'QC Status',
+    tab: {
+      issued: 'Waiting for Intake',
+      used: 'Taken In',
+      withdrawn: 'Withdrawn',
+      all: 'All',
+    },
+    search: {
+      staff: 'Seller’s Name, Mobile Number or NID, or QC Number',
+      seller: 'QC Number',
+    },
+    noMatch: 'No QC Matches Your Search',
+    none: {
+      issued: 'No QC Waiting for Intake',
+      used: 'No QC Taken In Yet',
+      withdrawn: 'No QC Withdrawn',
+      all: 'No QCs Here',
+    },
+    status: {
+      submitted: 'Sending to Ledger',
+      issued: 'Waiting for Intake',
+      used: 'Taken In',
+      withdrawn: 'Withdrawn',
+    },
+    state: {
+      submitted: 'Being written to the ledger.',
+      issued:
+        'The crop passed its check. The seller takes this QC to the site’s operator, who takes the crop in and issues the receipt.',
+      used: 'The crop was taken in against this QC and the receipt issued.',
+      withdrawn:
+        'The inspector withdrew this QC: no crop can be taken in against it.',
+    },
+    expired: 'Past Its Last Good Day',
+    seller: 'Seller',
+    inspector: 'Quality Inspector',
+    validUntil: 'Good Until',
+    goodUntil: 'good until {{date}}',
+    checkedBy: 'Checked by {{name}} on {{date}}',
+    receipt: 'Receipt',
+    withdrawnOn: 'Withdrawn On',
+    withdrawalReason: 'Why It Was Withdrawn',
+    withdraw: {
+      title: 'Withdraw This QC',
+      text: 'If the check was wrong, withdraw the QC before the crop is taken in. The seller and the site see your reason.',
+      button: 'Withdraw QC',
+      dialogTitle: 'Withdraw {{number}}?',
+      dialogText:
+        'No crop can be taken in against it after this. Its fingerprint is kept on the ledger.',
+      reason: 'Reason',
+      reasonShort: 'Say why, in at least 3 characters.',
+      done: 'QC withdrawn.',
+    },
+  },
   warehouse: {
     intro: {
       operator:
-        'Intakes and receipts at your site. Record new crop with Record Intake; an inspector of the site confirms it before the receipt is issued. Re-check receipts before they expire.',
+        'Receipts at your site. Take crop in with Take In Crop against the QC the seller brings; the receipt is issued at once. Re-check receipts before they expire.',
       inspector:
-        'Intakes and receipts at the sites you inspect. Confirm each intake waiting for you, or reject it with a reason.',
+        'Receipts at the sites you inspect. Check new crop under Quality Checks; confirm each re-check waiting for you, or reject it with a reason.',
       seller:
         'Your produce stored in warehouses, and until when. Sell from a receipt with a sell order in the exchange.',
       buyer: 'Produce you bought that is still stored, or collected.',
       office:
         'Every warehouse receipt: what is stored, for whom, where and until when.',
     },
-    issue: 'Record Intake',
+    issue: 'Take In Crop',
     issueText:
-      'Crop coming in at {{site}}, recorded on the ledger. A quality inspector of the site confirms it; only then is the receipt issued to the seller who brought it.',
+      'Crop coming in at {{site}} with the QC a quality inspector of the site issued for it. The receipt is issued on the ledger at once, to the seller who brought it.',
     noSite: 'You are not assigned to a site yet. Ask an admin.',
     siteClosedNoIntake: 'Your site is closed: it takes no new goods.',
     issued: 'Receipt issued. Print it for the seller.',
-    record: 'Record Intake',
-    recorded: 'Intake recorded. It waits for a quality inspector of the site.',
+    record: 'Take In and Issue Receipt',
+    recorded: 'Crop taken in: the receipt is issued.',
+    qcToTakeIn: 'The Crop’s QC',
+    noOpenQc:
+      'This seller has no QC at your site waiting to be taken in. A quality inspector checks the crop and issues one first.',
+    qualityCheck: 'Quality Check',
     product: 'Product',
     chooseProduct: 'Choose the product',
     noProductsHere: 'No product is kept at your site.',
@@ -1707,7 +1807,8 @@ export const en = {
       bags: 'Enter a whole number of bags, or leave it empty.',
       moisture:
         'Enter a percentage from 0 to 100, with at most one decimal place.',
-      intakeDate: 'The intake date cannot be in the future.',
+      intakeDate:
+        'The intake date cannot be in the future, nor before the crop was checked.',
       expiresOn: 'Choose a day after today, not before the intake date.',
       checkedOn: 'The re-check date cannot be in the future.',
       newExpiresOn: 'Choose a day after {{date}} and after today.',
@@ -1715,6 +1816,7 @@ export const en = {
       district: 'Choose the district.',
       address: 'Enter the full address.',
       seller: 'Find the seller by their mobile number.',
+      qc: 'Choose the QC for this crop.',
       produce: 'Choose the produce.',
       product: 'Choose the product.',
       reason: 'Say why, in at least 3 characters.',
@@ -1724,21 +1826,17 @@ export const en = {
     tabs: 'Receipt Status',
     tab: {
       all: 'All',
-      pending: 'Awaiting Inspection',
       recheck: 'Re-Checks to Confirm',
       issued: 'In Storage',
       expiring: 'Expiring Soon',
       collected: 'Collected',
       sold_out: 'Sold Out',
-      rejected: 'Rejected',
     },
     search: 'Owner’s Name, Mobile Number or NID, or Receipt Number',
     noMatch: 'No Receipt Matches Your Search',
     none: 'No Receipts Here',
     status: {
       submitted: 'Sending to Ledger',
-      pending: 'Awaiting Inspection',
-      rejected: 'Rejected',
       issued: 'In Storage',
       collected: 'Collected',
       sold_out: 'Sold Out',
@@ -1757,26 +1855,10 @@ export const en = {
     lots: 'Lots',
     lotUnits: 'Lot {{lot}}, units {{units}}',
     heldIn: 'Held In Now',
-    confirmedBy: 'Confirmed By',
-    rejectedBy: 'Rejected By',
-    awaitingInspection:
-      'Waiting for a quality inspector of the site to confirm this intake. No receipt is issued until then.',
-    rejectedOn: 'Rejected on {{date}}',
     rejectReason: 'Reason',
     rejectReasonHint:
       'What you found, for example moisture 16.2% on re-sampling.',
     decision: {
-      intake: {
-        title: 'Inspect Intake',
-        text: 'Check the crop against the readings recorded. Confirm to issue the receipt, or reject the intake with a reason.',
-        confirm: 'Confirm Intake',
-        reject: 'Reject Intake',
-        confirmed: 'Intake confirmed: the receipt is issued.',
-        rejected: 'Intake rejected.',
-        rejectTitle: 'Reject Intake {{number}}?',
-        rejectText:
-          'No receipt is issued. The seller and the operator see your reason; its fingerprint is kept on the ledger.',
-      },
       recheck: {
         title: 'Inspect Re-Check',
         text: 'Check the crop against the re-check recorded. Confirm to extend the storage term, or reject the re-check with a reason.',
@@ -1980,6 +2062,7 @@ export const en = {
     recordType: {
       participant: 'Person',
       'warehouse-site': 'Warehouse Site',
+      'quality-check': 'Quality Check',
       receipt: 'Warehouse Receipt',
       product: 'Product',
       'pay-in': 'Pay-In',
@@ -2052,9 +2135,9 @@ export const en = {
       InspectorAssigned: 'Quality Inspector Assigned or Taken Off',
       ProductRegistered: 'Product Registered',
       ProductTermsSet: 'Product Terms Set',
-      IntakeRecorded: 'Intake Recorded, Awaiting Inspection',
-      IntakeConfirmed: 'Intake Confirmed by the Inspector',
-      IntakeRejected: 'Intake Rejected by the Inspector',
+      QualityCheckIssued: 'QC Issued by the Inspector',
+      QualityCheckWithdrawn: 'QC Withdrawn by the Inspector',
+      QualityCheckUsed: 'QC Taken In: Receipt Issued',
       ProductRegistrySet: 'Product Registry Linked',
       DepositRecorded: 'Pay-In Recorded, Awaiting a Second Accounts Person',
       DepositApproved: 'Pay-In Approved: Balance Credited',
@@ -2402,13 +2485,11 @@ export const en = {
       },
       'my-collections': { 'at-gate': 'Your Collections Waiting at the Gate' },
       'my-receipts': { ending: 'Your Receipts Whose Term Ends Soon' },
+      'my-qcs': { 'to-bring': 'Your QCs to Take to the Warehouse' },
+      'site-qcs': { 'to-take-in': 'QCs Waiting to Be Taken In' },
       'site-collections': { 'to-hand-over': 'Collections to Hand Over' },
       'site-receipts': {
         'to-recheck': 'Receipts to Re-Check Before Their Term Ends',
-      },
-      'site-intakes': {
-        'with-inspector': 'Intakes Waiting for a Quality Inspector',
-        'to-confirm': 'Intakes to Confirm',
       },
       'site-rechecks': {
         'with-inspector': 'Re-Checks Waiting for a Quality Inspector',
@@ -2420,6 +2501,7 @@ export const en = {
     openAllMore_other: 'Open the List ({{n}} more)',
     waitingWhen: 'waiting since {{when}}',
     endsOn: 'term ends {{date}}',
+    goodUntil: 'good until {{date}}',
     item: {
       registration: 'Registration as {{role}}',
       bankNew: 'New bank details',

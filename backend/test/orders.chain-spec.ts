@@ -437,8 +437,8 @@ describe('The order book (node + database)', () => {
       });
       held -= poisha(mine.net);
       expect(poisha(left.locked)).toBe(held);
-      // The waiting bid's owner hears of the part that traded; the seller,
-      // whose order did it, sees it at once and is not told.
+      // Both sides hear of it: the waiting bid's owner of the part that
+      // traded, and the seller, whose order did it, that theirs is filled.
       const told = async (token: string) =>
         (
           (await as(token).get('/notifications?limit=50').expect(200)).body.data
@@ -456,7 +456,12 @@ describe('The order book (node + database)', () => {
       );
       expect(
         (await told(t.seller)).filter((n) => n.subject?.id === placed.id),
-      ).toEqual([]);
+      ).toEqual([
+        expect.objectContaining({
+          kind: 'order.filled',
+          params: expect.objectContaining({ quantity: '600', remaining: '0' }),
+        }),
+      ]);
 
       // The buyer holds a receipt of their own for the 600 kg; the seller's
       // has the rest.

@@ -6,6 +6,7 @@ export type HistoryType = NonNullable<AuditActivityApiArg['type']>;
 export const HISTORY_TYPES = [
   'participant',
   'warehouse-site',
+  'quality-check',
   'receipt',
   'order',
   'product',
@@ -34,6 +35,8 @@ export function recordPage(type: string, id: string): string | null {
       return `/people/${id}`;
     case 'warehouse-site':
       return '/warehouse/sites';
+    case 'quality-check':
+      return `/warehouse/quality-checks/${id}`;
     case 'receipt':
       return `/warehouse/receipts/${id}`;
     case 'order':
@@ -54,7 +57,8 @@ export function recordPage(type: string, id: string): string | null {
 /** A record's id as people read it: the start of a long id, a code whole. */
 export function shortId(type: string, id: string): string {
   if (type === 'product') return id;
-  if (type === 'receipt') return `${id.slice(0, 10)}…`;
+  if (type === 'receipt' || type === 'quality-check')
+    return `${id.slice(0, 10)}…`;
   return id.slice(0, 8);
 }
 

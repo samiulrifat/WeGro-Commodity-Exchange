@@ -7,7 +7,9 @@ import {
 } from '../../../blockchain/utils/ids';
 import { matchesWhere } from '../../../../test/support/unit';
 import { Product } from '../../products/entities/product.entity';
+import { QualityCheck } from '../../warehouse/entities/quality-check.entity';
 import { WarehouseReceipt } from '../../warehouse/entities/warehouse-receipt.entity';
+import { qcFingerprint } from '../../warehouse/quality-checks.service';
 import { WarehouseSite } from '../../warehouse/entities/warehouse-site.entity';
 import {
   intakeFingerprint,
@@ -143,56 +145,64 @@ describe('VerifyService', () => {
     ).rejects.toThrow('node down');
   });
 
-  it('checks an intake that is not a receipt yet, or never will be, against the ledger’s intake', async () => {
+  it('checks a QC against the ledger’s: its fingerprint, whose, what and where it stands', async () => {
     const id = '0x' + 'ab'.repeat(32);
+    const INSPECTOR = randomUUID();
     const row = {
       id,
       siteId: SITE,
-      ownerId: FARMER,
-      produceCode: 'MAIZE',
+      sellerId: FARMER,
       productCode: 'MAIZE-BOG',
-      readings: [{ measure: 'MOISTURE', value: '13.2' }],
-      placements: [{ lot: 'MAIZE-BOG/1', quantity: 500 }],
-      originalQuantity: 500,
+      produceCode: 'MAIZE',
       quantity: 500,
-      intakeDate: '2026-10-01',
+      readings: [{ measure: 'MOISTURE', value: '13.2' }],
       bagCount: null,
       moisturePercent: null,
-      storageBay: null,
       notes: null,
-      parentId: null,
-      status: 'pending',
+      checkedOn: '2026-10-01',
+      validUntil: '2026-10-07',
+      inspectorId: INSPECTOR,
+      status: 'used',
+      receiptId: '0x' + 'cd'.repeat(32),
       detailsHash: '',
     };
-    row.detailsHash = intakeFingerprint(row as never);
-    const check = (r: object, intake: object) =>
-      build(new Map([[WarehouseReceipt, [r]]]), {
-        WarehouseReceipt: {
-          getReceipt: () => Promise.resolve({ status: 0n }),
-          getIntake: () => Promise.resolve(intake),
-        },
-      }).service.verify('receipt', id);
+    row.detailsHash = qcFingerprint(row as never);
+    const check = (r: object, ledger: object) =>
+      build(new Map([[QualityCheck, [r]]]), {
+        WarehouseReceipt: { getQualityCheck: () => Promise.resolve(ledger) },
+      }).service.verify('quality-check', id);
     const ledger = {
-      status: 1n,
+      status: 2n,
       detailsHash: row.detailsHash,
       quantity: 500n,
       owner: uuidToBytes32(FARMER),
       siteId: uuidToBytes32(SITE),
       productId: codeToBytes32('MAIZE-BOG'),
+      inspectorId: uuidToBytes32(INSPECTOR),
+      receiptId: row.receiptId,
     };
     await expect(check(row, ledger)).resolves.toEqual({
       onLedger: true,
       mismatches: [],
     });
-    // Rejected there, still pending here; and the product changed here.
+    // Still issued here, used there; and its weight edited here.
     await expect(
-      check({ ...row, productCode: null }, { ...ledger, status: 3n }),
+      check({ ...row, status: 'issued', receiptId: null, quantity: 600 }, ledger),
     ).resolves.toMatchObject({
-      mismatches: ['fingerprint', 'status', 'productId'],
+      mismatches: ['fingerprint', 'status', 'quantity', 'receiptId'],
     });
     await expect(check(row, { status: 0n })).resolves.toMatchObject({
       onLedger: false,
     });
+  });
+
+  it('finds no receipt for an intake the ledger never issued', async () => {
+    const id = '0x' + 'ab'.repeat(32);
+    await expect(
+      build(new Map([[WarehouseReceipt, [{ id }]]]), {
+        WarehouseReceipt: { getReceipt: () => Promise.resolve({ status: 0n }) },
+      }).service.verify('receipt', id),
+    ).resolves.toMatchObject({ onLedger: false });
   });
 
   it('checks a receipt split off for a buyer against its original intake', async () => {

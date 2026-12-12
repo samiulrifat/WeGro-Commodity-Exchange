@@ -30,13 +30,11 @@ import { holdsRole } from '@/app/navigation';
 const PAGE_SIZE = 12;
 const TABS: ReceiptTab[] = [
   'all',
-  'pending',
   'recheck',
   'issued',
   'expiring',
   'collected',
   'sold_out',
-  'rejected',
 ];
 
 /**

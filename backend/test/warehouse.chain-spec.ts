@@ -32,6 +32,8 @@ describe('Warehouse (node + database)', () => {
   let siteId: string;
   let receiptA: string;
   let receiptB: string;
+  /** The first QC, issued and then taken in. */
+  let qcA: string;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -71,7 +73,9 @@ describe('Warehouse (node + database)', () => {
   /** Maize at the test site: moisture at most 14%, aflatoxin 20 ppb, 1-tonne lots. */
   const PRODUCT = `MAIZE-${RUN}`;
 
-  const intake = async (over: object = {}) => ({
+  /** What the inspector records of the seller's crop at the test site. */
+  const check = async (over: object = {}) => ({
+    siteId,
     sellerId: user.seller.id,
     productCode: PRODUCT,
     readings: [
@@ -81,6 +85,21 @@ describe('Warehouse (node + database)', () => {
     quantity: 5000,
     bagCount: 100,
     moisturePercent: '13.50',
+    checkedOn: await day(),
+    ...over,
+  });
+
+  /** The inspector's QC for the crop: its id. */
+  const qc = async (over: object = {}): Promise<string> =>
+    (
+      await as(t.inspector)
+        .post('/quality-checks', await check(over))
+        .expect(201)
+    ).body.data.id as string;
+
+  /** What the operator records taking the QC's crop in. */
+  const intake = async (qualityCheckId: string, over: object = {}) => ({
+    qualityCheckId,
     storageBay: 'Bay C-4',
     intakeDate: await day(),
     expiresOn: await day(180),
@@ -90,15 +109,19 @@ describe('Warehouse (node + database)', () => {
   /** Every unit of a lot. */
   const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-  /** Recorded by the operator and confirmed by the inspector: an issued receipt's id. */
-  const issued = async (over: object = {}): Promise<string> => {
-    const id = (
+  /** Checked by the inspector and taken in by the operator: an issued receipt's id. */
+  const issued = async (
+    over: { quantity?: number; expiresOn?: string } = {},
+  ): Promise<string> => {
+    const { expiresOn, ...checked } = over;
+    return (
       await as(t.warehouse)
-        .post('/warehouse-receipts', await intake(over))
+        .post(
+          '/warehouse-receipts',
+          await intake(await qc(checked), expiresOn ? { expiresOn } : {}),
+        )
         .expect(201)
     ).body.data.id as string;
-    await as(t.inspector).post(`/warehouse-receipts/${id}/confirm`).expect(200);
-    return id;
   };
 
   const notesOf = async (token: string, kind: string) =>
@@ -222,7 +245,7 @@ describe('Warehouse (node + database)', () => {
       const sites = (await as(t.inspector).get('/warehouse-sites').expect(200))
         .body.data as Array<{ id: string }>;
       expect(sites.map((x) => x.id)).toEqual([siteId]);
-      // They confirm, not record: no intake of their own.
+      // They check crop, the operator takes it in: no intake of their own.
       await as(t.inspector).post('/warehouse-receipts', {}).expect(403);
 
       // What they cover shows before their access is taken away.
@@ -242,7 +265,7 @@ describe('Warehouse (node + database)', () => {
       await as(t.admin).delete(`${path()}/${user.inspector.id}`).expect(200);
       expect(await notes('site.inspection-ended')).toHaveLength(1);
       await as(t.inspector).get(`/warehouse-sites/${siteId}`).expect(404);
-      // Back on: they confirm the intakes below.
+      // Back on: they check the crop below.
       await as(t.admin).put(`${path()}/${user.inspector.id}`).expect(200);
     });
   });
@@ -269,7 +292,7 @@ describe('Warehouse (node + database)', () => {
         .expect(201);
     });
 
-    it('finds the depositing seller by their exact phone number, for an operator only', async () => {
+    it('finds the depositing seller by their exact phone number, for site staff only', async () => {
       const phoneOf = async (id: string) =>
         (await as(t.admin).get(`/participants/${id}`).expect(200)).body.data
           .phone as string;
@@ -298,19 +321,75 @@ describe('Warehouse (node + database)', () => {
         expect(none.body.code).toBe('SELLER_NOT_FOUND');
       }
       await as(t.warehouse).get('/warehouse-receipts/depositor').expect(400);
+      // The inspector checking their crop finds them too.
+      await as(t.inspector)
+        .get(`/warehouse-receipts/depositor?phone=${local}`)
+        .expect(200);
       await as(t.buyer)
         .get(`/warehouse-receipts/depositor?phone=${local}`)
         .expect(403);
     });
 
-    it('records an intake, which waits for an inspector of the site', async () => {
+    it('has the inspector check the crop and issue a QC, which the seller and the site see', async () => {
+      const res = await as(t.inspector)
+        .post('/quality-checks', await check())
+        .expect(201);
+      const id = res.body.data.id as string;
+      expect(id).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(res.body.data).toMatchObject({
+        status: 'issued',
+        quantity: 5000,
+        seller: { id: user.seller.id, name: 'Demo Seller' },
+        inspector: { id: user.inspector.id, name: 'Demo Quality Inspector' },
+        site: { id: siteId },
+        product: { code: PRODUCT },
+        produce: { code: 'MAIZE', unit: 'kg' },
+        readings: [
+          { measure: 'MOISTURE', value: '13.5' },
+          { measure: 'AFLATOXIN', value: '8' },
+        ],
+        moisturePercent: '13.5',
+        checkedOn: await day(),
+        validUntil: await day(6),
+        expired: false,
+        receiptId: null,
+      });
+      // The seller has it to show; the site's operators are told it comes.
+      await as(t.seller).get(`/quality-checks/${id}`).expect(200);
+      await as(t.buyer).get(`/quality-checks/${id}`).expect(403);
+      expect(
+        (await notesOf(t.seller, 'qc.issued')).map((n) => n.subject?.id),
+      ).toContain(id);
+      expect(
+        (await notesOf(t.warehouse, 'qc.awaiting-intake')).map(
+          (n) => n.subject?.id,
+        ),
+      ).toContain(id);
+      // The operator finds it among the seller's open ones.
+      const open = await as(t.warehouse)
+        .get(`/quality-checks?sellerId=${user.seller.id}&status=issued`)
+        .expect(200);
+      expect(open.body.data.map((q: { id: string }) => q.id)).toContain(id);
+      // Found by its number too.
+      const byNumber = await as(t.admin)
+        .get(`/quality-checks?q=QC-${id.slice(2, 10)}`)
+        .expect(200);
+      expect(byNumber.body.data.map((q: { id: string }) => q.id)).toEqual([id]);
+      // Only an inspector issues one.
+      await as(t.warehouse)
+        .post('/quality-checks', await check())
+        .expect(403);
+      qcA = id;
+    });
+
+    it('has the operator take the crop in against the QC: the receipt is issued at once', async () => {
       const res = await as(t.warehouse)
-        .post('/warehouse-receipts', await intake())
+        .post('/warehouse-receipts', await intake(qcA))
         .expect(201);
       receiptA = res.body.data.id;
       expect(receiptA).toMatch(/^0x[0-9a-f]{64}$/);
       expect(res.body.data).toMatchObject({
-        status: 'pending',
+        status: 'issued',
         quantity: 5000,
         owner: { kind: 'seller', id: user.seller.id, name: 'Demo Seller' },
         site: { id: siteId },
@@ -323,7 +402,14 @@ describe('Warehouse (node + database)', () => {
           ],
           // Five whole 1-tonne lots of ten 100 kg units.
           placements: [1, 2, 3, 4, 5].map((lot) => ({ lot, units: ALL })),
-          decidedBy: null,
+          qualityCheck: {
+            id: qcA,
+            checkedOn: await day(),
+            inspector: {
+              id: user.inspector.id,
+              name: 'Demo Quality Inspector',
+            },
+          },
           bagCount: 100,
           moisturePercent: '13.5',
           storageBay: 'Bay C-4',
@@ -331,54 +417,27 @@ describe('Warehouse (node + database)', () => {
         expired: false,
         verifyUrl: `http://localhost:5173/verify/receipt/${receiptA}`,
       });
-      // Not a receipt yet: the public check does not vouch for it.
       expect(
         (await http.get(`/api/verify/receipts/${receiptA}`).expect(200)).body
           .data.genuine,
-      ).toBe(false);
-      // The depositor sees it waiting; the site's inspector is asked to check it.
-      await as(t.seller).get(`/warehouse-receipts/${receiptA}`).expect(200);
-      expect(
-        (await notesOf(t.inspector, 'intake.awaiting-inspection')).map(
-          (n) => n.subject?.id,
-        ),
-      ).toContain(receiptA);
-      expect(
-        (await notesOf(t.seller, 'intake.recorded')).map((n) => n.subject?.id),
-      ).toContain(receiptA);
-      const queue = await as(t.inspector)
-        .get('/warehouse-receipts?status=pending&limit=100')
+      ).toBe(true);
+      // The QC is used up, pointing at its receipt.
+      const used = await as(t.inspector)
+        .get(`/quality-checks/${qcA}`)
         .expect(200);
-      expect(queue.body.data.map((r: { id: string }) => r.id)).toContain(
-        receiptA,
-      );
-    });
-
-    it('issues the receipt when the inspector confirms, and only then', async () => {
-      // Not the operator, not twice, not before a reason is given for a rejection.
-      await as(t.warehouse)
-        .post(`/warehouse-receipts/${receiptA}/confirm`)
-        .expect(403);
-      const res = await as(t.inspector)
-        .post(`/warehouse-receipts/${receiptA}/confirm`)
-        .expect(200);
-      expect(res.body.data).toMatchObject({
-        status: 'issued',
-        intake: {
-          decidedBy: { id: user.inspector.id, name: 'Demo Quality Inspector' },
-        },
+      expect(used.body.data).toMatchObject({
+        status: 'used',
+        receiptId: receiptA,
       });
-      const again = await as(t.inspector)
-        .post(`/warehouse-receipts/${receiptA}/confirm`)
+      const again = await as(t.warehouse)
+        .post('/warehouse-receipts', await intake(qcA))
         .expect(409);
-      expect(again.body.code).toBe('INTAKE_NOT_PENDING');
+      expect(again.body.code).toBe('QC_NOT_OPEN');
       expect(
         (await notesOf(t.seller, 'receipt.issued')).map((n) => n.subject?.id),
       ).toContain(receiptA);
       expect(
-        (await notesOf(t.warehouse, 'intake.confirmed')).map(
-          (n) => n.subject?.id,
-        ),
+        (await notesOf(t.inspector, 'qc.used')).map((n) => n.subject?.id),
       ).toContain(receiptA);
       // The next intake starts a sixth lot.
       receiptB = await issued({ quantity: 800 });
@@ -394,66 +453,56 @@ describe('Warehouse (node + database)', () => {
       expect(site.body.data.unitsUsed).toBe(58);
     });
 
-    it('frees the lot places of an intake the inspector rejects', async () => {
-      // 200 kg take lot 6's last units beside receipt B's 800; 300 kg start lot 7.
-      const c = (
-        await as(t.warehouse)
-          .post('/warehouse-receipts', await intake({ quantity: 500 }))
-          .expect(201)
-      ).body.data;
-      expect(c.intake.placements).toEqual([
-        { lot: 6, units: [9, 10] },
-        { lot: 7, units: [1, 2, 3] },
-      ]);
+    it('lets an inspector withdraw an unused QC, which can then not be taken in', async () => {
+      const id = await qc({ quantity: 500 });
       await as(t.inspector)
-        .post(`/warehouse-receipts/${c.id}/reject`, { reason: 'no' })
+        .post(`/quality-checks/${id}/withdraw`, { reason: 'no' })
         .expect(400);
-      const rejected = await as(t.inspector)
-        .post(`/warehouse-receipts/${c.id}/reject`, {
-          reason: 'Moisture 16.2% on re-sampling',
+      await as(t.warehouse)
+        .post(`/quality-checks/${id}/withdraw`, { reason: 'Wrong scale used' })
+        .expect(403);
+      const withdrawn = await as(t.inspector)
+        .post(`/quality-checks/${id}/withdraw`, {
+          reason: 'Weighed on the wrong scale',
         })
         .expect(200);
-      expect(rejected.body.data).toMatchObject({
-        status: 'rejected',
-        intake: {
-          rejectionReason: 'Moisture 16.2% on re-sampling',
-          decidedBy: { id: user.inspector.id },
-        },
+      expect(withdrawn.body.data).toMatchObject({
+        status: 'withdrawn',
+        withdrawalReason: 'Weighed on the wrong scale',
       });
-      const held: Array<{ receipt_id: string }> = await db.query(
-        `SELECT DISTINCT receipt_id FROM lot_units WHERE site_id = $1 AND lot IN (6, 7)`,
-        [siteId],
-      );
-      expect(held.map((h) => h.receipt_id)).toEqual([receiptB]);
       for (const token of [t.warehouse, t.seller]) {
         expect(
-          (await notesOf(token, 'intake.rejected')).map((n) => n.subject?.id),
-        ).toContain(c.id);
+          (await notesOf(token, 'qc.withdrawn')).map((n) => n.subject?.id),
+        ).toContain(id);
       }
-      await as(t.inspector)
-        .post(`/warehouse-receipts/${c.id}/confirm`)
+      const late = await as(t.warehouse)
+        .post('/warehouse-receipts', await intake(id))
         .expect(409);
-      // The next intake takes those places again.
+      expect(late.body.code).toBe('QC_NOT_OPEN');
+      const twice = await as(t.inspector)
+        .post(`/quality-checks/${id}/withdraw`, { reason: 'Again, wrongly' })
+        .expect(409);
+      expect(twice.body.code).toBe('QC_NOT_OPEN');
+      // It held no lot places: the next intake takes lot 6's last units.
       const d = (
         await as(t.warehouse)
-          .post('/warehouse-receipts', await intake({ quantity: 200 }))
+          .post(
+            '/warehouse-receipts',
+            await intake(await qc({ quantity: 200 })),
+          )
           .expect(201)
       ).body.data;
       expect(d.intake.placements).toEqual([{ lot: 6, units: [9, 10] }]);
-      await as(t.inspector)
-        .post(`/warehouse-receipts/${d.id}/confirm`)
-        .expect(200);
     });
 
-    it('refuses bad details and readings, anyone but a seller, and anyone but a site operator', async () => {
-      const bad = await as(t.warehouse)
+    it('refuses bad details and readings, anyone but a seller, and anyone but the site’s staff', async () => {
+      const bad = await as(t.inspector)
         .post(
-          '/warehouse-receipts',
-          await intake({
+          '/quality-checks',
+          await check({
             quantity: 250,
             moisturePercent: '13.55',
-            intakeDate: await day(2),
-            expiresOn: await day(-1),
+            checkedOn: await day(2),
             readings: [{ measure: 'MOISTURE', value: '15.0' }],
           }),
         )
@@ -461,28 +510,58 @@ describe('Warehouse (node + database)', () => {
       expect(
         bad.body.details.problems.map((p: { code: string }) => p.code),
       ).toEqual([
-        'INTAKE_IN_FUTURE',
-        'EXPIRY_IN_PAST',
-        'EXPIRES_BEFORE_INTAKE',
+        'CHECK_IN_FUTURE',
         'QUANTITY_NOT_WHOLE_UNITS',
         'READING_OVER_LIMIT',
         'READING_MISSING',
         'MEASUREMENT_NOT_A_NUMBER',
       ]);
+      const old = await as(t.inspector)
+        .post('/quality-checks', await check({ checkedOn: await day(-7) }))
+        .expect(422);
+      expect(old.body.details.problems[0].code).toBe('CHECK_TOO_OLD');
 
-      const unknown = await as(t.warehouse)
-        .post('/warehouse-receipts', await intake({ productCode: 'NOPE' }))
+      const unknown = await as(t.inspector)
+        .post('/quality-checks', await check({ productCode: 'NOPE' }))
         .expect(404);
       expect(unknown.body.code).toBe('PRODUCT_NOT_FOUND');
       for (const sellerId of [user.buyer.id, randomUUID()]) {
-        const notSeller = await as(t.warehouse)
-          .post('/warehouse-receipts', await intake({ sellerId }))
+        const notSeller = await as(t.inspector)
+          .post('/quality-checks', await check({ sellerId }))
           .expect(422);
         expect(notSeller.body.code).toBe('SELLER_NOT_FOUND');
       }
       await as(t.admin)
-        .post('/warehouse-receipts', await intake())
+        .post('/quality-checks', await check())
         .expect(403);
+      // Taking in: dates in order, a QC of this site.
+      const id = await qc({ quantity: 100 });
+      const dates = await as(t.warehouse)
+        .post(
+          '/warehouse-receipts',
+          await intake(id, {
+            intakeDate: await day(2),
+            expiresOn: await day(-1),
+          }),
+        )
+        .expect(422);
+      expect(
+        dates.body.details.problems.map((p: { code: string }) => p.code),
+      ).toEqual([
+        'INTAKE_IN_FUTURE',
+        'EXPIRY_IN_PAST',
+        'EXPIRES_BEFORE_INTAKE',
+      ]);
+      const none = await as(t.warehouse)
+        .post('/warehouse-receipts', await intake(`0x${'0'.repeat(64)}`))
+        .expect(404);
+      expect(none.body.code).toBe('QC_NOT_FOUND');
+      await as(t.admin)
+        .post('/warehouse-receipts', await intake(id))
+        .expect(403);
+      await as(t.inspector)
+        .post(`/quality-checks/${id}/withdraw`, { reason: 'Test left over' })
+        .expect(200);
     });
   });
 
@@ -1067,14 +1146,20 @@ describe('Warehouse (node + database)', () => {
     });
 
     it('closes a site to new goods and operators, keeping what it holds', async () => {
+      const waiting = await qc({ quantity: 100 });
       const closed = await as(t.admin)
         .post(`/warehouse-sites/${siteId}/close`)
         .expect(200);
       expect(closed.body.data.closed).toBe(true);
+      // A QC checked before it closed is not taken in; no new one is issued.
       const refused = await as(t.warehouse)
-        .post('/warehouse-receipts', await intake())
+        .post('/warehouse-receipts', await intake(waiting))
         .expect(409);
       expect(refused.body.code).toBe('SITE_CLOSED');
+      const noCheck = await as(t.inspector)
+        .post('/quality-checks', await check())
+        .expect(409);
+      expect(noCheck.body.code).toBe('SITE_CLOSED');
       const held = await as(t.warehouse)
         .get(`/warehouse-receipts/${receiptA}`)
         .expect(200);
@@ -1149,8 +1234,11 @@ describe('Warehouse (node + database)', () => {
         units: await db.query(
           'SELECT site_id, lot, unit, receipt_id FROM lot_units ORDER BY site_id, lot, unit',
         ),
-        decided: await db.query(
-          'SELECT id, decided_by_id FROM warehouse_receipts ORDER BY id',
+        checks: await db.query(
+          'SELECT id, status, receipt_id, used_at IS NULL AS unused FROM quality_checks ORDER BY id',
+        ),
+        fromChecks: await db.query(
+          'SELECT id, quality_check_id FROM warehouse_receipts ORDER BY id',
         ),
       });
       const indexer = chain.app.get(EventIndexerService);

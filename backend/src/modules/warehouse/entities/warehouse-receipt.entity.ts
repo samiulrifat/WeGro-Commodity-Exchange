@@ -24,11 +24,11 @@ export interface LotPlacement {
 
 /**
  * A warehouse receipt, keyed by its ledger id, from the intake on. An
- * operator records the intake of a standard product (readings against its
- * quality limits, the lots it went into: fingerprinted as detailsHash); an
- * inspector of the site confirms it, which issues the receipt, or rejects it.
- * Receipts split off to buyers by a trade (parentId set) copy their parent's
- * record. Status, owner, quantity and expiry mirror the ledger.
+ * operator takes crop in against an inspector's quality certificate (QC),
+ * which issues the receipt at once: the QC's product, weight and readings,
+ * and the lots the crop went into (fingerprinted as detailsHash). Receipts
+ * split off to buyers by a trade (parentId set) copy their parent's record.
+ * Status, owner, quantity and expiry mirror the ledger.
  */
 @Entity('warehouse_receipts')
 @Index('ix_warehouse_receipts_site_status', ['siteId', 'status'])
@@ -36,7 +36,7 @@ export interface LotPlacement {
 @Index('ix_warehouse_receipts_parent', ['parentId'])
 @Check(
   'ck_warehouse_receipts_status',
-  `"status" IN ('submitted', 'pending', 'rejected', 'issued', 'collected', 'sold_out')`,
+  `"status" IN ('submitted', 'issued', 'collected', 'sold_out')`,
 )
 @Check(
   'ck_warehouse_receipts_quantity',
@@ -84,6 +84,10 @@ export class WarehouseReceipt {
   @Column({ type: 'char', length: 66, nullable: true })
   parentId: string | null;
 
+  /** The QC it was taken in against; a part sold off carries its parent's. */
+  @Column({ type: 'char', length: 66, nullable: true })
+  qualityCheckId: string | null;
+
   // --- Intake record (as fingerprinted) ---
 
   @Column({ type: 'int', nullable: true })
@@ -117,17 +121,6 @@ export class WarehouseReceipt {
 
   @Column({ type: 'timestamptz', nullable: true })
   collectedAt: Date | null;
-
-  /** The inspector who confirmed or rejected the intake, and when. */
-  @Column({ type: 'uuid', nullable: true })
-  decidedById: string | null;
-
-  @Column({ type: 'timestamptz', nullable: true })
-  decidedAt: Date | null;
-
-  /** Why the inspector rejected it; its fingerprint is on the ledger. */
-  @Column({ type: 'varchar', length: 500, nullable: true })
-  rejectionReason: string | null;
 
   @Column({
     type: 'bigint',

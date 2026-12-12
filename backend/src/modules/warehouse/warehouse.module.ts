@@ -6,6 +6,7 @@ import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
 import { LotUnit } from './entities/lot-unit.entity';
+import { QualityCheck } from './entities/quality-check.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { Product } from '../products/entities/product.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
@@ -13,10 +14,12 @@ import {
   ReceiptVerifyController,
   WarehouseController,
 } from './warehouse.controller';
+import { QualityChecksController } from './quality-checks.controller';
+import { QualityChecksService } from './quality-checks.service';
 import { WarehouseLedgerSync } from './warehouse-ledger.sync';
 import { WarehouseService } from './warehouse.service';
 
-/** Warehouse sites, their operators and inspectors, and receipts with public QR verification (WarehouseReceipt). */
+/** Warehouse sites, their operators and inspectors, quality certificates, and receipts with public QR verification (WarehouseReceipt). */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
@@ -26,13 +29,18 @@ import { WarehouseService } from './warehouse.service';
       WarehouseReceipt,
       ReceiptRecheck,
       LotUnit,
+      QualityCheck,
       Product,
     ]),
     CatalogModule,
     UsersModule,
   ],
-  controllers: [WarehouseController, ReceiptVerifyController],
-  providers: [WarehouseService, WarehouseLedgerSync],
-  exports: [WarehouseService],
+  controllers: [
+    WarehouseController,
+    QualityChecksController,
+    ReceiptVerifyController,
+  ],
+  providers: [WarehouseService, QualityChecksService, WarehouseLedgerSync],
+  exports: [WarehouseService, QualityChecksService],
 })
 export class WarehouseModule {}

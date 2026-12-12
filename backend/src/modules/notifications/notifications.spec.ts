@@ -35,7 +35,7 @@ describe('notification rules', () => {
     for (const [contract, name] of [
       ['AccessRegistry', 'ParticipantRegistered'],
       ['WarehouseReceipt', 'ReceiptIssued'],
-      ['WarehouseReceipt', 'IntakeRecorded'],
+      ['WarehouseReceipt', 'QualityCheckIssued'],
       ['WarehouseReceipt', 'RecheckRecorded'],
       ['CashLedger', 'WithdrawalRequested'],
     ]) {

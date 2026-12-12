@@ -43,18 +43,9 @@ export function daysLeft(expiresOn: string, today = todayBd()): number {
 }
 
 export type ReceiptTab =
-  | 'all'
-  | 'pending'
-  | 'recheck'
-  | 'rejected'
-  | 'issued'
-  | 'expiring'
-  | 'collected'
-  | 'sold_out';
+  'all' | 'recheck' | 'issued' | 'expiring' | 'collected' | 'sold_out';
 const TABS = new Set<string>([
-  'pending',
   'recheck',
-  'rejected',
   'issued',
   'expiring',
   'collected',

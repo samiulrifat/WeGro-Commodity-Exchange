@@ -174,47 +174,15 @@ export class QualityReadingDto {
   value: string | number;
 }
 
-export class IssueReceiptDto extends IntakeFieldsDto {
+/** An operator takes crop in against a seller's QC: the receipt is issued at once. */
+export class IssueReceiptDto {
   @ApiProperty({
-    format: 'uuid',
-    description: 'The verified seller who deposited the goods',
+    example: '0x…',
+    description:
+      'The QC the seller presents: issued by an inspector of your site, not yet used',
   })
-  @IsUUID('4')
-  sellerId: string;
-
-  @ApiProperty({
-    example: 'MAIZE-BOG',
-    description: 'The standard product taken in, kept at your site',
-  })
-  @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
-  productCode: string;
-
-  @ApiProperty({
-    type: [QualityReadingDto],
-    description: 'One reading for each of the product’s quality limits',
-  })
-  @IsArray()
-  @ArrayMaxSize(10)
-  @ValidateNested({ each: true })
-  @Type(() => QualityReadingDto)
-  readings: QualityReadingDto[];
-
-  @ApiPropertyOptional({
-    example: 'MAIZE',
-    description: 'The product’s crop; when given, it must be that crop',
-  })
-  @IsOptional()
-  @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
-  produceCode?: string;
-
-  @ApiProperty({
-    example: 5300,
-    description: 'Kilograms, a multiple of 100 (one warehouse unit)',
-  })
-  @IsInt()
-  @Min(1)
-  @Max(1_000_000_000_000)
-  quantity: number;
+  @Matches(/^0x[0-9a-fA-F]{64}$/, { message: '$property must be a QC id' })
+  qualityCheckId: string;
 
   @ApiProperty({ example: '2026-10-12', description: 'Day the goods came in' })
   @IsDateString({ strict: true })
@@ -223,6 +191,20 @@ export class IssueReceiptDto extends IntakeFieldsDto {
   @ApiProperty({ example: '2027-04-12', description: 'Valid through this day' })
   @IsDateString({ strict: true })
   expiresOn: string;
+
+  @ApiPropertyOptional({ example: 'Bay C-4', type: String })
+  @IsOptional()
+  @Text()
+  @IsString()
+  @MaxLength(40)
+  storageBay?: string | null;
+
+  @ApiPropertyOptional({ maxLength: 1000, type: String })
+  @IsOptional()
+  @Text()
+  @IsString()
+  @MaxLength(1000)
+  notes?: string | null;
 }
 
 export class RecheckDto extends IntakeFieldsDto {
@@ -292,7 +274,7 @@ export class ListReceiptsQueryDto extends PaginationQueryDto {
 
 // --- Responses ---
 
-class NamedDto {
+export class NamedDto {
   @ApiProperty()
   id: string;
 
@@ -399,7 +381,7 @@ class LotUnitDto {
   owner: { id: string; name: string };
 
   @ApiProperty({
-    description: 'Its receipt is an intake still waiting for an inspector',
+    description: 'Its receipt is being taken in: not on the ledger yet',
   })
   pending: boolean;
 }
@@ -426,6 +408,17 @@ export class ProductRefDto {
   nameBn: string;
 }
 
+export class QcRefDto {
+  @ApiProperty({ example: '0x…', description: 'The QC’s ledger id' })
+  id: string;
+
+  @ApiProperty({ example: '2026-10-12' })
+  checkedOn: string;
+
+  @ApiProperty({ type: NamedDto, description: 'The inspector who issued it' })
+  inspector: { id: string; name: string };
+}
+
 export class IntakeDto {
   @ApiProperty({ type: [ReadingViewDto] })
   readings: ReadingViewDto[];
@@ -434,17 +427,12 @@ export class IntakeDto {
   placements: PlacementDto[];
 
   @ApiPropertyOptional({
-    type: NamedDto,
+    type: () => QcRefDto,
     nullable: true,
-    description: 'The inspector who confirmed or rejected it',
+    description:
+      'The QC it was taken in against; null on receipts from before QCs',
   })
-  decidedBy: { id: string; name: string } | null;
-
-  @ApiPropertyOptional({ nullable: true, type: Date })
-  decidedAt: Date | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  rejectionReason: string | null;
+  qualityCheck: QcRefDto | null;
 
   @ApiPropertyOptional({ nullable: true, type: Number })
   bagCount: number | null;
@@ -672,7 +660,7 @@ export class ListLotsQueryDto extends PaginationQueryDto {
   productCode?: string;
 }
 
-export class RejectIntakeDto {
+export class ReasonDto {
   @ApiProperty({
     example: 'Moisture 16.2% on re-sampling, above the 14% limit',
     minLength: 3,

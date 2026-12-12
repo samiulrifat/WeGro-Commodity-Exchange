@@ -236,13 +236,18 @@ export type PlacementDto = {
   /** Its units (1-10, 100 kg each) taken at intake */
   units: number[];
 };
+export type QcRefDto = {
+  /** The QC’s ledger id */
+  id: string;
+  checkedOn: string;
+  /** The inspector who issued it */
+  inspector: NamedDto;
+};
 export type IntakeDto = {
   readings: ReadingViewDto[];
   placements: PlacementDto[];
-  /** The inspector who confirmed or rejected it */
-  decidedBy?: NamedDto | null;
-  decidedAt?: string | null;
-  rejectionReason?: string | null;
+  /** The QC it was taken in against; null on receipts from before QCs */
+  qualityCheck?: QcRefDto | null;
   bagCount?: number | null;
   moisturePercent?: string | null;
   storageBay?: string | null;
@@ -260,8 +265,7 @@ export type ReceiptDto = {
   /** Still held under this receipt */
   quantity: number;
   originalQuantity: number;
-  status:
-    'submitted' | 'pending' | 'rejected' | 'issued' | 'collected' | 'sold_out';
+  status: 'submitted' | 'issued' | 'collected' | 'sold_out';
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;

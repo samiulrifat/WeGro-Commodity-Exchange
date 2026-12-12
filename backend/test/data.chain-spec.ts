@@ -571,18 +571,19 @@ describe('Data tools (node + database)', () => {
         { status: 'disputed', quantity: 500, handed_over: null },
         { status: 'requested', quantity: 1000, handed_over: null },
       ]);
-      // Five deposits, the farmers' seven (one on day 30) and half a tonne
-      // waiting for the inspector, and a receipt for each buyer's part.
+      // Five deposits, the farmers' seven (one on day 30) and a receipt for
+      // each buyer's part.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
         ),
-      ).toBe(13);
-      // Work waiting at the sites: that intake, a re-check of the open
+      ).toBe(12);
+      // Work waiting at the sites: half a tonne checked by the inspector and
+      // not yet taken in, a re-check of the open
       // orders' receipt, and the stored crop's term ending in ten days.
       expect(
         await db.query(
-          `SELECT quantity::int FROM warehouse_receipts WHERE status = 'pending'`,
+          `SELECT quantity::int FROM quality_checks WHERE status = 'issued'`,
         ),
       ).toEqual([{ quantity: 500 }]);
       expect(

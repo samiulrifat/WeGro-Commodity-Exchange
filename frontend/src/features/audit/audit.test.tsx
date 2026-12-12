@@ -359,6 +359,7 @@ describe('audit helpers', () => {
       participant: '/people/x',
       'warehouse-site': '/warehouse/sites',
       receipt: '/warehouse/receipts/x',
+      'quality-check': '/warehouse/quality-checks/x',
       order: '/exchange/orders/x',
       product: '/catalog/products/x',
       'pay-in': '/cash/pay-ins/x',
@@ -370,6 +371,9 @@ describe('audit helpers', () => {
       expect(recordPage(type, 'x')).toBe(path);
     expect(shortId('product', 'MAIZE-BOGURA')).toBe('MAIZE-BOGURA');
     expect(shortId('receipt', '0x1234567890abcdef')).toBe('0x12345678…');
+    expect(shortId('quality-check', '0x1234567890abcdef')).toBe(
+      '0x12345678…',
+    );
     expect(shortId('participant', PERSON)).toBe('11111111');
     expect(humanize('PartTransferred')).toBe('Part Transferred');
   });

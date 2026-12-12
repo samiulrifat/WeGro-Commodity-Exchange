@@ -40,7 +40,7 @@ import {
   LotDto,
   ListSitesQueryDto,
   RecheckDto,
-  RejectIntakeDto,
+  ReasonDto,
   ReceiptDetailDto,
   ReceiptDto,
   ReceiptVerificationDto,
@@ -224,7 +224,7 @@ export class WarehouseController {
   @ApiCreatedResponse({
     type: ReceiptDetailDto,
     description:
-      'An intake recorded on the ledger, waiting for an inspector of the site; the receipt is issued to the depositing seller when one confirms it',
+      'The crop taken in against an inspector’s QC of your site: the receipt is issued to the seller at once',
   })
   issue(
     @CurrentUser() actor: AuthUser,
@@ -234,7 +234,7 @@ export class WarehouseController {
   }
 
   @Get('warehouse-receipts/depositor')
-  @Roles(Role.WAREHOUSE)
+  @Roles(...SITE_STAFF)
   @ApiOkResponse({
     type: PersonRefDto,
     description: 'The verified seller with exactly this phone number',
@@ -265,35 +265,6 @@ export class WarehouseController {
     @Param('id', receiptId) id: string,
   ): Promise<ReceiptDetailDto> {
     return this.warehouse.findOne(actor, id);
-  }
-
-  @Post('warehouse-receipts/:id/confirm')
-  @Roles(Role.INSPECTOR)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: ReceiptDetailDto,
-    description: 'An inspector of the site confirmed the intake: issued',
-  })
-  confirm(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', receiptId) id: string,
-  ): Promise<ReceiptDetailDto> {
-    return this.warehouse.confirm(actor, id);
-  }
-
-  @Post('warehouse-receipts/:id/reject')
-  @Roles(Role.INSPECTOR)
-  @HttpCode(HttpStatus.OK)
-  @ApiOkResponse({
-    type: ReceiptDetailDto,
-    description: 'An inspector of the site rejected the intake. Final.',
-  })
-  reject(
-    @CurrentUser() actor: AuthUser,
-    @Param('id', receiptId) id: string,
-    @Body() dto: RejectIntakeDto,
-  ): Promise<ReceiptDetailDto> {
-    return this.warehouse.reject(actor, id, dto.reason);
   }
 
   @Post('warehouse-receipts/:id/extend')
@@ -337,7 +308,7 @@ export class WarehouseController {
   rejectRecheck(
     @CurrentUser() actor: AuthUser,
     @Param('id', receiptId) id: string,
-    @Body() dto: RejectIntakeDto,
+    @Body() dto: ReasonDto,
   ): Promise<ReceiptDetailDto> {
     return this.warehouse.rejectRecheck(actor, id, dto.reason);
   }

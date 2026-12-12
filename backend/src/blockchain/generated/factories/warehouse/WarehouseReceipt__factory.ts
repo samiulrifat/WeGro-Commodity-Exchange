@@ -38,17 +38,6 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "IntakeNotPending",
-    "type": "error"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "uint64",
         "name": "expiresAt",
         "type": "uint64"
@@ -229,6 +218,28 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "QualityCheckExists",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "QualityCheckExpired",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
         "name": "receiptId",
         "type": "bytes32"
       }
@@ -327,6 +338,22 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "SiteNotFound",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "enum WarehouseReceipt.QcStatus",
+        "name": "status",
+        "type": "uint8"
+      }
+    ],
+    "name": "WrongQcStatus",
     "type": "error"
   },
   {
@@ -469,105 +496,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "indexed": true,
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "inspectorId",
-        "type": "bytes32"
-      }
-    ],
-    "name": "IntakeConfirmed",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "siteId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "owner",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "productId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "quantity",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint64",
-        "name": "expiresAt",
-        "type": "uint64"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "detailsHash",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "recordedBy",
-        "type": "bytes32"
-      }
-    ],
-    "name": "IntakeRecorded",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": true,
-        "internalType": "bytes32",
-        "name": "inspectorId",
-        "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "IntakeRejected",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
-        "indexed": true,
         "internalType": "address",
         "name": "account",
         "type": "address"
@@ -643,6 +571,111 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "ProductRegistrySet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "owner",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "productId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint256",
+        "name": "quantity",
+        "type": "uint256"
+      },
+      {
+        "indexed": false,
+        "internalType": "uint64",
+        "name": "validUntil",
+        "type": "uint64"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "detailsHash",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "QualityCheckIssued",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "operatorId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "QualityCheckUsed",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "inspectorId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "reasonHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "QualityCheckWithdrawn",
     "type": "event"
   },
   {
@@ -1082,19 +1115,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "type": "bytes32"
       }
     ],
-    "name": "confirmIntake",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      }
-    ],
     "name": "confirmRecheck",
     "outputs": [],
     "stateMutability": "nonpayable",
@@ -1135,11 +1155,11 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "receiptId",
+        "name": "qcId",
         "type": "bytes32"
       }
     ],
-    "name": "getIntake",
+    "name": "getQualityCheck",
     "outputs": [
       {
         "components": [
@@ -1165,7 +1185,12 @@ import type { NonPayableOverrides } from "../../common.js"
           },
           {
             "internalType": "uint64",
-            "name": "expiresAt",
+            "name": "issuedAt",
+            "type": "uint64"
+          },
+          {
+            "internalType": "uint64",
+            "name": "validUntil",
             "type": "uint64"
           },
           {
@@ -1175,21 +1200,21 @@ import type { NonPayableOverrides } from "../../common.js"
           },
           {
             "internalType": "bytes32",
-            "name": "recordedBy",
+            "name": "inspectorId",
             "type": "bytes32"
+          },
+          {
+            "internalType": "enum WarehouseReceipt.QcStatus",
+            "name": "status",
+            "type": "uint8"
           },
           {
             "internalType": "bytes32",
-            "name": "decidedBy",
+            "name": "receiptId",
             "type": "bytes32"
-          },
-          {
-            "internalType": "enum WarehouseReceipt.IntakeStatus",
-            "name": "status",
-            "type": "uint8"
           }
         ],
-        "internalType": "struct WarehouseReceipt.Intake",
+        "internalType": "struct WarehouseReceipt.QualityCheck",
         "name": "",
         "type": "tuple"
       }
@@ -1412,6 +1437,49 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "siteId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "owner",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "productId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256",
+        "name": "quantity",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint64",
+        "name": "validUntil",
+        "type": "uint64"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "detailsHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "issueQualityCheck",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
         "name": "receiptId",
         "type": "bytes32"
       },
@@ -1528,18 +1596,8 @@ import type { NonPayableOverrides } from "../../common.js"
       },
       {
         "internalType": "bytes32",
-        "name": "owner",
+        "name": "qcId",
         "type": "bytes32"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "productId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "uint256",
-        "name": "quantity",
-        "type": "uint256"
       },
       {
         "internalType": "uint64",
@@ -1609,24 +1667,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
-        "name": "receiptId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "bytes32",
-        "name": "reasonHash",
-        "type": "bytes32"
-      }
-    ],
-    "name": "rejectIntake",
-    "outputs": [],
-    "stateMutability": "nonpayable",
     "type": "function"
   },
   {
@@ -1955,6 +1995,24 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "updateSite",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "qcId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "reasonHash",
+        "type": "bytes32"
+      }
+    ],
+    "name": "withdrawQualityCheck",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

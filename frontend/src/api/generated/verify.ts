@@ -47,16 +47,7 @@ export type ReceiptVerificationDto = {
   product?: ProductRefDto | null;
   quantity?: number | null;
   site?: ReceiptSiteDto | null;
-  status?:
-    | (
-        | 'submitted'
-        | 'pending'
-        | 'rejected'
-        | 'issued'
-        | 'collected'
-        | 'sold_out'
-      )
-    | null;
+  status?: ('submitted' | 'issued' | 'collected' | 'sold_out') | null;
   expiresOn?: string | null;
   expired: boolean;
   issuedAt?: string | null;

@@ -10,6 +10,10 @@ import {
   recheckFingerprint,
   siteFingerprint,
 } from './warehouse.service';
+import {
+  qcFingerprint,
+  qcWithdrawalFingerprint,
+} from './quality-checks.service';
 import { QualityMeasure } from '../products/product.enums';
 
 describe('Bangladesh calendar days', () => {
@@ -44,6 +48,7 @@ describe('warehouse fingerprints', () => {
     readings: [{ measure: QualityMeasure.MOISTURE, value: '13.5' }],
     placements: [{ lot: 1, units: [1, 2, 3, 4, 5] }],
     originalQuantity: 5000,
+    qualityCheckId: `0x${'ef'.repeat(32)}` as string | null,
     bagCount: 100,
     moisturePercent: '13.5',
     storageBay: 'Bay C-4',
@@ -64,9 +69,40 @@ describe('warehouse fingerprints', () => {
       { siteId: '11111111-2222-4333-8444-555555555556' },
       { ownerId: '99999999-2222-4333-8444-555555555556' },
       { id: `0x${'cd'.repeat(32)}` },
+      { qualityCheckId: `0x${'ee'.repeat(32)}` },
     ]) {
       expect(intakeFingerprint({ ...intake, ...change })).not.toBe(h);
     }
+  });
+
+  it('binds a QC to its seller, site and inspector, and changes with any detail', () => {
+    const qc = {
+      id: `0x${'ef'.repeat(32)}`,
+      siteId: intake.siteId,
+      sellerId: intake.ownerId,
+      productCode: 'MAIZE-BOG',
+      produceCode: 'MAIZE',
+      quantity: 5000,
+      readings: intake.readings,
+      bagCount: 100,
+      moisturePercent: '13.5',
+      notes: null,
+      checkedOn: '2026-10-12',
+      validUntil: '2026-10-18',
+      inspectorId: '77777777-2222-4333-8444-555555555555',
+    };
+    const h = qcFingerprint(qc);
+    for (const change of [
+      { quantity: 5100 },
+      { readings: [{ measure: QualityMeasure.MOISTURE, value: '13.6' }] },
+      { validUntil: '2026-10-19' },
+      { inspectorId: '77777777-2222-4333-8444-555555555556' },
+    ]) {
+      expect(qcFingerprint({ ...qc, ...change })).not.toBe(h);
+    }
+    expect(qcWithdrawalFingerprint(qc.id, 'wrong scale')).not.toBe(
+      qcWithdrawalFingerprint(qc.id, 'wrong seller'),
+    );
   });
 
   it('keeps sites, intakes and re-checks in separate domains', () => {

@@ -5,11 +5,7 @@ import {
   NotFoundException,
   UnprocessableEntityException,
 } from '@nestjs/common';
-import {
-  codeToBytes32,
-  uuidToBytes32,
-  ZERO_BYTES32,
-} from '../../blockchain/utils/ids';
+import { uuidToBytes32, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { bdDayEnd } from '../../common/time/bd-dates';
 import {
   actor,
@@ -32,7 +28,6 @@ import {
   intakeFingerprint,
   placeInUnits,
   recheckFingerprint,
-  rejectionFingerprint,
   WarehouseService,
   receiptNumberRange,
 } from './warehouse.service';
@@ -42,6 +37,29 @@ const SELLER_ID = randomUUID();
 const SITE = randomUUID();
 const INSPECTOR = randomUUID();
 const RECEIPT = '0x' + 'ab'.repeat(32);
+const QC_ID = '0x' + 'cd'.repeat(32);
+
+/** An inspector's QC for 1,500 kg of the seller's maize, issued yesterday. */
+const QC = {
+  id: QC_ID,
+  siteId: SITE,
+  sellerId: SELLER_ID,
+  productCode: 'MAIZE-BOG',
+  produceCode: 'MAIZE',
+  quantity: 1500,
+  readings: [
+    { measure: 'MOISTURE', value: '13.5' },
+    { measure: 'AFLATOXIN', value: '8' },
+  ],
+  bagCount: 30,
+  moisturePercent: '13.5',
+  notes: 'Dry, clean',
+  checkedOn: '2026-10-13',
+  validUntil: '2026-10-19',
+  inspectorId: INSPECTOR,
+  status: 'issued',
+  receiptId: null,
+};
 
 /** Maize kept at the operator's site, in 1-tonne lots, with two limits. */
 const MAIZE_BOG = {
@@ -109,6 +127,8 @@ describe('WarehouseService', () => {
       pendingRecheck?: object;
       /** Rows of the lot register, by receipt. */
       units?: Array<{ receipt_id: string; lot: number; unit: number }>;
+      /** The QC the operator takes in (QC by default); null: none. */
+      qc?: Partial<typeof QC> | null;
     } = {},
   ) => {
     const stored: WarehouseReceipt[] = [];
@@ -247,6 +267,11 @@ describe('WarehouseService', () => {
         ),
       ),
     });
+    const qc = opts.qc === null ? null : { ...QC, ...opts.qc };
+    const qualityChecks = fakeRepo({
+      findOneBy: jest.fn(() => Promise.resolve(qc)),
+      find: jest.fn(() => Promise.resolve(qc ? [qc] : [])),
+    });
     const chain = fakeTx();
     const service = new WarehouseService(
       config({ PUBLIC_APP_URL: 'https://app.example' }),
@@ -255,6 +280,7 @@ describe('WarehouseService', () => {
       inspectors as never,
       receipts as never,
       rechecksRepo as never,
+      qualityChecks as never,
       fakeRepo({
         findOneBy: jest.fn(
           ({ id, phoneIndex }: { id?: string; phoneIndex?: string }) =>
@@ -513,30 +539,37 @@ describe('WarehouseService', () => {
       }
     });
 
-    it('is only for an operator assigned to a site', async () => {
+    it('is only for an operator or an inspector assigned to a site', async () => {
       await expect(
         build({ site: null }).service.depositor(operator, '01711000001'),
       ).rejects.toMatchObject({ response: { code: 'NOT_SITE_OPERATOR' } });
+      const inspector = actor(Role.INSPECTOR, { id: INSPECTOR });
+      await expect(
+        build().service.depositor(inspector, '01711000001'),
+      ).rejects.toMatchObject({ response: { code: 'NOT_SITE_INSPECTOR' } });
+      await expect(
+        build({ inspectorSites: [SITE] }).service.depositor(
+          inspector,
+          '01711000001',
+        ),
+      ).resolves.toMatchObject({ id: SELLER_ID });
     });
   });
 
-  describe('recording intakes', () => {
+  describe('taking crop in against a QC', () => {
     const dto = {
-      sellerId: SELLER_ID,
-      productCode: 'MAIZE-BOG',
-      readings: [
-        { measure: 'AFLATOXIN', value: 8 },
-        { measure: 'MOISTURE', value: '13.50' },
-      ],
-      quantity: 1500,
+      qualityCheckId: QC_ID,
       intakeDate: '2026-10-14',
       expiresOn: '2027-01-31',
-      bagCount: 30,
+      storageBay: 'Bay C-4',
     };
 
-    it('records a product of the operator’s own site, with its readings and lots, for an inspector', async () => {
+    it('issues the QC’s product, weight and readings to its seller, in the site’s lots', async () => {
       const { service, stored, chain, tx } = build();
-      await service.issue(operator, dto as never);
+      await service.issue(operator, {
+        ...dto,
+        qualityCheckId: QC_ID.toUpperCase().replace('0X', '0x'),
+      });
       const r = stored[0];
       expect(r).toMatchObject({
         siteId: SITE,
@@ -544,12 +577,14 @@ describe('WarehouseService', () => {
         produceCode: 'MAIZE',
         productCode: 'MAIZE-BOG',
         status: ReceiptStatus.SUBMITTED,
+        quantity: 1500,
         originalQuantity: 1500,
-        // In the product's order, canonical.
-        readings: [
-          { measure: 'MOISTURE', value: '13.5' },
-          { measure: 'AFLATOXIN', value: '8' },
-        ],
+        qualityCheckId: QC_ID,
+        readings: QC.readings,
+        bagCount: 30,
+        moisturePercent: '13.5',
+        storageBay: 'Bay C-4',
+        notes: null,
         // An empty site: lot 1 whole, half of lot 2.
         placements: [
           { lot: 1, units: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
@@ -569,171 +604,105 @@ describe('WarehouseService', () => {
       });
       expect(chain.sent[0]).toMatchObject({
         method: 'recordIntake',
-        args: [
-          r.id,
-          uuidToBytes32(SELLER_ID),
-          codeToBytes32('MAIZE-BOG'),
-          1500,
-          bdDayEnd('2027-01-31'),
-          r.detailsHash,
-        ],
+        args: [r.id, QC_ID, bdDayEnd('2027-01-31'), r.detailsHash],
       });
     });
 
-    it('lists every problem with the dates, the crop and the readings together', async () => {
-      const err = await build()
-        .service.issue(operator, {
-          ...dto,
-          produceCode: 'PADDY',
-          quantity: 1550,
-          intakeDate: '2026-10-15',
-          expiresOn: '2026-10-13',
-          moisturePercent: '101',
-          readings: [
-            { measure: 'MOISTURE', value: '16.2' },
-            { measure: 'MOISTURE', value: '13' },
-            { measure: 'BROKEN_GRAINS', value: '2' },
-          ],
-        } as never)
-        .catch((e: UnprocessableEntityException) => e.getResponse());
-      const problems = (err as { details: { problems: object[] } }).details
-        .problems;
-      expect(problems).toEqual([
-        expect.objectContaining({
-          code: 'PRODUCT_CROP_MISMATCH',
-          details: { product: 'MAIZE-BOG', produce: 'PADDY' },
-        }),
+    it('lists every problem with the dates together', async () => {
+      const problemsOf = async (over: object) => {
+        const err = await build()
+          .service.issue(operator, { ...dto, ...over })
+          .catch((e: UnprocessableEntityException) => e.getResponse());
+        return (err as { details: { problems: object[] } }).details.problems;
+      };
+      await expect(
+        problemsOf({ intakeDate: '2026-10-15', expiresOn: '2026-10-13' }),
+      ).resolves.toEqual([
         expect.objectContaining({ code: 'INTAKE_IN_FUTURE' }),
         expect.objectContaining({ code: 'EXPIRY_IN_PAST' }),
         expect.objectContaining({ code: 'EXPIRES_BEFORE_INTAKE' }),
+      ]);
+      await expect(problemsOf({ intakeDate: '2026-10-12' })).resolves.toEqual([
         expect.objectContaining({
-          code: 'QUANTITY_NOT_WHOLE_UNITS',
-          details: { unit: 100 },
-        }),
-        expect.objectContaining({
-          code: 'READING_OVER_LIMIT',
-          details: { measure: 'MOISTURE', value: '16.2', max: '14.0' },
-        }),
-        expect.objectContaining({
-          code: 'READING_REPEATED',
-          details: { measure: 'MOISTURE' },
-        }),
-        expect.objectContaining({
-          code: 'READING_NOT_LIMITED',
-          details: { product: 'MAIZE-BOG', measure: 'BROKEN_GRAINS' },
-        }),
-        expect.objectContaining({
-          code: 'READING_MISSING',
-          details: { measure: 'AFLATOXIN' },
-        }),
-        expect.objectContaining({
-          code: 'MEASUREMENT_ABOVE_MAX',
-          details: expect.objectContaining({ key: 'moisturePercent' }),
+          code: 'INTAKE_BEFORE_CHECK',
+          details: { checkedOn: '2026-10-13' },
         }),
       ]);
-    });
-
-    it('asks for a reading that is a number, and not for one it cannot read', async () => {
-      const err = await build()
-        .service.issue(operator, {
-          ...dto,
-          readings: [
-            { measure: 'MOISTURE', value: 'wet' },
-            { measure: 'AFLATOXIN', value: '8' },
-          ],
-        } as never)
-        .catch((e: UnprocessableEntityException) => e.getResponse());
-      expect(
-        (err as { details: { problems: Array<{ code: string }> } }).details
-          .problems,
-      ).toEqual([
-        expect.objectContaining({
-          details: expect.objectContaining({ key: 'readings.MOISTURE' }),
-        }),
-      ]);
-      // The crop given is the product's: fine.
-      const { service, stored } = build();
-      await service.issue(operator, { ...dto, produceCode: 'MAIZE' } as never);
-      expect(stored).toHaveLength(1);
     });
 
     it.each([
-      ['an operator without a site', { site: null }, {}, 'NOT_SITE_OPERATOR'],
-      ['an unknown seller', { sellerUser: null }, {}, 'SELLER_NOT_FOUND'],
+      ['no QC with that id', { qc: null }, NotFoundException, 'QC_NOT_FOUND'],
       [
-        'someone who is not a seller',
-        {
-          sellerUser: {
-            role: Role.BUYER,
-            status: ParticipantStatus.VERIFIED,
-            chainState: ChainState.CONFIRMED,
-          },
-        },
-        {},
-        'SELLER_NOT_FOUND',
+        'a QC not yet on the ledger',
+        { qc: { status: 'submitted' } },
+        NotFoundException,
+        'QC_NOT_FOUND',
       ],
       [
-        'a seller not yet verified',
+        'a QC of another site',
+        { qc: { siteId: randomUUID() } },
+        NotFoundException,
+        'QC_NOT_FOUND',
+      ],
+      [
+        'a QC already used',
+        { qc: { status: 'used' } },
+        ConflictException,
+        'QC_NOT_OPEN',
+      ],
+      [
+        'a QC withdrawn',
+        { qc: { status: 'withdrawn' } },
+        ConflictException,
+        'QC_NOT_OPEN',
+      ],
+      [
+        'a QC past its last day',
+        { qc: { validUntil: '2026-10-13' } },
+        ConflictException,
+        'QC_EXPIRED',
+      ],
+      [
+        'an operator without a site',
+        { site: null },
+        UnprocessableEntityException,
+        'NOT_SITE_OPERATOR',
+      ],
+      ['a closed site', { siteClosed: true }, ConflictException, 'SITE_CLOSED'],
+      [
+        'a seller who lost access since the check',
         {
           sellerUser: {
+            id: SELLER_ID,
             role: Role.SELLER,
             status: ParticipantStatus.PENDING,
             chainState: ChainState.CONFIRMED,
           },
         },
-        {},
+        UnprocessableEntityException,
         'SELLER_NOT_FOUND',
       ],
-      [
-        'a seller the ledger has not confirmed',
-        {
-          sellerUser: {
-            role: Role.SELLER,
-            status: ParticipantStatus.VERIFIED,
-            chainState: ChainState.SUBMITTED,
-          },
-        },
-        {},
-        'SELLER_NOT_FOUND',
-      ],
-      [
-        'a product kept at another site',
-        { products: { 'MAIZE-BOG': { ...MAIZE_BOG, siteId: randomUUID() } } },
-        {},
-        'PRODUCT_NOT_AT_SITE',
-      ],
-    ])('refuses %s', async (_l, opts, over, code) => {
+    ])('refuses %s', async (_l, opts, type, code) => {
       const err = await build(opts as never)
-        .service.issue(operator, { ...dto, ...over } as never)
-        .catch((e: UnprocessableEntityException) => e);
-      expect(err).toBeInstanceOf(UnprocessableEntityException);
+        .service.issue(operator, dto)
+        .catch((e: Error) => e);
+      expect(err).toBeInstanceOf(type);
       expect((err as UnprocessableEntityException).getResponse()).toMatchObject(
         { code },
       );
     });
 
-    it('answers 404 for a product that does not exist', async () => {
-      await expect(
-        build().service.issue(operator, {
-          ...dto,
-          productCode: 'NOPE',
-        } as never),
-      ).rejects.toThrow(NotFoundException);
-    });
-
     it('removes an intake the ledger refuses, and with it its lot places', async () => {
       const { service, stored, chain } = build();
-      chain.fail(revert('NotASeller'));
-      await expect(service.issue(operator, dto as never)).rejects.toThrow();
+      chain.fail(revert('QualityCheckExpired'));
+      await expect(service.issue(operator, dto)).rejects.toThrow();
       expect(stored).toEqual([]);
     });
 
     it('keeps the intake when the node itself fails', async () => {
       const { service, stored, chain } = build();
       chain.fail(new Error('node down'));
-      await expect(service.issue(operator, dto as never)).rejects.toThrow(
-        'node down',
-      );
+      await expect(service.issue(operator, dto)).rejects.toThrow('node down');
       expect(stored).toHaveLength(1);
     });
   });
@@ -821,57 +790,6 @@ describe('WarehouseService', () => {
       await expect(placeInUnits(m as never, SITE, 9)).resolves.toEqual([
         { lot: 1, units: [1, 2, 3, 5, 6, 7, 8, 9, 10] },
       ]);
-    });
-  });
-
-  describe('inspecting intakes', () => {
-    const inspector = actor(Role.INSPECTOR, { id: INSPECTOR });
-    const pending = { receipt: { status: ReceiptStatus.PENDING } };
-
-    it('lets an inspector of the site confirm a pending intake', async () => {
-      const { service, chain } = build({ ...pending, inspecting: true });
-      await service.confirm(inspector, RECEIPT);
-      expect(chain.sent[0]).toMatchObject({
-        method: 'confirmIntake',
-        args: [RECEIPT],
-      });
-    });
-
-    it('lets them reject it, keeping the reason and sending its fingerprint', async () => {
-      const { service, chain, receipts } = build({
-        ...pending,
-        inspecting: true,
-      });
-      await service.reject(inspector, RECEIPT, 'Moisture 16.2% on re-sampling');
-      expect(chain.sent[0]).toMatchObject({
-        method: 'rejectIntake',
-        args: [
-          RECEIPT,
-          rejectionFingerprint(RECEIPT, 'Moisture 16.2% on re-sampling'),
-        ],
-      });
-      expect(receipts.update).toHaveBeenCalledWith(
-        { id: RECEIPT },
-        { rejectionReason: 'Moisture 16.2% on re-sampling' },
-      );
-    });
-
-    it('refuses an inspector of another site, and an intake already decided', async () => {
-      await expect(
-        build(pending).service.confirm(inspector, RECEIPT),
-      ).rejects.toMatchObject({ response: { code: 'NOT_SITE_INSPECTOR' } });
-      await expect(
-        build({ receipt: {}, inspecting: true }).service.reject(
-          inspector,
-          RECEIPT,
-          'late',
-        ),
-      ).rejects.toMatchObject({
-        response: { code: 'INTAKE_NOT_PENDING', details: { status: 'issued' } },
-      });
-      await expect(
-        build({ inspecting: true }).service.confirm(inspector, RECEIPT),
-      ).rejects.toThrow(NotFoundException);
     });
   });
 

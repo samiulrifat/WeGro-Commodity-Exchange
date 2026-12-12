@@ -166,7 +166,7 @@ describe('a trader’s own dashboard', () => {
             awaiting: '5000.00',
           },
         }),
-        deadlines: ['my-receipts.ending'],
+        deadlines: ['my-receipts.ending', 'my-qcs.to-bring'],
         queues: [
           queue({
             count: 1,
@@ -188,6 +188,18 @@ describe('a trader’s own dashboard', () => {
                 product: 'Maize, Bogura',
                 site: 'Bogura Central',
                 expiresOn: '2026-12-18',
+              }),
+            ],
+          }),
+          queue({
+            key: 'my-qcs.to-bring',
+            count: 1,
+            oldest: [
+              item(`0x${'ef'.repeat(32)}`, {
+                quantity: 200,
+                product: 'Maize, Bogura',
+                site: 'Bogura Central',
+                validUntil: '2026-12-16',
               }),
             ],
           }),
@@ -231,6 +243,15 @@ describe('a trader’s own dashboard', () => {
         .getAttribute('href'),
     ).toBe(`/warehouse/receipts/0x${'cd'.repeat(32)}`);
     expect(within(waiting).getByText('term ends 18 Dec 2026')).toBeTruthy();
+    // A QC to bring shows the last day it is good.
+    expect(
+      within(waiting)
+        .getByRole('link', {
+          name: '200 kg of Maize, Bogura at Bogura Central',
+        })
+        .getAttribute('href'),
+    ).toBe(`/warehouse/quality-checks/0x${'ef'.repeat(32)}`);
+    expect(within(waiting).getByText('good until 16 Dec 2026')).toBeTruthy();
     expect(within(waiting).getAllByText(/waiting since/)).toHaveLength(1);
     const lists = within(waiting)
       .getAllByRole('link', { name: /Open the List/ })
@@ -238,6 +259,7 @@ describe('a trader’s own dashboard', () => {
     expect(lists).toEqual([
       '/warehouse/collections',
       '/warehouse?tab=expiring',
+      '/warehouse/quality-checks',
     ]);
 
     // The open orders: the latest, and the rest in the list.
@@ -411,7 +433,7 @@ describe('an operator’s or inspector’s own dashboard', () => {
               }),
             ],
           }),
-          queue({ key: 'site-intakes.with-inspector' }),
+          queue({ key: 'site-qcs.to-take-in' }),
           queue({ key: 'site-rechecks.with-inspector' }),
         ],
       }),
@@ -436,7 +458,7 @@ describe('an operator’s or inspector’s own dashboard', () => {
     expect(within(waiting).getByText('term ends 15 Dec 2026')).toBeTruthy();
     expect(
       within(waiting).getByText(
-        'Intakes Waiting for a Quality Inspector · Re-Checks Waiting for a Quality Inspector',
+        'QCs Waiting to Be Taken In · Re-Checks Waiting for a Quality Inspector',
       ),
     ).toBeTruthy();
     const sites = screen.getByText('Your Site').closest('section')!;
@@ -468,10 +490,7 @@ describe('an operator’s or inspector’s own dashboard', () => {
             kg: 0,
           }),
         ],
-        queues: [
-          queue({ key: 'site-intakes.to-confirm', count: 0 }),
-          queue({ key: 'site-rechecks.to-confirm', count: 0 }),
-        ],
+        queues: [queue({ key: 'site-rechecks.to-confirm', count: 0 })],
       }),
     );
     const sites = (await screen.findByText('Your Sites')).closest('section')!;

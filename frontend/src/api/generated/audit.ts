@@ -109,6 +109,7 @@ export type AuditActivityApiArg = {
     | 'warehouse-site'
     | 'product'
     | 'release'
+    | 'quality-check'
     | 'receipt';
   /** A record's id (a uuid, 0x… for a receipt, or a product's code): events naming it */
   q?: string;
@@ -127,6 +128,7 @@ export type AuditRecordHistoryApiArg = {
     | 'warehouse-site'
     | 'product'
     | 'release'
+    | 'quality-check'
     | 'receipt';
   id: string;
   page?: number;
@@ -142,6 +144,7 @@ export type AuditVerifyApiArg = {
     | 'participant'
     | 'warehouse-site'
     | 'receipt'
+    | 'quality-check'
     | 'product'
     | 'pay-in'
     | 'withdrawal'
@@ -209,6 +212,7 @@ export type RecordRefDto = {
     | 'warehouse-site'
     | 'product'
     | 'release'
+    | 'quality-check'
     | 'receipt';
   id: string;
 };

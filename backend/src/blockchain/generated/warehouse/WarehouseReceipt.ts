@@ -6,9 +6,9 @@ import type { TypedContractEvent, TypedDeferredTopicFilter, TypedEventLog, Typed
   
 export declare namespace WarehouseReceipt {
       
-    export type IntakeStruct = {siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, expiresAt: BigNumberish, detailsHash: BytesLike, recordedBy: BytesLike, decidedBy: BytesLike, status: BigNumberish}
+    export type QualityCheckStruct = {siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, issuedAt: BigNumberish, validUntil: BigNumberish, detailsHash: BytesLike, inspectorId: BytesLike, status: BigNumberish, receiptId: BytesLike}
 
-    export type IntakeStructOutput = [siteId: string, owner: string, productId: string, quantity: bigint, expiresAt: bigint, detailsHash: string, recordedBy: string, decidedBy: string, status: bigint] & {siteId: string, owner: string, productId: string, quantity: bigint, expiresAt: bigint, detailsHash: string, recordedBy: string, decidedBy: string, status: bigint }
+    export type QualityCheckStructOutput = [siteId: string, owner: string, productId: string, quantity: bigint, issuedAt: bigint, validUntil: bigint, detailsHash: string, inspectorId: string, status: bigint, receiptId: string] & {siteId: string, owner: string, productId: string, quantity: bigint, issuedAt: bigint, validUntil: bigint, detailsHash: string, inspectorId: string, status: bigint, receiptId: string }
   
 
     export type ReceiptStruct = {siteId: BytesLike, owner: BytesLike, produceCode: BytesLike, quantity: BigNumberish, detailsHash: BytesLike, issuedAt: BigNumberish, expiresAt: BigNumberish, status: BigNumberish, parentId: BytesLike, productId: BytesLike}
@@ -28,34 +28,33 @@ export declare namespace WarehouseReceipt {
     }
 
   export interface WarehouseReceiptInterface extends Interface {
-    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "cancelRelease" | "confirmIntake" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getIntake" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "products" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectIntake" | "rejectRecheck" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "setInspector" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "transferLocked" | "transferPart" | "unlockUnits" | "updateSite"): FunctionFragment;
+    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "cancelRelease" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getQualityCheck" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "issueQualityCheck" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "products" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectRecheck" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "setInspector" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "transferLocked" | "transferPart" | "unlockUnits" | "updateSite" | "withdrawQualityCheck"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "HandoverRecorded" | "InspectorAssigned" | "IntakeConfirmed" | "IntakeRecorded" | "IntakeRejected" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "ReceiptIssued" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "ReleaseCancelled" | "ReleaseClosed" | "ReleaseDisputed" | "ReleaseRequested" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "HandoverRecorded" | "InspectorAssigned" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "QualityCheckIssued" | "QualityCheckUsed" | "QualityCheckWithdrawn" | "ReceiptIssued" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "ReleaseCancelled" | "ReleaseClosed" | "ReleaseDisputed" | "ReleaseRequested" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
 
     encodeFunctionData(functionFragment: 'UNIT_SIZE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'assignOperator', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'cancelRelease', values: [BytesLike]): string;
-encodeFunctionData(functionFragment: 'confirmIntake', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'confirmRecheck', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'confirmRelease', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'disputeRelease', values: [BytesLike, BytesLike]): string;
-encodeFunctionData(functionFragment: 'getIntake', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'getQualityCheck', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getReceipt', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getRecheck', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getRelease', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'inspects', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'isLinkedContract', values: [AddressLike]): string;
+encodeFunctionData(functionFragment: 'issueQualityCheck', values: [BytesLike, BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'lockUnits', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'lockedQuantity', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'openRelease', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'ownerOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'products', values?: undefined): string;
 encodeFunctionData(functionFragment: 'recordHandover', values: [BytesLike, BigNumberish, BytesLike]): string;
-encodeFunctionData(functionFragment: 'recordIntake', values: [BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'recordIntake', values: [BytesLike, BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'recordRecheck', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'registerSite', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
-encodeFunctionData(functionFragment: 'rejectIntake', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'rejectRecheck', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'releasingQuantity', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'requestRelease', values: [BytesLike, BytesLike, BigNumberish, BytesLike]): string;
@@ -72,20 +71,21 @@ encodeFunctionData(functionFragment: 'transferLocked', values: [BytesLike, BigNu
 encodeFunctionData(functionFragment: 'transferPart', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'unlockUnits', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'updateSite', values: [BytesLike, BytesLike]): string;
+encodeFunctionData(functionFragment: 'withdrawQualityCheck', values: [BytesLike, BytesLike]): string;
 
     decodeFunctionResult(functionFragment: 'UNIT_SIZE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'assignOperator', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'cancelRelease', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'confirmIntake', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'confirmRecheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'confirmRelease', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'disputeRelease', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'getIntake', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getQualityCheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getReceipt', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getRecheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getRelease', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'inspects', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isLinkedContract', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'issueQualityCheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'lockUnits', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'lockedQuantity', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'openRelease', data: BytesLike): Result;
@@ -96,7 +96,6 @@ decodeFunctionResult(functionFragment: 'recordIntake', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'recordRecheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registerSite', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registry', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'rejectIntake', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'rejectRecheck', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'releasingQuantity', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'requestRelease', data: BytesLike): Result;
@@ -113,6 +112,7 @@ decodeFunctionResult(functionFragment: 'transferLocked', data: BytesLike): Resul
 decodeFunctionResult(functionFragment: 'transferPart', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'unlockUnits', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike): Result;
   }
 
   
@@ -144,42 +144,6 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
       export type InputTuple = [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean];
       export type OutputTuple = [inspectorId: string, siteId: string, assigned: boolean];
       export interface OutputObject {inspectorId: string, siteId: string, assigned: boolean };
-      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
-      export type Filter = TypedDeferredTopicFilter<Event>
-      export type Log = TypedEventLog<Event>
-      export type LogDescription = TypedLogDescription<Event>
-    }
-
-  
-
-    export namespace IntakeConfirmedEvent {
-      export type InputTuple = [receiptId: BytesLike, inspectorId: BytesLike];
-      export type OutputTuple = [receiptId: string, inspectorId: string];
-      export interface OutputObject {receiptId: string, inspectorId: string };
-      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
-      export type Filter = TypedDeferredTopicFilter<Event>
-      export type Log = TypedEventLog<Event>
-      export type LogDescription = TypedLogDescription<Event>
-    }
-
-  
-
-    export namespace IntakeRecordedEvent {
-      export type InputTuple = [receiptId: BytesLike, siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, expiresAt: BigNumberish, detailsHash: BytesLike, recordedBy: BytesLike];
-      export type OutputTuple = [receiptId: string, siteId: string, owner: string, productId: string, quantity: bigint, expiresAt: bigint, detailsHash: string, recordedBy: string];
-      export interface OutputObject {receiptId: string, siteId: string, owner: string, productId: string, quantity: bigint, expiresAt: bigint, detailsHash: string, recordedBy: string };
-      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
-      export type Filter = TypedDeferredTopicFilter<Event>
-      export type Log = TypedEventLog<Event>
-      export type LogDescription = TypedLogDescription<Event>
-    }
-
-  
-
-    export namespace IntakeRejectedEvent {
-      export type InputTuple = [receiptId: BytesLike, inspectorId: BytesLike, reasonHash: BytesLike];
-      export type OutputTuple = [receiptId: string, inspectorId: string, reasonHash: string];
-      export interface OutputObject {receiptId: string, inspectorId: string, reasonHash: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -228,6 +192,42 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
       export type InputTuple = [registry: AddressLike];
       export type OutputTuple = [registry: string];
       export interface OutputObject {registry: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace QualityCheckIssuedEvent {
+      export type InputTuple = [qcId: BytesLike, siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, validUntil: BigNumberish, detailsHash: BytesLike, inspectorId: BytesLike];
+      export type OutputTuple = [qcId: string, siteId: string, owner: string, productId: string, quantity: bigint, validUntil: bigint, detailsHash: string, inspectorId: string];
+      export interface OutputObject {qcId: string, siteId: string, owner: string, productId: string, quantity: bigint, validUntil: bigint, detailsHash: string, inspectorId: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace QualityCheckUsedEvent {
+      export type InputTuple = [qcId: BytesLike, receiptId: BytesLike, operatorId: BytesLike];
+      export type OutputTuple = [qcId: string, receiptId: string, operatorId: string];
+      export interface OutputObject {qcId: string, receiptId: string, operatorId: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace QualityCheckWithdrawnEvent {
+      export type InputTuple = [qcId: BytesLike, inspectorId: BytesLike, reasonHash: BytesLike];
+      export type OutputTuple = [qcId: string, inspectorId: string, reasonHash: string];
+      export interface OutputObject {qcId: string, inspectorId: string, reasonHash: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -450,14 +450,6 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     
 
     
-    confirmIntake: TypedContractMethod<
-      [receiptId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >
-    
-
-    
     confirmRecheck: TypedContractMethod<
       [receiptId: BytesLike, ],
       [void],
@@ -482,9 +474,9 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     
 
     
-    getIntake: TypedContractMethod<
-      [receiptId: BytesLike, ],
-      [WarehouseReceipt.IntakeStructOutput],
+    getQualityCheck: TypedContractMethod<
+      [qcId: BytesLike, ],
+      [WarehouseReceipt.QualityCheckStructOutput],
       'view'
     >
     
@@ -526,6 +518,14 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
       [arg0: AddressLike, ],
       [boolean],
       'view'
+    >
+    
+
+    
+    issueQualityCheck: TypedContractMethod<
+      [qcId: BytesLike, siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, validUntil: BigNumberish, detailsHash: BytesLike, ],
+      [void],
+      'nonpayable'
     >
     
 
@@ -579,7 +579,7 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
 
     
     recordIntake: TypedContractMethod<
-      [receiptId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, expiresAt: BigNumberish, detailsHash: BytesLike, ],
+      [receiptId: BytesLike, qcId: BytesLike, expiresAt: BigNumberish, detailsHash: BytesLike, ],
       [void],
       'nonpayable'
     >
@@ -606,14 +606,6 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
       [],
       [string],
       'view'
-    >
-    
-
-    
-    rejectIntake: TypedContractMethod<
-      [receiptId: BytesLike, reasonHash: BytesLike, ],
-      [void],
-      'nonpayable'
     >
     
 
@@ -745,6 +737,14 @@ decodeFunctionResult(functionFragment: 'updateSite', data: BytesLike): Result;
     >
     
 
+    
+    withdrawQualityCheck: TypedContractMethod<
+      [qcId: BytesLike, reasonHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >
+    
+
 
     getFunction<T extends ContractMethod = ContractMethod>(key: string | FunctionFragment): T;
 
@@ -763,11 +763,6 @@ getFunction(nameOrSignature: 'cancelRelease'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
-getFunction(nameOrSignature: 'confirmIntake'): TypedContractMethod<
-      [receiptId: BytesLike, ],
-      [void],
-      'nonpayable'
-    >;
 getFunction(nameOrSignature: 'confirmRecheck'): TypedContractMethod<
       [receiptId: BytesLike, ],
       [void],
@@ -783,9 +778,9 @@ getFunction(nameOrSignature: 'disputeRelease'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
-getFunction(nameOrSignature: 'getIntake'): TypedContractMethod<
-      [receiptId: BytesLike, ],
-      [WarehouseReceipt.IntakeStructOutput],
+getFunction(nameOrSignature: 'getQualityCheck'): TypedContractMethod<
+      [qcId: BytesLike, ],
+      [WarehouseReceipt.QualityCheckStructOutput],
       'view'
     >;
 getFunction(nameOrSignature: 'getReceipt'): TypedContractMethod<
@@ -812,6 +807,11 @@ getFunction(nameOrSignature: 'isLinkedContract'): TypedContractMethod<
       [arg0: AddressLike, ],
       [boolean],
       'view'
+    >;
+getFunction(nameOrSignature: 'issueQualityCheck'): TypedContractMethod<
+      [qcId: BytesLike, siteId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, validUntil: BigNumberish, detailsHash: BytesLike, ],
+      [void],
+      'nonpayable'
     >;
 getFunction(nameOrSignature: 'lockUnits'): TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, ],
@@ -844,7 +844,7 @@ getFunction(nameOrSignature: 'recordHandover'): TypedContractMethod<
       'nonpayable'
     >;
 getFunction(nameOrSignature: 'recordIntake'): TypedContractMethod<
-      [receiptId: BytesLike, owner: BytesLike, productId: BytesLike, quantity: BigNumberish, expiresAt: BigNumberish, detailsHash: BytesLike, ],
+      [receiptId: BytesLike, qcId: BytesLike, expiresAt: BigNumberish, detailsHash: BytesLike, ],
       [void],
       'nonpayable'
     >;
@@ -862,11 +862,6 @@ getFunction(nameOrSignature: 'registry'): TypedContractMethod<
       [],
       [string],
       'view'
-    >;
-getFunction(nameOrSignature: 'rejectIntake'): TypedContractMethod<
-      [receiptId: BytesLike, reasonHash: BytesLike, ],
-      [void],
-      'nonpayable'
     >;
 getFunction(nameOrSignature: 'rejectRecheck'): TypedContractMethod<
       [receiptId: BytesLike, reasonHash: BytesLike, ],
@@ -948,17 +943,22 @@ getFunction(nameOrSignature: 'updateSite'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
+getFunction(nameOrSignature: 'withdrawQualityCheck'): TypedContractMethod<
+      [qcId: BytesLike, reasonHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >;
 
     getEvent(key: 'ExpiryExtended'): TypedContractEvent<ExpiryExtendedEvent.InputTuple, ExpiryExtendedEvent.OutputTuple, ExpiryExtendedEvent.OutputObject>;
 getEvent(key: 'HandoverRecorded'): TypedContractEvent<HandoverRecordedEvent.InputTuple, HandoverRecordedEvent.OutputTuple, HandoverRecordedEvent.OutputObject>;
 getEvent(key: 'InspectorAssigned'): TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
-getEvent(key: 'IntakeConfirmed'): TypedContractEvent<IntakeConfirmedEvent.InputTuple, IntakeConfirmedEvent.OutputTuple, IntakeConfirmedEvent.OutputObject>;
-getEvent(key: 'IntakeRecorded'): TypedContractEvent<IntakeRecordedEvent.InputTuple, IntakeRecordedEvent.OutputTuple, IntakeRecordedEvent.OutputObject>;
-getEvent(key: 'IntakeRejected'): TypedContractEvent<IntakeRejectedEvent.InputTuple, IntakeRejectedEvent.OutputTuple, IntakeRejectedEvent.OutputObject>;
 getEvent(key: 'LinkedContractSet'): TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
 getEvent(key: 'OperatorAssigned'): TypedContractEvent<OperatorAssignedEvent.InputTuple, OperatorAssignedEvent.OutputTuple, OperatorAssignedEvent.OutputObject>;
 getEvent(key: 'PartTransferred'): TypedContractEvent<PartTransferredEvent.InputTuple, PartTransferredEvent.OutputTuple, PartTransferredEvent.OutputObject>;
 getEvent(key: 'ProductRegistrySet'): TypedContractEvent<ProductRegistrySetEvent.InputTuple, ProductRegistrySetEvent.OutputTuple, ProductRegistrySetEvent.OutputObject>;
+getEvent(key: 'QualityCheckIssued'): TypedContractEvent<QualityCheckIssuedEvent.InputTuple, QualityCheckIssuedEvent.OutputTuple, QualityCheckIssuedEvent.OutputObject>;
+getEvent(key: 'QualityCheckUsed'): TypedContractEvent<QualityCheckUsedEvent.InputTuple, QualityCheckUsedEvent.OutputTuple, QualityCheckUsedEvent.OutputObject>;
+getEvent(key: 'QualityCheckWithdrawn'): TypedContractEvent<QualityCheckWithdrawnEvent.InputTuple, QualityCheckWithdrawnEvent.OutputTuple, QualityCheckWithdrawnEvent.OutputObject>;
 getEvent(key: 'ReceiptIssued'): TypedContractEvent<ReceiptIssuedEvent.InputTuple, ReceiptIssuedEvent.OutputTuple, ReceiptIssuedEvent.OutputObject>;
 getEvent(key: 'ReceiptTransferred'): TypedContractEvent<ReceiptTransferredEvent.InputTuple, ReceiptTransferredEvent.OutputTuple, ReceiptTransferredEvent.OutputObject>;
 getEvent(key: 'RecheckRecorded'): TypedContractEvent<RecheckRecordedEvent.InputTuple, RecheckRecordedEvent.OutputTuple, RecheckRecordedEvent.OutputObject>;
@@ -987,18 +987,6 @@ getEvent(key: 'UnitsUnlocked'): TypedContractEvent<UnitsUnlockedEvent.InputTuple
       InspectorAssigned: TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
     
 
-      'IntakeConfirmed(bytes32,bytes32)': TypedContractEvent<IntakeConfirmedEvent.InputTuple, IntakeConfirmedEvent.OutputTuple, IntakeConfirmedEvent.OutputObject>;
-      IntakeConfirmed: TypedContractEvent<IntakeConfirmedEvent.InputTuple, IntakeConfirmedEvent.OutputTuple, IntakeConfirmedEvent.OutputObject>;
-    
-
-      'IntakeRecorded(bytes32,bytes32,bytes32,bytes32,uint256,uint64,bytes32,bytes32)': TypedContractEvent<IntakeRecordedEvent.InputTuple, IntakeRecordedEvent.OutputTuple, IntakeRecordedEvent.OutputObject>;
-      IntakeRecorded: TypedContractEvent<IntakeRecordedEvent.InputTuple, IntakeRecordedEvent.OutputTuple, IntakeRecordedEvent.OutputObject>;
-    
-
-      'IntakeRejected(bytes32,bytes32,bytes32)': TypedContractEvent<IntakeRejectedEvent.InputTuple, IntakeRejectedEvent.OutputTuple, IntakeRejectedEvent.OutputObject>;
-      IntakeRejected: TypedContractEvent<IntakeRejectedEvent.InputTuple, IntakeRejectedEvent.OutputTuple, IntakeRejectedEvent.OutputObject>;
-    
-
       'LinkedContractSet(address,bool)': TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
       LinkedContractSet: TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
     
@@ -1013,6 +1001,18 @@ getEvent(key: 'UnitsUnlocked'): TypedContractEvent<UnitsUnlockedEvent.InputTuple
 
       'ProductRegistrySet(address)': TypedContractEvent<ProductRegistrySetEvent.InputTuple, ProductRegistrySetEvent.OutputTuple, ProductRegistrySetEvent.OutputObject>;
       ProductRegistrySet: TypedContractEvent<ProductRegistrySetEvent.InputTuple, ProductRegistrySetEvent.OutputTuple, ProductRegistrySetEvent.OutputObject>;
+    
+
+      'QualityCheckIssued(bytes32,bytes32,bytes32,bytes32,uint256,uint64,bytes32,bytes32)': TypedContractEvent<QualityCheckIssuedEvent.InputTuple, QualityCheckIssuedEvent.OutputTuple, QualityCheckIssuedEvent.OutputObject>;
+      QualityCheckIssued: TypedContractEvent<QualityCheckIssuedEvent.InputTuple, QualityCheckIssuedEvent.OutputTuple, QualityCheckIssuedEvent.OutputObject>;
+    
+
+      'QualityCheckUsed(bytes32,bytes32,bytes32)': TypedContractEvent<QualityCheckUsedEvent.InputTuple, QualityCheckUsedEvent.OutputTuple, QualityCheckUsedEvent.OutputObject>;
+      QualityCheckUsed: TypedContractEvent<QualityCheckUsedEvent.InputTuple, QualityCheckUsedEvent.OutputTuple, QualityCheckUsedEvent.OutputObject>;
+    
+
+      'QualityCheckWithdrawn(bytes32,bytes32,bytes32)': TypedContractEvent<QualityCheckWithdrawnEvent.InputTuple, QualityCheckWithdrawnEvent.OutputTuple, QualityCheckWithdrawnEvent.OutputObject>;
+      QualityCheckWithdrawn: TypedContractEvent<QualityCheckWithdrawnEvent.InputTuple, QualityCheckWithdrawnEvent.OutputTuple, QualityCheckWithdrawnEvent.OutputObject>;
     
 
       'ReceiptIssued(bytes32,bytes32,bytes32,bytes32,uint256,uint64,bytes32,bytes32)': TypedContractEvent<ReceiptIssuedEvent.InputTuple, ReceiptIssuedEvent.OutputTuple, ReceiptIssuedEvent.OutputObject>;

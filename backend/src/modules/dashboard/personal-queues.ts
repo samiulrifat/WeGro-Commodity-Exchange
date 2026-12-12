@@ -1,7 +1,7 @@
 /**
- * What waits for one person outside the office: a trader's own collections
- * and receipts nearing their end, and what waits at the sites an operator
- * runs or an inspector covers. Each queue's SQL takes `$1` (the trader's id,
+ * What waits for one person outside the office: a trader's own collections,
+ * receipts nearing their end and QCs to bring in, and what waits at the
+ * sites an operator runs or an inspector covers. Each queue's SQL takes `$1` (the trader's id,
  * or the site ids) and, if it uses it, `$2` (the last day counted as soon,
  * YYYY-MM-DD); it returns the same columns as the office queues (QueueDef).
  */
@@ -94,8 +94,38 @@ function rechecks(key: string, title: string, actionBy: string) {
   } satisfies PersonalQueueDef;
 }
 
+/**
+ * QCs issued and still valid, waiting for the operator's intake. `$2` is
+ * the last day counted as soon, SOON_DAYS after today.
+ */
+function qcs(
+  key: string,
+  title: string,
+  actionBy: string,
+  where: string,
+): PersonalQueueDef {
+  // Open, still valid, and at a site that can still take it in.
+  const open = `c.status = 'issued' AND c.valid_until >= $2::date - ${SOON_DAYS}
+    AND NOT EXISTS (SELECT 1 FROM warehouse_sites cs WHERE cs.id = c.site_id AND cs.closed)
+    AND ${where}`;
+  return {
+    key,
+    title,
+    actionBy,
+    deadline: true,
+    count: `SELECT COUNT(*) AS n FROM quality_checks c WHERE ${open}`,
+    items: `SELECT c.id AS id, p.name AS title, s.name AS detail,
+                   NULL::uuid AS person_id, c.valid_until::timestamptz AS since,
+                   json_build_object('quantity', c.quantity, 'product', p.name,
+                     'productBn', p.name_bn, 'site', s.name, 'validUntil', c.valid_until) AS params
+              FROM quality_checks c
+              JOIN products p ON p.code = c.product_code
+              JOIN warehouse_sites s ON s.id = c.site_id
+             WHERE ${open} ORDER BY c.valid_until, c.id LIMIT 5`,
+  };
+}
+
 const AT_SITES = `r.site_id = ANY($1::uuid[])`;
-const INTAKES_WAITING = `r.status = 'pending' AND ${AT_SITES}`;
 /** Held receipts ending soon with no re-check already waiting. */
 const TO_RECHECK = `r.status = 'issued' AND ${AT_SITES} AND r.expires_on <= $2::date
   AND NOT EXISTS (SELECT 1 FROM receipt_rechecks c
@@ -116,8 +146,20 @@ const QUEUES: Record<Who, PersonalQueueDef[]> = {
       `r.owner_id = $1::uuid AND r.status = 'issued' AND r.expires_on <= $2::date`,
       true,
     ),
+    qcs(
+      'my-qcs.to-bring',
+      'Your QCs to take to the warehouse',
+      'you (bring the crop and its QC to the warehouse)',
+      'c.seller_id = $1::uuid',
+    ),
   ],
   operator: [
+    qcs(
+      'site-qcs.to-take-in',
+      'QCs waiting to be taken in at your site',
+      'warehouse operator',
+      'c.site_id = ANY($1::uuid[])',
+    ),
     collections(
       'site-collections.to-hand-over',
       'Collections to hand over at your site',
@@ -131,13 +173,6 @@ const QUEUES: Record<Who, PersonalQueueDef[]> = {
       TO_RECHECK,
       true,
     ),
-    receipts(
-      'site-intakes.with-inspector',
-      'Intakes waiting for a quality inspector',
-      'quality inspector',
-      `${INTAKES_WAITING}`,
-      false,
-    ),
     rechecks(
       'site-rechecks.with-inspector',
       'Re-checks waiting for a quality inspector',
@@ -145,13 +180,6 @@ const QUEUES: Record<Who, PersonalQueueDef[]> = {
     ),
   ],
   inspector: [
-    receipts(
-      'site-intakes.to-confirm',
-      'Intakes to confirm at your sites',
-      'quality inspector',
-      `${INTAKES_WAITING}`,
-      false,
-    ),
     rechecks(
       'site-rechecks.to-confirm',
       'Re-checks to confirm at your sites',

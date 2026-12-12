@@ -12,13 +12,13 @@ export const QUEUE_KEYS = [
   // A buyer's or seller's own.
   'my-collections.at-gate',
   'my-receipts.ending',
+  'my-qcs.to-bring',
   // At an operator's site.
+  'site-qcs.to-take-in',
   'site-collections.to-hand-over',
   'site-receipts.to-recheck',
-  'site-intakes.with-inspector',
   'site-rechecks.with-inspector',
   // At an inspector's sites.
-  'site-intakes.to-confirm',
   'site-rechecks.to-confirm',
 ] as const;
 
@@ -50,17 +50,14 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   'withdrawals.to-pay': { to: '/cash/withdrawals' },
   'my-collections.at-gate': { to: '/warehouse/collections' },
   'my-receipts.ending': { to: '/warehouse', search: { tab: 'expiring' } },
+  'my-qcs.to-bring': { to: '/warehouse/quality-checks' },
+  'site-qcs.to-take-in': { to: '/warehouse/quality-checks' },
   'site-collections.to-hand-over': { to: '/warehouse/collections' },
   'site-receipts.to-recheck': { to: '/warehouse', search: { tab: 'expiring' } },
-  'site-intakes.with-inspector': {
-    to: '/warehouse',
-    search: { tab: 'pending' },
-  },
   'site-rechecks.with-inspector': {
     to: '/warehouse',
     search: { tab: 'recheck' },
   },
-  'site-intakes.to-confirm': { to: '/warehouse', search: { tab: 'pending' } },
   'site-rechecks.to-confirm': { to: '/warehouse', search: { tab: 'recheck' } },
 };
 
@@ -83,11 +80,12 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     case 'my-collections.at-gate':
     case 'site-collections.to-hand-over':
       return `/warehouse/collections/${item.id}`;
+    case 'my-qcs.to-bring':
+    case 'site-qcs.to-take-in':
+      return `/warehouse/quality-checks/${item.id}`;
     case 'my-receipts.ending':
     case 'site-receipts.to-recheck':
-    case 'site-intakes.with-inspector':
     case 'site-rechecks.with-inspector':
-    case 'site-intakes.to-confirm':
     case 'site-rechecks.to-confirm':
       return `/warehouse/receipts/${item.id}`;
   }

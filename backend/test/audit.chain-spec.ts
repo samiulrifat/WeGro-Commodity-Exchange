@@ -232,15 +232,15 @@ describe('Audit (node + database)', () => {
             WHERE event_name = 'ReceiptIssued' AND args->>'receiptId' = $1`,
           [receipt],
         );
-      // The inspector's confirmation issued it.
+      // The operator taking the QC in issued it.
       const [{ tx_from }] = await sender();
-      expect(tx_from).toBe(user.inspector.account);
+      expect(tx_from).toBe(user.warehouse.account);
       await db.query(
         `UPDATE chain_event SET tx_from = NULL WHERE event_name = 'ReceiptIssued' AND args->>'receiptId' = $1`,
         [receipt],
       );
       await indexer().catchUp();
-      expect((await sender())[0].tx_from).toBe(user.inspector.account);
+      expect((await sender())[0].tx_from).toBe(user.warehouse.account);
     });
   });
 
@@ -288,19 +288,15 @@ describe('Audit (node + database)', () => {
     it('follows a receipt across the warehouse and the order book', async () => {
       const { data } = await history('receipt', receipt);
       const events = data.map((e) => e.event);
-      // Recorded by the operator, confirmed (and so issued) by the inspector.
-      expect(events.slice(0, 3)).toEqual([
-        'IntakeRecorded',
-        'IntakeConfirmed',
-        'ReceiptIssued',
-      ]);
+      // Issued when the operator took in the inspector's QC.
+      expect(events.slice(0, 2)).toEqual(['QualityCheckUsed', 'ReceiptIssued']);
       expect(events).toEqual(
         expect.arrayContaining(['UnitsLocked', 'PartTransferred']),
       );
       expect(data[0]).toMatchObject({
         actor: { kind: 'participant', id: user.warehouse.id },
       });
-      expect(data[0].parties[user.seller.id]).toBe('Demo Seller');
+      expect(data[1].parties[user.seller.id]).toBe('Demo Seller');
     });
 
     it('pages either way and covers each kind of record', async () => {
@@ -309,6 +305,18 @@ describe('Audit (node + database)', () => {
         .expect(200);
       expect(page.body.meta).toMatchObject({ total: 3, totalPages: 2 });
       expect(page.body.data[0].event).toBe('OrderFilled');
+
+      // The QC behind the receipt: issued by the inspector, used by the operator.
+      const qcId = (
+        await as(t.auditor).get(`/warehouse-receipts/${receipt}`).expect(200)
+      ).body.data.intake.qualityCheck.id as string;
+      const checked = (await history('quality-check', qcId)).data;
+      expect(checked.map((e) => e.event)).toEqual([
+        'QualityCheckIssued',
+        'QualityCheckUsed',
+      ]);
+      expect(checked[0].actor).toMatchObject({ id: user.inspector.id });
+      expect(checked[1].actor).toMatchObject({ id: user.warehouse.id });
 
       const paidIn = await history('pay-in', payIn);
       expect(paidIn.data.map((e) => e.event)).toEqual([

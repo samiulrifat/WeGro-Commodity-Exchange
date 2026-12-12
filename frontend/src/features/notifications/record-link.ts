@@ -31,6 +31,7 @@ export function recordLink(
               ? [`/people/changes/${s.id}`]
               : ['/account'],
           receipt: [`/warehouse/receipts/${s.id}`],
+          'quality-check': [`/warehouse/quality-checks/${s.id}`],
           site: ['/warehouse/sites', '/warehouse'],
           // Accounts works it in Cash; the trader sees their own.
           'pay-in': [`/cash/pay-ins/${s.id}`, `/money/pay-ins/${s.id}`],

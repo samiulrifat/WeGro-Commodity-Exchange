@@ -69,6 +69,8 @@ import { Route as AppSystemJobsIndexRouteImport } from './routes/_app/system/job
 import { Route as AppSystemJobsNameRouteImport } from './routes/_app/system/jobs/$name'
 import { Route as AppWarehouseCollectionsIndexRouteImport } from './routes/_app/warehouse/collections/index'
 import { Route as AppWarehouseCollectionsReleaseIdRouteImport } from './routes/_app/warehouse/collections/$releaseId'
+import { Route as AppWarehouseQualityChecksIndexRouteImport } from './routes/_app/warehouse/quality-checks/index'
+import { Route as AppWarehouseQualityChecksQcIdRouteImport } from './routes/_app/warehouse/quality-checks/$qcId'
 import { Route as AppWarehouseReceiptsReceiptIdRouteImport } from './routes/_app/warehouse/receipts/$receiptId'
 import { Route as AppAuditHistoryTypeIdRouteImport } from './routes/_app/audit/history/$type/$id'
 
@@ -380,6 +382,18 @@ const AppWarehouseCollectionsReleaseIdRoute =
     path: '/warehouse/collections/$releaseId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppWarehouseQualityChecksIndexRoute =
+  AppWarehouseQualityChecksIndexRouteImport.update({
+    id: '/warehouse/quality-checks/',
+    path: '/warehouse/quality-checks/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppWarehouseQualityChecksQcIdRoute =
+  AppWarehouseQualityChecksQcIdRouteImport.update({
+    id: '/warehouse/quality-checks/$qcId',
+    path: '/warehouse/quality-checks/$qcId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppWarehouseReceiptsReceiptIdRoute =
   AppWarehouseReceiptsReceiptIdRouteImport.update({
     id: '/warehouse/receipts/$receiptId',
@@ -441,6 +455,7 @@ export interface FileRoutesByFullPath {
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
+  '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks/': typeof AppAuditChecksIndexRoute
   '/cash/reconciliation/': typeof AppCashReconciliationIndexRoute
@@ -453,6 +468,7 @@ export interface FileRoutesByFullPath {
   '/people/changes/': typeof AppPeopleChangesIndexRoute
   '/system/jobs/': typeof AppSystemJobsIndexRoute
   '/warehouse/collections/': typeof AppWarehouseCollectionsIndexRoute
+  '/warehouse/quality-checks/': typeof AppWarehouseQualityChecksIndexRoute
   '/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
 }
 export interface FileRoutesByTo {
@@ -504,6 +520,7 @@ export interface FileRoutesByTo {
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
+  '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks': typeof AppAuditChecksIndexRoute
   '/cash/reconciliation': typeof AppCashReconciliationIndexRoute
@@ -516,6 +533,7 @@ export interface FileRoutesByTo {
   '/people/changes': typeof AppPeopleChangesIndexRoute
   '/system/jobs': typeof AppSystemJobsIndexRoute
   '/warehouse/collections': typeof AppWarehouseCollectionsIndexRoute
+  '/warehouse/quality-checks': typeof AppWarehouseQualityChecksIndexRoute
   '/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
 }
 export interface FileRoutesById {
@@ -569,6 +587,7 @@ export interface FileRoutesById {
   '/_app/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/_app/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/_app/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
+  '/_app/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/_app/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/_app/audit/checks/': typeof AppAuditChecksIndexRoute
   '/_app/cash/reconciliation/': typeof AppCashReconciliationIndexRoute
@@ -581,6 +600,7 @@ export interface FileRoutesById {
   '/_app/people/changes/': typeof AppPeopleChangesIndexRoute
   '/_app/system/jobs/': typeof AppSystemJobsIndexRoute
   '/_app/warehouse/collections/': typeof AppWarehouseCollectionsIndexRoute
+  '/_app/warehouse/quality-checks/': typeof AppWarehouseQualityChecksIndexRoute
   '/_app/audit/history/$type/$id': typeof AppAuditHistoryTypeIdRoute
 }
 export interface FileRouteTypes {
@@ -634,6 +654,7 @@ export interface FileRouteTypes {
     | '/people/changes/$changeId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
+    | '/warehouse/quality-checks/$qcId'
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks/'
     | '/cash/reconciliation/'
@@ -646,6 +667,7 @@ export interface FileRouteTypes {
     | '/people/changes/'
     | '/system/jobs/'
     | '/warehouse/collections/'
+    | '/warehouse/quality-checks/'
     | '/audit/history/$type/$id'
   fileRoutesByTo: FileRoutesByTo
   to:
@@ -697,6 +719,7 @@ export interface FileRouteTypes {
     | '/people/changes/$changeId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
+    | '/warehouse/quality-checks/$qcId'
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks'
     | '/cash/reconciliation'
@@ -709,6 +732,7 @@ export interface FileRouteTypes {
     | '/people/changes'
     | '/system/jobs'
     | '/warehouse/collections'
+    | '/warehouse/quality-checks'
     | '/audit/history/$type/$id'
   id:
     | '__root__'
@@ -761,6 +785,7 @@ export interface FileRouteTypes {
     | '/_app/people/changes/$changeId'
     | '/_app/system/jobs/$name'
     | '/_app/warehouse/collections/$releaseId'
+    | '/_app/warehouse/quality-checks/$qcId'
     | '/_app/warehouse/receipts/$receiptId'
     | '/_app/audit/checks/'
     | '/_app/cash/reconciliation/'
@@ -773,6 +798,7 @@ export interface FileRouteTypes {
     | '/_app/people/changes/'
     | '/_app/system/jobs/'
     | '/_app/warehouse/collections/'
+    | '/_app/warehouse/quality-checks/'
     | '/_app/audit/history/$type/$id'
   fileRoutesById: FileRoutesById
 }
@@ -1210,6 +1236,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppWarehouseCollectionsReleaseIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/warehouse/quality-checks/': {
+      id: '/_app/warehouse/quality-checks/'
+      path: '/warehouse/quality-checks'
+      fullPath: '/warehouse/quality-checks/'
+      preLoaderRoute: typeof AppWarehouseQualityChecksIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/warehouse/quality-checks/$qcId': {
+      id: '/_app/warehouse/quality-checks/$qcId'
+      path: '/warehouse/quality-checks/$qcId'
+      fullPath: '/warehouse/quality-checks/$qcId'
+      preLoaderRoute: typeof AppWarehouseQualityChecksQcIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/warehouse/receipts/$receiptId': {
       id: '/_app/warehouse/receipts/$receiptId'
       path: '/warehouse/receipts/$receiptId'
@@ -1268,6 +1308,7 @@ interface AppRouteChildren {
   AppPeopleChangesChangeIdRoute: typeof AppPeopleChangesChangeIdRoute
   AppSystemJobsNameRoute: typeof AppSystemJobsNameRoute
   AppWarehouseCollectionsReleaseIdRoute: typeof AppWarehouseCollectionsReleaseIdRoute
+  AppWarehouseQualityChecksQcIdRoute: typeof AppWarehouseQualityChecksQcIdRoute
   AppWarehouseReceiptsReceiptIdRoute: typeof AppWarehouseReceiptsReceiptIdRoute
   AppAuditChecksIndexRoute: typeof AppAuditChecksIndexRoute
   AppCashReconciliationIndexRoute: typeof AppCashReconciliationIndexRoute
@@ -1280,6 +1321,7 @@ interface AppRouteChildren {
   AppPeopleChangesIndexRoute: typeof AppPeopleChangesIndexRoute
   AppSystemJobsIndexRoute: typeof AppSystemJobsIndexRoute
   AppWarehouseCollectionsIndexRoute: typeof AppWarehouseCollectionsIndexRoute
+  AppWarehouseQualityChecksIndexRoute: typeof AppWarehouseQualityChecksIndexRoute
   AppAuditHistoryTypeIdRoute: typeof AppAuditHistoryTypeIdRoute
 }
 
@@ -1325,6 +1367,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleChangesChangeIdRoute: AppPeopleChangesChangeIdRoute,
   AppSystemJobsNameRoute: AppSystemJobsNameRoute,
   AppWarehouseCollectionsReleaseIdRoute: AppWarehouseCollectionsReleaseIdRoute,
+  AppWarehouseQualityChecksQcIdRoute: AppWarehouseQualityChecksQcIdRoute,
   AppWarehouseReceiptsReceiptIdRoute: AppWarehouseReceiptsReceiptIdRoute,
   AppAuditChecksIndexRoute: AppAuditChecksIndexRoute,
   AppCashReconciliationIndexRoute: AppCashReconciliationIndexRoute,
@@ -1337,6 +1380,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPeopleChangesIndexRoute: AppPeopleChangesIndexRoute,
   AppSystemJobsIndexRoute: AppSystemJobsIndexRoute,
   AppWarehouseCollectionsIndexRoute: AppWarehouseCollectionsIndexRoute,
+  AppWarehouseQualityChecksIndexRoute: AppWarehouseQualityChecksIndexRoute,
   AppAuditHistoryTypeIdRoute: AppAuditHistoryTypeIdRoute,
 }
 

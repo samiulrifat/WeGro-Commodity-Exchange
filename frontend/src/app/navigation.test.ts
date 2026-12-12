@@ -70,10 +70,22 @@ describe('navigation', () => {
     expect(labels('warehouse')).toEqual(['dashboard', 'receipts', 'catalog']);
     expect(labels('inspector')).toEqual(['dashboard', 'receipts', 'catalog']);
     expect(NAV.inspector[1]!.pages!.map((page) => page.label)).toEqual([
+      'qualityChecks',
       'allReceipts',
       'lotRegister',
       'mySites',
     ]);
+    // A seller sees the QCs for their crop; a buyer brings none.
+    const warehousePages = (role: Role) =>
+      NAV[role]
+        .find((n) => n.area === 'warehouse')
+        ?.pages?.map((page) => page.label);
+    expect(warehousePages('seller')).toEqual([
+      'allReceipts',
+      'myQualityChecks',
+      'myCollections',
+    ]);
+    expect(warehousePages('buyer')).toEqual(['allReceipts', 'myCollections']);
     expect(labels('buyer')).toEqual([
       'dashboard',
       'exchange',

@@ -53,7 +53,7 @@ export const HISTORY_TYPES = {
     kind: 'code',
     sources: [
       { contract: 'ProductRegistry', keys: ['productId'] },
-      // Intakes of the product.
+      // Its QCs.
       { contract: 'WarehouseReceipt', keys: ['productId'] },
     ],
   },
@@ -61,6 +61,11 @@ export const HISTORY_TYPES = {
   release: {
     kind: 'uuid',
     sources: [{ contract: 'WarehouseReceipt', keys: ['releaseId'] }],
+  },
+  /** A quality certificate, by its id (WarehouseReceipt's qcId). */
+  'quality-check': {
+    kind: 'bytes32',
+    sources: [{ contract: 'WarehouseReceipt', keys: ['qcId'] }],
   },
   receipt: {
     kind: 'bytes32',

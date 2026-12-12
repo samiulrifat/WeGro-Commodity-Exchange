@@ -136,6 +136,7 @@ const bdDay = (offset: number) =>
 type Product = {
   code: string;
   name: string;
+  nameBn: string;
   qualityLimits: Array<{ measure: string }>;
 };
 
@@ -147,9 +148,15 @@ type Product = {
 async function demoSite(page: Page) {
   const operator = await apiAs(page, 'warehouse');
   const admin = await apiAs(page, 'admin');
-  let [site] = await operator<Array<{ id: string }>>('GET', '/warehouse-sites');
+  let [site] = await operator<Array<{ id: string; name: string }>>(
+    'GET',
+    '/warehouse-sites',
+  );
   if (!site) {
-    [site] = await admin<Array<{ id: string }>>('GET', '/warehouse-sites');
+    [site] = await admin<Array<{ id: string; name: string }>>(
+      'GET',
+      '/warehouse-sites',
+    );
     const { id } = await operator<{ id: string }>('GET', '/auth/me');
     await admin('PUT', `/warehouse-operators/${id}`, { siteId: site!.id });
   }
@@ -163,7 +170,14 @@ async function demoSite(page: Page) {
     'GET',
     `/products?siteId=${site!.id}&status=active`,
   );
-  return { products, operator, inspector, admin };
+  return {
+    products,
+    operator,
+    inspector,
+    admin,
+    siteId: site!.id,
+    siteName: site!.name,
+  };
 }
 
 /** A product's book as a story needs it. */
@@ -183,35 +197,40 @@ async function bookOf(trader: Api, admin: Api, code: string): Promise<Book> {
 }
 
 /**
- * A fresh receipt of the demo seller's, through the API: the demo operator
- * records `quantity` kg of their crop as a product kept at their site, and
- * the demo inspector confirms it. Gives the receipt's id, the product, and
+ * A fresh receipt of the demo seller's, through the API: the demo inspector
+ * checks `quantity` kg of their crop as a product kept at the demo
+ * operator's site and issues a QC, and the operator takes it in. Gives the receipt's id, the product, and
  * the API calls of the seller and the admin for what the story sets up next.
  */
 async function demoSellerReceipt(page: Page, quantity: number) {
-  const { products, operator, inspector, admin } = await demoSite(page);
+  const { products, operator, inspector, admin, siteId } = await demoSite(page);
   const product = products[0]!;
   const code = product.code;
   const seller = await apiAs(page, 'seller');
   const { id: sellerId } = await seller<{ id: string }>('GET', '/auth/me');
+  const qc = await inspector<{ id: string }>('POST', '/quality-checks', {
+    siteId,
+    sellerId,
+    productCode: code,
+    // Nothing found: within any limit.
+    readings: product.qualityLimits.map((l) => ({
+      measure: l.measure,
+      value: '0',
+    })),
+    quantity,
+    // A day back: inside the ledger's clock, wherever it is.
+    checkedOn: bdDay(-1),
+  });
   const receipt = await operator<{ id: string }>(
     'POST',
     '/warehouse-receipts',
     {
-      sellerId,
-      productCode: code,
-      // Nothing found: within any limit.
-      readings: product.qualityLimits.map((l) => ({
-        measure: l.measure,
-        value: '0',
-      })),
-      quantity,
-      // A day back and a year on: inside the ledger's clock, wherever it is.
+      qualityCheckId: qc.id,
+      // A day back and a year on, as the check.
       intakeDate: bdDay(-1),
       expiresOn: bdDay(365),
     },
   );
-  await inspector('POST', `/warehouse-receipts/${receipt.id}/confirm`);
   return { receipt: receipt.id, product: code, seller, admin };
 }
 
@@ -225,7 +244,7 @@ async function demoSellerReceipt(page: Page, quantity: number) {
  * demo seller's phone, which the operator looks them up by.
  */
 export async function demoMarket(page: Page, quantity: number) {
-  const { products, admin } = await demoSite(page);
+  const { products, admin, siteName } = await demoSite(page);
   const buyer = await apiAs(page, 'buyer');
   let found: { product: Product; book: Book } | null = null;
   for (const product of products) {
@@ -264,11 +283,13 @@ export async function demoMarket(page: Page, quantity: number) {
   return {
     product: product.code,
     productName: product.name,
+    productNameBn: product.nameBn,
     measures: product.qualityLimits.map((l) => l.measure),
     price,
     sellerPhone: me.phone,
     sellerName: me.fullName,
     buyerName,
+    siteName,
   };
 }
 

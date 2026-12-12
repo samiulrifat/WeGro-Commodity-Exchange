@@ -112,6 +112,8 @@ export type SubLabel =
   | 'produce'
   | 'products'
   | 'allReceipts'
+  | 'qualityChecks'
+  | 'myQualityChecks'
   | 'lotRegister'
   | 'sites'
   | 'mySite'
@@ -147,6 +149,7 @@ export type SubPath =
   | '/catalog/produce'
   | '/catalog/products'
   | '/warehouse'
+  | '/warehouse/quality-checks'
   | '/warehouse/lots'
   | '/warehouse/sites'
   | '/warehouse/collections'
@@ -200,12 +203,15 @@ const WHOLE_CATALOG = catalog(UNITS, PRODUCE, PRODUCTS);
 const PRODUCE_ONLY = catalog(PRODUCE, PRODUCTS);
 
 const RECEIPTS = sub('/warehouse', 'allReceipts');
+/** The inspectors' QCs for crop brought in, before and after the site takes it in. */
+const QUALITY_CHECKS = sub('/warehouse/quality-checks', 'qualityChecks');
 /** Which receipt's crop each 100 kg unit of each lot holds. */
 const LOTS = sub('/warehouse/lots', 'lotRegister');
 /** Requests to collect crop: the site hands it over, an admin settles disputes. */
 const COLLECTIONS = sub('/warehouse/collections', 'collections');
 const WAREHOUSE = item('warehouse', 'warehouse', [
   RECEIPTS,
+  QUALITY_CHECKS,
   LOTS,
   sub('/warehouse/sites', 'sites'),
 ]);
@@ -217,6 +223,12 @@ const WAREHOUSE_OFFICE = item('warehouse', 'warehouse', [
 /** A trader's receipts and the collections they asked for. */
 const MY_WAREHOUSE = item('warehouse', 'myReceipts', [
   RECEIPTS,
+  sub('/warehouse/collections', 'myCollections'),
+]);
+/** A seller's too, with the QCs issued for the crop they bring. */
+const SELLER_WAREHOUSE = item('warehouse', 'myReceipts', [
+  RECEIPTS,
+  sub('/warehouse/quality-checks', 'myQualityChecks'),
   sub('/warehouse/collections', 'myCollections'),
 ]);
 /** Traders' money: pay-ins, withdrawals and the daily count against the bank. */
@@ -325,16 +337,18 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('dashboard', 'dashboard'),
     item('warehouse', 'receipts', [
       RECEIPTS,
+      QUALITY_CHECKS,
       COLLECTIONS,
       LOTS,
       sub('/warehouse/sites', 'mySite'),
     ]),
     PRODUCE_ONLY,
   ],
-  // A quality inspector: what is stored at the sites they cover.
+  // A quality inspector: the crop they check, and what is stored at the sites they cover.
   inspector: [
     item('dashboard', 'dashboard'),
     item('warehouse', 'receipts', [
+      QUALITY_CHECKS,
       RECEIPTS,
       LOTS,
       sub('/warehouse/sites', 'mySites'),
@@ -353,7 +367,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('dashboard', 'dashboard'),
     MY_EXCHANGE,
     MONEY,
-    MY_WAREHOUSE,
+    SELLER_WAREHOUSE,
     PRODUCE_ONLY,
   ],
 };

@@ -122,20 +122,22 @@ contract OrderBookTest is Test {
         cash.recordDeposit(id, who, amount, keccak256(abi.encode("ref", id)));
     }
 
-    /// Rahim's `kg` of maize, taken in and confirmed, held until `days_` from now.
+    /// Rahim's `kg` of maize, checked by Nasrin and taken in, held until `days_` from now.
     function _receipt(bytes32 id, uint256 kg, uint256 days_) internal {
-        vm.prank(habib);
-        receipts.recordIntake(id, RAHIM, MAIZE, kg, uint64(block.timestamp + days_ * 1 days), keccak256("intake"));
-        vm.prank(nasrin);
-        receipts.confirmIntake(id);
+        _intake(RAHIM, id, kg, uint64(block.timestamp + days_ * 1 days));
     }
 
-    /// `owner`'s `kg` of maize, taken in and confirmed.
+    /// `owner`'s `kg` of maize, checked and taken in.
     function _receiptOf(bytes32 owner, bytes32 id, uint256 kg) internal {
-        vm.prank(habib);
-        receipts.recordIntake(id, owner, MAIZE, kg, _in(180), keccak256("intake"));
+        _intake(owner, id, kg, _in(180));
+    }
+
+    function _intake(bytes32 owner, bytes32 id, uint256 kg, uint64 expiresAt) internal {
+        bytes32 qc = keccak256(abi.encode("QC", id));
         vm.prank(nasrin);
-        receipts.confirmIntake(id);
+        receipts.issueQualityCheck(qc, BOGURA, owner, MAIZE, kg, _in(7), keccak256("qc"));
+        vm.prank(habib);
+        receipts.recordIntake(id, qc, expiresAt, keccak256("intake"));
     }
 
     function _askMin(address who, bytes32 id, bytes32 receiptId, uint256 kg, uint256 min, uint64 price)
@@ -587,15 +589,12 @@ contract OrderBookTest is Test {
     }
 
     function test_AnAskNeedsAnIssuedReceipt() public {
-        // Recorded, not yet confirmed: not a receipt yet.
-        vm.prank(habib);
-        receipts.recordIntake(R1, RAHIM, MAIZE, 1_000, _in(180), keccak256("intake"));
+        // Not taken in yet: no receipt.
         vm.prank(rahim);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYourReceipt.selector, R1));
         book.placeAsk(A1, R1, 100, 100, OPEN, _in(7), 0);
         // Set aside for collection: not on offer.
-        vm.prank(nasrin);
-        receipts.confirmIntake(R1);
+        _receipt(R1, 1_000, 180);
         vm.prank(rahim);
         receipts.requestRelease("REL-1", R1, 1_000, keccak256("rahim collects"));
         vm.prank(rahim);

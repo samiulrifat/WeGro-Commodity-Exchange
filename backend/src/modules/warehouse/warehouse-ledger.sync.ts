@@ -4,7 +4,8 @@ import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
 import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.registry';
 import { bytes32ToUuidOrNull, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { bdLastDay } from '../../common/time/bd-dates';
-import { LotUnit, UNIT_KG } from './entities/lot-unit.entity';
+import { UNIT_KG } from './entities/lot-unit.entity';
+import { QcStatus, QualityCheck } from './entities/quality-check.entity';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
@@ -17,9 +18,9 @@ const EVENTS = [
   'SiteClosedSet',
   'OperatorAssigned',
   'InspectorAssigned',
-  'IntakeRecorded',
-  'IntakeConfirmed',
-  'IntakeRejected',
+  'QualityCheckIssued',
+  'QualityCheckWithdrawn',
+  'QualityCheckUsed',
   'ReceiptIssued',
   'ReceiptTransferred',
   'ExpiryExtended',
@@ -29,8 +30,8 @@ const EVENTS = [
 ] as const;
 
 /**
- * Keeps sites, operators, inspectors and receipts in step with
- * WarehouseReceipt. Every apply is idempotent: per-receipt, per-operator and
+ * Keeps sites, operators, inspectors, quality certificates and receipts in
+ * step with WarehouseReceipt. Every apply is idempotent: per-receipt, per-operator and
  * per-assignment changes are guarded by
  * the event's (block, log) position, and a split moves quantity only when it
  * creates the buyer's receipt (unique id), so it cannot happen twice.
@@ -48,13 +49,19 @@ export class WarehouseLedgerSync implements OnModuleInit {
     this.handlers.onReset(async (m) => {
       await m.delete(WarehouseReceipt, { parentId: Not(IsNull()) });
       // The lot register is rebuilt in ledger order: each intake takes its
-      // units again as it is replayed, then splits, rejections and
-      // collections (releases) move or free them, as they did the first time.
+      // units again as it is replayed, then splits and collections
+      // (releases) move or free them, as they did the first time.
       await m.query('DELETE FROM "lot_units"');
       await m.query(
         `UPDATE "warehouse_receipts"
             SET "status" = 'submitted', "quantity" = "original_quantity",
-                "collected_at" = NULL, "decided_by_id" = NULL, "decided_at" = NULL,
+                "collected_at" = NULL,
+                "chain_event_block" = -1, "chain_event_log" = -1`,
+      );
+      await m.query(
+        `UPDATE "quality_checks"
+            SET "status" = 'submitted', "receipt_id" = NULL, "issued_at" = NULL,
+                "used_at" = NULL, "withdrawn_at" = NULL,
                 "chain_event_block" = -1, "chain_event_log" = -1`,
       );
       await m
@@ -157,7 +164,38 @@ export class WarehouseLedgerSync implements OnModuleInit {
         return;
       }
 
-      case 'IntakeRecorded': {
+      case 'QualityCheckIssued': {
+        const id = String(a.qcId);
+        const row = await m.findOne(QualityCheck, {
+          where: { id },
+          select: { id: true, detailsHash: true },
+        });
+        if (row && row.detailsHash !== a.detailsHash) {
+          this.logger.error(
+            `Ledger fingerprint of QC ${id} differs from the database`,
+          );
+        }
+        return this.patchQc(m, event, id, {
+          status: QcStatus.ISSUED,
+          issuedAt: when,
+        });
+      }
+
+      case 'QualityCheckWithdrawn':
+        return this.patchQc(m, event, String(a.qcId), {
+          status: QcStatus.WITHDRAWN,
+          withdrawnAt: when,
+        });
+
+      case 'QualityCheckUsed':
+        // ReceiptIssued, in the same transaction, issues the receipt.
+        return this.patchQc(m, event, String(a.qcId), {
+          status: QcStatus.USED,
+          receiptId: String(a.receiptId),
+          usedAt: when,
+        });
+
+      case 'ReceiptIssued': {
         const row = await m.findOne(WarehouseReceipt, {
           where: { id: String(a.receiptId) },
           select: { id: true, detailsHash: true, status: true },
@@ -168,7 +206,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
             `Ledger intake fingerprint of receipt ${row.id} differs from the database`,
           );
         }
-        // Its units, as placed at intake: already there when recorded here,
+        // Its units, as placed at intake: already there when taken in here,
         // taken again when the ledger is replayed from the start. Only
         // the first time: a later pass must not undo moves since.
         if (row.status === ReceiptStatus.SUBMITTED)
@@ -182,26 +220,6 @@ export class WarehouseLedgerSync implements OnModuleInit {
            ON CONFLICT DO NOTHING`,
             [row.id],
           );
-        return this.patch(m, event, { status: ReceiptStatus.PENDING });
-      }
-
-      case 'IntakeConfirmed':
-        // ReceiptIssued, in the same transaction, makes it issued.
-        return this.patch(m, event, {
-          decidedById: bytes32ToUuidOrNull(a.inspectorId),
-          decidedAt: when,
-        });
-
-      case 'IntakeRejected':
-        // Its units in the lots are free again.
-        await m.delete(LotUnit, { receiptId: String(a.receiptId) });
-        return this.patch(m, event, {
-          status: ReceiptStatus.REJECTED,
-          decidedById: bytes32ToUuidOrNull(a.inspectorId),
-          decidedAt: when,
-        });
-
-      case 'ReceiptIssued': {
         return this.patch(m, event, {
           status: ReceiptStatus.ISSUED,
           ...owner(a.owner),
@@ -279,11 +297,11 @@ export class WarehouseLedgerSync implements OnModuleInit {
     const inserted: unknown[] = await m.query(
       `INSERT INTO "warehouse_receipts" (
          "id", "site_id", "owner_id",
-         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "parent_id",
+         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "parent_id", "quality_check_id",
          "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
          "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
        SELECT $2, p."site_id", $3,
-              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', p."id",
+              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', p."id", p."quality_check_id",
               NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
               p."expires_on", p."issued_by_id", $5, $6, $7
          FROM "warehouse_receipts" p
@@ -322,6 +340,29 @@ export class WarehouseLedgerSync implements OnModuleInit {
            ORDER BY "lot" DESC, "unit" DESC LIMIT $3)`,
       [String(a.parentId), String(a.childId), Math.floor(quantity / UNIT_KG)],
     );
+  }
+
+  /** A QC's guarded update: never overwrites a newer ledger event. */
+  private async patchQc(
+    m: EntityManager,
+    event: ChainEvent,
+    id: string,
+    values: Partial<QualityCheck>,
+  ): Promise<void> {
+    await m
+      .createQueryBuilder()
+      .update(QualityCheck)
+      .set({
+        ...values,
+        chainEventBlock: event.blockNumber,
+        chainEventLog: event.logIndex,
+      })
+      .where('id = :id', { id })
+      .andWhere('(chain_event_block, chain_event_log) <= (:b, :l)', {
+        b: event.blockNumber,
+        l: event.logIndex,
+      })
+      .execute();
   }
 
   /** One guarded primary-key update: never overwrites a newer ledger event. */

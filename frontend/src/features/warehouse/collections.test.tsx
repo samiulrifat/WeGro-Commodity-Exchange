@@ -499,9 +499,7 @@ describe('collecting from a receipt', () => {
       intake: {
         readings: [],
         placements: [],
-        decidedBy: null,
-        decidedAt: null,
-        rejectionReason: null,
+        qualityCheck: null,
         bagCount: 40,
         moisturePercent: '13.5',
         storageBay: 'Bay C-4',

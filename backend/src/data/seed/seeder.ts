@@ -16,6 +16,7 @@ import { WithdrawalsService } from '../../modules/cash/withdrawals.service';
 import { PaymentAccountsService } from '../../modules/payment-accounts/payment-accounts.service';
 import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums';
 import { User } from '../../modules/users/entities/user.entity';
+import { QualityChecksService } from '../../modules/warehouse/quality-checks.service';
 import { WarehouseService } from '../../modules/warehouse/warehouse.service';
 import {
   ProductStatus,
@@ -799,15 +800,15 @@ export class Seeder {
 
   /**
    * Work left waiting at the sites, so the operators' and the inspector's
-   * dashboards have some: an intake and a re-check for the inspector to
-   * confirm (the stored story's receipt, ending in ten days, waits for the
-   * operator to re-check it).
+   * dashboards have some: a QC for the operator to take in, and a re-check
+   * for the inspector to confirm (the stored story's receipt, ending in ten
+   * days, waits for the operator to re-check it).
    */
   private async siteWork(data: Dataset): Promise<void> {
     const stored = data.deposits.find((d) => d.story === 'stored');
     const open = data.deposits.find((d) => d.story === 'open-orders');
     if (stored) {
-      // The same seller brings half a tonne more.
+      // The same seller brings half a tonne more: checked, not yet taken in.
       await this.deposit(data, { ...stored, quantity: 500 }, 180, false);
     }
     if (open) {
@@ -826,35 +827,42 @@ export class Seeder {
   }
 
   /**
-   * The seller brings the crop in; the site's operator records it with a
-   * reading for each of the product's limits, and the inspector confirms it
-   * (unless `confirm` is false: it waits for them). Valid for `days`.
+   * The seller brings the crop in: the inspector checks it, with a reading
+   * for each of the product's limits, and issues its QC; the site's operator
+   * takes it in against the QC (unless `takeIn` is false: the QC waits for
+   * them). The receipt is valid for `days`. Returns the receipt's id, or the
+   * QC's when it waits.
    */
   private async deposit(
     data: Dataset,
     d: DatasetDeposit,
     days = 180,
-    confirm = true,
+    takeIn = true,
   ): Promise<string> {
     const today = await this.today();
-    const warehouse = this.get(WarehouseService);
-    const receipt = await warehouse.issue(await this.operator(data, d.site), {
-      sellerId: this.id(d.sellerId),
-      productCode: d.productCode,
-      readings: READINGS[d.productCode],
-      quantity: d.quantity,
-      intakeDate: today,
-      expiresOn: this.day(today, days),
-      bagCount: Math.ceil(d.quantity / 50),
-      storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
-    } as never);
+    const qc = await this.get(QualityChecksService).issue(
+      await this.as(data.people.inspector[0]),
+      {
+        siteId: this.sites[d.site],
+        sellerId: this.id(d.sellerId),
+        productCode: d.productCode,
+        readings: READINGS[d.productCode],
+        quantity: d.quantity,
+        checkedOn: today,
+        bagCount: Math.ceil(d.quantity / 50),
+      } as never,
+    );
+    if (!takeIn) return qc.id;
+    const receipt = await this.get(WarehouseService).issue(
+      await this.operator(data, d.site),
+      {
+        qualityCheckId: qc.id,
+        intakeDate: today,
+        expiresOn: this.day(today, days),
+        storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
+      },
+    );
     this.refCount++;
-    if (confirm) {
-      await warehouse.confirm(
-        await this.as(data.people.inspector[0]),
-        receipt.id,
-      );
-    }
     return receipt.id;
   }
 
