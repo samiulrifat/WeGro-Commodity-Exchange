@@ -40,10 +40,7 @@ export enum QcStatus {
   'ck_quality_checks_status',
   `"status" IN ('submitted', 'issued', 'used', 'withdrawn')`,
 )
-@Check(
-  'ck_quality_checks_quantity',
-  `"quantity" > 0 AND "quantity" % 100 = 0`,
-)
+@Check('ck_quality_checks_quantity', `"quantity" > 0 AND "quantity" % 100 = 0`)
 export class QualityCheck {
   @PrimaryColumn({ type: 'char', length: 66 })
   id: string;

@@ -109,12 +109,15 @@ describe('Warehouse (node + database)', () => {
   /** Every unit of a lot. */
   const ALL = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-  /** Checked by the inspector and taken in by the operator: an issued receipt's id. */
+  /**
+   * Checked by the inspector, taken in by the operator and put up for sale
+   * by the seller: an issued receipt's id.
+   */
   const issued = async (
     over: { quantity?: number; expiresOn?: string } = {},
   ): Promise<string> => {
     const { expiresOn, ...checked } = over;
-    return (
+    const id = (
       await as(t.warehouse)
         .post(
           '/warehouse-receipts',
@@ -122,7 +125,13 @@ describe('Warehouse (node + database)', () => {
         )
         .expect(201)
     ).body.data.id as string;
+    await choose(t.seller, id, 'for_sale').expect(200);
+    return id;
   };
+
+  /** The holder says what the crop is for. */
+  const choose = (token: string, id: string, purpose: string) =>
+    as(token).post(`/warehouse-receipts/${id}/purpose`, { purpose });
 
   const notesOf = async (token: string, kind: string) =>
     (
@@ -562,6 +571,99 @@ describe('Warehouse (node + database)', () => {
       await as(t.inspector)
         .post(`/quality-checks/${id}/withdraw`, { reason: 'Test left over' })
         .expect(200);
+    });
+  });
+
+  describe('choosing what the crop is for', () => {
+    it('keeps a new receipt from sale or collection until its seller chooses', async () => {
+      const shown = await as(t.seller)
+        .get(`/warehouse-receipts/${receiptA}`)
+        .expect(200);
+      expect(shown.body.data.purpose).toBe('not_chosen');
+      const ask = await as(t.seller)
+        .post('/orders/asks', {
+          receiptId: receiptA,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(1),
+        })
+        .expect(409);
+      expect(ask.body).toMatchObject({
+        code: 'RECEIPT_NOT_FOR_SALE',
+        details: { purpose: 'not_chosen' },
+      });
+      const collect = await as(t.seller)
+        .post('/releases', { receiptId: receiptA, quantity: 1000 })
+        .expect(409);
+      expect(collect.body.code).toBe('RECEIPT_NOT_FOR_SALE');
+      // Only its holder chooses; staff cannot, and nobody goes back to none.
+      await choose(t.buyer, receiptA, 'for_sale').expect(404);
+      await choose(t.warehouse, receiptA, 'for_sale').expect(403);
+      await choose(t.seller, receiptA, 'not_chosen').expect(400);
+    });
+
+    it('pledges the crop for a new loan, puts it back up for sale, and keeps it on the ledger', async () => {
+      const loan = await choose(t.seller, receiptA, 'new_loan').expect(200);
+      expect(loan.body.data.purpose).toBe('new_loan');
+      const pledged = await as(t.seller)
+        .post('/orders/asks', {
+          receiptId: receiptA,
+          quantity: 1000,
+          minQuantity: 100,
+          price: '30',
+          endsOn: await day(1),
+        })
+        .expect(409);
+      expect(pledged.body.details).toEqual({ purpose: 'new_loan' });
+      const back = await choose(t.seller, receiptA, 'for_sale').expect(200);
+      expect(back.body.data.purpose).toBe('for_sale');
+      const twice = await choose(t.seller, receiptA, 'for_sale').expect(409);
+      expect(twice.body).toMatchObject({
+        code: 'PURPOSE_NOT_ALLOWED',
+        details: { from: 'for_sale', to: 'for_sale' },
+      });
+      const lists = async (purpose: string) =>
+        (
+          (
+            await as(t.seller)
+              .get(`/warehouse-receipts?purpose=${purpose}&limit=100`)
+              .expect(200)
+          ).body.data as Array<{ id: string }>
+        ).map((r) => r.id);
+      expect(await lists('for_sale')).toContain(receiptA);
+      expect(await lists('new_loan')).not.toContain(receiptA);
+      // The ledger holds the same choice, and its history shows each one.
+      expect(
+        (await as(t.admin).get(`/audit/verify/receipt/${receiptA}`).expect(200))
+          .body.data,
+      ).toMatchObject({ onLedger: true, matches: true, mismatches: [] });
+      await chain.app.get(EventIndexerService).catchUp();
+      const history = (
+        await as(t.admin)
+          .get(`/audit/history/receipt/${receiptA}?limit=100`)
+          .expect(200)
+      ).body.data as Array<{
+        event: string;
+        details: Record<string, unknown>;
+      }>;
+      expect(
+        history
+          .filter((h) => h.event === 'PurposeChosen')
+          .map((h) => h.details.purpose),
+      ).toEqual(expect.arrayContaining(['new_loan', 'for_sale']));
+    });
+
+    it('changes nothing while crop is set aside for a collection', async () => {
+      const held = await issued({ quantity: 300 });
+      await as(t.seller)
+        .post('/releases', { receiptId: held, quantity: 300 })
+        .expect(201);
+      const res = await choose(t.seller, held, 'loan_settlement').expect(409);
+      expect(res.body).toMatchObject({
+        code: 'PURPOSE_PARTS_HELD',
+        details: { heldForOrders: 0, releasing: 300 },
+      });
     });
   });
 

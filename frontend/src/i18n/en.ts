@@ -111,6 +111,10 @@ export const en = {
   /** Statuses, stages and other values shown inside sentences: {{status, word}}. */
   words: {
     none: 'no longer active',
+    not_chosen: 'not chosen yet',
+    for_sale: 'for sale',
+    new_loan: 'pledged for a new loan',
+    loan_settlement: 'set aside to settle a loan',
     submitted: 'still being confirmed',
     pending: 'pending',
     confirmed: 'confirmed',
@@ -360,6 +364,13 @@ export const en = {
         'This QC is past its last good day. The inspector checks the crop again.',
       QC_NOT_FOUND: 'No such QC at your site.',
       QC_NOT_OPEN: 'This QC was already taken in or withdrawn.',
+      RECEIPT_NOT_FOR_SALE:
+        'Only crop put up for sale can be sold or collected; this receipt is {{purpose, word}}.',
+      PURPOSE_NOT_ALLOWED:
+        'This receipt cannot go from {{from, word}} to {{to, word}}.',
+      PURPOSE_LOAN_SELLERS_ONLY: 'Only a seller may use crop for a loan.',
+      PURPOSE_PARTS_HELD:
+        'Cancel its sell orders and collection before changing what this crop is for.',
       NEW_EXPIRY_NOT_LATER: 'The new end date must be after {{current, date}}.',
       QUALITY_LIMIT_REPEATED:
         'A quality measure is limited more than once: keep one.',
@@ -1371,7 +1382,8 @@ export const en = {
     receipt: 'Warehouse Receipt',
     pickReceipt: 'Choose a receipt',
     receiptOption: '{{id}} · {{kg}} · until {{ends}}',
-    noReceipt: 'You hold no receipt of this product that can be sold.',
+    noReceipt:
+      'You hold no receipt of this product put up for sale. Choose For Sale on a receipt to sell its crop.',
     receiptRule: 'Choose the receipt to sell from',
     unitRule: 'In whole units of {{kg, number}} kg',
     minimum: 'Least at Once',
@@ -1826,6 +1838,7 @@ export const en = {
     tabs: 'Receipt Status',
     tab: {
       all: 'All',
+      'to-choose': 'Waiting for Your Choice',
       recheck: 'Re-Checks to Confirm',
       issued: 'In Storage',
       expiring: 'Expiring Soon',
@@ -2154,6 +2167,7 @@ export const en = {
       RecheckRecorded: 'Re-Check Recorded, Awaiting Inspection',
       RecheckRejected: 'Re-Check Rejected by the Inspector',
       PartTransferred: 'Part Moved to a New Holder',
+      PurposeChosen: 'Holder Chose What the Crop Is For',
       ReleaseRequested: 'Collection Asked For: Kilograms Set Aside',
       HandoverRecorded: 'Hand-Over Recorded by the Operator',
       ReleaseDisputed: 'Collection Disputed, Awaiting an Admin',
@@ -2347,6 +2361,40 @@ export const en = {
     bellUnread_one: 'Notifications: {{n}} unread',
     bellUnread_other: 'Notifications: {{n}} unread',
   },
+  purpose: {
+    card: 'What Is This Crop For?',
+    current: {
+      not_chosen:
+        'Choose what this crop is for. Until you do, it cannot be sold or collected.',
+      for_sale: 'For Sale: you can sell it on the exchange or collect it.',
+      new_loan:
+        'New Loan: pledged for a loan against this receipt. It cannot be sold or collected until you put it back up for sale.',
+      loan_settlement:
+        'Loan Settlement: set aside to settle your WeGro loan. Accounts settles it; it cannot be sold or collected.',
+    },
+    name: {
+      not_chosen: 'Not Chosen',
+      for_sale: 'For Sale',
+      new_loan: 'New Loan',
+      loan_settlement: 'Loan Settlement',
+    },
+    hint: {
+      for_sale: 'Sell it on the exchange, or collect it from the warehouse.',
+      new_loan:
+        'Apply for a loan against this receipt from WeGro or a partner bank.',
+      loan_settlement:
+        'Settle an outstanding WeGro loan with this crop. This cannot be changed later.',
+    },
+    choose: 'Choose',
+    pledge: 'Use for a Loan',
+    backToSale: 'Put Up for Sale',
+    title: 'What Is {{number}} For?',
+    text: 'Only crop put up for sale can be sold or collected.',
+    rule: 'Choose one.',
+    held: 'Cancel its sell orders and collection first: {{quantity}} is held now.',
+    save: 'Save Choice',
+    saved: 'Saved: {{purpose}}.',
+  },
   collect: {
     card: 'Collect From the Warehouse',
     cardText:
@@ -2484,7 +2532,10 @@ export const en = {
         'to-pay': 'Withdrawals to Pay',
       },
       'my-collections': { 'at-gate': 'Your Collections Waiting at the Gate' },
-      'my-receipts': { ending: 'Your Receipts Whose Term Ends Soon' },
+      'my-receipts': {
+        'to-choose': 'Your Receipts Waiting for Your Choice',
+        ending: 'Your Receipts Whose Term Ends Soon',
+      },
       'my-qcs': { 'to-bring': 'Your QCs to Take to the Warehouse' },
       'site-qcs': { 'to-take-in': 'QCs Waiting to Be Taken In' },
       'site-collections': { 'to-hand-over': 'Collections to Hand Over' },

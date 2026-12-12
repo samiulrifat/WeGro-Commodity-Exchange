@@ -24,7 +24,8 @@ const latin = (text: string) =>
 /**
  * Crop through the whole exchange, every step on the screens: the site's
  * inspector checks a seller's crop and issues a QC, in Bengali; the
- * operator takes the crop in against it; the seller puts it up for sale; a buyer, in Bengali, buys it; the buyer
+ * operator takes the crop in against it; the seller chooses For Sale and
+ * sells it; a buyer, in Bengali, buys it; the buyer
  * asks to collect from the receipt the trade gave them; the operator hands
  * it over at the gate with their code. Each dialog and the pages around it
  * pass axe (and on the phone, 44 px targets), the Bengali ones show no
@@ -111,8 +112,19 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   await expect(main.getByRole('link', { name: qcNumber })).toBeVisible();
   await signOut(page);
 
-  // Trade: the seller puts the receipt up for sale at the day's price.
+  // Choice: the seller says the crop is for sale; until then it cannot be sold.
   await signInAs(page, 'seller');
+  await go(page, receipt);
+  await expect(main.getByText('Not Chosen').first()).toBeVisible();
+  await main.getByRole('button', { name: 'Choose', exact: true }).click();
+  const choice = page.getByRole('dialog');
+  await choice.getByRole('radio', { name: /^For Sale/ }).check();
+  await check('what is this crop for dialog');
+  await choice.getByRole('button', { name: 'Save Choice' }).click();
+  await expect(choice).toBeHidden();
+  await expect(main.getByText('For Sale').first()).toBeVisible();
+
+  // Trade: the seller sells the receipt at the day's price.
   await go(page, `/exchange/products/${market.product}`);
   await page.getByRole('button', { name: 'Sell', exact: true }).click();
   const ask = page.getByRole('dialog');

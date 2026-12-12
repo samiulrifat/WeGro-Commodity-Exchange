@@ -11,7 +11,11 @@ import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
 import { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { WarehouseSite } from './entities/warehouse-site.entity';
-import { ReceiptStatus } from './warehouse.enums';
+import {
+  PURPOSE_ORDER,
+  ReceiptPurpose,
+  ReceiptStatus,
+} from './warehouse.enums';
 
 const EVENTS = [
   'SiteRegistered',
@@ -27,6 +31,7 @@ const EVENTS = [
   'RecheckRecorded',
   'RecheckRejected',
   'PartTransferred',
+  'PurposeChosen',
 ] as const;
 
 /**
@@ -55,7 +60,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
       await m.query(
         `UPDATE "warehouse_receipts"
             SET "status" = 'submitted', "quantity" = "original_quantity",
-                "collected_at" = NULL,
+                "purpose" = 'not_chosen', "collected_at" = NULL,
                 "chain_event_block" = -1, "chain_event_log" = -1`,
       );
       await m.query(
@@ -275,6 +280,12 @@ export class WarehouseLedgerSync implements OnModuleInit {
       case 'PartTransferred':
         // A receipt of its own for its new holder, to trade again or collect.
         return this.split(m, event, a.to);
+
+      case 'PurposeChosen':
+        return this.patch(m, event, {
+          purpose:
+            PURPOSE_ORDER[Number(a.purpose)] ?? ReceiptPurpose.NOT_CHOSEN,
+        });
     }
   }
 
@@ -297,11 +308,11 @@ export class WarehouseLedgerSync implements OnModuleInit {
     const inserted: unknown[] = await m.query(
       `INSERT INTO "warehouse_receipts" (
          "id", "site_id", "owner_id",
-         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "parent_id", "quality_check_id",
+         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "purpose", "parent_id", "quality_check_id",
          "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
          "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
        SELECT $2, p."site_id", $3,
-              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', p."id", p."quality_check_id",
+              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', 'for_sale', p."id", p."quality_check_id",
               NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
               p."expires_on", p."issued_by_id", $5, $6, $7
          FROM "warehouse_receipts" p

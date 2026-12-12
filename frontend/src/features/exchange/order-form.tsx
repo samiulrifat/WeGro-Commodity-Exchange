@@ -318,7 +318,12 @@ function ReceiptPicker({
   const { t } = useTranslation();
   const fmt = useFormat();
   const kg = useKg();
-  const query = useWarehouseListQuery({ status: 'issued', limit: 100 });
+  // Only crop its holder put up for sale can be sold.
+  const query = useWarehouseListQuery({
+    status: 'issued',
+    purpose: 'for_sale',
+    limit: 100,
+  });
   const items = (query.data?.data ?? [])
     .filter((r) => r.product?.code === code && !r.expired)
     .map((r) => ({

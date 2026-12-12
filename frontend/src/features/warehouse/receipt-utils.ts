@@ -1,5 +1,5 @@
 import type { QualityMeasure } from '@/api/generated/codes';
-import type { ReceiptDto } from '@/api/generated/warehouse';
+import type { ReceiptDto, ReceiptPurpose } from '@/api/generated/warehouse';
 import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { latinDigits, todayBd } from '@/lib/format';
 
@@ -43,8 +43,15 @@ export function daysLeft(expiresOn: string, today = todayBd()): number {
 }
 
 export type ReceiptTab =
-  'all' | 'recheck' | 'issued' | 'expiring' | 'collected' | 'sold_out';
+  | 'all'
+  | 'to-choose'
+  | 'recheck'
+  | 'issued'
+  | 'expiring'
+  | 'collected'
+  | 'sold_out';
 const TABS = new Set<string>([
+  'to-choose',
   'recheck',
   'issued',
   'expiring',
@@ -219,4 +226,22 @@ export function readingsOf(limits: readonly Limit[], texts: ReadingTexts) {
     value: read[l.measure] ?? '',
   }));
   return { read, over, ok, values };
+}
+
+export type Choice = Exclude<ReceiptPurpose, 'not_chosen'>;
+
+/**
+ * What a holder may choose next, as the ledger allows: a new receipt any of
+ * the three, For Sale a loan, New Loan back to For Sale. Loan choices are a
+ * seller's only; Loan Settlement stays until Accounts settles it.
+ */
+export function nextChoices(
+  from: ReceiptPurpose,
+  seller: boolean,
+): readonly Choice[] {
+  const loans: Choice[] = seller ? ['new_loan', 'loan_settlement'] : [];
+  if (from === 'not_chosen') return ['for_sale', ...loans];
+  if (from === 'for_sale') return loans;
+  if (from === 'new_loan') return ['for_sale'];
+  return [];
 }

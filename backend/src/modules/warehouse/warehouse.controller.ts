@@ -32,6 +32,7 @@ import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser, Public, Roles } from '../auth/decorators';
 import { Role } from '../users/roles';
 import {
+  ChoosePurposeDto,
   CreateSiteDto,
   DepositorQueryDto,
   IssueReceiptDto,
@@ -265,6 +266,22 @@ export class WarehouseController {
     @Param('id', receiptId) id: string,
   ): Promise<ReceiptDetailDto> {
     return this.warehouse.findOne(actor, id);
+  }
+
+  @Post('warehouse-receipts/:id/purpose')
+  @Roles(Role.BUYER, Role.SELLER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: ReceiptDetailDto,
+    description:
+      'The holder chose what the crop is for: For Sale, New Loan or Loan Settlement',
+  })
+  choosePurpose(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', receiptId) id: string,
+    @Body() dto: ChoosePurposeDto,
+  ): Promise<ReceiptDetailDto> {
+    return this.warehouse.choosePurpose(actor, id, dto.purpose);
   }
 
   @Post('warehouse-receipts/:id/extend')

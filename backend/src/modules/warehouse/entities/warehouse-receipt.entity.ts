@@ -8,7 +8,7 @@ import {
 } from 'typeorm';
 import { numericBigintTransformer } from '../../../database/transformers';
 import type { QualityMeasure } from '../../products/product.enums';
-import { ReceiptStatus } from '../warehouse.enums';
+import { ReceiptPurpose, ReceiptStatus } from '../warehouse.enums';
 
 /** One quality measure as found at intake, in canonical text. */
 export interface QualityReading {
@@ -41,6 +41,10 @@ export interface LotPlacement {
 @Check(
   'ck_warehouse_receipts_quantity',
   `"quantity" >= 0 AND "quantity" <= "original_quantity" AND ("quantity" > 0 OR "status" IN ('sold_out', 'collected'))`,
+)
+@Check(
+  'ck_warehouse_receipts_purpose',
+  `"purpose" IN ('not_chosen', 'for_sale', 'new_loan', 'loan_settlement')`,
 )
 @Index('ix_warehouse_receipts_expiring', ['expiresOn'], {
   where: `"status" = 'issued'`,
@@ -83,6 +87,10 @@ export class WarehouseReceipt {
 
   @Column({ type: 'char', length: 66, nullable: true })
   parentId: string | null;
+
+  /** What the holder keeps the crop for, as on the ledger; a part bought starts for sale. */
+  @Column({ type: 'varchar', length: 16, default: ReceiptPurpose.NOT_CHOSEN })
+  purpose: ReceiptPurpose;
 
   /** The QC it was taken in against; a part sold off carries its parent's. */
   @Column({ type: 'char', length: 66, nullable: true })

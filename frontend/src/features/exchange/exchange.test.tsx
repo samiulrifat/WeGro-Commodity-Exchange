@@ -142,6 +142,7 @@ const receipt = (over: object = {}) => ({
   expiresOn: '2027-03-01',
   expired: false,
   status: 'issued',
+  purpose: 'for_sale',
   ...over,
 });
 
@@ -641,7 +642,7 @@ describe('a product’s order book', () => {
     });
 
     it('says when they hold no receipt of it', async () => {
-      await open(
+      const { sent } = await open(
         'buyer',
         book(),
         { '/api/warehouse-receipts': () => paged([]) },
@@ -651,9 +652,15 @@ describe('a product’s order book', () => {
       await userEvent.click(screen.getByRole('button', { name: 'Sell' }));
       expect(
         await within(await screen.findByRole('dialog')).findByText(
-          'You hold no receipt of this product that can be sold.',
+          /You hold no receipt of this product put up for sale/,
         ),
       ).toBeTruthy();
+      // Only crop put up for sale is asked for.
+      expect(
+        sent
+          .find((x) => x.url.pathname === '/api/warehouse-receipts')
+          ?.url.searchParams.get('purpose'),
+      ).toBe('for_sale');
     });
   });
 });

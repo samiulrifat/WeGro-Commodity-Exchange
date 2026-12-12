@@ -63,6 +63,7 @@ import { StatusPill } from '@/components/status-pill';
 import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { ReadingFields } from './readings';
 import { CollectDialog } from './collect-dialog';
+import { PurposeCard } from './purpose-card';
 import { UNIT_KG } from './release-utils';
 
 const RECHECKABLE = new Set(['issued']);
@@ -110,6 +111,7 @@ export function ReceiptPage({ id }: { id: string }) {
           <Rechecks receipt={r} />
         </div>
         <div className="grid gap-6">
+          <PurposeCard receipt={r} />
           <Inspection receipt={r} />
           <Collect receipt={r} />
           <Moves receipt={r} />
@@ -566,7 +568,9 @@ function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const fmt = useFormat();
   const me = useAppSelector((s) => s.session.user!.id);
   const [asking, setAsking] = useState(false);
-  if (r.owner.id !== me || r.status !== 'issued') return null;
+  // Only crop put up for sale can be collected.
+  if (r.owner.id !== me || r.status !== 'issued' || r.purpose !== 'for_sale')
+    return null;
   const free =
     Math.floor((r.quantity - r.heldForOrders - r.releasing) / UNIT_KG) *
     UNIT_KG;

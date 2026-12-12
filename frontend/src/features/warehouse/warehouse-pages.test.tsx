@@ -79,6 +79,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   quantity: 2000,
   originalQuantity: 2000,
   status: 'issued',
+  purpose: 'for_sale',
   parentId: null,
   product: null,
   intake: {

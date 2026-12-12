@@ -95,7 +95,8 @@ describe('QualityChecksService', () => {
       createQueryBuilder: jest.fn(() => {
         const b = fakeQueryBuilder({
           getOne:
-            found[0] ?? (opts.qc ? { ...row(), ...opts.qc } : stored[0] ?? null),
+            found[0] ??
+            (opts.qc ? { ...row(), ...opts.qc } : (stored[0] ?? null)),
           getManyAndCount: [found, found.length],
         });
         built.push(b);
@@ -304,7 +305,10 @@ describe('QualityChecksService', () => {
       ]);
       // A check so old its QC would already be over; one a week ago is fine.
       await expect(problemsOf({ checkedOn: '2026-10-07' })).resolves.toEqual([
-        expect.objectContaining({ code: 'CHECK_TOO_OLD', details: { days: 7 } }),
+        expect.objectContaining({
+          code: 'CHECK_TOO_OLD',
+          details: { days: 7 },
+        }),
       ]);
       const { service, stored } = build();
       await service.issue(inspector, {

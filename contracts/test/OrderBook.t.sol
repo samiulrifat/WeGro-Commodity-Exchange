@@ -138,6 +138,9 @@ contract OrderBookTest is Test {
         receipts.issueQualityCheck(qc, BOGURA, owner, MAIZE, kg, _in(7), keccak256("qc"));
         vm.prank(habib);
         receipts.recordIntake(id, qc, expiresAt, keccak256("intake"));
+        // The seller puts it up for sale.
+        vm.prank(owner == RAHIM ? rahim : karim);
+        receipts.choosePurpose(id, WarehouseReceipt.Purpose.ForSale);
     }
 
     function _askMin(address who, bytes32 id, bytes32 receiptId, uint256 kg, uint256 min, uint64 price)

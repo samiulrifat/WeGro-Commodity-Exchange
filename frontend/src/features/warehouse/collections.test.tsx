@@ -494,6 +494,7 @@ describe('collecting from a receipt', () => {
       quantity: 5000,
       originalQuantity: 5000,
       status: 'issued',
+      purpose: 'for_sale',
       parentId: null,
       product: null,
       intake: {

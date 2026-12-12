@@ -187,7 +187,10 @@ describe('VerifyService', () => {
     });
     // Still issued here, used there; and its weight edited here.
     await expect(
-      check({ ...row, status: 'issued', receiptId: null, quantity: 600 }, ledger),
+      check(
+        { ...row, status: 'issued', receiptId: null, quantity: 600 },
+        ledger,
+      ),
     ).resolves.toMatchObject({
       mismatches: ['fingerprint', 'status', 'quantity', 'receiptId'],
     });
@@ -239,6 +242,7 @@ describe('VerifyService', () => {
       quantity: 100,
       ownerId: BUYER,
       status: 'issued',
+      purpose: 'for_sale',
       detailsHash: parent.detailsHash,
     };
     const ledger = (owner: string) => ({
@@ -253,6 +257,7 @@ describe('VerifyService', () => {
             parentId,
             productId: codeToBytes32('MAIZE-BOG'),
           }),
+        purposeOf: () => Promise.resolve(1n),
       },
     });
     const rows = new Map([[WarehouseReceipt, [parent, child]]]);

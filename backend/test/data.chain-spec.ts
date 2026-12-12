@@ -571,13 +571,31 @@ describe('Data tools (node + database)', () => {
         { status: 'disputed', quantity: 500, handed_over: null },
         { status: 'requested', quantity: 1000, handed_over: null },
       ]);
-      // Five deposits, the farmers' seven (one on day 30) and a receipt for
-      // each buyer's part.
+      // Five deposits, the farmers' seven (one on day 30), and three more:
+      // one waiting for its seller's choice and two pledged for loans.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
         ),
-      ).toBe(12);
+      ).toBe(15);
+      // What each holder chose: every bought part is for sale.
+      expect(
+        await db.query(
+          `SELECT purpose, COUNT(*)::int AS n FROM warehouse_receipts
+            WHERE parent_id IS NULL GROUP BY purpose ORDER BY purpose`,
+        ),
+      ).toEqual([
+        { purpose: 'for_sale', n: 12 },
+        { purpose: 'loan_settlement', n: 1 },
+        { purpose: 'new_loan', n: 1 },
+        { purpose: 'not_chosen', n: 1 },
+      ]);
+      expect(
+        await count(
+          `SELECT COUNT(*) AS n FROM warehouse_receipts
+            WHERE parent_id IS NOT NULL AND purpose <> 'for_sale'`,
+        ),
+      ).toBe(0);
       // Work waiting at the sites: half a tonne checked by the inspector and
       // not yet taken in, a re-check of the open
       // orders' receipt, and the stored crop's term ending in ten days.

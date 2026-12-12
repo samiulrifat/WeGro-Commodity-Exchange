@@ -218,6 +218,8 @@ export type ProductRefDto = {
   name: string;
   nameBn: string;
 };
+export type ReceiptPurpose =
+  'not_chosen' | 'for_sale' | 'new_loan' | 'loan_settlement';
 export type QualityMeasure =
   | 'MOISTURE'
   | 'FOREIGN_MATTER'
@@ -266,6 +268,8 @@ export type ReceiptDto = {
   quantity: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
+  /** What the holder chose the crop for; only For Sale crop can be sold or collected */
+  purpose: ReceiptPurpose;
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;

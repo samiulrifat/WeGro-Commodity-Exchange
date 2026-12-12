@@ -108,11 +108,35 @@ contract WarehouseReceiptTest is Test {
         receipts.issueQualityCheck(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 7 days), keccak256("qc"));
     }
 
-    /// ...and Habib takes it in for 6 months: the receipt is issued.
+    /// ...and Habib takes it in for 6 months: the receipt is issued, and
+    /// Rahim puts it up for sale.
     function _issue(bytes32 id) internal {
+        _issueUnchosen(id);
+        vm.prank(rahim);
+        receipts.choosePurpose(id, WarehouseReceipt.Purpose.ForSale);
+    }
+
+    /// Issued, with nothing chosen for it yet.
+    function _issueUnchosen(bytes32 id) internal {
         _qc(_qcId(id));
         vm.prank(habib);
         receipts.recordIntake(id, _qcId(id), uint64(block.timestamp + 180 days), keccak256("intake"));
+    }
+
+    function _purpose(bytes32 id) internal view returns (WarehouseReceipt.Purpose) {
+        return receipts.purposeOf(id);
+    }
+
+    function _notForSale(bytes32 id, WarehouseReceipt.Purpose p) internal pure returns (bytes memory) {
+        return abi.encodeWithSelector(WarehouseReceipt.NotForSale.selector, id, p);
+    }
+
+    function _notAllowed(bytes32 id, WarehouseReceipt.Purpose from, WarehouseReceipt.Purpose to)
+        internal
+        pure
+        returns (bytes memory)
+    {
+        return abi.encodeWithSelector(WarehouseReceipt.PurposeNotAllowed.selector, id, from, to);
     }
 
     function _qcStatus(bytes32 qc) internal view returns (uint8) {
@@ -1124,6 +1148,12 @@ contract WarehouseReceiptTest is Test {
         receipts.requestRelease("REL-B", R2, 100, keccak256("x"));
         vm.prank(habib);
         receipts.recordIntake(R2, _qcId(R2), uint64(block.timestamp + 180 days), keccak256("intake"));
+        // Nothing chosen for it yet: it can't be collected.
+        vm.prank(rahim);
+        vm.expectRevert(_notForSale(R2, WarehouseReceipt.Purpose.NotChosen));
+        receipts.requestRelease("REL-B", R2, 100, keccak256("x"));
+        vm.prank(rahim);
+        receipts.choosePurpose(R2, WarehouseReceipt.Purpose.ForSale);
         vm.prank(trade);
         receipts.transferPart(R2, 5_000, SABBIR);
         vm.prank(rahim);
@@ -1297,5 +1327,139 @@ contract WarehouseReceiptTest is Test {
         vm.prank(rahim);
         vm.expectRevert(_relErr(rel, WarehouseReceipt.ReleaseStatus.Closed));
         receipts.disputeRelease(rel, keccak256("x"));
+    }
+
+    // --- what the crop is for ----------------------------------------------------
+
+    function test_ANewReceiptIsSoldOrCollectedOnlyOnceItsHolderPutsItUpForSale() public {
+        _issueUnchosen(R1);
+        assertEq(uint8(_purpose(R1)), uint8(WarehouseReceipt.Purpose.NotChosen));
+        vm.startPrank(trade);
+        vm.expectRevert(_notForSale(R1, WarehouseReceipt.Purpose.NotChosen));
+        receipts.lockUnits(R1, 1_000);
+        vm.expectRevert(_notForSale(R1, WarehouseReceipt.Purpose.NotChosen));
+        receipts.transferPart(R1, 1_000, SABBIR);
+        vm.stopPrank();
+
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.PurposeChosen(R1, RAHIM, WarehouseReceipt.Purpose.ForSale);
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 1_000);
+        assertEq(receipts.lockedQuantity(R1), 1_000);
+    }
+
+    function test_ForSaleBecomesALoanOnlyWithNothingHeldAndANewLoanComesBack() public {
+        _issue(R1);
+        vm.prank(trade);
+        receipts.lockUnits(R1, 1_000);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.PartsHeld.selector, R1, 1_000, 0));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        vm.prank(trade);
+        receipts.unlockUnits(R1, 1_000);
+        bytes32 rel = _ask(R1, rahim, 500);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.PartsHeld.selector, R1, 0, 500));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        vm.prank(rahim);
+        receipts.cancelRelease(rel);
+
+        // Pledged for a loan: not sold, not collected.
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        vm.prank(trade);
+        vm.expectRevert(_notForSale(R1, WarehouseReceipt.Purpose.NewLoan));
+        receipts.lockUnits(R1, 1_000);
+        vm.prank(rahim);
+        vm.expectRevert(_notForSale(R1, WarehouseReceipt.Purpose.NewLoan));
+        receipts.requestRelease("REL-X", R1, 100, keccak256("x"));
+        // A new loan may go back on sale; a settlement stays.
+        vm.prank(rahim);
+        vm.expectRevert(
+            _notAllowed(R1, WarehouseReceipt.Purpose.NewLoan, WarehouseReceipt.Purpose.LoanSettlement)
+        );
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.LoanSettlement);
+        assertEq(uint8(_purpose(R1)), uint8(WarehouseReceipt.Purpose.LoanSettlement));
+        vm.startPrank(rahim);
+        vm.expectRevert(
+            _notAllowed(R1, WarehouseReceipt.Purpose.LoanSettlement, WarehouseReceipt.Purpose.ForSale)
+        );
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.expectRevert(
+            _notAllowed(R1, WarehouseReceipt.Purpose.LoanSettlement, WarehouseReceipt.Purpose.NewLoan)
+        );
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        vm.stopPrank();
+    }
+
+    function test_PurposeGuards() public {
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, R1));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        _issueUnchosen(R1);
+        // Only its holder, and never back to nothing chosen or to the same.
+        vm.prank(karimAcc);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, karimAcc));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.prank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, habib));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.startPrank(rahim);
+        vm.expectRevert(
+            _notAllowed(R1, WarehouseReceipt.Purpose.NotChosen, WarehouseReceipt.Purpose.NotChosen)
+        );
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NotChosen);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.expectRevert(_notAllowed(R1, WarehouseReceipt.Purpose.ForSale, WarehouseReceipt.Purpose.ForSale));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        vm.expectRevert(
+            _notAllowed(R1, WarehouseReceipt.Purpose.ForSale, WarehouseReceipt.Purpose.NotChosen)
+        );
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NotChosen);
+        vm.stopPrank();
+        // A receipt past its term may still be pledged.
+        vm.warp(block.timestamp + 200 days);
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        // Nothing is chosen for crop that has left.
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+        _collect(R1, rahim, 5_000);
+        vm.prank(rahim);
+        vm.expectRevert(_err(R1, WarehouseReceipt.Status.Collected));
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.NewLoan);
+        // A holder no longer verified chooses nothing.
+        _issueUnchosen(R2);
+        vm.prank(admin);
+        registry.rejectParticipant(RAHIM);
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, rahim));
+        receipts.choosePurpose(R2, WarehouseReceipt.Purpose.ForSale);
+    }
+
+    function test_BoughtCropStartsForSaleAndOnlyASellerPledgesIt() public {
+        _issue(R1);
+        vm.startPrank(trade);
+        receipts.lockUnits(R1, 1_000);
+        bytes32 bought = receipts.transferLocked(R1, 1_000, SABBIR);
+        bytes32 resold = receipts.transferPart(R1, 1_000, KARIM);
+        vm.stopPrank();
+        assertEq(uint8(_purpose(bought)), uint8(WarehouseReceipt.Purpose.ForSale));
+        assertEq(uint8(_purpose(resold)), uint8(WarehouseReceipt.Purpose.ForSale));
+        // What the seller keeps is still for sale.
+        assertEq(uint8(_purpose(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
+        // A buyer sells or collects what they bought, but takes no loan on it.
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, SABBIR));
+        receipts.choosePurpose(bought, WarehouseReceipt.Purpose.NewLoan);
+        vm.prank(karimAcc);
+        receipts.choosePurpose(resold, WarehouseReceipt.Purpose.NewLoan);
+        assertEq(uint8(_purpose(resold)), uint8(WarehouseReceipt.Purpose.NewLoan));
     }
 }

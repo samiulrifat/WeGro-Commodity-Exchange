@@ -231,6 +231,10 @@ async function demoSellerReceipt(page: Page, quantity: number) {
       expiresOn: bdDay(365),
     },
   );
+  // Put up for sale: only such crop can be sold or collected.
+  await seller('POST', `/warehouse-receipts/${receipt.id}/purpose`, {
+    purpose: 'for_sale',
+  });
   return { receipt: receipt.id, product: code, seller, admin };
 }
 

@@ -349,7 +349,11 @@ describe('Signing up with several roles (node + database)', () => {
       await fund(both.token, '10000');
       await fund(t.buyer, '10000');
       // They sell their own crop; the demo buyer takes some.
-      const own = await m.receipt({ quantity: 1000, sellerId: both.id });
+      const own = await m.receipt({
+        quantity: 1000,
+        sellerId: both.id,
+        holder: both.token,
+      });
       const ask = (
         await as(both.token)
           .post('/orders/asks', {

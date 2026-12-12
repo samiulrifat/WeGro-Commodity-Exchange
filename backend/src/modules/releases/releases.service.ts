@@ -38,6 +38,7 @@ import { PeopleNames } from '../users/people-names';
 import { PersonalDetailsCodec } from '../users/personal-details.codec';
 import { PersonSearch } from '../users/person-search';
 import { holdsRole, Role } from '../users/roles';
+import { requireForSale } from '../warehouse/receipt-purpose';
 import { UNIT_KG } from '../warehouse/entities/lot-unit.entity';
 import { WarehouseOperator } from '../warehouse/entities/warehouse-operator.entity';
 import { WarehouseReceipt } from '../warehouse/entities/warehouse-receipt.entity';
@@ -153,6 +154,7 @@ export class ReleasesService {
         details: { status: receipt.status },
       });
     }
+    requireForSale(receipt);
     if (await this.releases.existsBy({ receiptId, status: In(UNSETTLED) })) {
       throw releaseOpen();
     }

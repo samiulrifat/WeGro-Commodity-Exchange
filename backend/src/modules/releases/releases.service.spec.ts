@@ -84,6 +84,7 @@ function setup(
     ownerId: me.id,
     siteId: SITE,
     status: 'issued',
+    purpose: 'for_sale',
     quantity: 1000,
     produceCode: 'MAIZE',
     productCode:

@@ -1,6 +1,6 @@
 /**
  * What waits for one person outside the office: a trader's own collections,
- * receipts nearing their end and QCs to bring in, and what waits at the
+ * receipts waiting for their choice, receipts nearing their end and QCs to bring in, and what waits at the
  * sites an operator runs or an inspector covers. Each queue's SQL takes `$1` (the trader's id,
  * or the site ids) and, if it uses it, `$2` (the last day counted as soon,
  * YYYY-MM-DD); it returns the same columns as the office queues (QueueDef).
@@ -138,6 +138,13 @@ const QUEUES: Record<Who, PersonalQueueDef[]> = {
       'Your collections waiting at the gate',
       'you (whoever collects brings the code)',
       'x.holder_id = $1::uuid',
+    ),
+    receipts(
+      'my-receipts.to-choose',
+      'Your receipts waiting for you to choose what the crop is for',
+      'you (For Sale, New Loan or Loan Settlement)',
+      `r.owner_id = $1::uuid AND r.status = 'issued' AND r.purpose = 'not_chosen'`,
+      false,
     ),
     receipts(
       'my-receipts.ending',

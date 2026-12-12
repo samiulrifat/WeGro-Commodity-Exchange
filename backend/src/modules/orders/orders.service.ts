@@ -53,6 +53,7 @@ import {
 import { Order } from './entities/order.entity';
 import { Trade } from './entities/trade.entity';
 import { MarketService, tradable } from './market.service';
+import { requireForSale } from '../warehouse/receipt-purpose';
 import { ORDER_MAX_DAYS, OrderSide, OrderStatus } from './orders.enums';
 
 /** Who sees every order and trade, and who was on each side. */
@@ -191,6 +192,7 @@ export class OrdersService {
         details: { status: receipt.status },
       });
     }
+    requireForSale(receipt);
     const now = await this.clock.now();
     if (isPastDay(receipt.expiresOn, now)) {
       throw new ConflictException({

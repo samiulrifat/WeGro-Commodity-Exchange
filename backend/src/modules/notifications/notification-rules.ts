@@ -246,16 +246,13 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
       );
       if (!qc) return;
       const params = await qcParams(x, qc.product_code, qc.quantity);
-      await x.send(
-        [qc.seller_id, ...(await siteOperators(x, qc.site_id))],
-        {
-          category: OUTCOME,
-          kind: NotificationKind.QC_WITHDRAWN,
-          title: `The QC for ${params.quantity} ${params.product} was withdrawn`,
-          params,
-          subject: { type: 'quality-check', id: String(e.args.qcId) },
-        },
-      );
+      await x.send([qc.seller_id, ...(await siteOperators(x, qc.site_id))], {
+        category: OUTCOME,
+        kind: NotificationKind.QC_WITHDRAWN,
+        title: `The QC for ${params.quantity} ${params.product} was withdrawn`,
+        params,
+        subject: { type: 'quality-check', id: String(e.args.qcId) },
+      });
     },
     QualityCheckUsed: async (e, _m, x) => {
       const qc = await x.one<{

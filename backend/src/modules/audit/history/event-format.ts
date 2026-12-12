@@ -2,6 +2,7 @@ import { isAddress } from 'ethers';
 import { bytes32ToCode, bytes32ToUuid } from '../../../blockchain/utils/ids';
 import { poishaToTaka } from '../../../blockchain/utils/money';
 import { ROLE_BY_CHAIN_ID, STATUS_BY_CHAIN } from '../../users/roles';
+import { PURPOSE_ORDER } from '../../warehouse/warehouse.enums';
 
 /** A plain-language line for each ledger event. */
 const TITLES: Readonly<Record<string, string>> = {
@@ -32,6 +33,7 @@ const TITLES: Readonly<Record<string, string>> = {
   RecheckRecorded: 'Re-check recorded, awaiting inspection',
   RecheckRejected: 'Re-check rejected by the inspector',
   PartTransferred: 'Part of the receipt moved to a new holder',
+  PurposeChosen: 'Holder chose what the crop is for',
   UnitsLocked: 'Kilograms held for a sell order',
   UnitsUnlocked: 'Kilograms released from a sell order',
   ReleaseRequested: 'Collection asked for: kilograms set aside',
@@ -155,6 +157,9 @@ function readable(contract: string, key: string, value: unknown): unknown {
     (key === 'newStatus' || key === 'previousStatus')
   ) {
     return STATUS_BY_CHAIN[Number(value)] ?? 'none';
+  }
+  if (contract === 'WarehouseReceipt' && key === 'purpose') {
+    return PURPOSE_ORDER[Number(value)] ?? value;
   }
   if (contract === 'OrderBook' && key in ORDER_BOOK_NAMES) {
     return ORDER_BOOK_NAMES[key][Number(value)] ?? value;

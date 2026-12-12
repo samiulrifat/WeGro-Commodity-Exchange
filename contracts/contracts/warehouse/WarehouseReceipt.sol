@@ -14,6 +14,10 @@ import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 /// presents it to an operator of the same site, who takes the crop in against
 /// it, which issues the receipt to the seller at once. A QC is used once and is
 /// valid until its last day; an inspector of the site may withdraw it unused.
+/// Once it is issued, its holder chooses what the crop is for (`choosePurpose`):
+/// For Sale, a New Loan against it, or settling a loan (Loan Settlement). Only
+/// For Sale crop can be held for sell orders, moved or asked to be collected;
+/// crop bought on the exchange starts For Sale.
 /// Ownership moves only through linked contracts: the order book holds
 /// kilograms for sell orders (`lockUnits`) and moves whole units to a new
 /// holder (`transferLocked`, `transferPart`); the receipt shrinks, and is
@@ -51,6 +55,14 @@ contract WarehouseReceipt is AccessGuarded {
         uint64 newExpiresAt;
         bytes32 recheckHash; // the re-check record: readings, bags, notes
         bytes32 recordedBy; // operator; zero when none is waiting
+    }
+
+    /// @notice What the holder keeps the crop for. NotChosen until they say.
+    enum Purpose {
+        NotChosen,
+        ForSale, // may be sold on the exchange or collected
+        NewLoan, // pledged for a loan the seller applies for
+        LoanSettlement // to settle a loan the seller already owes WeGro
     }
 
     enum QcStatus {
@@ -127,6 +139,8 @@ contract WarehouseReceipt is AccessGuarded {
     /// @notice A receipt's open release (requested, handed over or disputed), or zero.
     mapping(bytes32 receiptId => bytes32 releaseId) public openRelease;
     mapping(bytes32 releaseId => Release) private _releases;
+    /// @notice What each receipt's crop is for, as its holder chose.
+    mapping(bytes32 receiptId => Purpose) public purposeOf;
 
     event SiteRegistered(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
@@ -178,6 +192,7 @@ contract WarehouseReceipt is AccessGuarded {
     );
     /// @dev `by` is the holder taking it back (no reason), or the admin settling a dispute.
     event ReleaseCancelled(bytes32 indexed releaseId, bytes32 indexed receiptId, bytes32 by, bytes32 reasonHash);
+    event PurposeChosen(bytes32 indexed receiptId, bytes32 indexed holder, Purpose purpose);
     event UnitsLocked(bytes32 indexed receiptId, uint256 quantity, address by);
     event UnitsUnlocked(bytes32 indexed receiptId, uint256 quantity, address by);
 
@@ -212,6 +227,9 @@ contract WarehouseReceipt is AccessGuarded {
     error ReleaseExists(bytes32 releaseId);
     error ReleaseOpen(bytes32 receiptId, bytes32 releaseId);
     error WrongReleaseStatus(bytes32 releaseId, ReleaseStatus status);
+    error NotForSale(bytes32 receiptId, Purpose purpose);
+    error PurposeNotAllowed(bytes32 receiptId, Purpose from, Purpose to);
+    error PartsHeld(bytes32 receiptId, uint256 locked, uint256 releasing);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -400,6 +418,34 @@ contract WarehouseReceipt is AccessGuarded {
 
     // --- Moving kilograms (linked contracts) ---
 
+    // --- What the crop is for ---
+
+    /// @notice The holder of an issued receipt says what its crop is for. A new
+    /// receipt may become anything; For Sale may become a loan choice once
+    /// nothing of it is held for orders or set aside for collection; New Loan
+    /// may go back to For Sale. Loan Settlement stays until it is settled. Only
+    /// a verified seller chooses a loan.
+    function choosePurpose(bytes32 receiptId, Purpose purpose) external {
+        Receipt storage r = _existing(receiptId);
+        if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
+        bytes32 holder = _callerId();
+        if (holder != r.owner || !_isTrader(holder)) revert NotHolder(msg.sender);
+        Purpose from = purposeOf[receiptId];
+        bool loan = purpose == Purpose.NewLoan || purpose == Purpose.LoanSettlement;
+        bool allowed = from == Purpose.NotChosen
+            ? purpose != Purpose.NotChosen
+            : from == Purpose.ForSale ? loan : from == Purpose.NewLoan && purpose == Purpose.ForSale;
+        if (!allowed) revert PurposeNotAllowed(receiptId, from, purpose);
+        if (loan && !registry.isVerifiedAs(holder, Roles.SELLER)) revert NotASeller(holder);
+        uint256 locked = lockedQuantity[receiptId];
+        uint256 releasing = releasingQuantity[receiptId];
+        if (locked != 0 || releasing != 0) revert PartsHeld(receiptId, locked, releasing);
+        purposeOf[receiptId] = purpose;
+        emit PurposeChosen(receiptId, holder, purpose);
+    }
+
+    // --- Transfers ---
+
     /// @notice A linked contract (the order book) moves `quantity`, in whole units,
     /// of an issued, unexpired receipt to `to`, a verified buyer or seller other
     /// than its holder: a new receipt of the same product, warehouse, intake and
@@ -408,6 +454,7 @@ contract WarehouseReceipt is AccessGuarded {
     function transferPart(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage parent = _transferable(receiptId);
+        _requireForSale(receiptId);
         uint256 free = _free(receiptId, parent);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
         return _transfer(receiptId, parent, quantity, to);
@@ -446,6 +493,8 @@ contract WarehouseReceipt is AccessGuarded {
             parentId: receiptId,
             productId: parent.productId
         });
+        // Bought crop is for sale until its new holder says otherwise.
+        purposeOf[childId] = Purpose.ForSale;
         parent.quantity -= quantity;
         if (parent.quantity == 0) parent.status = Status.SoldOut;
 
@@ -459,6 +508,7 @@ contract WarehouseReceipt is AccessGuarded {
     function lockUnits(bytes32 receiptId, uint256 quantity) external {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage r = _transferable(receiptId);
+        _requireForSale(receiptId);
         if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
         uint256 free = _free(receiptId, r);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
@@ -488,6 +538,7 @@ contract WarehouseReceipt is AccessGuarded {
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
         bytes32 holder = _callerId();
         if (holder != r.owner || !_isTrader(holder)) revert NotHolder(msg.sender);
+        _requireForSale(receiptId);
         if (releaseId == bytes32(0) || collectorHash == bytes32(0)) revert ZeroValue();
         if (_releases[releaseId].status != ReleaseStatus.None) revert ReleaseExists(releaseId);
         bytes32 open = openRelease[receiptId];
@@ -644,6 +695,12 @@ contract WarehouseReceipt is AccessGuarded {
         r = _existing(receiptId);
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
         if (block.timestamp >= r.expiresAt) revert ReceiptExpired(receiptId);
+    }
+
+    /// @dev Only crop For Sale is sold or collected.
+    function _requireForSale(bytes32 receiptId) private view {
+        Purpose p = purposeOf[receiptId];
+        if (p != Purpose.ForSale) revert NotForSale(receiptId, p);
     }
 
     /// @dev Kilograms neither held for orders nor set aside for collection.

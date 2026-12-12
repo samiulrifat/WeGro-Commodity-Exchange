@@ -147,6 +147,22 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "purpose",
+        "type": "uint8"
+      }
+    ],
+    "name": "NotForSale",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "address",
         "name": "account",
         "type": "address"
@@ -192,6 +208,27 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256",
+        "name": "locked",
+        "type": "uint256"
+      },
+      {
+        "internalType": "uint256",
+        "name": "releasing",
+        "type": "uint256"
+      }
+    ],
+    "name": "PartsHeld",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
         "name": "productId",
         "type": "bytes32"
       },
@@ -212,6 +249,27 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [],
     "name": "ProductRegistryNotSet",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "from",
+        "type": "uint8"
+      },
+      {
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "to",
+        "type": "uint8"
+      }
+    ],
+    "name": "PurposeNotAllowed",
     "type": "error"
   },
   {
@@ -571,6 +629,31 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "ProductRegistrySet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "indexed": true,
+        "internalType": "bytes32",
+        "name": "holder",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "purpose",
+        "type": "uint8"
+      }
+    ],
+    "name": "PurposeChosen",
     "type": "event"
   },
   {
@@ -1113,6 +1196,24 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "bytes32",
         "name": "receiptId",
         "type": "bytes32"
+      },
+      {
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "purpose",
+        "type": "uint8"
+      }
+    ],
+    "name": "choosePurpose",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
       }
     ],
     "name": "confirmRecheck",
@@ -1559,6 +1660,25 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "contract ProductRegistry",
         "name": "",
         "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "purposeOf",
+    "outputs": [
+      {
+        "internalType": "enum WarehouseReceipt.Purpose",
+        "name": "",
+        "type": "uint8"
       }
     ],
     "stateMutability": "view",

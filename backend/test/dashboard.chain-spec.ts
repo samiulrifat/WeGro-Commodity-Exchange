@@ -387,10 +387,13 @@ describe('Dashboard (node + database)', () => {
       expect(d.sites).toBeNull();
       expect(d.queues.map((q: Queue) => q.key)).toEqual([
         'my-collections.at-gate',
+        'my-receipts.to-choose',
         'my-receipts.ending',
         'my-qcs.to-bring',
       ]);
       expect(d.deadlines).toEqual(['my-receipts.ending', 'my-qcs.to-bring']);
+      // Every receipt of theirs here was put up for sale.
+      expect(queue(d, 'my-receipts.to-choose').count).toBe(0);
       // Nothing checked and waiting to be taken in yet.
       expect(queue(d, 'my-qcs.to-bring').count).toBe(0);
     });

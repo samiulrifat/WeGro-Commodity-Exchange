@@ -23,7 +23,7 @@ import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { DISTRICT_CODES } from '../../../common/reference/bd-districts';
 import { CODE_PATTERN } from '../../catalog/catalog.enums';
 import { QualityMeasure } from '../../products/product.enums';
-import { ReceiptStatus, StorageType } from '../warehouse.enums';
+import { ReceiptPurpose, ReceiptStatus, StorageType } from '../warehouse.enums';
 
 const Text = () =>
   Transform(({ value }: { value: unknown }) =>
@@ -245,6 +245,15 @@ export class ListReceiptsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsEnum(ReceiptStatus)
   status?: ReceiptStatus;
+
+  @ApiPropertyOptional({
+    enum: ReceiptPurpose,
+    enumName: 'ReceiptPurpose',
+    description: 'Only receipts whose holder chose this',
+  })
+  @IsOptional()
+  @IsEnum(ReceiptPurpose)
+  purpose?: ReceiptPurpose;
 
   @ApiPropertyOptional({
     enum: ['true'],
@@ -525,6 +534,14 @@ export class ReceiptDto {
   @ApiProperty({ enum: ReceiptStatus })
   status: ReceiptStatus;
 
+  @ApiProperty({
+    enum: ReceiptPurpose,
+    enumName: 'ReceiptPurpose',
+    description:
+      'What the holder chose the crop for; only For Sale crop can be sold or collected',
+  })
+  purpose: ReceiptPurpose;
+
   @ApiPropertyOptional({
     nullable: true,
     type: String,
@@ -658,6 +675,20 @@ export class ListLotsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @Matches(CODE_PATTERN, { message: '$property must be a catalog code' })
   productCode?: string;
+}
+
+export class ChoosePurposeDto {
+  @ApiProperty({
+    enum: ReceiptPurpose,
+    enumName: 'ReceiptPurpose',
+    example: ReceiptPurpose.FOR_SALE,
+  })
+  @IsIn([
+    ReceiptPurpose.FOR_SALE,
+    ReceiptPurpose.NEW_LOAN,
+    ReceiptPurpose.LOAN_SETTLEMENT,
+  ])
+  purpose: ReceiptPurpose;
 }
 
 export class ReasonDto {

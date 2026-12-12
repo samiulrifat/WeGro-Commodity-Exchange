@@ -23,7 +23,7 @@ import {
 } from '../../../test/support/unit';
 import type { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import type { WarehouseReceipt } from './entities/warehouse-receipt.entity';
-import { ReceiptStatus } from './warehouse.enums';
+import { ReceiptPurpose, ReceiptStatus } from './warehouse.enums';
 import {
   intakeFingerprint,
   placeInUnits,
@@ -129,6 +129,8 @@ describe('WarehouseService', () => {
       units?: Array<{ receipt_id: string; lot: number; unit: number }>;
       /** The QC the operator takes in (QC by default); null: none. */
       qc?: Partial<typeof QC> | null;
+      /** Kilograms of the receipt held for orders and for a collection. */
+      held?: { orders: string | null; releases: string | null };
     } = {},
   ) => {
     const stored: WarehouseReceipt[] = [];
@@ -188,7 +190,13 @@ describe('WarehouseService', () => {
     // The lot placement and the row go in one transaction.
     receipts.manager = {
       // The lot units now holding each receipt's crop.
-      query: jest.fn(() => Promise.resolve(opts.units ?? [])),
+      query: jest.fn((sql: string) =>
+        Promise.resolve(
+          sql.includes('AS "releases"')
+            ? [opts.held ?? { orders: null, releases: null }]
+            : (opts.units ?? []),
+        ),
+      ),
       transaction: (fn: (m: unknown) => Promise<unknown>) =>
         fn({
           ...tx.m,
@@ -950,6 +958,110 @@ describe('WarehouseService', () => {
       ).resolves.toMatchObject({ genuine: false, site: null });
     });
   });
+  describe('choosing what the crop is for', () => {
+    const seller = (over = {}) =>
+      actor(Role.SELLER, { id: SELLER_ID, ...over });
+
+    it('records the holder’s choice on the ledger and shows it', async () => {
+      const { service, chain } = build({
+        receipt: { purpose: ReceiptPurpose.NOT_CHOSEN },
+      });
+      await service.choosePurpose(seller(), RECEIPT, ReceiptPurpose.NEW_LOAN);
+      expect(chain.sent[0]).toMatchObject({
+        method: 'choosePurpose',
+        args: [RECEIPT, 2],
+      });
+      const shown = build({ receipt: { purpose: ReceiptPurpose.FOR_SALE } });
+      await expect(
+        shown.service.findOne(seller(), RECEIPT),
+      ).resolves.toMatchObject({ purpose: ReceiptPurpose.FOR_SALE });
+    });
+
+    it('is only for the holder of an issued receipt', async () => {
+      await expect(
+        build({ receipt: {} }).service.choosePurpose(
+          actor(Role.SELLER),
+          RECEIPT,
+          ReceiptPurpose.FOR_SALE,
+        ),
+      ).rejects.toMatchObject({ response: { code: 'RECEIPT_NOT_FOUND' } });
+      await expect(
+        build().service.choosePurpose(
+          seller(),
+          RECEIPT,
+          ReceiptPurpose.FOR_SALE,
+        ),
+      ).rejects.toThrow(NotFoundException);
+      await expect(
+        build({
+          receipt: {
+            status: ReceiptStatus.COLLECTED,
+            purpose: ReceiptPurpose.NOT_CHOSEN,
+          },
+        }).service.choosePurpose(seller(), RECEIPT, ReceiptPurpose.FOR_SALE),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'RECEIPT_NOT_ISSUED',
+          details: { status: 'collected' },
+        },
+      });
+    });
+
+    it('moves only as the ledger allows, and pledges only a seller’s crop', async () => {
+      const from = (purpose: ReceiptPurpose) =>
+        build({ receipt: { purpose } }).service;
+      await expect(
+        from(ReceiptPurpose.LOAN_SETTLEMENT).choosePurpose(
+          seller(),
+          RECEIPT,
+          ReceiptPurpose.FOR_SALE,
+        ),
+      ).rejects.toMatchObject({
+        response: {
+          code: 'PURPOSE_NOT_ALLOWED',
+          details: { from: 'loan_settlement', to: 'for_sale' },
+        },
+      });
+      await expect(
+        from(ReceiptPurpose.FOR_SALE).choosePurpose(
+          seller({ role: Role.BUYER }),
+          RECEIPT,
+          ReceiptPurpose.LOAN_SETTLEMENT,
+        ),
+      ).rejects.toThrow(ForbiddenException);
+      // Someone who signed up as both may pledge.
+      await expect(
+        from(ReceiptPurpose.FOR_SALE).choosePurpose(
+          seller({ role: Role.BUYER, extraRoles: [Role.SELLER] }),
+          RECEIPT,
+          ReceiptPurpose.LOAN_SETTLEMENT,
+        ),
+      ).resolves.toBeDefined();
+      await expect(
+        from(ReceiptPurpose.NEW_LOAN).choosePurpose(
+          seller({ role: Role.BUYER }),
+          RECEIPT,
+          ReceiptPurpose.FOR_SALE,
+        ),
+      ).resolves.toBeDefined();
+    });
+
+    it('changes nothing while crop is held for orders or a collection', async () => {
+      const held = (orders: string | null, releases: string | null) =>
+        build({
+          receipt: { purpose: ReceiptPurpose.FOR_SALE },
+          held: { orders, releases },
+        }).service.choosePurpose(seller(), RECEIPT, ReceiptPurpose.NEW_LOAN);
+      await expect(held('300', null)).rejects.toMatchObject({
+        response: {
+          code: 'PURPOSE_PARTS_HELD',
+          details: { heldForOrders: 300, releasing: 0 },
+        },
+      });
+      await expect(held(null, '200')).rejects.toThrow(ConflictException);
+    });
+  });
+
   describe('edges', () => {
     it('drops the re-check when the ledger refuses it', async () => {
       const { service, chain, rechecks } = build({ receipt: {} });

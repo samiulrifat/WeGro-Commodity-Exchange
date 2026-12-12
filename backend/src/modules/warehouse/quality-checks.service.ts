@@ -241,7 +241,8 @@ export class QualityChecksService {
       .where("c.status <> 'submitted'");
     await this.scope(actor, qb);
     if (q.siteId) qb.andWhere('c.site_id = :sid', { sid: q.siteId });
-    if (q.sellerId) qb.andWhere('c.seller_id = :seller', { seller: q.sellerId });
+    if (q.sellerId)
+      qb.andWhere('c.seller_id = :seller', { seller: q.sellerId });
     if (q.status) qb.andWhere('c.status = :st', { st: q.status });
     const text = (q.q ?? '').trim();
     if (text) {

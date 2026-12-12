@@ -90,11 +90,17 @@ function setup(
               id: RECEIPT,
               ownerId: me.id,
               status: ReceiptStatus.ISSUED,
+              purpose: 'for_sale',
               quantity: 5000,
               expiresOn: '2027-05-31',
               productCode: 'MAIZE',
             }
-          : over.receipt && { id: RECEIPT, ownerId: me.id, ...over.receipt },
+          : over.receipt && {
+              id: RECEIPT,
+              ownerId: me.id,
+              purpose: 'for_sale',
+              ...over.receipt,
+            },
       ),
     ),
   });
@@ -239,6 +245,17 @@ describe('OrdersService', () => {
       response: {
         code: 'RECEIPT_NOT_ISSUED',
         details: { status: 'collected' },
+      },
+    });
+    const pledged = setup({
+      receipt: { status: ReceiptStatus.ISSUED, purpose: 'new_loan' },
+    });
+    await expect(
+      pledged.service.placeAsk(pledged.me, ask),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'RECEIPT_NOT_FOR_SALE',
+        details: { purpose: 'new_loan' },
       },
     });
     const expired = setup({

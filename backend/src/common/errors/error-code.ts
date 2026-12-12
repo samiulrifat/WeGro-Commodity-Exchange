@@ -267,6 +267,12 @@ export enum ErrorCode {
   PROOF_FILE_SIZE = 'PROOF_FILE_SIZE',
   /** Proofs must be photos (JPEG, PNG, WebP) or PDFs */
   PROOF_FILE_TYPE = 'PROOF_FILE_TYPE',
+  /** Part of this receipt is held for sell orders or set aside for collection: free it first */
+  PURPOSE_PARTS_HELD = 'PURPOSE_PARTS_HELD',
+  /** This receipt can't go from {from} to {to} */
+  PURPOSE_NOT_ALLOWED = 'PURPOSE_NOT_ALLOWED',
+  /** Only a verified seller can pledge crop for a loan */
+  PURPOSE_LOAN_SELLERS_ONLY = 'PURPOSE_LOAN_SELLERS_ONLY',
   /** This QC could be taken in until {validUntil} */
   QC_EXPIRED = 'QC_EXPIRED',
   /** QC not found */
@@ -289,6 +295,8 @@ export enum ErrorCode {
   READ_MODEL_UPDATE_FAILED = 'READ_MODEL_UPDATE_FAILED',
   /** This receipt has expired; the site must re-check and extend it first */
   RECEIPT_EXPIRED = 'RECEIPT_EXPIRED',
+  /** Only crop put up for sale can be sold or collected; this receipt is {purpose} */
+  RECEIPT_NOT_FOR_SALE = 'RECEIPT_NOT_FOR_SALE',
   /** Receipt not found */
   RECEIPT_NOT_FOUND = 'RECEIPT_NOT_FOUND',
   /** Only an issued receipt can be used for this; this one is {status} */

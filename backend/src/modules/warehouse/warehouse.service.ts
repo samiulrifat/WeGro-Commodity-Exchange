@@ -47,7 +47,7 @@ import { PeopleNames } from '../users/people-names';
 import { PersonalDetailsCodec } from '../users/personal-details.codec';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PersonSearch } from '../users/person-search';
-import { ParticipantStatus, Role } from '../users/roles';
+import { holdsRole, ParticipantStatus, Role } from '../users/roles';
 import type {
   CreateSiteDto,
   IssueReceiptDto,
@@ -84,7 +84,13 @@ import {
   invalid,
   isDepositor,
 } from './intake-checks';
-import { RECEIPT_ID, ReceiptStatus } from './warehouse.enums';
+import { isLoanPurpose, purposeAllowed } from './receipt-purpose';
+import {
+  PURPOSE_ORDER,
+  RECEIPT_ID,
+  ReceiptPurpose,
+  ReceiptStatus,
+} from './warehouse.enums';
 import { ErrorCode } from '../../common/errors/error-code';
 import { type Problem, problem } from '../../common/errors/problem';
 
@@ -774,6 +780,7 @@ export class WarehouseService {
     await this.scope(actor, qb);
     if (q.siteId) qb.andWhere('r.site_id = :sid', { sid: q.siteId });
     if (q.status) qb.andWhere('r.status = :st', { st: q.status });
+    if (q.purpose) qb.andWhere('r.purpose = :pp', { pp: q.purpose });
     if (q.recheckPending) {
       qb.andWhere(
         `EXISTS (SELECT 1 FROM "receipt_rechecks" c WHERE c."receipt_id" = r."id" AND c."status" = 'pending')`,
@@ -797,6 +804,70 @@ export class WarehouseService {
       .take(q.limit)
       .getManyAndCount();
     return new Paginated(await this.dtos(rows), total, q);
+  }
+
+  /**
+   * The holder says what their crop is for: For Sale, a New Loan against it,
+   * or settling a WeGro loan with it. Only crop for sale can be sold or
+   * collected; only a seller may pledge crop for a loan.
+   */
+  async choosePurpose(
+    actor: AuthUser,
+    id: string,
+    purpose: ReceiptPurpose,
+  ): Promise<ReceiptDetailDto> {
+    const receipt = await this.receipts.findOneBy({ id });
+    if (!receipt || receipt.ownerId !== actor.id) {
+      throw new NotFoundException({
+        message: 'Receipt not found',
+        code: ErrorCode.RECEIPT_NOT_FOUND,
+      });
+    }
+    if (receipt.status !== ReceiptStatus.ISSUED) {
+      throw new ConflictException({
+        message: `Only an issued receipt can be used for this; this one is ${receipt.status}`,
+        code: ErrorCode.RECEIPT_NOT_ISSUED,
+        details: { status: receipt.status },
+      });
+    }
+    if (!purposeAllowed(receipt.purpose, purpose)) {
+      throw new ConflictException({
+        message: `This receipt can't go from ${receipt.purpose} to ${purpose}`,
+        code: ErrorCode.PURPOSE_NOT_ALLOWED,
+        details: { from: receipt.purpose, to: purpose },
+      });
+    }
+    if (isLoanPurpose(purpose) && !holdsRole(actor, Role.SELLER)) {
+      throw new ForbiddenException({
+        message: 'Only a seller may pledge crop for a loan',
+        code: ErrorCode.PURPOSE_LOAN_SELLERS_ONLY,
+      });
+    }
+    const [held] = await this.receipts.manager.query<
+      Array<{ orders: string | null; releases: string | null }>
+    >(
+      `SELECT
+         (SELECT SUM("remaining") FROM "orders"
+           WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')) AS "orders",
+         (SELECT SUM("quantity") FROM "releases"
+           WHERE "receipt_id" = $1
+             AND "status" IN ('submitted', 'requested', 'handed_over', 'disputed')) AS "releases"`,
+      [id],
+    );
+    const locked = Number(held?.orders ?? 0);
+    const releasing = Number(held?.releases ?? 0);
+    if (locked > 0 || releasing > 0) {
+      throw new ConflictException({
+        message:
+          'Cancel its sell orders and collection request before changing what this crop is for',
+        code: ErrorCode.PURPOSE_PARTS_HELD,
+        details: { heldForOrders: locked, releasing },
+      });
+    }
+    await this.send(actor, (c) =>
+      c.choosePurpose.populateTransaction(id, PURPOSE_ORDER.indexOf(purpose)),
+    );
+    return this.findOne(actor, id);
   }
 
   async findOne(actor: AuthUser, id: string): Promise<ReceiptDetailDto> {
@@ -1264,6 +1335,7 @@ export class WarehouseService {
         quantity: r.quantity,
         originalQuantity: r.originalQuantity,
         status: r.status,
+        purpose: r.purpose,
         parentId: r.parentId,
         intake: {
           readings: r.readings,

@@ -132,6 +132,7 @@ const injectedRtkApi = api
               limit: queryArg.limit,
               siteId: queryArg.siteId,
               status: queryArg.status,
+              purpose: queryArg.purpose,
               recheckPending: queryArg.recheckPending,
               expiresBy: queryArg.expiresBy,
               q: queryArg.q,
@@ -160,6 +161,17 @@ const injectedRtkApi = api
           url: `/api/warehouse-receipts/${queryArg.id}`,
         }),
         providesTags: ['Warehouse'],
+      }),
+      warehouseChoosePurpose: build.mutation<
+        WarehouseChoosePurposeApiResponse,
+        WarehouseChoosePurposeApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/warehouse-receipts/${queryArg.id}/purpose`,
+          method: 'POST',
+          body: queryArg.choosePurposeDto,
+        }),
+        invalidatesTags: ['Warehouse'],
       }),
       warehouseExtend: build.mutation<
         WarehouseExtendApiResponse,
@@ -337,6 +349,8 @@ export type WarehouseListApiArg = {
   limit?: number;
   siteId?: string;
   status?: 'submitted' | 'issued' | 'collected' | 'sold_out';
+  /** Only receipts whose holder chose this */
+  purpose?: ReceiptPurpose;
   /** Only receipts with a re-check waiting for an inspector */
   recheckPending?: 'true';
   /** Only receipts still held that expire on or before this day (a re-check is due) */
@@ -357,6 +371,14 @@ export type WarehouseFindOneApiResponse = /** status 200  */ {
 };
 export type WarehouseFindOneApiArg = {
   id: string;
+};
+export type WarehouseChoosePurposeApiResponse =
+  /** status 200 The holder chose what the crop is for: For Sale, New Loan or Loan Settlement */ {
+    data: ReceiptDetailDto;
+  };
+export type WarehouseChoosePurposeApiArg = {
+  id: string;
+  choosePurposeDto: ChoosePurposeDto;
 };
 export type WarehouseExtendApiResponse =
   /** status 200 A quality re-check at the issuing site, waiting for an inspector of the site to extend the term */ {
@@ -567,6 +589,8 @@ export type ProduceRefDto = {
   unit: string;
   unitBn: string;
 };
+export type ReceiptPurpose =
+  'not_chosen' | 'for_sale' | 'new_loan' | 'loan_settlement';
 export type QualityMeasure =
   | 'MOISTURE'
   | 'FOREIGN_MATTER'
@@ -630,6 +654,8 @@ export type ReceiptDetailDto = {
   quantity: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
+  /** What the holder chose the crop for; only For Sale crop can be sold or collected */
+  purpose: ReceiptPurpose;
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;
@@ -676,6 +702,8 @@ export type ReceiptDto = {
   quantity: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
+  /** What the holder chose the crop for; only For Sale crop can be sold or collected */
+  purpose: ReceiptPurpose;
   /** Split off from this receipt by a sale */
   parentId?: string | null;
   intake: IntakeDto;
@@ -700,6 +728,9 @@ export type ReceiptDto = {
 export type PersonRefDto = {
   id: string;
   fullName: string;
+};
+export type ChoosePurposeDto = {
+  purpose: ReceiptPurpose;
 };
 export type QualityReadingDto = {
   measure: QualityMeasure;
@@ -794,6 +825,7 @@ export const {
   useLazyWarehouseDepositorQuery,
   useWarehouseFindOneQuery,
   useLazyWarehouseFindOneQuery,
+  useWarehouseChoosePurposeMutation,
   useWarehouseExtendMutation,
   useWarehouseConfirmRecheckMutation,
   useWarehouseRejectRecheckMutation,

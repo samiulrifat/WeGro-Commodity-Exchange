@@ -102,16 +102,22 @@ export function market(
     ).body.data.id as string;
   };
 
-  /** The seller's crop checked and taken in at the site; returns the receipt id. */
+  /**
+   * The seller's crop checked and taken in at the site, then put up for sale
+   * by its holder (`holder`, the demo seller's token unless said; `purpose`
+   * null leaves the choice to the test); returns the receipt id.
+   */
   const receipt = async (
     over: {
       produceCode?: string;
       quantity?: number;
       sellerId?: string;
+      holder?: string;
       days?: number;
+      purpose?: 'for_sale' | 'new_loan' | 'loan_settlement' | null;
     } = {},
-  ): Promise<string> =>
-    (
+  ): Promise<string> => {
+    const id = (
       await as(t.warehouse)
         .post('/warehouse-receipts', {
           qualityCheckId: await qc(over),
@@ -120,6 +126,14 @@ export function market(
         })
         .expect(201)
     ).body.data.id as string;
+    const purpose = over.purpose === undefined ? 'for_sale' : over.purpose;
+    if (purpose) {
+      await as(over.holder ?? t.seller)
+        .post(`/warehouse-receipts/${id}/purpose`, { purpose })
+        .expect(200);
+    }
+    return id;
+  };
 
   /**
    * The seller asks for a tonne of a fresh receipt at the product's opening

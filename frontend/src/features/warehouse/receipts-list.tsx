@@ -30,6 +30,7 @@ import { holdsRole } from '@/app/navigation';
 const PAGE_SIZE = 12;
 const TABS: ReceiptTab[] = [
   'all',
+  'to-choose',
   'recheck',
   'issued',
   'expiring',
@@ -47,6 +48,8 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.session.user!);
   const role = user.role;
+  // Only a holder chooses what their crop is for.
+  const trader = holdsRole(user, 'seller') || holdsRole(user, 'buyer');
   const [issuing, setIssuing] = useState(false);
   const page = search.page ?? 1;
   const tab: ReceiptTab = search.tab ?? 'all';
@@ -56,11 +59,13 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
     q: search.q,
     ...(tab === 'expiring'
       ? { expiresBy: dayAfter(EXPIRING_DAYS) }
-      : tab === 'recheck'
-        ? { recheckPending: 'true' as const }
-        : tab !== 'all'
-          ? { status: tab }
-          : {}),
+      : tab === 'to-choose'
+        ? { status: 'issued' as const, purpose: 'not_chosen' as const }
+        : tab === 'recheck'
+          ? { recheckPending: 'true' as const }
+          : tab !== 'all'
+            ? { status: tab }
+            : {}),
   };
   const query = useWarehouseListQuery(arg);
   const path = '/warehouse';
@@ -90,7 +95,7 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
         aria-label={t('warehouse.tabs')}
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
       >
-        {TABS.map((x) => (
+        {TABS.filter((x) => x !== 'to-choose' || trader).map((x) => (
           <button
             key={x}
             type="button"

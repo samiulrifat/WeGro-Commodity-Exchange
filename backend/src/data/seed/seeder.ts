@@ -18,6 +18,7 @@ import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums'
 import { User } from '../../modules/users/entities/user.entity';
 import { QualityChecksService } from '../../modules/warehouse/quality-checks.service';
 import { WarehouseService } from '../../modules/warehouse/warehouse.service';
+import { ReceiptPurpose } from '../../modules/warehouse/warehouse.enums';
 import {
   ProductStatus,
   QualityMeasure,
@@ -583,7 +584,7 @@ export class Seeder {
       await this.ds.query(
         `SELECT id, owner_id AS "ownerId", quantity FROM warehouse_receipts
           WHERE product_code = $1 AND status = 'issued' AND quantity >= 100
-            AND owner_id::text = ANY($2::text[])
+            AND purpose = 'for_sale' AND owner_id::text = ANY($2::text[])
           ORDER BY (quantity >= $3) DESC, quantity DESC, id LIMIT 4`,
         [productCode, owners, wanted],
       );
@@ -622,6 +623,7 @@ export class Seeder {
     const rows: Array<{ id: string; siteId: string }> = await this.ds.query(
       `SELECT id, site_id AS "siteId" FROM warehouse_receipts
         WHERE owner_id = $1 AND status = 'issued' AND quantity >= 300
+          AND purpose = 'for_sale'
         ORDER BY quantity DESC, id LIMIT 1`,
       [this.id(trader)],
     );
@@ -810,6 +812,24 @@ export class Seeder {
     if (stored) {
       // The same seller brings half a tonne more: checked, not yet taken in.
       await this.deposit(data, { ...stored, quantity: 500 }, 180, false);
+      // And 300 kg taken in, waiting for them to choose what it is for.
+      await this.deposit(data, { ...stored, quantity: 300 }, 180, true, null);
+    }
+    // Crop pledged: one seller's for a new loan, another's to settle a
+    // WeGro loan with.
+    const loans: Array<[DatasetDeposit | undefined, ReceiptPurpose]> = [
+      [
+        data.deposits.find((d) => d.story === 'rechecked'),
+        ReceiptPurpose.NEW_LOAN,
+      ],
+      [
+        data.deposits.find((d) => d.story === 'part-sold'),
+        ReceiptPurpose.LOAN_SETTLEMENT,
+      ],
+    ];
+    for (const [d, purpose] of loans) {
+      if (d)
+        await this.deposit(data, { ...d, quantity: 600 }, 180, true, purpose);
     }
     if (open) {
       const today = await this.today();
@@ -830,14 +850,16 @@ export class Seeder {
    * The seller brings the crop in: the inspector checks it, with a reading
    * for each of the product's limits, and issues its QC; the site's operator
    * takes it in against the QC (unless `takeIn` is false: the QC waits for
-   * them). The receipt is valid for `days`. Returns the receipt's id, or the
-   * QC's when it waits.
+   * them). The receipt is valid for `days`; the seller then chooses what the
+   * crop is for (`purpose`, For Sale unless said; null leaves it unchosen).
+   * Returns the receipt's id, or the QC's when it waits.
    */
   private async deposit(
     data: Dataset,
     d: DatasetDeposit,
     days = 180,
     takeIn = true,
+    purpose: ReceiptPurpose | null = ReceiptPurpose.FOR_SALE,
   ): Promise<string> {
     const today = await this.today();
     const qc = await this.get(QualityChecksService).issue(
@@ -863,6 +885,13 @@ export class Seeder {
       },
     );
     this.refCount++;
+    if (purpose) {
+      await this.get(WarehouseService).choosePurpose(
+        await this.as(d.sellerId),
+        receipt.id,
+        purpose,
+      );
+    }
     return receipt.id;
   }
 

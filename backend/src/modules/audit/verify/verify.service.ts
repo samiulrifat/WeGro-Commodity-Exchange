@@ -16,6 +16,7 @@ import { ParticipantsService } from '../../participants/participants.service';
 import { QualityCheck } from '../../warehouse/entities/quality-check.entity';
 import { WarehouseReceipt } from '../../warehouse/entities/warehouse-receipt.entity';
 import { qcFingerprint } from '../../warehouse/quality-checks.service';
+import { PURPOSE_ORDER } from '../../warehouse/warehouse.enums';
 import { WarehouseSite } from '../../warehouse/entities/warehouse-site.entity';
 import {
   intakeFingerprint,
@@ -187,6 +188,11 @@ export class VerifyService {
       'productId',
       r.productCode ? codeToBytes32(r.productCode) : ZERO_BYTES32,
       c.productId,
+    );
+    m.check(
+      'purpose',
+      r.purpose,
+      PURPOSE_ORDER[Number(await this.c('WarehouseReceipt').purposeOf(id))],
     );
     return m.done();
   }

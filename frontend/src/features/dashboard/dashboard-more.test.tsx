@@ -147,6 +147,14 @@ describe('where a waiting item opens', () => {
     });
     expect(itemPath('pay-ins.to-record', item())).toBe('/cash/pay-ins/x1');
     expect(itemPath('withdrawals.to-pay', item())).toBe('/cash/withdrawals/x1');
+    // A receipt waiting for its holder's choice opens where they choose.
+    expect(itemPath('my-receipts.to-choose', item())).toBe(
+      '/warehouse/receipts/x1',
+    );
+    expect(QUEUE_LIST['my-receipts.to-choose']).toEqual({
+      to: '/warehouse',
+      search: { tab: 'to-choose' },
+    });
   });
 });
 
