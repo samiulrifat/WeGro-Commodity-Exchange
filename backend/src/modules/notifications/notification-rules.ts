@@ -531,8 +531,9 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
   },
 
   OrderBook: {
-    // The trader whose order met a waiting one sees the result at once;
-    // the waiting order's owner hears of it. A filled order is told once.
+    // Both owners hear of each trade, the trader whose new order met a
+    // waiting one too: the market filled it, not they. A filled order is
+    // told once.
     Traded: async (e, _m, x) => {
       for (const [id, owner] of [
         [uuid(e.args.bidId), uuid(e.args.buyer)],
@@ -541,24 +542,30 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         const o = await x.order(id);
         // Filled, stopped or ended in the same go: that is told instead.
         if (o?.status !== 'open') continue;
-        await x.send([owner], {
-          category: OUTCOME,
-          kind: NotificationKind.ORDER_PART_FILLED,
-          title: `${String(e.args.quantity)} kg of your ${o.product} order traded at ৳${taka(e.args.price)}`,
-          params: {
-            quantity: String(e.args.quantity),
-            price: taka(e.args.price),
-            remaining: String(o.remaining),
-            product: o.product,
-            productBn: o.product_bn,
+        await x.send(
+          [owner],
+          {
+            category: OUTCOME,
+            kind: NotificationKind.ORDER_PART_FILLED,
+            title: `${String(e.args.quantity)} kg of your ${o.product} order traded at ৳${taka(e.args.price)}`,
+            params: {
+              quantity: String(e.args.quantity),
+              price: taka(e.args.price),
+              remaining: String(o.remaining),
+              product: o.product,
+              productBn: o.product_bn,
+            },
+            subject: { type: 'order', id: id ?? '' },
           },
-          subject: { type: 'order', id: id ?? '' },
-        });
+          true,
+        );
       }
     },
     OrderFilled: orderOutcome(
       NotificationKind.ORDER_FILLED,
       (o) => `Your order for ${o.quantity} kg of ${o.product} is filled`,
+      undefined,
+      true,
     ),
     OrderExpired: orderOutcome(
       NotificationKind.ORDER_EXPIRED,
@@ -625,6 +632,8 @@ function orderOutcome(
     product: string;
   }) => string,
   extra: (e: ChainEvent) => Record<string, string | null> = () => ({}),
+  // Told even when the owner's own transaction ended it (a fill).
+  toDoer = false,
 ): Rule {
   return async (e, _m, x) => {
     const id = uuid(e.args.orderId);
@@ -632,19 +641,23 @@ function orderOutcome(
     if (!found) return;
     // As it ended: a filled order has none left.
     const o = { ...found, remaining: Number(e.args.remaining ?? 0) };
-    await x.send([uuid(e.args.owner)], {
-      category: OUTCOME,
-      kind,
-      title: title(o),
-      params: {
-        quantity: String(o.quantity),
-        remaining: String(o.remaining),
-        product: o.product,
-        productBn: o.product_bn,
-        ...extra(e),
+    await x.send(
+      [uuid(e.args.owner)],
+      {
+        category: OUTCOME,
+        kind,
+        title: title(o),
+        params: {
+          quantity: String(o.quantity),
+          remaining: String(o.remaining),
+          product: o.product,
+          productBn: o.product_bn,
+          ...extra(e),
+        },
+        subject: { type: 'order', id: id ?? '' },
       },
-      subject: { type: 'order', id: id ?? '' },
-    });
+      toDoer,
+    );
   };
 }
 

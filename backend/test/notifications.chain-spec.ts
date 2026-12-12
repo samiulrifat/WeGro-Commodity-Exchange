@@ -178,7 +178,7 @@ describe('Notifications (node + database)', () => {
     expect(await ofKind(t.warehouse, 'receipt.issued')).toEqual([]);
   });
 
-  it('tells a waiting bid’s owner of the trade and the receipt it brings, not the seller who met it', async () => {
+  it('tells both owners of the trade: the waiting bid’s, with the receipt it brings, and the seller whose ask met it', async () => {
     await fundBuyer('20000');
     const product = await m.product('MAIZE');
     await as(t.admin)
@@ -211,8 +211,15 @@ describe('Notifications (node + database)', () => {
     expect(await ofKind(t.buyer, 'receipt.received')).toMatchObject([
       { category: 'outcome', params: { quantity: '300' } },
     ]);
-    // The seller's ask met the bid: their own doing, so not told.
-    expect(await ofKind(t.seller, 'order.part-filled')).toEqual([]);
+    // The seller's ask met the bid: the market filled part of it, so they
+    // are told too, with what still waits.
+    expect(await ofKind(t.seller, 'order.part-filled')).toMatchObject([
+      {
+        category: 'outcome',
+        params: { quantity: '300', remaining: '700' },
+        subject: { type: 'order', id: ask },
+      },
+    ]);
 
     // What is left of the ask runs out at the end of the day.
     await travel(24 * 3600);

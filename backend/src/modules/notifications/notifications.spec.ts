@@ -335,6 +335,54 @@ describe('notification rules', () => {
       expect((await stopped(9n))[0]?.params).toMatchObject({ reason: null });
     });
 
+    it('hears of a fill even when their own new order met the waiting one', async () => {
+      // The buyer's bid was the transaction: they did not fill it, the market did.
+      const doer: [RegExp, unknown[]] = [
+        /FROM users WHERE account/,
+        [{ id: BUYER }],
+      ];
+      const part = await notify(
+        'OrderBook',
+        'Traded',
+        {
+          bidId: uuidToBytes32(BID),
+          askId: uuidToBytes32(ASK),
+          buyer: uuidToBytes32(BUYER),
+          seller: uuidToBytes32(SELLER),
+          quantity: 400n,
+          price: 3000n,
+        },
+        [doer, row('open') as [RegExp, unknown[]]],
+      );
+      expect(part.map((n) => n.to)).toEqual([[BUYER], [SELLER]]);
+      const filled = await notify(
+        'OrderBook',
+        'OrderFilled',
+        {
+          orderId: uuidToBytes32(BID),
+          owner: uuidToBytes32(BUYER),
+          refund: 0n,
+        },
+        [doer, row('filled') as [RegExp, unknown[]]],
+      );
+      expect(filled).toEqual([
+        expect.objectContaining({ to: [BUYER], kind: 'order.filled' }),
+      ]);
+      // An order ending unfilled is still not told to whoever ended it.
+      const expired = await notify(
+        'OrderBook',
+        'OrderExpired',
+        {
+          orderId: uuidToBytes32(BID),
+          owner: uuidToBytes32(BUYER),
+          remaining: 300n,
+          refund: 9000n,
+        },
+        [doer, row('expired') as [RegExp, unknown[]]],
+      );
+      expect(expired).toEqual([expect.objectContaining({ to: [] })]);
+    });
+
     it('hears nothing of an order the database does not have', async () => {
       expect(
         await notify('OrderBook', 'OrderFilled', {

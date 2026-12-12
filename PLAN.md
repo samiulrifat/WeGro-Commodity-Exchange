@@ -120,7 +120,7 @@ An alert is a flag for a person to look at, not an automatic block.
 ### 2.10 Around all of it
 
 Carried over from WeGro and kept working throughout:
-- **Notifications** for each step: receipt issued, order filled (fully or partly), order expired, money credited, withdrawal paid, collection ready, alert raised. The person who did the action is not notified.
+- **Notifications** for each step: receipt issued, order filled (fully or partly), order expired, money credited, withdrawal paid, collection ready, alert raised. The person who did the action is not notified, except of their own order filling: both sides of a trade are told.
 - **Dashboards** per role, **audit** history checked against the ledger, **system status**.
 - **English and বাংলা** everywhere, with Bengali digits and ৳ amounts.
 
