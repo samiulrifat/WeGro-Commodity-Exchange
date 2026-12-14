@@ -63,7 +63,6 @@ describe('navigation', () => {
     expect(labels('seller')).toEqual([
       'dashboard',
       'exchange',
-      'money',
       'myReceipts',
       'catalog',
     ]);
@@ -89,30 +88,24 @@ describe('navigation', () => {
     expect(labels('buyer')).toEqual([
       'dashboard',
       'exchange',
-      'money',
       'myReceipts',
       'catalog',
     ]);
     expect(labels('auditor')).toContain('audit');
-    // The office works traders' money in Cash; Accounts starts there.
-    for (const role of ['super_admin', 'admin', 'auditor'] as const) {
-      expect(labels(role)).toContain('cash');
+    // Accounts and the super admin keep WeGro's payment accounts in
+    // Payments; Accounts starts there. No one else has it.
+    expect(labels('super_admin')).toContain('payments');
+    expect(labels('accounts').slice(0, 2)).toEqual(['dashboard', 'payments']);
+    for (const role of ['admin', 'auditor', 'warehouse', 'buyer'] as const) {
+      expect(labels(role)).not.toContain('payments');
     }
-    expect(labels('accounts').slice(0, 2)).toEqual(['dashboard', 'cash']);
-    expect(labels('warehouse')).not.toContain('cash');
     // Traders see their own orders and trades; the office sees everyone's.
-    // Everyone here reads the trading fees.
     const exchange = (role: Role) =>
       NAV[role]
         .find((n) => n.area === 'exchange')
         ?.pages?.map((page) => page.label);
     for (const role of ['buyer', 'seller'] as const) {
-      expect(exchange(role)).toEqual([
-        'markets',
-        'myOrders',
-        'myTrades',
-        'fees',
-      ]);
+      expect(exchange(role)).toEqual(['markets', 'myOrders', 'myTrades']);
     }
     for (const role of [
       'super_admin',
@@ -120,7 +113,7 @@ describe('navigation', () => {
       'accounts',
       'auditor',
     ] as const) {
-      expect(exchange(role)).toEqual(['markets', 'orders', 'trades', 'fees']);
+      expect(exchange(role)).toEqual(['markets', 'orders', 'trades']);
     }
     for (const role of ['warehouse', 'inspector'] as const) {
       expect(exchange(role)).toBeUndefined();
@@ -167,7 +160,7 @@ describe('access', () => {
 
   it('treats an offline session like a signed-in one', () => {
     expect(
-      access(session({ status: 'offline', accessToken: null }), 'money'),
+      access(session({ status: 'offline', accessToken: null }), 'payments'),
     ).toBe('no-access');
     const operator = session({
       status: 'offline',
@@ -179,8 +172,7 @@ describe('access', () => {
 
   it('opens a role’s own areas and pages for everyone, and nothing else', () => {
     const buyer = session({ user: user('buyer') });
-    expect(access(buyer, 'money')).toBe('ok');
-    expect(access(buyer, 'exchange', '/exchange/fees')).toBe('ok');
+    expect(access(buyer, 'payments')).toBe('no-access');
     expect(access(buyer, 'exchange', '/exchange/orders')).toBe('ok');
     expect(access(buyer, undefined)).toBe('ok');
     expect(access(buyer, 'dashboard')).toBe('ok');
@@ -335,15 +327,11 @@ describe('which links lead somewhere', () => {
     // A one-page section opens only its own page.
     expect(mayOpen(user('auditor'), '/people')).toBe(true);
     expect(mayOpen(user('auditor'), '/people/pending')).toBe(false);
-    // Accounts keep WeGro's payment accounts, now in Cash; admins do not.
-    expect(mayOpen(user('accounts'), '/cash/payment-accounts')).toBe(true);
-    expect(mayOpen(user('super_admin'), '/cash/payment-accounts')).toBe(true);
-    expect(mayOpen(user('admin'), '/cash/payment-accounts')).toBe(false);
-    expect(mayOpen(user('admin'), '/cash/reconciliation')).toBe(true);
-    // A trader opens their own records under My Money, never Cash.
-    expect(mayOpen(user('buyer'), '/money/pay-ins/x')).toBe(true);
-    expect(mayOpen(user('buyer'), '/cash/pay-ins/x')).toBe(false);
-    expect(mayOpen(user('accounts'), '/money')).toBe(false);
+    // Accounts keep WeGro's payment accounts; admins do not.
+    expect(mayOpen(user('accounts'), '/payments/accounts')).toBe(true);
+    expect(mayOpen(user('super_admin'), '/payments/accounts')).toBe(true);
+    expect(mayOpen(user('admin'), '/payments/accounts')).toBe(false);
+    expect(mayOpen(user('buyer'), '/payments/accounts')).toBe(false);
     expect(mayOpen(user('buyer'), '/people')).toBe(false);
     expect(mayOpen(user('buyer'), '/nowhere')).toBe(false);
   });
@@ -368,7 +356,6 @@ describe('someone with several roles', () => {
     expect(areas(both)).toEqual([
       'dashboard',
       'exchange',
-      'money',
       'warehouse',
       'catalog',
     ]);
@@ -381,7 +368,6 @@ describe('someone with several roles', () => {
       '/exchange',
       '/exchange/orders',
       '/exchange/trades',
-      '/exchange/fees',
     ]);
     expect(pages(both, 'catalog')).toEqual([
       '/catalog/produce',
@@ -402,10 +388,9 @@ describe('someone with several roles', () => {
 
   it('opens what each role opens, and nothing else', () => {
     const both = signedIn(person('buyer', ['seller']));
-    expect(access(both, 'money')).toBe('ok');
-    expect(access(both, 'exchange', '/exchange/fees')).toBe('ok');
+    expect(access(both, 'exchange', '/exchange/orders')).toBe('ok');
     expect(access(both, 'dashboard')).toBe('ok');
-    expect(access(both, 'cash', '/cash/withdrawals')).toBe('no-access');
+    expect(access(both, 'payments', '/payments/accounts')).toBe('no-access');
     expect(access(both, 'catalog', '/catalog/produce')).toBe('ok');
     expect(access(both, 'warehouse')).toBe('ok');
     expect(access(both, 'people')).toBe('no-access');

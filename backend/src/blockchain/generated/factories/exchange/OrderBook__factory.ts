@@ -16,11 +16,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "type": "address"
       },
       {
-        "internalType": "contract CashLedger",
-        "name": "cash_",
-        "type": "address"
-      },
-      {
         "internalType": "contract WarehouseReceipt",
         "name": "warehouse_",
         "type": "address"
@@ -43,11 +38,6 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "AlreadyTraded",
-    "type": "error"
-  },
-  {
-    "inputs": [],
-    "name": "BadFeeSlabs",
     "type": "error"
   },
   {
@@ -313,25 +303,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "anonymous": false,
     "inputs": [
       {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "caps",
-        "type": "uint256[]"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256[]",
-        "name": "fees",
-        "type": "uint256[]"
-      }
-    ],
-    "name": "FeeSlabsSet",
-    "type": "event"
-  },
-  {
-    "anonymous": false,
-    "inputs": [
-      {
         "indexed": true,
         "internalType": "bytes32",
         "name": "orderId",
@@ -399,12 +370,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "uint256",
         "name": "remaining",
         "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "refund",
-        "type": "uint256"
       }
     ],
     "name": "OrderCancelled",
@@ -430,12 +395,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "uint256",
         "name": "remaining",
         "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "refund",
-        "type": "uint256"
       }
     ],
     "name": "OrderExpired",
@@ -455,12 +414,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "bytes32",
         "name": "owner",
         "type": "bytes32"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "refund",
-        "type": "uint256"
       }
     ],
     "name": "OrderFilled",
@@ -522,12 +475,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "uint64",
         "name": "expiresAt",
         "type": "uint64"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "locked",
-        "type": "uint256"
       }
     ],
     "name": "OrderPlaced",
@@ -552,12 +499,6 @@ import type { NonPayableOverrides } from "../../common.js"
         "indexed": false,
         "internalType": "uint256",
         "name": "remaining",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "refund",
         "type": "uint256"
       },
       {
@@ -638,35 +579,10 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "uint256",
         "name": "total",
         "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "buyerFee",
-        "type": "uint256"
-      },
-      {
-        "indexed": false,
-        "internalType": "uint256",
-        "name": "sellerFee",
-        "type": "uint256"
       }
     ],
     "name": "Traded",
     "type": "event"
-  },
-  {
-    "inputs": [],
-    "name": "MAX_FEE_SLABS",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
   },
   {
     "inputs": [],
@@ -735,40 +651,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
-        "name": "productId",
-        "type": "bytes32"
-      },
-      {
-        "internalType": "uint256",
-        "name": "quantity",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint64",
-        "name": "price",
-        "type": "uint64"
-      }
-    ],
-    "name": "bidCost",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "total",
-        "type": "uint256"
-      },
-      {
-        "internalType": "uint256",
-        "name": "fee",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "bytes32",
         "name": "orderId",
         "type": "bytes32"
       }
@@ -776,19 +658,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "name": "cancelOrder",
     "outputs": [],
     "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "cash",
-    "outputs": [
-      {
-        "internalType": "contract CashLedger",
-        "name": "",
-        "type": "address"
-      }
-    ],
-    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -836,43 +705,6 @@ import type { NonPayableOverrides } from "../../common.js"
     "name": "expireOrder",
     "outputs": [],
     "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
-        "internalType": "uint256",
-        "name": "total",
-        "type": "uint256"
-      }
-    ],
-    "name": "feeFor",
-    "outputs": [
-      {
-        "internalType": "uint256",
-        "name": "",
-        "type": "uint256"
-      }
-    ],
-    "stateMutability": "view",
-    "type": "function"
-  },
-  {
-    "inputs": [],
-    "name": "getFeeSlabs",
-    "outputs": [
-      {
-        "internalType": "uint256[]",
-        "name": "caps",
-        "type": "uint256[]"
-      },
-      {
-        "internalType": "uint256[]",
-        "name": "fees",
-        "type": "uint256[]"
-      }
-    ],
-    "stateMutability": "view",
     "type": "function"
   },
   {
@@ -1047,11 +879,6 @@ import type { NonPayableOverrides } from "../../common.js"
           {
             "internalType": "uint256",
             "name": "minQuantity",
-            "type": "uint256"
-          },
-          {
-            "internalType": "uint256",
-            "name": "locked",
             "type": "uint256"
           }
         ],
@@ -1294,24 +1121,6 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
-        "internalType": "uint256[]",
-        "name": "caps",
-        "type": "uint256[]"
-      },
-      {
-        "internalType": "uint256[]",
-        "name": "fees",
-        "type": "uint256[]"
-      }
-    ],
-    "name": "setFeeSlabs",
-    "outputs": [],
-    "stateMutability": "nonpayable",
-    "type": "function"
-  },
-  {
-    "inputs": [
-      {
         "internalType": "uint32",
         "name": "n",
         "type": "uint32"
@@ -1388,11 +1197,11 @@ import type { NonPayableOverrides } from "../../common.js"
         
       }
     
-    override getDeployTransaction(registry_: AddressLike, cash_: AddressLike, warehouse_: AddressLike, products_: AddressLike, overrides?: NonPayableOverrides & { from?: string }): Promise<ContractDeployTransaction> {
-      return super.getDeployTransaction(registry_, cash_, warehouse_, products_, overrides || {});
+    override getDeployTransaction(registry_: AddressLike, warehouse_: AddressLike, products_: AddressLike, overrides?: NonPayableOverrides & { from?: string }): Promise<ContractDeployTransaction> {
+      return super.getDeployTransaction(registry_, warehouse_, products_, overrides || {});
     };
-    override deploy(registry_: AddressLike, cash_: AddressLike, warehouse_: AddressLike, products_: AddressLike, overrides?: NonPayableOverrides & { from?: string }) {
-      return super.deploy(registry_, cash_, warehouse_, products_, overrides || {}) as Promise<OrderBook & {
+    override deploy(registry_: AddressLike, warehouse_: AddressLike, products_: AddressLike, overrides?: NonPayableOverrides & { from?: string }) {
+      return super.deploy(registry_, warehouse_, products_, overrides || {}) as Promise<OrderBook & {
         deploymentTransaction(): ContractTransactionResponse;
       }>;
     }

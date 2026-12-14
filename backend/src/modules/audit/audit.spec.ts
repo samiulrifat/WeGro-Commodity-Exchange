@@ -3,7 +3,6 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AccessRegistry__factory,
-  CashLedger__factory,
   OrderBook__factory,
   ProductRegistry__factory,
   WarehouseReceipt__factory,
@@ -23,7 +22,6 @@ const ABIS = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
   ProductRegistry: ProductRegistry__factory.abi,
-  CashLedger: CashLedger__factory.abi,
   OrderBook: OrderBook__factory.abi,
 } as const;
 
@@ -106,24 +104,20 @@ describe('readable event arguments', () => {
       readableArgs('OrderBook', {
         side: '1',
         reason: '0',
+        price: '2950',
         total: '2950000',
-        buyerFee: '25000',
-        fromAvailable: '0',
       }),
     ).toEqual({
       side: 'ask',
-      reason: 'short_of_money',
-      total: '29500.00',
-      buyerFee: '250.00',
-      fromAvailable: '0.00',
-    });
-    expect(readableArgs('OrderBook', { side: '0', reason: '1' })).toEqual({
-      side: 'bid',
       reason: 'owner_not_verified',
+      price: '29.50',
+      total: '29500.00',
     });
     // An unknown value stays as it is; elsewhere the names mean nothing.
     expect(readableArgs('OrderBook', { reason: '7' })).toEqual({ reason: '7' });
-    expect(readableArgs('CashLedger', { side: '1' })).toEqual({ side: '1' });
+    expect(readableArgs('WarehouseReceipt', { side: '1' })).toEqual({
+      side: '1',
+    });
   });
 });
 

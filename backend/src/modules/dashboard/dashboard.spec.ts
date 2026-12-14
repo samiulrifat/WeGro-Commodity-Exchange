@@ -33,17 +33,12 @@ describe('queues by role', () => {
       'sites.no-inspector',
       'releases.disputed',
       'surveillance.open',
-      'pay-ins.to-record',
-      'withdrawals.to-pay',
     ]);
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
 
-  it('gives Accounts the money queues', () => {
-    expect(keys(Role.ACCOUNTS)).toEqual([
-      'pay-ins.to-record',
-      'withdrawals.to-pay',
-    ]);
+  it('gives Accounts no queue until buyers pay for trades', () => {
+    expect(keys(Role.ACCOUNTS)).toEqual([]);
   });
 
   it('shows an admin only the non-staff registrations they can verify', () => {
@@ -51,7 +46,7 @@ describe('queues by role', () => {
     expect(participants.key).toBe('participants.pending');
     expect(participants.count).toContain('NOT IN');
     expect(queuesFor(Role.SUPER_ADMIN)[0].count).not.toContain('NOT IN');
-    expect(keys(Role.ADMIN)).toHaveLength(6);
+    expect(keys(Role.ADMIN)).toHaveLength(4);
     expect(keys(Role.BUYER)).toEqual([]);
     expect(keys(Role.INSPECTOR)).toEqual([]);
   });

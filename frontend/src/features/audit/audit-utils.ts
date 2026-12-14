@@ -10,8 +10,6 @@ export const HISTORY_TYPES = [
   'receipt',
   'order',
   'product',
-  'pay-in',
-  'withdrawal',
   'release',
 ] as const satisfies readonly HistoryType[];
 
@@ -43,10 +41,6 @@ export function recordPage(type: string, id: string): string | null {
       return `/exchange/orders/${id}`;
     case 'product':
       return `/catalog/products/${id}`;
-    case 'pay-in':
-      return `/cash/pay-ins/${id}`;
-    case 'withdrawal':
-      return `/cash/withdrawals/${id}`;
     case 'release':
       return `/warehouse/collections/${id}`;
     default:

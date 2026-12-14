@@ -10,11 +10,7 @@ import { bdDate } from '../../common/time/bd-dates';
 import type { AuthUser } from '../../modules/auth/auth-user';
 import { BankAccountsService } from '../../modules/bank-accounts/bank-accounts.service';
 import { poishaToTaka, takaToPoisha } from '../../blockchain/utils/money';
-import { CashService } from '../../modules/cash/cash.service';
-import { ReconciliationService } from '../../modules/cash/reconciliation.service';
-import { WithdrawalsService } from '../../modules/cash/withdrawals.service';
 import { PaymentAccountsService } from '../../modules/payment-accounts/payment-accounts.service';
-import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums';
 import { User } from '../../modules/users/entities/user.entity';
 import { QualityChecksService } from '../../modules/warehouse/quality-checks.service';
 import { WarehouseService } from '../../modules/warehouse/warehouse.service';
@@ -183,14 +179,8 @@ const HARVESTS: Array<{
     site: 0,
   },
 ];
-/** Days on which a trader collects some of what they bought, and a farmer takes money out. */
+/** Days on which a trader collects some of what they bought. */
 const COLLECTION_DAYS = [20, 45, 70];
-const WITHDRAWAL_DAYS = [25, 55, 80];
-/** What each trader pays in before trading starts, and tops up with. */
-const TRADER_FUNDS = '1000000';
-const TOP_UP = '500000';
-/** The most a trade's fee can be, poisha: what a buyer keeps spare. */
-const FEE_ROOM = 150_000n;
 const MINUTE_MS = 60_000;
 
 /** What the sample intakes measured: within each product's limits. */
@@ -227,9 +217,6 @@ export class Seeder {
   private readonly ds: DataSource;
   private ids = new Map<string, string>();
   private sites: string[] = [];
-  /** The exchange's account that holds traders' balances. */
-  private balances = '';
-  private photoCount = 0;
   private refCount = 0;
   /**
    * In every payment reference: the ledger keeps used references for good,
@@ -337,9 +324,6 @@ export class Seeder {
         (summary.stories[deposit.story] ?? 0) + 1;
     }
     await this.siteWork(data);
-
-    // 5. Money paid in and taken out, and the day's count.
-    await this.cash(data);
     await records.insert({
       ...MARKER,
       internalId: String(data.deposits.length),
@@ -369,26 +353,18 @@ export class Seeder {
         price,
         endsOn,
       });
-    // The buyer pays in enough first; an approved pay-in is their balance.
-    const bid = async (quantity: number, price: string, funds: string) => {
-      await this.fund(data, d.buyerId!, funds);
-      return orders.placeBid(await this.as(d.buyerId!), {
+    const bid = async (quantity: number, price: string) =>
+      orders.placeBid(await this.as(d.buyerId!), {
         productCode: d.productCode,
         quantity,
         price,
         endsOn,
       });
-    };
     const releases = this.get(ReleasesService);
     // At the market's last price (the opening price before any trade).
     const last = await this.lastPrice(d.productCode);
     const at = (taka: number) => poishaToTaka(last + BigInt(taka * 100));
     const price = at(0);
-    const funds = (quantity: number, taka: string) =>
-      poishaToTaka(
-        ((takaToPoisha(taka) * BigInt(quantity) + FEE_ROOM) / 100_000n + 1n) *
-          100_000n,
-      );
     switch (d.story) {
       case 'stored':
         // A tonne asked for, to be collected by someone the seller names.
@@ -427,12 +403,12 @@ export class Seeder {
       case 'traded':
         // A tonne asked at the last price and bought whole.
         await ask(1000, 1000, price);
-        await bid(1000, price, funds(1000, price));
+        await bid(1000, price);
         return;
       case 'part-sold':
         // Two tonnes asked; a bid takes 800 kg, the rest waits.
         await ask(2000, 500, price);
-        await bid(800, price, funds(800, price));
+        await bid(800, price);
         {
           // Half a tonne of the rest asked for; the site disputes it.
           const asked = await releases.request(seller, {
@@ -449,7 +425,7 @@ export class Seeder {
       case 'open-orders':
         // An ask a taka above the last price and a bid a taka below: no trade.
         await ask(1700, 100, at(1));
-        await bid(500, at(-1), funds(500, at(-1)));
+        await bid(500, at(-1));
         return;
     }
   }
@@ -458,10 +434,10 @@ export class Seeder {
 
   /**
    * `days` days of trading, from tomorrow by the ledger's clock: the
-   * farmers' crop comes in today, the traders pay in, and each day's
-   * planned trades are made at their times (a farmer's or trader's receipt
-   * asked for, a trader's bid meeting it), with now and then a trader
-   * collecting crop and a farmer taking money out. Then the clock is
+   * farmers' crop comes in today, and each day's planned trades are made
+   * at their times (a farmer's or trader's receipt asked for, a trader's
+   * bid meeting it), with now and then a trader collecting crop. Then the
+   * clock is
    * brought up to real time. Returns the trades made.
    */
   private async history(data: Dataset, days: number): Promise<number> {
@@ -479,7 +455,6 @@ export class Seeder {
     for (const h of HARVESTS.filter((x) => x.day < 0)) {
       await this.harvest(data, farmers[h.farmer]!, h);
     }
-    for (const id of traders) await this.fund(data, id, TRADER_FUNDS);
 
     const plan = planHistory(
       first,
@@ -511,12 +486,8 @@ export class Seeder {
           Math.floor(from.quantity / 100) * 100,
         );
         const price = poishaToTaka(t.price);
-        const buyer = await this.buyer(
-          data,
-          traders.filter((x) => this.id(x) !== from.ownerId),
-          t.price * BigInt(quantity) + FEE_ROOM,
-          pick,
-        );
+        const others = traders.filter((x) => this.id(x) !== from.ownerId);
+        const buyer = others[Math.floor(pick() * others.length)]!;
         const endsOn = this.day(addDays(first, day), 1);
         await orders.placeAsk(await this.asId(from.ownerId), {
           receiptId: from.id,
@@ -538,13 +509,6 @@ export class Seeder {
         await this.collect(
           data,
           traders[COLLECTION_DAYS.indexOf(day) % traders.length]!,
-        );
-      }
-      if (WITHDRAWAL_DAYS.includes(day)) {
-        await this.moveTo(time(day, 440));
-        await this.withdraw(
-          data,
-          farmers[WITHDRAWAL_DAYS.indexOf(day) % farmers.length]!,
         );
       }
     }
@@ -593,31 +557,6 @@ export class Seeder {
     return { ...row, quantity: Number(row.quantity) };
   }
 
-  /** A trader (of `among`) with `cost` poisha free; one is paid in more if none has. */
-  private async buyer(
-    data: Dataset,
-    among: string[],
-    cost: bigint,
-    pick: () => number,
-  ): Promise<string> {
-    const free = await Promise.all(
-      among.map(async (x) => ({ x, free: await this.available(x) })),
-    );
-    const able = free.filter((f) => f.free >= cost);
-    if (able.length) return able[Math.floor(pick() * able.length)]!.x;
-    const poorest = free.sort((a, b) => (a.free < b.free ? -1 : 1))[0]!.x;
-    await this.fund(data, poorest, TOP_UP);
-    return poorest;
-  }
-
-  private async available(external: string): Promise<bigint> {
-    const rows: Array<{ available: string }> = await this.ds.query(
-      `SELECT available FROM cash_balances WHERE participant_id = $1`,
-      [this.id(external)],
-    );
-    return BigInt(rows[0]?.available ?? 0);
-  }
-
   /** A trader collects 300 kg of their largest receipt at its site. */
   private async collect(data: Dataset, trader: string) {
     const rows: Array<{ id: string; siteId: string }> = await this.ds.query(
@@ -639,22 +578,6 @@ export class Seeder {
       code: asked.code!,
       notes: 'Collected by truck',
     });
-  }
-
-  /** A farmer takes half their money out (whole thousands): asked for and paid. */
-  private async withdraw(data: Dataset, farmer: string) {
-    const half = (await this.available(farmer)) / 2n / 100_000n;
-    if (half < 1n) return;
-    const withdrawals = this.get(WithdrawalsService);
-    const out = await withdrawals.request(
-      await this.as(farmer),
-      poishaToTaka(half * 100_000n),
-    );
-    await withdrawals.pay(
-      await this.accountant(data),
-      out.id,
-      this.ref('PAYOUT'),
-    );
   }
 
   /** The ledger's market price: its last trade's, else the opening price. */
@@ -914,15 +837,12 @@ export class Seeder {
 
   // --- Helpers -------------------------------------------------------------------
 
-  /** The Accounts person who records pay-ins and pays withdrawals. */
+  /** The Accounts person who keeps the exchange's payment accounts. */
   private accountant(data: Dataset): Promise<AuthUser> {
     return this.as(data.people.accounts[0]!);
   }
 
-  /**
-   * Two of the exchange's accounts: one for the business, one holding
-   * traders' balances, where pay-ins go.
-   */
+  /** Two of the exchange's payment accounts. */
   private async openAccounts(data: Dataset) {
     const recorder = await this.accountant(data);
     const accounts = this.get(PaymentAccountsService);
@@ -939,89 +859,10 @@ export class Seeder {
       false,
       `10421120${this.tag.slice(0, 8).replace(/\D/g, '7').padEnd(8, '7')}`,
     );
-    this.balances = (
-      await account(
-        true,
-        `20421120${this.tag.slice(0, 8).replace(/\D/g, '3').padEnd(8, '3')}`,
-      )
-    ).id;
-  }
-
-  /** A trader sends money in; returns the pay-in. */
-  private async payIn(who: string, amount: string): Promise<string> {
-    // The ledger's today (in the past, while the market's past is entered),
-    // but never after the wall clock's: the ledger's clock can be ahead of
-    // it (tests move it forward), and a proof may not be dated in future.
-    const wall = bdDate(new Date());
-    const chain = await this.today();
-    const today = chain < wall ? chain : wall;
-    return (
-      await this.get(CashService).submit(
-        await this.as(who),
-        {
-          paymentAccountId: this.balances,
-          amount,
-          transferredOn: today,
-          method: PaymentMethod.CASH,
-          reference: this.ref('SLIP'),
-        },
-        [this.slip(`pay-in-${who}`)],
-      )
-    ).id;
-  }
-
-  /** A pay-in recorded by Accounts against the statement: credited at once. */
-  private async fund(data: Dataset, who: string, amount: string) {
-    const id = await this.payIn(who, amount);
-    await this.get(CashService).record(await this.accountant(data), id, {
-      statementReference: this.ref('STMT'),
-      amount,
-    });
-  }
-
-  /**
-   * Three more pay-ins: two recorded (the buyers have more to spend) and
-   * one just sent, waiting for Accounts; two withdrawals; and the day's
-   * count.
-   */
-  private async cash(data: Dataset) {
-    const recorder = await this.accountant(data);
-    const accounts = this.get(PaymentAccountsService);
-    const [b1, b2] = data.people.buyer;
-    await this.fund(data, b1!, '50000');
-    await this.fund(data, b2!, '20000');
-    await this.payIn(b1!, '15000');
-
-    // The first buyer takes some out: one paid by Accounts, one waiting.
-    await this.bankDetails(data, b1!);
-    const withdrawals = this.get(WithdrawalsService);
-    const buyer = await this.as(b1!);
-    const out = await withdrawals.request(buyer, '10000');
-    await withdrawals.pay(recorder, out.id, this.ref('PAYOUT'));
-    await withdrawals.request(buyer, '5000');
-
-    // Today's count: the bank holds what it should.
-    const reconciliation = this.get(ReconciliationService);
-    const { owed } = await reconciliation.expected();
-    const inUse = await accounts.list(false, 'balances');
-    await reconciliation.record(recorder!, {
-      balances: inUse.map((a) => ({
-        paymentAccountId: a.id,
-        balance: a.id === this.balances ? poishaToTaka(owed) : '0',
-      })),
-      note: 'Morning count',
-    });
-  }
-
-  /** A paying-in slip, as a phone photo. */
-  private slip(label: string): Buffer {
-    return Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-      Buffer.from('JFIF\0', 'latin1'),
-      Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-      Buffer.from(`sample-${label}-${++this.photoCount}`, 'latin1'),
-      Buffer.from([0xff, 0xd9]),
-    ]);
+    await account(
+      true,
+      `20421120${this.tag.slice(0, 8).replace(/\D/g, '3').padEnd(8, '3')}`,
+    );
   }
 
   private ref(kind: string): string {

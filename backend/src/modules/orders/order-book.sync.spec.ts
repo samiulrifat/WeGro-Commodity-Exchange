@@ -41,8 +41,6 @@ describe('OrderBookSync', () => {
       quantity: '600',
       price: '2950',
       total: '1770000',
-      buyerFee: '25000',
-      sellerFee: '25000',
     });
     await sync.apply(traded, m as never);
     await sync.apply(traded, m as never);
@@ -51,22 +49,21 @@ describe('OrderBookSync', () => {
     expect(
       sqls.filter((s) => s.startsWith('INSERT INTO "product_markets"')),
     ).toHaveLength(1);
-    // The bid pays its total and fee out of what it holds.
+    // Both orders lose the kg traded.
     const orders = m.query.mock.calls.find(([sql]) =>
       String(sql).trim().startsWith('UPDATE "orders"'),
     )!;
     expect(orders[1]).toEqual([
       '11111111-1111-1111-1111-111111111111',
       600,
-      '1795000',
       '22222222-2222-2222-2222-222222222222',
     ]);
   });
 
-  it('names why an order stopped, and leaves the money of a filled one at nothing', async () => {
+  it('names why an order stopped, and that a filled one has nothing left', async () => {
     const m = fakeRepo();
     await sync.apply(
-      event('OrderStopped', { orderId: ID(1), remaining: '400', reason: '1' }),
+      event('OrderStopped', { orderId: ID(1), remaining: '400', reason: '0' }),
       m as never,
     );
     await sync.apply(event('OrderFilled', { orderId: ID(1) }), m as never);

@@ -1,11 +1,11 @@
-/** A cash list's place in the address: its tab, what was searched, the page. */
-export interface CashSearch {
+/** A list's place in the address: its tab, what was searched, the page. */
+export interface ListSearch {
   tab?: string;
   q?: string;
   page?: number;
 }
 
-export function parseCashSearch(raw: Record<string, unknown>): CashSearch {
+export function parseListSearch(raw: Record<string, unknown>): ListSearch {
   const page = Number(raw.page);
   const q = typeof raw.q === 'string' ? raw.q.trim().slice(0, 100) : '';
   const tab =

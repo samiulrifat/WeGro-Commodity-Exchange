@@ -13,8 +13,6 @@ import type { EnvironmentVariables } from '../config/env.validation';
 import {
   type AccessRegistry,
   AccessRegistry__factory,
-  type CashLedger,
-  CashLedger__factory,
   type OrderBook,
   OrderBook__factory,
   type ProductRegistry,
@@ -28,7 +26,6 @@ export interface PlatformContracts {
   AccessRegistry: AccessRegistry;
   WarehouseReceipt: WarehouseReceipt;
   ProductRegistry: ProductRegistry;
-  CashLedger: CashLedger;
   OrderBook: OrderBook;
 }
 
@@ -43,7 +40,6 @@ export const FACTORIES: {
   AccessRegistry: AccessRegistry__factory,
   WarehouseReceipt: WarehouseReceipt__factory,
   ProductRegistry: ProductRegistry__factory,
-  CashLedger: CashLedger__factory,
   OrderBook: OrderBook__factory,
 };
 
@@ -160,20 +156,18 @@ export class ContractsRegistry implements OnModuleInit {
   private async verifyDeployment(): Promise<void> {
     const access = this.info('AccessRegistry').address;
     const orderBook = this.info('OrderBook').address;
-    const [network, codes, registries, receiptsLinked, cashLinked] =
-      await Promise.all([
-        this.provider.getNetwork(),
-        Promise.all(this.all().map((c) => this.provider.getCode(c.address))),
-        Promise.all(
-          GUARDED.map((n) =>
-            (
-              this.contracts[n] as unknown as { registry(): Promise<string> }
-            ).registry(),
-          ),
+    const [network, codes, registries, receiptsLinked] = await Promise.all([
+      this.provider.getNetwork(),
+      Promise.all(this.all().map((c) => this.provider.getCode(c.address))),
+      Promise.all(
+        GUARDED.map((n) =>
+          (
+            this.contracts[n] as unknown as { registry(): Promise<string> }
+          ).registry(),
         ),
-        this.contracts.WarehouseReceipt.isLinkedContract(orderBook),
-        this.contracts.CashLedger.isLinkedContract(orderBook),
-      ]);
+      ),
+      this.contracts.WarehouseReceipt.isLinkedContract(orderBook),
+    ]);
 
     const problems: string[] = [];
     if (Number(network.chainId) !== this.chainId) {
@@ -194,7 +188,6 @@ export class ContractsRegistry implements OnModuleInit {
     });
     if (!receiptsLinked)
       problems.push('OrderBook is not linked in WarehouseReceipt');
-    if (!cashLinked) problems.push('OrderBook is not linked in CashLedger');
 
     if (problems.length > 0) {
       throw new DeploymentMismatchError(problems);

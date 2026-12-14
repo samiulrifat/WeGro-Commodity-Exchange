@@ -32,15 +32,12 @@ const dashboard = (queues: QueueDto[]): DashboardDto => ({
   queues,
   figures: {
     traded: '370000.00',
-    feesEarned: '1200.00',
-    paidOut: '156800.00',
     receiptsStored: 7,
     participants: { seller: 11, buyer: 21 },
   },
   trends: {
     months,
     traded: zeros.map((z, i) => (i === 11 ? '370000.00' : z)),
-    paidOut: zeros,
     receiptsIssued: months.map(() => 0),
   },
   figuresAsOf: '2026-10-26T05:00:00.000Z',
@@ -70,21 +67,21 @@ describe('dashboard', () => {
           ],
         }),
         queue({
-          key: 'withdrawals.to-pay',
+          key: 'releases.disputed',
           count: 1,
           oldest: [
             {
               id: 'w3',
-              title: 'Withdrawal',
+              title: 'Bogura Central',
               detail: null,
               person: null,
               since: '2026-10-25T04:00:00.000Z',
-              params: { amount: '2500.00' },
+              params: { quantity: 2500, site: 'Bogura Central' },
             },
           ],
         }),
         queue({ key: 'sites.no-inspector', count: 0 }),
-        queue({ key: 'pay-ins.to-record', count: 0 }),
+        queue({ key: 'participants.pending', count: 0 }),
       ]),
     );
     await renderPage(<DashboardPage />, '/dashboard');
@@ -98,9 +95,9 @@ describe('dashboard', () => {
     expect(bank.getAttribute('href')).toBe('/people/b1');
     expect(
       within(waiting)
-        .getByRole('link', { name: /^৳\s?2,500 to take out$/ })
+        .getByRole('link', { name: '2,500 kg at Bogura Central' })
         .getAttribute('href'),
-    ).toBe('/cash/withdrawals/w3');
+    ).toBe('/warehouse/collections/w3');
     expect(
       within(waiting)
         .getAllByRole('link', { name: /Open the List/ })[0]!
@@ -111,7 +108,7 @@ describe('dashboard', () => {
     ).toBeTruthy();
     expect(
       within(waiting).getByText(
-        'Open Sites Without a Quality Inspector · Pay-Ins to Check Against the Bank Statement',
+        'Open Sites Without a Quality Inspector · Registrations Awaiting Verification',
       ),
     ).toBeTruthy();
     // Headline tiles: 4 items waiting across the queues.
@@ -122,7 +119,7 @@ describe('dashboard', () => {
 
   it('says so when nothing is waiting, and shows figures and trends', async () => {
     await signedInAs('accounts');
-    serve(dashboard([queue({ key: 'pay-ins.to-record' })]));
+    serve(dashboard([queue({ key: 'bank-accounts.pending' })]));
     await renderPage(<DashboardPage />, '/dashboard');
     expect(
       await screen.findByText('Nothing is waiting. Every queue is clear.'),
@@ -149,9 +146,9 @@ describe('links only where the role may go', () => {
   it('follows the menu: section, then its pages', () => {
     expect(mayOpen(user('admin'), '/people/abc')).toBe(true);
     expect(mayOpen(user('accounts'), '/people/abc')).toBe(false);
-    expect(mayOpen(user('accounts'), '/exchange/fees')).toBe(true);
-    expect(mayOpen(user('admin'), '/cash/payment-accounts')).toBe(false);
-    expect(mayOpen(user('accounts'), '/cash/pay-ins/4')).toBe(true);
+    expect(mayOpen(user('accounts'), '/exchange/trades')).toBe(true);
+    expect(mayOpen(user('admin'), '/payments/accounts')).toBe(false);
+    expect(mayOpen(user('accounts'), '/payments/accounts')).toBe(true);
     expect(mayOpen(user('auditor'), '/warehouse/receipts/0x1')).toBe(true);
     expect(mayOpen(user('auditor'), '/exchange/trades/4')).toBe(true);
   });

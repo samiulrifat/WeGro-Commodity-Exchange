@@ -545,8 +545,7 @@ describe('Data tools (node + database)', () => {
         2 + summary.history.trades,
       );
       // Collections: one waiting at the gate, one collected, one disputed.
-      // The past: on day 20 a trader collected 300 kg of what they bought;
-      // on day 25 a farmer took half their money out.
+      // The past: on day 20 a trader collected 300 kg of what they bought.
       expect(
         await db.query(
           `SELECT status, quantity, handed_over FROM releases
@@ -554,12 +553,6 @@ describe('Data tools (node + database)', () => {
           [past],
         ),
       ).toEqual([{ status: 'closed', quantity: 300, handed_over: 300 }]);
-      expect(
-        await db.query(
-          `SELECT status FROM withdrawals WHERE participant_id::text = ANY($1::text[])`,
-          [past],
-        ),
-      ).toEqual([{ status: 'confirmed' }]);
       expect(
         await db.query(
           `SELECT status, quantity, handed_over FROM releases

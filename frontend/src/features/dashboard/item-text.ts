@@ -55,14 +55,6 @@ export function useItemText() {
           : str(p, 'product');
         return product ? t('dashboard.item.alertOn', { rule, product }) : rule;
       }
-      case 'pay-ins.to-record':
-        return t('dashboard.item.payIn', {
-          amount: fmt.taka(str(p, 'amount')),
-        });
-      case 'withdrawals.to-pay':
-        return t('dashboard.item.withdrawal', {
-          amount: fmt.taka(str(p, 'amount')),
-        });
       // Crop at a site: how much of which product, and where.
       default:
         return t('dashboard.item.crop', {

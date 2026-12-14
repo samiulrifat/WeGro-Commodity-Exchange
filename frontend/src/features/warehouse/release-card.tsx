@@ -29,7 +29,7 @@ import {
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
-import { StepDialog } from '@/features/cash/cash-parts';
+import { StepDialog } from '@/components/step-dialog';
 import { useFormat } from '@/i18n/use-format';
 import { latinDigits, localDigits } from '@/lib/format';
 import { useAppSelector } from '@/store/hooks';
@@ -509,7 +509,7 @@ function SettleDialog({
         )}
       </Field>
       <Field data-invalid={show('reason') || undefined}>
-        <FieldLabel htmlFor="settle-reason">{t('cash.reason')}</FieldLabel>
+        <FieldLabel htmlFor="settle-reason">{t('step.reason')}</FieldLabel>
         <Textarea
           id="settle-reason"
           rows={3}

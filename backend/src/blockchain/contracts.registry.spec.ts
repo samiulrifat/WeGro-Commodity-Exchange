@@ -109,7 +109,6 @@ describe('ContractsRegistry', () => {
           /^WarehouseReceipt points at AccessRegistry 0x0+ff/,
         ),
         'OrderBook is not linked in WarehouseReceipt',
-        'OrderBook is not linked in CashLedger',
       ]),
     );
   });

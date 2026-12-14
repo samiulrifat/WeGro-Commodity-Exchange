@@ -12,7 +12,7 @@ import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
 import { HistoryButton } from '@/features/audit/history-button';
-import { PillTabs } from '@/features/cash/cash-parts';
+import { PillTabs } from '@/components/step-dialog';
 import { useAppSelector } from '@/store/hooks';
 import { ReleaseCard } from './release-card';
 import {

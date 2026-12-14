@@ -19,11 +19,11 @@ const user = (role: string, id = 'me') =>
 const note = (over: Partial<NotificationDto> = {}): NotificationDto => ({
   id: 9,
   category: 'action',
-  kind: 'pay-in.submitted',
-  title: 'A pay-in of ৳5,000.00 waits to be checked against the bank statement',
+  kind: 'order.part-filled',
+  title: '1000 kg of your Maize order traded at ৳5,000.00',
   body: null,
-  params: { amount: '5000.00' },
-  subject: { type: 'pay-in', id: 'p4' },
+  params: { quantity: '1000', product: 'Maize', price: '5000.00' },
+  subject: { type: 'order', id: 'o4' },
   createdAt: new Date().toISOString(),
   readAt: null,
   ...over,
@@ -38,32 +38,6 @@ describe('where a notification leads', () => {
     const site = { kind: 'site.assigned', subject: { type: 'site', id: 's1' } };
     expect(recordLink(site as never, user('admin'))).toBe('/warehouse/sites');
     expect(recordLink(site as never, user('seller'))).toBe('/warehouse');
-    // Accounts works a pay-in or withdrawal in Cash; the trader in My Money.
-    const payIn = {
-      kind: 'pay-in.approved',
-      subject: { type: 'pay-in', id: 'p1' },
-    };
-    expect(recordLink(payIn as never, user('accounts'))).toBe(
-      '/cash/pay-ins/p1',
-    );
-    expect(recordLink(payIn as never, user('buyer'))).toBe('/money/pay-ins/p1');
-    const out = {
-      kind: 'withdrawal.paid',
-      subject: { type: 'withdrawal', id: 'w1' },
-    };
-    expect(recordLink(out as never, user('accounts'))).toBe(
-      '/cash/withdrawals/w1',
-    );
-    expect(recordLink(out as never, user('seller'))).toBe(
-      '/money/withdrawals/w1',
-    );
-    const count = {
-      kind: 'reconciliation.mismatch',
-      subject: { type: 'reconciliation', id: 'r1' },
-    };
-    expect(recordLink(count as never, user('admin'))).toBe(
-      '/cash/reconciliation/r1',
-    );
     // An order's owner opens it in the exchange; a warehouse operator cannot.
     const order = {
       kind: 'order.part-filled',
@@ -102,6 +76,23 @@ describe('where a notification leads', () => {
         user('super_admin'),
       ),
     ).toBe('/system');
+    expect(
+      recordLink({ kind: 'other', subject: null } as never, user('admin')),
+    ).toBeNull();
+    // A detail change: staff review the request; its owner hears the answer.
+    const asked = { type: 'detail-change', id: 'd1' };
+    expect(
+      recordLink(
+        { kind: 'details.change-requested', subject: asked } as never,
+        user('admin'),
+      ),
+    ).toBe('/people/changes/d1');
+    expect(
+      recordLink(
+        { kind: 'details.change-approved', subject: asked } as never,
+        user('buyer'),
+      ),
+    ).toBe('/account');
   });
 });
 
@@ -141,10 +132,10 @@ describe('inbox', () => {
       return undefined;
     });
     await renderPage(<InboxPage />, '/notifications');
-    const payIn = await screen.findByRole('link', {
-      name: /A pay-in of ৳\s?5,000 waits to be checked/,
+    const traded = await screen.findByRole('link', {
+      name: /1,000 kg of your Maize order traded at ৳\s?5,000/,
     });
-    expect(payIn.getAttribute('href')).toBe('/cash/pay-ins/p4');
+    expect(traded.getAttribute('href')).toBe('/exchange/orders/o4');
     expect(screen.getByText('Needs Your Action')).toBeTruthy();
     expect(
       screen
@@ -153,7 +144,7 @@ describe('inbox', () => {
     ).toBe('/warehouse/receipts/0xabc');
     expect(screen.getByRole('tab', { name: 'Unread (1)' })).toBeTruthy();
 
-    await userEvent.click(payIn);
+    await userEvent.click(traded);
     await waitFor(() =>
       expect(
         sent.some(
@@ -174,7 +165,16 @@ describe('inbox', () => {
           body: {
             data: before
               ? {
-                  items: [note({ id: 3, params: { amount: '300.00' } })],
+                  items: [
+                    note({
+                      id: 3,
+                      params: {
+                        quantity: '300',
+                        product: 'Maize',
+                        price: '30.00',
+                      },
+                    }),
+                  ],
                   nextBefore: null,
                 }
               : { items: [note()], nextBefore: 9 },
@@ -192,7 +192,7 @@ describe('inbox', () => {
       await screen.findByRole('button', { name: 'Show Older' }),
     );
     expect(
-      await screen.findByText(/A pay-in of ৳\s?300 waits to be checked/),
+      await screen.findByText(/300 kg of your Maize order traded/),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Show Older' })).toBeNull();
 

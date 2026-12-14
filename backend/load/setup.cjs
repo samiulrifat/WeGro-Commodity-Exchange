@@ -5,8 +5,7 @@
  * - every warehouse grown to LOAD_LOTS lots, so the crop fits;
  * - LOAD_SELLERS sellers (default 200), each holding a confirmed receipt of
  *   LOAD_SELLER_KG kg (default 1,000) of an active product, products in turn;
- * - LOAD_BUYERS buyers (default 200), each paid in LOAD_BUYER_TAKA taka
- *   (default 5,000,000) and recorded by Accounts;
+ * - LOAD_BUYERS buyers (default 200), who pay for trades outside the app;
  * - one password for all of them, ready to sign in.
  *
  * Writes who they are to the file named on the command line, for day.js.
@@ -20,10 +19,6 @@ const dist = (p) => require(join(__dirname, '..', 'dist', p));
 const { appContext } = dist('scripts/app-context.js');
 const { Importer } = dist('data/import/importer.js');
 const { WarehouseService } = dist('modules/warehouse/warehouse.service.js');
-const { CashService } = dist('modules/cash/cash.service.js');
-const { PaymentAccountsService } = dist(
-  'modules/payment-accounts/payment-accounts.service.js',
-);
 const { ProductsService } = dist('modules/products/products.service.js');
 const { ListProductsQueryDto } = dist('modules/products/dto/product.dto.js');
 const { PasswordHasher } = dist('common/crypto/password-hasher.service.js');
@@ -34,7 +29,6 @@ const { User } = dist('modules/users/entities/user.entity.js');
 const SELLERS = Number(process.env.LOAD_SELLERS ?? 200);
 const BUYERS = Number(process.env.LOAD_BUYERS ?? 200);
 const SELLER_KG = Number(process.env.LOAD_SELLER_KG ?? 1000);
-const BUYER_TAKA = process.env.LOAD_BUYER_TAKA ?? '5000000';
 const LOTS = Number(process.env.LOAD_LOTS ?? 400);
 const PASSWORD = 'Load-Test-2026!';
 const out = process.argv[2];
@@ -73,7 +67,6 @@ async function main() {
   try {
     const warehouse = get(WarehouseService);
     const admin = await first('admin');
-    const accountant = await first('accounts');
     const inspector = await first('inspector');
 
     // Room for everyone's crop.
@@ -193,41 +186,6 @@ async function main() {
       await warehouse.confirm(inspector, receipt.id);
       sellers.push({ phone: phoneOf.get(ext), product: product.code });
       if ((i + 1) % 25 === 0) log(`${i + 1}/${SELLERS} sellers hold a receipt`);
-    }
-
-    // Buyers' money, recorded against the statement.
-    const cash = get(CashService);
-    const [balances] = await get(PaymentAccountsService).list(
-      false,
-      'balances',
-    );
-    // A paying-in slip, as a phone photo (as the sample data's).
-    const slip = (i) =>
-      Buffer.concat([
-        Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-        Buffer.from('JFIF\0', 'latin1'),
-        Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-        Buffer.from(`load-slip-${i}`, 'latin1'),
-        Buffer.from([0xff, 0xd9]),
-      ]);
-    for (const [i, ext] of buyerIds.entries()) {
-      const payIn = await cash.submit(
-        await as(idOf.get(ext)),
-        {
-          paymentAccountId: balances.id,
-          amount: BUYER_TAKA,
-          transferredOn:
-            today < bdDate(new Date()) ? today : bdDate(new Date()),
-          method: 'cash',
-          reference: `LOAD-SLIP-${i + 1}`,
-        },
-        [slip(i)],
-      );
-      await cash.record(accountant, payIn.id, {
-        statementReference: `LOAD-STMT-${Date.now()}-${i + 1}`,
-        amount: BUYER_TAKA,
-      });
-      if ((i + 1) % 25 === 0) log(`${i + 1}/${BUYERS} buyers paid in`);
     }
 
     writeFileSync(

@@ -23,13 +23,10 @@ import { Route as PricesIndexRouteImport } from './routes/prices/index'
 import { Route as PricesCodeRouteImport } from './routes/prices/$code'
 import { Route as AppAuditIndexRouteImport } from './routes/_app/audit/index'
 import { Route as AppAuditLogRouteImport } from './routes/_app/audit/log'
-import { Route as AppCashIndexRouteImport } from './routes/_app/cash/index'
-import { Route as AppCashPaymentAccountsRouteImport } from './routes/_app/cash/payment-accounts'
 import { Route as AppCatalogIndexRouteImport } from './routes/_app/catalog/index'
 import { Route as AppDashboardIndexRouteImport } from './routes/_app/dashboard/index'
 import { Route as AppExchangeIndexRouteImport } from './routes/_app/exchange/index'
-import { Route as AppExchangeFeesRouteImport } from './routes/_app/exchange/fees'
-import { Route as AppMoneyIndexRouteImport } from './routes/_app/money/index'
+import { Route as AppPaymentsAccountsRouteImport } from './routes/_app/payments/accounts'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
 import { Route as AppPeoplePersonIdRouteImport } from './routes/_app/people/$personId'
 import { Route as AppPeopleBankDetailsRouteImport } from './routes/_app/people/bank-details'
@@ -45,11 +42,6 @@ import { Route as AppWarehouseSitesRouteImport } from './routes/_app/warehouse/s
 import { Route as VerifyReceiptReceiptIdRouteImport } from './routes/verify/receipt.$receiptId'
 import { Route as AppAuditChecksIndexRouteImport } from './routes/_app/audit/checks/index'
 import { Route as AppAuditChecksSweepIdRouteImport } from './routes/_app/audit/checks/$sweepId'
-import { Route as AppCashPayInsPayInIdRouteImport } from './routes/_app/cash/pay-ins/$payInId'
-import { Route as AppCashReconciliationIndexRouteImport } from './routes/_app/cash/reconciliation/index'
-import { Route as AppCashReconciliationReconciliationIdRouteImport } from './routes/_app/cash/reconciliation/$reconciliationId'
-import { Route as AppCashWithdrawalsIndexRouteImport } from './routes/_app/cash/withdrawals/index'
-import { Route as AppCashWithdrawalsWithdrawalIdRouteImport } from './routes/_app/cash/withdrawals/$withdrawalId'
 import { Route as AppCatalogProduceIndexRouteImport } from './routes/_app/catalog/produce/index'
 import { Route as AppCatalogProduceCodeRouteImport } from './routes/_app/catalog/produce/$code'
 import { Route as AppCatalogProductsIndexRouteImport } from './routes/_app/catalog/products/index'
@@ -61,8 +53,6 @@ import { Route as AppExchangeOrdersOrderIdRouteImport } from './routes/_app/exch
 import { Route as AppExchangeProductsCodeRouteImport } from './routes/_app/exchange/products/$code'
 import { Route as AppExchangeTradesIndexRouteImport } from './routes/_app/exchange/trades/index'
 import { Route as AppExchangeTradesTradeIdRouteImport } from './routes/_app/exchange/trades/$tradeId'
-import { Route as AppMoneyPayInsPayInIdRouteImport } from './routes/_app/money/pay-ins/$payInId'
-import { Route as AppMoneyWithdrawalsWithdrawalIdRouteImport } from './routes/_app/money/withdrawals/$withdrawalId'
 import { Route as AppPeopleChangesIndexRouteImport } from './routes/_app/people/changes/index'
 import { Route as AppPeopleChangesChangeIdRouteImport } from './routes/_app/people/changes/$changeId'
 import { Route as AppSystemJobsIndexRouteImport } from './routes/_app/system/jobs/index'
@@ -143,16 +133,6 @@ const AppAuditLogRoute = AppAuditLogRouteImport.update({
   path: '/audit/log',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCashIndexRoute = AppCashIndexRouteImport.update({
-  id: '/cash/',
-  path: '/cash/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCashPaymentAccountsRoute = AppCashPaymentAccountsRouteImport.update({
-  id: '/cash/payment-accounts',
-  path: '/cash/payment-accounts',
-  getParentRoute: () => AppRoute,
-} as any)
 const AppCatalogIndexRoute = AppCatalogIndexRouteImport.update({
   id: '/catalog/',
   path: '/catalog/',
@@ -168,14 +148,9 @@ const AppExchangeIndexRoute = AppExchangeIndexRouteImport.update({
   path: '/exchange/',
   getParentRoute: () => AppRoute,
 } as any)
-const AppExchangeFeesRoute = AppExchangeFeesRouteImport.update({
-  id: '/exchange/fees',
-  path: '/exchange/fees',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMoneyIndexRoute = AppMoneyIndexRouteImport.update({
-  id: '/money/',
-  path: '/money/',
+const AppPaymentsAccountsRoute = AppPaymentsAccountsRouteImport.update({
+  id: '/payments/accounts',
+  path: '/payments/accounts',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPeopleIndexRoute = AppPeopleIndexRouteImport.update({
@@ -253,34 +228,6 @@ const AppAuditChecksSweepIdRoute = AppAuditChecksSweepIdRouteImport.update({
   path: '/audit/checks/$sweepId',
   getParentRoute: () => AppRoute,
 } as any)
-const AppCashPayInsPayInIdRoute = AppCashPayInsPayInIdRouteImport.update({
-  id: '/cash/pay-ins/$payInId',
-  path: '/cash/pay-ins/$payInId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCashReconciliationIndexRoute =
-  AppCashReconciliationIndexRouteImport.update({
-    id: '/cash/reconciliation/',
-    path: '/cash/reconciliation/',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppCashReconciliationReconciliationIdRoute =
-  AppCashReconciliationReconciliationIdRouteImport.update({
-    id: '/cash/reconciliation/$reconciliationId',
-    path: '/cash/reconciliation/$reconciliationId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppCashWithdrawalsIndexRoute = AppCashWithdrawalsIndexRouteImport.update({
-  id: '/cash/withdrawals/',
-  path: '/cash/withdrawals/',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppCashWithdrawalsWithdrawalIdRoute =
-  AppCashWithdrawalsWithdrawalIdRouteImport.update({
-    id: '/cash/withdrawals/$withdrawalId',
-    path: '/cash/withdrawals/$withdrawalId',
-    getParentRoute: () => AppRoute,
-  } as any)
 const AppCatalogProduceIndexRoute = AppCatalogProduceIndexRouteImport.update({
   id: '/catalog/produce/',
   path: '/catalog/produce/',
@@ -336,17 +283,6 @@ const AppExchangeTradesTradeIdRoute =
   AppExchangeTradesTradeIdRouteImport.update({
     id: '/exchange/trades/$tradeId',
     path: '/exchange/trades/$tradeId',
-    getParentRoute: () => AppRoute,
-  } as any)
-const AppMoneyPayInsPayInIdRoute = AppMoneyPayInsPayInIdRouteImport.update({
-  id: '/money/pay-ins/$payInId',
-  path: '/money/pay-ins/$payInId',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMoneyWithdrawalsWithdrawalIdRoute =
-  AppMoneyWithdrawalsWithdrawalIdRouteImport.update({
-    id: '/money/withdrawals/$withdrawalId',
-    path: '/money/withdrawals/$withdrawalId',
     getParentRoute: () => AppRoute,
   } as any)
 const AppPeopleChangesIndexRoute = AppPeopleChangesIndexRouteImport.update({
@@ -419,8 +355,7 @@ export interface FileRoutesByFullPath {
   '/prices/$code': typeof PricesCodeRoute
   '/prices/': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
-  '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/exchange/fees': typeof AppExchangeFeesRoute
+  '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -431,35 +366,26 @@ export interface FileRoutesByFullPath {
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/audit/': typeof AppAuditIndexRoute
-  '/cash/': typeof AppCashIndexRoute
   '/catalog/': typeof AppCatalogIndexRoute
   '/dashboard/': typeof AppDashboardIndexRoute
   '/exchange/': typeof AppExchangeIndexRoute
-  '/money/': typeof AppMoneyIndexRoute
   '/people/': typeof AppPeopleIndexRoute
   '/surveillance/': typeof AppSurveillanceIndexRoute
   '/system/': typeof AppSystemIndexRoute
   '/warehouse/': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
-  '/cash/pay-ins/$payInId': typeof AppCashPayInsPayInIdRoute
-  '/cash/reconciliation/$reconciliationId': typeof AppCashReconciliationReconciliationIdRoute
-  '/cash/withdrawals/$withdrawalId': typeof AppCashWithdrawalsWithdrawalIdRoute
   '/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
   '/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
-  '/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks/': typeof AppAuditChecksIndexRoute
-  '/cash/reconciliation/': typeof AppCashReconciliationIndexRoute
-  '/cash/withdrawals/': typeof AppCashWithdrawalsIndexRoute
   '/catalog/produce/': typeof AppCatalogProduceIndexRoute
   '/catalog/products/': typeof AppCatalogProductsIndexRoute
   '/catalog/units/': typeof AppCatalogUnitsIndexRoute
@@ -484,8 +410,7 @@ export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/prices': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
-  '/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/exchange/fees': typeof AppExchangeFeesRoute
+  '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -496,35 +421,26 @@ export interface FileRoutesByTo {
   '/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/audit': typeof AppAuditIndexRoute
-  '/cash': typeof AppCashIndexRoute
   '/catalog': typeof AppCatalogIndexRoute
   '/dashboard': typeof AppDashboardIndexRoute
   '/exchange': typeof AppExchangeIndexRoute
-  '/money': typeof AppMoneyIndexRoute
   '/people': typeof AppPeopleIndexRoute
   '/surveillance': typeof AppSurveillanceIndexRoute
   '/system': typeof AppSystemIndexRoute
   '/warehouse': typeof AppWarehouseIndexRoute
   '/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
-  '/cash/pay-ins/$payInId': typeof AppCashPayInsPayInIdRoute
-  '/cash/reconciliation/$reconciliationId': typeof AppCashReconciliationReconciliationIdRoute
-  '/cash/withdrawals/$withdrawalId': typeof AppCashWithdrawalsWithdrawalIdRoute
   '/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
   '/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
-  '/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/audit/checks': typeof AppAuditChecksIndexRoute
-  '/cash/reconciliation': typeof AppCashReconciliationIndexRoute
-  '/cash/withdrawals': typeof AppCashWithdrawalsIndexRoute
   '/catalog/produce': typeof AppCatalogProduceIndexRoute
   '/catalog/products': typeof AppCatalogProductsIndexRoute
   '/catalog/units': typeof AppCatalogUnitsIndexRoute
@@ -551,8 +467,7 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/prices/': typeof PricesIndexRoute
   '/_app/audit/log': typeof AppAuditLogRoute
-  '/_app/cash/payment-accounts': typeof AppCashPaymentAccountsRoute
-  '/_app/exchange/fees': typeof AppExchangeFeesRoute
+  '/_app/payments/accounts': typeof AppPaymentsAccountsRoute
   '/_app/people/$personId': typeof AppPeoplePersonIdRoute
   '/_app/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/_app/people/new': typeof AppPeopleNewRoute
@@ -563,35 +478,26 @@ export interface FileRoutesById {
   '/_app/warehouse/sites': typeof AppWarehouseSitesRoute
   '/verify/receipt/$receiptId': typeof VerifyReceiptReceiptIdRoute
   '/_app/audit/': typeof AppAuditIndexRoute
-  '/_app/cash/': typeof AppCashIndexRoute
   '/_app/catalog/': typeof AppCatalogIndexRoute
   '/_app/dashboard/': typeof AppDashboardIndexRoute
   '/_app/exchange/': typeof AppExchangeIndexRoute
-  '/_app/money/': typeof AppMoneyIndexRoute
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/surveillance/': typeof AppSurveillanceIndexRoute
   '/_app/system/': typeof AppSystemIndexRoute
   '/_app/warehouse/': typeof AppWarehouseIndexRoute
   '/_app/audit/checks/$sweepId': typeof AppAuditChecksSweepIdRoute
-  '/_app/cash/pay-ins/$payInId': typeof AppCashPayInsPayInIdRoute
-  '/_app/cash/reconciliation/$reconciliationId': typeof AppCashReconciliationReconciliationIdRoute
-  '/_app/cash/withdrawals/$withdrawalId': typeof AppCashWithdrawalsWithdrawalIdRoute
   '/_app/catalog/produce/$code': typeof AppCatalogProduceCodeRoute
   '/_app/catalog/products/$code': typeof AppCatalogProductsCodeRoute
   '/_app/catalog/units/$code': typeof AppCatalogUnitsCodeRoute
   '/_app/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/_app/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/_app/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
-  '/_app/money/pay-ins/$payInId': typeof AppMoneyPayInsPayInIdRoute
-  '/_app/money/withdrawals/$withdrawalId': typeof AppMoneyWithdrawalsWithdrawalIdRoute
   '/_app/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/_app/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/_app/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/_app/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
   '/_app/warehouse/receipts/$receiptId': typeof AppWarehouseReceiptsReceiptIdRoute
   '/_app/audit/checks/': typeof AppAuditChecksIndexRoute
-  '/_app/cash/reconciliation/': typeof AppCashReconciliationIndexRoute
-  '/_app/cash/withdrawals/': typeof AppCashWithdrawalsIndexRoute
   '/_app/catalog/produce/': typeof AppCatalogProduceIndexRoute
   '/_app/catalog/products/': typeof AppCatalogProductsIndexRoute
   '/_app/catalog/units/': typeof AppCatalogUnitsIndexRoute
@@ -618,8 +524,7 @@ export interface FileRouteTypes {
     | '/prices/$code'
     | '/prices/'
     | '/audit/log'
-    | '/cash/payment-accounts'
-    | '/exchange/fees'
+    | '/payments/accounts'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -630,35 +535,26 @@ export interface FileRouteTypes {
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/audit/'
-    | '/cash/'
     | '/catalog/'
     | '/dashboard/'
     | '/exchange/'
-    | '/money/'
     | '/people/'
     | '/surveillance/'
     | '/system/'
     | '/warehouse/'
     | '/audit/checks/$sweepId'
-    | '/cash/pay-ins/$payInId'
-    | '/cash/reconciliation/$reconciliationId'
-    | '/cash/withdrawals/$withdrawalId'
     | '/catalog/produce/$code'
     | '/catalog/products/$code'
     | '/catalog/units/$code'
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
-    | '/money/pay-ins/$payInId'
-    | '/money/withdrawals/$withdrawalId'
     | '/people/changes/$changeId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
     | '/warehouse/quality-checks/$qcId'
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks/'
-    | '/cash/reconciliation/'
-    | '/cash/withdrawals/'
     | '/catalog/produce/'
     | '/catalog/products/'
     | '/catalog/units/'
@@ -683,8 +579,7 @@ export interface FileRouteTypes {
     | '/'
     | '/prices'
     | '/audit/log'
-    | '/cash/payment-accounts'
-    | '/exchange/fees'
+    | '/payments/accounts'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -695,35 +590,26 @@ export interface FileRouteTypes {
     | '/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/audit'
-    | '/cash'
     | '/catalog'
     | '/dashboard'
     | '/exchange'
-    | '/money'
     | '/people'
     | '/surveillance'
     | '/system'
     | '/warehouse'
     | '/audit/checks/$sweepId'
-    | '/cash/pay-ins/$payInId'
-    | '/cash/reconciliation/$reconciliationId'
-    | '/cash/withdrawals/$withdrawalId'
     | '/catalog/produce/$code'
     | '/catalog/products/$code'
     | '/catalog/units/$code'
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
-    | '/money/pay-ins/$payInId'
-    | '/money/withdrawals/$withdrawalId'
     | '/people/changes/$changeId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
     | '/warehouse/quality-checks/$qcId'
     | '/warehouse/receipts/$receiptId'
     | '/audit/checks'
-    | '/cash/reconciliation'
-    | '/cash/withdrawals'
     | '/catalog/produce'
     | '/catalog/products'
     | '/catalog/units'
@@ -749,8 +635,7 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/prices/'
     | '/_app/audit/log'
-    | '/_app/cash/payment-accounts'
-    | '/_app/exchange/fees'
+    | '/_app/payments/accounts'
     | '/_app/people/$personId'
     | '/_app/people/bank-details'
     | '/_app/people/new'
@@ -761,35 +646,26 @@ export interface FileRouteTypes {
     | '/_app/warehouse/sites'
     | '/verify/receipt/$receiptId'
     | '/_app/audit/'
-    | '/_app/cash/'
     | '/_app/catalog/'
     | '/_app/dashboard/'
     | '/_app/exchange/'
-    | '/_app/money/'
     | '/_app/people/'
     | '/_app/surveillance/'
     | '/_app/system/'
     | '/_app/warehouse/'
     | '/_app/audit/checks/$sweepId'
-    | '/_app/cash/pay-ins/$payInId'
-    | '/_app/cash/reconciliation/$reconciliationId'
-    | '/_app/cash/withdrawals/$withdrawalId'
     | '/_app/catalog/produce/$code'
     | '/_app/catalog/products/$code'
     | '/_app/catalog/units/$code'
     | '/_app/exchange/orders/$orderId'
     | '/_app/exchange/products/$code'
     | '/_app/exchange/trades/$tradeId'
-    | '/_app/money/pay-ins/$payInId'
-    | '/_app/money/withdrawals/$withdrawalId'
     | '/_app/people/changes/$changeId'
     | '/_app/system/jobs/$name'
     | '/_app/warehouse/collections/$releaseId'
     | '/_app/warehouse/quality-checks/$qcId'
     | '/_app/warehouse/receipts/$receiptId'
     | '/_app/audit/checks/'
-    | '/_app/cash/reconciliation/'
-    | '/_app/cash/withdrawals/'
     | '/_app/catalog/produce/'
     | '/_app/catalog/products/'
     | '/_app/catalog/units/'
@@ -914,20 +790,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditLogRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/cash/': {
-      id: '/_app/cash/'
-      path: '/cash'
-      fullPath: '/cash/'
-      preLoaderRoute: typeof AppCashIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash/payment-accounts': {
-      id: '/_app/cash/payment-accounts'
-      path: '/cash/payment-accounts'
-      fullPath: '/cash/payment-accounts'
-      preLoaderRoute: typeof AppCashPaymentAccountsRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/catalog/': {
       id: '/_app/catalog/'
       path: '/catalog'
@@ -949,18 +811,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExchangeIndexRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/exchange/fees': {
-      id: '/_app/exchange/fees'
-      path: '/exchange/fees'
-      fullPath: '/exchange/fees'
-      preLoaderRoute: typeof AppExchangeFeesRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/money/': {
-      id: '/_app/money/'
-      path: '/money'
-      fullPath: '/money/'
-      preLoaderRoute: typeof AppMoneyIndexRouteImport
+    '/_app/payments/accounts': {
+      id: '/_app/payments/accounts'
+      path: '/payments/accounts'
+      fullPath: '/payments/accounts'
+      preLoaderRoute: typeof AppPaymentsAccountsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/': {
@@ -1068,41 +923,6 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAuditChecksSweepIdRouteImport
       parentRoute: typeof AppRoute
     }
-    '/_app/cash/pay-ins/$payInId': {
-      id: '/_app/cash/pay-ins/$payInId'
-      path: '/cash/pay-ins/$payInId'
-      fullPath: '/cash/pay-ins/$payInId'
-      preLoaderRoute: typeof AppCashPayInsPayInIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash/reconciliation/': {
-      id: '/_app/cash/reconciliation/'
-      path: '/cash/reconciliation'
-      fullPath: '/cash/reconciliation/'
-      preLoaderRoute: typeof AppCashReconciliationIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash/reconciliation/$reconciliationId': {
-      id: '/_app/cash/reconciliation/$reconciliationId'
-      path: '/cash/reconciliation/$reconciliationId'
-      fullPath: '/cash/reconciliation/$reconciliationId'
-      preLoaderRoute: typeof AppCashReconciliationReconciliationIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash/withdrawals/': {
-      id: '/_app/cash/withdrawals/'
-      path: '/cash/withdrawals'
-      fullPath: '/cash/withdrawals/'
-      preLoaderRoute: typeof AppCashWithdrawalsIndexRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/cash/withdrawals/$withdrawalId': {
-      id: '/_app/cash/withdrawals/$withdrawalId'
-      path: '/cash/withdrawals/$withdrawalId'
-      fullPath: '/cash/withdrawals/$withdrawalId'
-      preLoaderRoute: typeof AppCashWithdrawalsWithdrawalIdRouteImport
-      parentRoute: typeof AppRoute
-    }
     '/_app/catalog/produce/': {
       id: '/_app/catalog/produce/'
       path: '/catalog/produce'
@@ -1178,20 +998,6 @@ declare module '@tanstack/react-router' {
       path: '/exchange/trades/$tradeId'
       fullPath: '/exchange/trades/$tradeId'
       preLoaderRoute: typeof AppExchangeTradesTradeIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/money/pay-ins/$payInId': {
-      id: '/_app/money/pay-ins/$payInId'
-      path: '/money/pay-ins/$payInId'
-      fullPath: '/money/pay-ins/$payInId'
-      preLoaderRoute: typeof AppMoneyPayInsPayInIdRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/money/withdrawals/$withdrawalId': {
-      id: '/_app/money/withdrawals/$withdrawalId'
-      path: '/money/withdrawals/$withdrawalId'
-      fullPath: '/money/withdrawals/$withdrawalId'
-      preLoaderRoute: typeof AppMoneyWithdrawalsWithdrawalIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/changes/': {
@@ -1273,8 +1079,7 @@ interface AppRouteChildren {
   AppStatusRoute: typeof AppStatusRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAuditLogRoute: typeof AppAuditLogRoute
-  AppCashPaymentAccountsRoute: typeof AppCashPaymentAccountsRoute
-  AppExchangeFeesRoute: typeof AppExchangeFeesRoute
+  AppPaymentsAccountsRoute: typeof AppPaymentsAccountsRoute
   AppPeoplePersonIdRoute: typeof AppPeoplePersonIdRoute
   AppPeopleBankDetailsRoute: typeof AppPeopleBankDetailsRoute
   AppPeopleNewRoute: typeof AppPeopleNewRoute
@@ -1284,35 +1089,26 @@ interface AppRouteChildren {
   AppWarehouseLotsRoute: typeof AppWarehouseLotsRoute
   AppWarehouseSitesRoute: typeof AppWarehouseSitesRoute
   AppAuditIndexRoute: typeof AppAuditIndexRoute
-  AppCashIndexRoute: typeof AppCashIndexRoute
   AppCatalogIndexRoute: typeof AppCatalogIndexRoute
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute
   AppExchangeIndexRoute: typeof AppExchangeIndexRoute
-  AppMoneyIndexRoute: typeof AppMoneyIndexRoute
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSurveillanceIndexRoute: typeof AppSurveillanceIndexRoute
   AppSystemIndexRoute: typeof AppSystemIndexRoute
   AppWarehouseIndexRoute: typeof AppWarehouseIndexRoute
   AppAuditChecksSweepIdRoute: typeof AppAuditChecksSweepIdRoute
-  AppCashPayInsPayInIdRoute: typeof AppCashPayInsPayInIdRoute
-  AppCashReconciliationReconciliationIdRoute: typeof AppCashReconciliationReconciliationIdRoute
-  AppCashWithdrawalsWithdrawalIdRoute: typeof AppCashWithdrawalsWithdrawalIdRoute
   AppCatalogProduceCodeRoute: typeof AppCatalogProduceCodeRoute
   AppCatalogProductsCodeRoute: typeof AppCatalogProductsCodeRoute
   AppCatalogUnitsCodeRoute: typeof AppCatalogUnitsCodeRoute
   AppExchangeOrdersOrderIdRoute: typeof AppExchangeOrdersOrderIdRoute
   AppExchangeProductsCodeRoute: typeof AppExchangeProductsCodeRoute
   AppExchangeTradesTradeIdRoute: typeof AppExchangeTradesTradeIdRoute
-  AppMoneyPayInsPayInIdRoute: typeof AppMoneyPayInsPayInIdRoute
-  AppMoneyWithdrawalsWithdrawalIdRoute: typeof AppMoneyWithdrawalsWithdrawalIdRoute
   AppPeopleChangesChangeIdRoute: typeof AppPeopleChangesChangeIdRoute
   AppSystemJobsNameRoute: typeof AppSystemJobsNameRoute
   AppWarehouseCollectionsReleaseIdRoute: typeof AppWarehouseCollectionsReleaseIdRoute
   AppWarehouseQualityChecksQcIdRoute: typeof AppWarehouseQualityChecksQcIdRoute
   AppWarehouseReceiptsReceiptIdRoute: typeof AppWarehouseReceiptsReceiptIdRoute
   AppAuditChecksIndexRoute: typeof AppAuditChecksIndexRoute
-  AppCashReconciliationIndexRoute: typeof AppCashReconciliationIndexRoute
-  AppCashWithdrawalsIndexRoute: typeof AppCashWithdrawalsIndexRoute
   AppCatalogProduceIndexRoute: typeof AppCatalogProduceIndexRoute
   AppCatalogProductsIndexRoute: typeof AppCatalogProductsIndexRoute
   AppCatalogUnitsIndexRoute: typeof AppCatalogUnitsIndexRoute
@@ -1331,8 +1127,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppStatusRoute: AppStatusRoute,
   AppIndexRoute: AppIndexRoute,
   AppAuditLogRoute: AppAuditLogRoute,
-  AppCashPaymentAccountsRoute: AppCashPaymentAccountsRoute,
-  AppExchangeFeesRoute: AppExchangeFeesRoute,
+  AppPaymentsAccountsRoute: AppPaymentsAccountsRoute,
   AppPeoplePersonIdRoute: AppPeoplePersonIdRoute,
   AppPeopleBankDetailsRoute: AppPeopleBankDetailsRoute,
   AppPeopleNewRoute: AppPeopleNewRoute,
@@ -1342,36 +1137,26 @@ const AppRouteChildren: AppRouteChildren = {
   AppWarehouseLotsRoute: AppWarehouseLotsRoute,
   AppWarehouseSitesRoute: AppWarehouseSitesRoute,
   AppAuditIndexRoute: AppAuditIndexRoute,
-  AppCashIndexRoute: AppCashIndexRoute,
   AppCatalogIndexRoute: AppCatalogIndexRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
   AppExchangeIndexRoute: AppExchangeIndexRoute,
-  AppMoneyIndexRoute: AppMoneyIndexRoute,
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSurveillanceIndexRoute: AppSurveillanceIndexRoute,
   AppSystemIndexRoute: AppSystemIndexRoute,
   AppWarehouseIndexRoute: AppWarehouseIndexRoute,
   AppAuditChecksSweepIdRoute: AppAuditChecksSweepIdRoute,
-  AppCashPayInsPayInIdRoute: AppCashPayInsPayInIdRoute,
-  AppCashReconciliationReconciliationIdRoute:
-    AppCashReconciliationReconciliationIdRoute,
-  AppCashWithdrawalsWithdrawalIdRoute: AppCashWithdrawalsWithdrawalIdRoute,
   AppCatalogProduceCodeRoute: AppCatalogProduceCodeRoute,
   AppCatalogProductsCodeRoute: AppCatalogProductsCodeRoute,
   AppCatalogUnitsCodeRoute: AppCatalogUnitsCodeRoute,
   AppExchangeOrdersOrderIdRoute: AppExchangeOrdersOrderIdRoute,
   AppExchangeProductsCodeRoute: AppExchangeProductsCodeRoute,
   AppExchangeTradesTradeIdRoute: AppExchangeTradesTradeIdRoute,
-  AppMoneyPayInsPayInIdRoute: AppMoneyPayInsPayInIdRoute,
-  AppMoneyWithdrawalsWithdrawalIdRoute: AppMoneyWithdrawalsWithdrawalIdRoute,
   AppPeopleChangesChangeIdRoute: AppPeopleChangesChangeIdRoute,
   AppSystemJobsNameRoute: AppSystemJobsNameRoute,
   AppWarehouseCollectionsReleaseIdRoute: AppWarehouseCollectionsReleaseIdRoute,
   AppWarehouseQualityChecksQcIdRoute: AppWarehouseQualityChecksQcIdRoute,
   AppWarehouseReceiptsReceiptIdRoute: AppWarehouseReceiptsReceiptIdRoute,
   AppAuditChecksIndexRoute: AppAuditChecksIndexRoute,
-  AppCashReconciliationIndexRoute: AppCashReconciliationIndexRoute,
-  AppCashWithdrawalsIndexRoute: AppCashWithdrawalsIndexRoute,
   AppCatalogProduceIndexRoute: AppCatalogProduceIndexRoute,
   AppCatalogProductsIndexRoute: AppCatalogProductsIndexRoute,
   AppCatalogUnitsIndexRoute: AppCatalogUnitsIndexRoute,

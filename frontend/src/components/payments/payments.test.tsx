@@ -45,7 +45,8 @@ describe('WeGro’s accounts to pay into', () => {
           }
         : undefined,
     );
-    await renderPage(<PayTo onPaid={() => undefined} />, '/money');
+    const onPaid = vi.fn();
+    await renderPage(<PayTo onPaid={onPaid} />, '/payments');
     const copy = (await screen.findAllByRole('button', { name: /^Copy / }))[0]!;
     await userEvent.click(copy);
     await waitFor(() => expect(ok).toHaveBeenCalled());
@@ -57,6 +58,10 @@ describe('WeGro’s accounts to pay into', () => {
         'Could not copy. Select the text instead.',
       ),
     );
+    await userEvent.click(
+      screen.getByRole('button', { name: /I Paid Into This Account/ }),
+    );
+    expect(onPaid).toHaveBeenCalledWith(expect.objectContaining({ id: 'a1' }));
   });
 
   it('says when there are none', async () => {
@@ -66,7 +71,7 @@ describe('WeGro’s accounts to pay into', () => {
         ? { body: { data: [] } }
         : undefined,
     );
-    await renderPage(<PayTo onPaid={() => undefined} />, '/money');
+    await renderPage(<PayTo onPaid={() => undefined} />, '/payments');
     expect(
       await screen.findByText(/has not listed a payment account/),
     ).toBeTruthy();
@@ -86,7 +91,7 @@ describe('the proof dialog', () => {
         onSubmit={() => Promise.resolve()}
         onClose={onClose}
       />,
-      '/money',
+      '/payments',
     );
     const dialog = await screen.findByRole('dialog');
     const pick = within(dialog).getByLabelText('Payment Proof');
@@ -141,7 +146,7 @@ describe('sending a proof', () => {
         onSubmit={onSubmit}
         onClose={onClose}
       />,
-      '/money',
+      '/payments',
     );
     const dialog = await screen.findByRole('dialog');
     const send = within(dialog).getByRole('button', {
@@ -205,7 +210,7 @@ describe('sending a proof', () => {
         onSubmit={onSubmit}
         onClose={onClose}
       />,
-      '/money',
+      '/payments',
     );
     const dialog = await screen.findByRole('dialog');
     await userEvent.click(within(dialog).getByRole('button', { name: 'Cash' }));
@@ -241,7 +246,7 @@ describe('sending a proof', () => {
 describe('a proof file link', () => {
   const file = {
     id: 'f1',
-    url: '/api/pay-ins/files/f1',
+    url: '/api/payments/files/f1',
     mimeType: 'application/pdf',
     sizeBytes: 3,
   };
@@ -329,7 +334,7 @@ describe('a proof file link', () => {
     failed.mockRestore();
   });
 
-  it('says why when the server refuses a file no longer as sent', async () => {
+  it('says why when the server refuses the file', async () => {
     const { toast } = await import('sonner');
     const failed = vi.spyOn(toast, 'error').mockImplementation(() => 1);
     await signedInAs('accounts');
@@ -337,8 +342,8 @@ describe('a proof file link', () => {
       status: 409,
       body: {
         statusCode: 409,
-        code: 'PROOF_FILE_ALTERED',
-        message: 'The file no longer matches the one that was sent',
+        code: 'FORBIDDEN',
+        message: 'Not allowed',
       },
     }));
     const open = vi.spyOn(window, 'open').mockReturnValue(null);
@@ -351,7 +356,7 @@ describe('a proof file link', () => {
     await userEvent.click(screen.getByRole('button', { name: 'Statement' }));
     await vi.waitFor(() =>
       expect(failed).toHaveBeenCalledWith(
-        'This file no longer matches the one that was sent, so it is not shown. The admins have been told.',
+        'You don’t have permission to do this.',
       ),
     );
     open.mockRestore();

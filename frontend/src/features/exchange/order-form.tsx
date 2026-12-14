@@ -3,12 +3,7 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
-import { useCashBalanceQuery } from '@/api/generated/cash';
-import {
-  type OrderBookDto,
-  type OrderSide,
-  useOrdersBidCostQuery,
-} from '@/api/generated/orders';
+import { type OrderBookDto, type OrderSide } from '@/api/generated/orders';
 import { useWarehouseListQuery } from '@/api/generated/warehouse';
 import { FormError } from '@/app/auth/form-error';
 import { Button } from '@/components/ui/button';
@@ -50,7 +45,7 @@ import {
 
 /**
  * A buy or sell order on one product's book. A bid names the kilograms and
- * the price, and holds their cost and fee from the balance; an ask sells
+ * the price, and holds no money: the buyer pays WeGro for each trade; an ask sells
  * from a receipt the trader holds, with the least it will trade at once.
  * Each field is checked here first; the ledger has the last word.
  */
@@ -238,9 +233,6 @@ export function OrderDialog({
               <FieldDescription>{t('exchange.endsHint')}</FieldDescription>
             )}
           </Field>
-          {side === 'bid' && qty !== null && inLimit && (
-            <BidCost code={code} quantity={qty} price={typed!} />
-          )}
           {qty !== null && (
             <p className="text-sm text-muted-foreground">
               {t(`exchange.summary.${side}`, {
@@ -261,45 +253,6 @@ export function OrderDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-/** What a bid will hold from the balance, as the ledger reckons it. */
-function BidCost({
-  code,
-  quantity,
-  price,
-}: {
-  code: string;
-  quantity: number;
-  price: string;
-}) {
-  const { t } = useTranslation();
-  const fmt = useFormat();
-  const cost = useOrdersBidCostQuery({ productCode: code, quantity, price });
-  const balance = useCashBalanceQuery();
-  const c = cost.data?.data;
-  const available = balance.data?.data.available;
-  if (!c) return null;
-  const short =
-    available !== undefined && toPoisha(c.locked) > toPoisha(available);
-  return (
-    <div className="grid gap-1 rounded-xl bg-muted p-3 text-sm">
-      <p>
-        {t('exchange.cost', {
-          total: fmt.taka(c.total),
-          fee: fmt.taka(c.fee),
-          locked: fmt.taka(c.locked),
-        })}
-      </p>
-      {available !== undefined && (
-        <p className={short ? 'font-semibold text-danger' : undefined}>
-          {t(short ? 'exchange.short' : 'exchange.available', {
-            available: fmt.taka(available),
-          })}
-        </p>
-      )}
-    </div>
   );
 }
 

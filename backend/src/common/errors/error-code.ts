@@ -105,8 +105,6 @@ export enum ErrorCode {
   EXPIRES_BEFORE_INTAKE = 'EXPIRES_BEFORE_INTAKE',
   /** The expiry date cannot be in the past */
   EXPIRY_IN_PAST = 'EXPIRY_IN_PAST',
-  /** Fee slabs must have rising caps, a fee each, and no cap on the last */
-  FEE_SLABS_INVALID = 'FEE_SLABS_INVALID',
   /** Not allowed */
   FORBIDDEN = 'FORBIDDEN',
   /** The ID check failed */
@@ -115,8 +113,6 @@ export enum ErrorCode {
   ID_CHECK_FLAGS_NOT_ACKNOWLEDGED = 'ID_CHECK_FLAGS_NOT_ACKNOWLEDGED',
   /** Only a verified quality inspector can be assigned to a site */
   INSPECTOR_INVALID = 'INSPECTOR_INVALID',
-  /** The amount must be above zero and at most {available}, what is available */
-  INSUFFICIENT_BALANCE = 'INSUFFICIENT_BALANCE',
   /** intakeDate cannot be before the QC's day, {checkedOn} */
   INTAKE_BEFORE_CHECK = 'INTAKE_BEFORE_CHECK',
   /** intakeDate cannot be in the future */
@@ -161,8 +157,6 @@ export enum ErrorCode {
   NID_ALREADY_REGISTERED = 'NID_ALREADY_REGISTERED',
   /** Notification not found */
   NOTIFICATION_NOT_FOUND = 'NOTIFICATION_NOT_FOUND',
-  /** Pay into one of the exchange’s balance accounts */
-  NOT_A_BALANCE_ACCOUNT = 'NOT_A_BALANCE_ACCOUNT',
   /** Only buyers and sellers have bank details here */
   NOT_A_PAYEE = 'NOT_A_PAYEE',
   /** Only a verified buyer or seller holds money here */
@@ -185,12 +179,8 @@ export enum ErrorCode {
   NO_FINGERPRINT = 'NO_FINGERPRINT',
   /** No re-check of this receipt waits for an inspector */
   NO_RECHECK_PENDING = 'NO_RECHECK_PENDING',
-  /** Add your bank account, and have it verified, to take money out */
-  NO_VERIFIED_BANK_ACCOUNT = 'NO_VERIFIED_BANK_ACCOUNT',
   /** This product has traded: its daily limit now follows its trades */
   OPENING_PRICE_LOCKED = 'OPENING_PRICE_LOCKED',
-  /** This bid holds {needed} with the fee; {available} is available */
-  ORDER_BALANCE_SHORT = 'ORDER_BALANCE_SHORT',
   /** This would meet your own order at {price}; change the price or cancel that order */
   ORDER_CROSSES_OWN = 'ORDER_CROSSES_OWN',
   /** The order must end between {earliest} and {latest} */
@@ -227,14 +217,6 @@ export enum ErrorCode {
   PAYMENT_ACCOUNT_EXISTS = 'PAYMENT_ACCOUNT_EXISTS',
   /** Payment account not found */
   PAYMENT_ACCOUNT_NOT_FOUND = 'PAYMENT_ACCOUNT_NOT_FOUND',
-  /** This payment reference was already used */
-  PAYMENT_REF_ALREADY_USED = 'PAYMENT_REF_ALREADY_USED',
-  /** A payment reference must be 1-128 characters */
-  PAYMENT_REF_INVALID = 'PAYMENT_REF_INVALID',
-  /** Pay-in not found */
-  PAY_IN_NOT_FOUND = 'PAY_IN_NOT_FOUND',
-  /** This pay-in is {status} */
-  PAY_IN_WRONG_STATUS = 'PAY_IN_WRONG_STATUS',
   /** This phone number is already registered */
   PHONE_ALREADY_REGISTERED = 'PHONE_ALREADY_REGISTERED',
   /** Enter a Bangladeshi mobile number */
@@ -251,14 +233,6 @@ export enum ErrorCode {
   PRODUCT_NOT_AT_SITE = 'PRODUCT_NOT_AT_SITE',
   /** Product not found */
   PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND',
-  /** The amount must be above zero and at most {remaining}, what is left to pay */
-  PROOF_AMOUNT_INVALID = 'PROOF_AMOUNT_INVALID',
-  /** Choose the bank the money was paid from */
-  PROOF_BANK_REQUIRED = 'PROOF_BANK_REQUIRED',
-  /** The transfer date cannot be in the future */
-  PROOF_DATE_FUTURE = 'PROOF_DATE_FUTURE',
-  /** The file no longer matches the one that was sent, so it is not shown */
-  PROOF_FILE_ALTERED = 'PROOF_FILE_ALTERED',
   /** Attach 1 to {max} files */
   PROOF_FILE_COUNT = 'PROOF_FILE_COUNT',
   /** The file is missing */
@@ -305,10 +279,6 @@ export enum ErrorCode {
   RECEIPT_WRONG_STATUS = 'RECEIPT_WRONG_STATUS',
   /** A re-check of this receipt already waits for an inspector */
   RECHECK_PENDING = 'RECHECK_PENDING',
-  /** Give one balance for each balance account in use, and only those */
-  RECONCILIATION_ACCOUNTS_MISMATCH = 'RECONCILIATION_ACCOUNTS_MISMATCH',
-  /** Reconciliation not found */
-  RECONCILIATION_NOT_FOUND = 'RECONCILIATION_NOT_FOUND',
   /** Record not found */
   RECORD_NOT_FOUND = 'RECORD_NOT_FOUND',
   /** Your registration is still being confirmed. Try again shortly. */
@@ -381,10 +351,6 @@ export enum ErrorCode {
   WAREHOUSE_FULL = 'WAREHOUSE_FULL',
   /** Only a verified warehouse operator can be assigned */
   WAREHOUSE_OPERATOR_INVALID = 'WAREHOUSE_OPERATOR_INVALID',
-  /** Withdrawal not found */
-  WITHDRAWAL_NOT_FOUND = 'WITHDRAWAL_NOT_FOUND',
-  /** This withdrawal is {status} */
-  WITHDRAWAL_WRONG_STATUS = 'WITHDRAWAL_WRONG_STATUS',
   /** Current password is incorrect */
   WRONG_CURRENT_PASSWORD = 'WRONG_CURRENT_PASSWORD',
 }

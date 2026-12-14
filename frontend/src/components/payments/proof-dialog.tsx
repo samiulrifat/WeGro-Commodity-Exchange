@@ -3,7 +3,6 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
-import type { CashSubmitPayInApiArg } from '@/api/generated/cash';
 import { FormError } from '@/app/auth/form-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -28,6 +27,7 @@ import {
 import { todayBd } from '@/lib/format';
 import { cn } from '@/lib/utils';
 import { toPoisha, typedTaka } from '@/lib/money';
+import type { ProofBody } from './proof-types';
 
 const METHODS = ['bank_deposit', 'cash', 'cheque'] as const;
 type Method = (typeof METHODS)[number];
@@ -54,9 +54,7 @@ export function ProofDialog({
   /** What happens once it is sent. */
   text: string;
   /** The proof; the caller adds which account it was paid into. */
-  onSubmit: (
-    body: Omit<CashSubmitPayInApiArg['body'], 'paymentAccountId'>,
-  ) => Promise<unknown>;
+  onSubmit: (body: ProofBody) => Promise<unknown>;
   onClose: () => void;
 }) {
   const { t } = useTranslation();

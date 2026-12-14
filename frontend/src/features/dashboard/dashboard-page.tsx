@@ -90,14 +90,9 @@ function Dashboard({ d }: { d: DashboardDto }) {
           label={t('dashboard.figures.traded')}
         />
         <StatCard
-          tone="positive"
-          value={fmt.takaShort(f.feesEarned)}
-          label={t('dashboard.figures.feesEarned')}
-        />
-        <StatCard
           tone="total"
-          value={fmt.takaShort(f.paidOut)}
-          label={t('dashboard.figures.paidOut')}
+          value={fmt.number(f.receiptsStored)}
+          label={t('dashboard.figures.receiptsStored')}
         />
       </div>
       <WaitingSection queues={d.queues} />
@@ -120,13 +115,6 @@ function Figures({ d }: { d: DashboardDto }) {
         time: fmt.dateTime(d.figuresAsOf),
       })}
     >
-      <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
-        <StatCard
-          tone="total"
-          value={fmt.number(f.receiptsStored)}
-          label={t('dashboard.figures.receiptsStored')}
-        />
-      </div>
       {people.length > 0 && (
         <div className="grid gap-2">
           <h3 className="font-semibold">{t('dashboard.peopleTitle')}</h3>
@@ -171,7 +159,6 @@ function Trends({ d }: { d: DashboardDto }) {
   };
   const charts = [
     { key: 'traded', values: tr.traded.map(Number), ...money },
-    { key: 'paidOut', values: tr.paidOut.map(Number), ...money },
     { key: 'receiptsIssued', values: tr.receiptsIssued, ...counts },
   ] as const;
   return (

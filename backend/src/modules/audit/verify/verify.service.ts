@@ -22,8 +22,6 @@ import {
   intakeFingerprint,
   siteFingerprint,
 } from '../../warehouse/warehouse.service';
-import { PayIn } from '../../cash/entities/pay-in.entity';
-import { Withdrawal } from '../../cash/entities/withdrawal.entity';
 import { Order } from '../../orders/entities/order.entity';
 import { Release } from '../../releases/entities/release.entity';
 import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
@@ -45,19 +43,6 @@ export interface Verification {
 /** WarehouseReceipt.QcStatus, as QCs name them. */
 const QC_STATUS = ['none', 'issued', 'used', 'withdrawn'];
 
-/** CashLedger.WithdrawalStatus, as withdrawals name them. */
-const WITHDRAWAL_STATUS = [
-  'none',
-  'requested',
-  'paid',
-  'confirmed',
-  'refused',
-  'cancelled',
-];
-
-/** CashLedger.DepositStatus, as pay-ins name them. */
-const DEPOSIT_STATUS = ['none', 'recorded', 'approved', 'rejected'];
-
 const RECEIPT_STATUS = ['none', 'issued', 'collected', 'sold_out'];
 
 const ORDER_STATUS = [
@@ -75,8 +60,6 @@ export const VERIFY_TYPES = [
   'receipt',
   'quality-check',
   'product',
-  'pay-in',
-  'withdrawal',
   'order',
   'release',
 ] as const;
@@ -115,10 +98,6 @@ export class VerifyService {
         return this.qualityCheck(bytes32(id));
       case 'product':
         return this.product(code(id));
-      case 'pay-in':
-        return this.payIn(uuid(id));
-      case 'withdrawal':
-        return this.withdrawal(uuid(id));
       case 'order':
         return this.order(uuid(id));
       case 'release':
@@ -214,34 +193,9 @@ export class VerifyService {
     return m.done();
   }
 
-  // --- Money and orders ---
+  // --- Orders ---
 
-  private async payIn(id: string): Promise<Verification> {
-    const p = await this.row(PayIn, { id });
-    const c = await this.c('CashLedger').getDeposit(uuidToBytes32(id));
-    if (Number(c.status) === 0) return missing();
-    const m = new Mismatches();
-    m.check('participantId', uuidToBytes32(p.participantId), c.participantId);
-    m.check('amount', p.creditedAmount ?? 0n, c.amount);
-    m.check('refHash', p.statementRefHash ?? ZERO_BYTES32, c.refHash);
-    m.check('status', p.status, DEPOSIT_STATUS[Number(c.status)]);
-    return m.done();
-  }
-
-  /** A withdrawal asked for on the ledger: whose, how much, its payment reference, where it stands. */
-  private async withdrawal(id: string): Promise<Verification> {
-    const w = await this.row(Withdrawal, { id });
-    const c = await this.c('CashLedger').getWithdrawal(uuidToBytes32(id));
-    if (Number(c.status) === 0) return missing();
-    const m = new Mismatches();
-    m.check('participantId', uuidToBytes32(w.participantId), c.participantId);
-    m.check('amount', w.amount, c.amount);
-    m.check('refHash', w.payoutRefHash ?? ZERO_BYTES32, c.refHash);
-    m.check('status', w.status, WITHDRAWAL_STATUS[Number(c.status)]);
-    return m.done();
-  }
-
-  /** An order in the book: whose, what, its terms, what is left and held, where it stands. */
+  /** An order in the book: whose, what, its terms, what is left, where it stands. */
   private async order(id: string): Promise<Verification> {
     const o = await this.row(Order, { id });
     const c = await this.c('OrderBook').getOrder(uuidToBytes32(id));
@@ -255,7 +209,6 @@ export class VerifyService {
     m.check('quantity', BigInt(o.quantity), c.quantity);
     m.check('remaining', BigInt(o.remaining), c.remaining);
     m.check('minQuantity', BigInt(o.minQuantity), c.minQuantity);
-    m.check('locked', o.locked, c.locked);
     m.check('expiresAt', BigInt(o.expiresAt.getTime() / 1000), c.expiresAt);
     m.check('status', o.status, ORDER_STATUS[Number(c.status)]);
     return m.done();

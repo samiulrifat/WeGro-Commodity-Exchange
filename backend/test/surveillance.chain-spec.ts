@@ -100,9 +100,9 @@ describe('Market surveillance (database)', () => {
     const hex = () => `0x${randomBytes(32).toString('hex')}`;
     await db.query(
       `INSERT INTO "trades" ("id", "product_code", "bid_id", "ask_id", "buyer_id", "seller_id",
-         "receipt_id", "new_receipt_id", "quantity", "price", "total", "buyer_fee", "seller_fee",
+         "receipt_id", "new_receipt_id", "quantity", "price", "total",
          "traded_at", "tx_hash")
-       VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9, 0, 0, $10, $11)`,
+       VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
       [
         id,
         product,

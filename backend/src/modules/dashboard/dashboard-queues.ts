@@ -33,7 +33,6 @@ export interface QueueDef {
 export const ITEM_MONEY = new Set(['amount']);
 
 const ADMIN = [Role.ADMIN];
-const ACCOUNTS = [Role.ACCOUNTS, Role.ADMIN];
 
 const staffRoles = [...STAFF_ROLES].map((r) => `'${r}'`).join(', ');
 
@@ -125,43 +124,4 @@ const QUEUES: QueueDef[] = [
               FROM surveillance_alerts a LEFT JOIN products p ON p.code = a.product_code
              WHERE a.status = 'open' ORDER BY a.raised_at LIMIT 5`,
   },
-  cashQueue(
-    'pay-ins.to-record',
-    'Traders’ pay-ins to check against the bank statement',
-    'pay_ins',
-    'submitted',
-    'Pay-in',
-  ),
-  cashQueue(
-    'withdrawals.to-pay',
-    'Traders’ withdrawals to pay',
-    'withdrawals',
-    'requested',
-    'Withdrawal',
-  ),
 ];
-
-/**
- * A step of a trader's pay-in or withdrawal that Accounts takes (the open
- * ones are served by a partial index on created_at).
- */
-function cashQueue(
-  key: string,
-  title: string,
-  table: 'pay_ins' | 'withdrawals',
-  status: string,
-  what: string,
-): QueueDef {
-  const where = `status = '${status}'`;
-  return {
-    key,
-    title,
-    actionBy: 'accounts',
-    roles: ACCOUNTS,
-    count: `SELECT COUNT(*) AS n FROM ${table} WHERE ${where}`,
-    items: `SELECT x.id::text AS id, '${what}' AS title, NULL AS detail,
-                   x.participant_id AS person_id, x.created_at AS since,
-                   json_build_object('amount', x.amount::text) AS params
-              FROM ${table} x WHERE x.${where} ORDER BY x.created_at LIMIT 5`,
-  };
-}

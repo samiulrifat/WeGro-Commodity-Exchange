@@ -64,12 +64,6 @@ export class Trade {
   @Column({ type: 'bigint', transformer: bigintTransformer })
   total: bigint;
 
-  @Column({ type: 'bigint', transformer: bigintTransformer })
-  buyerFee: bigint;
-
-  @Column({ type: 'bigint', transformer: bigintTransformer })
-  sellerFee: bigint;
-
   @Column({ type: 'timestamptz' })
   tradedAt: Date;
 

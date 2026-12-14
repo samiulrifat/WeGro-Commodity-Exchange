@@ -8,7 +8,7 @@ import { HistoryService } from './history.service';
 
 const SITE = randomUUID();
 const BUYER = randomUUID();
-const WITHDRAWAL = randomUUID();
+const ORDER = randomUUID();
 const OPERATOR = '0x' + '0f'.repeat(20);
 const CURRENT_KEY = '0x' + '11'.repeat(20);
 const OLD_KEY = '0x' + '22'.repeat(20);
@@ -20,12 +20,12 @@ const event = (over: Record<string, unknown>) => ({
   block_time: new Date('2026-10-01T00:00:00Z'),
   tx_hash: '0xabc   ', // char(66) padding from the database
   tx_from: CURRENT_KEY,
-  contract: 'CashLedger',
-  event_name: 'WithdrawalRequested',
+  contract: 'OrderBook',
+  event_name: 'OrderPlaced',
   args: {
-    withdrawalId: uuidToBytes32(WITHDRAWAL),
-    participantId: uuidToBytes32(BUYER),
-    amount: '240000',
+    orderId: uuidToBytes32(ORDER),
+    owner: uuidToBytes32(BUYER),
+    price: '240000',
   },
   ...over,
 });
@@ -102,13 +102,17 @@ describe('HistoryService', () => {
 
   it('turns each id kind into its ledger form, and 404s an id that cannot be one', async () => {
     const { service, query } = build([]);
-    await service.history('withdrawal', WITHDRAWAL.toUpperCase(), {
+    await service.history('order', ORDER.toUpperCase(), {
       limit: 5,
       skip: 0,
     } as never);
     expect(query.mock.calls[0][1]).toEqual([
-      JSON.stringify({ withdrawalId: uuidToBytes32(WITHDRAWAL) }),
-      'CashLedger',
+      JSON.stringify({ orderId: uuidToBytes32(ORDER) }),
+      'OrderBook',
+      JSON.stringify({ bidId: uuidToBytes32(ORDER) }),
+      'OrderBook',
+      JSON.stringify({ askId: uuidToBytes32(ORDER) }),
+      'OrderBook',
     ]);
     await service.history('warehouse-site', SITE.toUpperCase(), {
       limit: 5,
@@ -153,7 +157,7 @@ describe('HistoryService', () => {
       event({}),
       event({ tx_from: OLD_KEY, log_index: 1 }),
     ]);
-    const page = await service.history('withdrawal', WITHDRAWAL, {
+    const page = await service.history('order', ORDER, {
       limit: 20,
       skip: 0,
     } as never);
@@ -175,7 +179,7 @@ describe('HistoryService', () => {
       event({ tx_from: STRANGER }),
       event({ tx_from: null }),
     ]);
-    const page = await service.history('withdrawal', WITHDRAWAL, {
+    const page = await service.history('order', ORDER, {
       limit: 20,
       skip: 0,
     } as never);
@@ -189,7 +193,7 @@ describe('HistoryService', () => {
   it('shows the people an event names, with readable arguments', async () => {
     const { service } = build([event({})]);
     const [entry] = (
-      await service.history('withdrawal', WITHDRAWAL, {
+      await service.history('order', ORDER, {
         limit: 20,
         skip: 0,
       } as never)
@@ -198,16 +202,16 @@ describe('HistoryService', () => {
       [BUYER]: `name-${BUYER.slice(0, 4)}`,
     });
     expect(entry.details).toMatchObject({
-      withdrawalId: WITHDRAWAL,
-      participantId: BUYER,
-      amount: '2400.00',
+      orderId: ORDER,
+      owner: BUYER,
+      price: '2400.00',
     });
     expect(entry.title).toEqual(expect.any(String));
   });
 
   it('looks up past keys only for addresses the users table does not know', async () => {
     const { service, query } = build([event({})]);
-    await service.history('withdrawal', WITHDRAWAL, {
+    await service.history('order', ORDER, {
       limit: 20,
       skip: 0,
     } as never);

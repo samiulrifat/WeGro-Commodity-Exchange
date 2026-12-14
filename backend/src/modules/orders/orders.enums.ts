@@ -25,12 +25,10 @@ export enum OrderStatus {
 
 /** Why the order book stopped an order (the ledger's StopReason, in order). */
 export enum StopReason {
-  SHORT_OF_MONEY = 'short_of_money',
   OWNER_NOT_VERIFIED = 'owner_not_verified',
 }
 
 export const STOP_REASONS: readonly StopReason[] = [
-  StopReason.SHORT_OF_MONEY,
   StopReason.OWNER_NOT_VERIFIED,
 ];
 

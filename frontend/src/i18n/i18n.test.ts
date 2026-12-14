@@ -173,19 +173,19 @@ describe('server text in the reader’s language', () => {
   });
 
   it('words a status inside the sentence, and a missing one', async () => {
-    const payIn: ApiError = {
+    const receipt: ApiError = {
       kind: 'conflict',
       status: 409,
-      messages: ['This pay-in is approved'],
-      code: 'PAY_IN_WRONG_STATUS',
-      details: { status: 'approved' },
+      messages: ['This receipt is collected'],
+      code: 'RECEIPT_WRONG_STATUS',
+      details: { status: 'collected' },
     };
     await applyLanguage('bn');
-    expect(errorText(payIn, i18n)).toBe('এই টাকা জমাটি অনুমোদিত।');
+    expect(errorText(receipt, i18n)).toBe('এই রসিদটি তুলে নেওয়া।');
     expect(
       errorText(
         {
-          ...payIn,
+          ...receipt,
           code: 'ORDER_NOT_OPEN',
           details: { status: null },
         },

@@ -471,62 +471,6 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
     },
   },
 
-  CashLedger: {
-    WithdrawalRequested: async (e, _m, x) => {
-      await x.send(await x.role([Role.ACCOUNTS]), {
-        category: ACTION,
-        kind: NotificationKind.WITHDRAWAL_REQUESTED,
-        title: `A withdrawal of ৳${taka(e.args.amount)} waits to be paid`,
-        params: { amount: taka(e.args.amount) },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
-    WithdrawalCancelled: async (e, _m, x) => {
-      await x.send(await x.role([Role.ACCOUNTS]), {
-        category: OUTCOME,
-        kind: NotificationKind.WITHDRAWAL_CANCELLED,
-        title: `A withdrawal of ৳${taka(e.args.amount)} was taken back by the trader`,
-        params: { amount: taka(e.args.amount) },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
-    PayoutConfirmed: async (e, _m, x) => {
-      await x.send([uuid(e.args.participantId)], {
-        category: OUTCOME,
-        kind: NotificationKind.WITHDRAWAL_CONFIRMED,
-        title: `৳${taka(e.args.amount)} was sent to your bank account`,
-        params: { amount: taka(e.args.amount) },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
-    WithdrawalRefused: async (e, _m, x) => {
-      const w = await x.one<{ amount: string; refusal_reason: string | null }>(
-        'SELECT amount, refusal_reason FROM withdrawals WHERE id = $1',
-        [uuid(e.args.withdrawalId)],
-      );
-      await x.send([uuid(e.args.participantId)], {
-        category: OUTCOME,
-        kind: NotificationKind.WITHDRAWAL_REFUSED,
-        title: 'Your withdrawal was refused: the amount is available again',
-        body: w?.refusal_reason ?? undefined,
-        params: {
-          amount: w ? taka(w.amount) : null,
-          reason: w?.refusal_reason ?? null,
-        },
-        subject: { type: 'withdrawal', id: uuid(e.args.withdrawalId) ?? '' },
-      });
-    },
-    DepositApproved: async (e, _m, x) => {
-      await x.send([uuid(e.args.participantId)], {
-        category: OUTCOME,
-        kind: NotificationKind.PAY_IN_APPROVED,
-        title: `৳${taka(e.args.amount)} was added to your balance`,
-        params: { amount: taka(e.args.amount) },
-        subject: { type: 'pay-in', id: uuid(e.args.depositId) ?? '' },
-      });
-    },
-  },
-
   OrderBook: {
     // Both owners hear of each trade, the trader whose new order met a
     // waiting one too: the market filled it, not they. A filled order is
@@ -574,9 +518,7 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
       (o) =>
         `Your order for ${o.product} was stopped with ${o.remaining} kg not traded`,
       (e) => ({
-        reason:
-          ['short_of_money', 'owner_not_verified'][Number(e.args.reason)] ??
-          null,
+        reason: ['owner_not_verified'][Number(e.args.reason)] ?? null,
       }),
     ),
   },

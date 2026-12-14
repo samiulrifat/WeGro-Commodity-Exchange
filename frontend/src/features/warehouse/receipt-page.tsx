@@ -255,7 +255,7 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
                 <Link
                   to="/warehouse/quality-checks/$qcId"
                   params={{ qcId: r.intake.qualityCheck.id }}
-                  className="underline underline-offset-4"
+                  className="inline-flex min-h-11 items-center underline underline-offset-4"
                 >
                   {qcNumber(r.intake.qualityCheck.id)}
                 </Link>

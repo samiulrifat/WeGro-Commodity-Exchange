@@ -84,11 +84,8 @@ describe('Seeder, the market past', () => {
     ids: Map<string, string>;
     lastBlock: number;
     holding(...a: unknown[]): Promise<unknown>;
-    buyer(...a: unknown[]): Promise<string>;
     collect(...a: unknown[]): Promise<void>;
-    withdraw(...a: unknown[]): Promise<void>;
     moveTo(ms: number): Promise<void>;
-    fund: jest.Mock;
   };
   beforeEach(() => {
     jest.clearAllMocks();
@@ -103,25 +100,9 @@ describe('Seeder, the market past', () => {
     expect(await steps.holding('MAIZE-BOG', 300, ['u1'], () => 0)).toBeNull();
   });
 
-  it('pays in more for the trader with least when none can pay', async () => {
-    query
-      .mockResolvedValueOnce([{ available: '500' }])
-      .mockResolvedValueOnce([]);
-    steps.fund = jest.fn(() => Promise.resolve());
-    const data = { people: {} };
-    expect(await steps.buyer(data, ['T1', 'T2'], 10_000n, () => 0)).toBe('T2');
-    expect(steps.fund).toHaveBeenCalledWith(data, 'T2', '500000');
-  });
-
   it('collects nothing when the trader holds no 300 kg', async () => {
     query.mockResolvedValueOnce([]);
     await steps.collect({ people: {} }, 'T1');
-    expect(query).toHaveBeenCalledTimes(1);
-  });
-
-  it('takes nothing out when half is under a thousand taka', async () => {
-    query.mockResolvedValueOnce([{ available: '150000' }]);
-    await steps.withdraw({ people: {} }, 'T1');
     expect(query).toHaveBeenCalledTimes(1);
   });
 

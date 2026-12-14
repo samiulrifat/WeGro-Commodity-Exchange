@@ -1,5 +1,4 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { BalanceDto } from '../../cash/dto/cash.dto';
 import { OrderDto, TradeDto } from '../../orders/dto/orders.dto';
 import { ReceiptDto, SiteDto } from '../../warehouse/dto/warehouse.dto';
 import { QueueDto } from './dashboard.dto';
@@ -39,9 +38,6 @@ export class HeldReceiptsDto {
 
 /** A buyer's or seller's trading at a glance. */
 export class TradingDto {
-  @ApiProperty({ type: BalanceDto })
-  balance: BalanceDto;
-
   @ApiProperty({ type: OpenOrdersDto })
   openOrders: OpenOrdersDto;
 

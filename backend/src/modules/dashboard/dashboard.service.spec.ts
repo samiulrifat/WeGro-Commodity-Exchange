@@ -11,9 +11,7 @@ function database() {
   const query = jest.fn((sql: string) => {
     if (sql.includes('AS traded,')) {
       count('figures');
-      return Promise.resolve([
-        { traded: '250050', fees: '10000', paid_out: '125000', stored: '7' },
-      ]);
+      return Promise.resolve([{ traded: '250050', stored: '7' }]);
     }
     if (sql.includes('GROUP BY r.role'))
       return Promise.resolve([{ role: 'farmer', n: '10' }]);
@@ -21,12 +19,11 @@ function database() {
       return Promise.resolve([{ m: '2026-10', v: '10000000' }]);
     if (sql.includes('issued_at >='))
       return Promise.resolve([{ m: '2026-04', v: '3' }]);
-    if (sql.includes('decided_at >=')) return Promise.resolve([]);
     if (sql.includes('LIMIT 5')) {
       return Promise.resolve([
         {
-          id: 'w-12  ',
-          title: 'Withdrawal',
+          id: 'r-12  ',
+          title: 'Bogura',
           detail: null,
           person_id: 'u1',
           since: NOW,
@@ -64,12 +61,9 @@ describe('DashboardService', () => {
     expect(d.trends.months[0]).toBe('2025-11');
     expect(d.trends.months[11]).toBe('2026-10');
     expect(d.trends.traded.slice(-2)).toEqual(['0.00', '100000.00']);
-    expect(d.trends.paidOut.every((v) => v === '0.00')).toBe(true);
     expect(d.trends.receiptsIssued[5]).toBe(3); // April 2026
     expect(d.figures).toEqual({
       traded: '2500.50',
-      feesEarned: '100.00',
-      paidOut: '1250.00',
       receiptsStored: 7,
       participants: { farmer: 10 },
     });
@@ -77,9 +71,9 @@ describe('DashboardService', () => {
 
   it('shows each role only its own queues', async () => {
     const { service } = build();
-    const d = await service.dashboard(actor(Role.ACCOUNTS));
+    const d = await service.dashboard(actor(Role.ADMIN));
     expect(d.queues.map((q) => q.key)).toEqual(
-      queuesFor(Role.ACCOUNTS).map((q) => q.key),
+      queuesFor(Role.ADMIN).map((q) => q.key),
     );
     expect(d.queues.every((q) => q.count === 2)).toBe(true);
     const everything = await service.dashboard(actor(Role.AUDITOR));
@@ -87,10 +81,10 @@ describe('DashboardService', () => {
   });
 
   it('shows each waiting item with its person, and its money in taka', async () => {
-    const d = await build().service.dashboard(actor(Role.ACCOUNTS));
+    const d = await build().service.dashboard(actor(Role.ADMIN));
     expect(d.queues[0].oldest[0]).toEqual({
-      id: 'w-12',
-      title: 'Withdrawal',
+      id: 'r-12',
+      title: 'Bogura',
       detail: null,
       params: { amount: '4800.00', note: null },
       person: { id: 'u1', name: 'name-u1' },

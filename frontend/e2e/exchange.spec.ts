@@ -2,10 +2,10 @@ import { demoSellerAsk, expect, go, signInAs, signOut, test } from './support';
 
 /**
  * The exchange from a trader's seat: a seller's sell order waits on the book,
- * in their orders and on their dashboard, and they take it off again; buyers read what trading
- * costs on the Fees page.
+ * in their orders and on their dashboard, and they take it off again; a
+ * buyer's order holds no money: they pay WeGro for each trade.
  */
-test('a seller sees their sell order and cancels it; a buyer reads the fees', async ({
+test('a seller sees their sell order and cancels it; a buyer’s order holds no money', async ({
   page,
   errors,
 }) => {
@@ -32,9 +32,9 @@ test('a seller sees their sell order and cancels it; a buyer reads the fees', as
   await signOut(page);
 
   await signInAs(page, 'buyer');
-  await go(page, '/exchange/fees');
-  await expect(page.getByRole('heading', { name: 'Fees' })).toBeVisible();
-  await expect(page.getByText('Fee Table')).toBeVisible();
-  // Only the super admin changes them.
-  await expect(page.getByRole('button', { name: 'Edit Fees' })).toHaveCount(0);
+  await go(page, `/exchange/products/${product}`);
+  await page.getByRole('button', { name: 'Buy', exact: true }).click();
+  await expect(
+    page.getByRole('dialog').getByText(/^No money is set aside/),
+  ).toBeVisible();
 });

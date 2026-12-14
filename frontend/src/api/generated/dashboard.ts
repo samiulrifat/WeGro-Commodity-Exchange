@@ -61,10 +61,6 @@ export type QueueDto = {
 export type FiguresDto = {
   /** The value of every trade, all time */
   traded: string;
-  /** Trading fees, both sides, all time */
-  feesEarned: string;
-  /** Withdrawals paid to traders and confirmed */
-  paidOut: string;
   /** Receipts whose goods are still stored */
   receiptsStored: number;
   /** Verified participants by role */
@@ -76,7 +72,6 @@ export type TrendsDto = {
   /** Bangladesh calendar months */
   months: string[];
   traded: string[];
-  paidOut: string[];
   receiptsIssued: number[];
 };
 export type DashboardDto = {
@@ -89,14 +84,6 @@ export type DashboardDto = {
   trends: TrendsDto;
   /** When figures and trends were computed (cached up to 60 s) */
   figuresAsOf: string;
-};
-export type BalanceDto = {
-  /** Taka to spend or take out */
-  available: string;
-  /** Taka asked to be taken out, not yet paid */
-  locked: string;
-  /** Taka paid in and waiting for Accounts (not in the balance yet) */
-  awaiting: string;
 };
 export type NamedCodeDto = {
   code: string;
@@ -116,7 +103,7 @@ export type OrderDto = {
   side: OrderSide;
   /** open, filled, cancelled, expired (its end passed) or stopped */
   status: OrderStatus;
-  stopReason?: ('short_of_money' | 'owner_not_verified') | null;
+  stopReason?: 'owner_not_verified' | null;
   /** An ask's receipt */
   receiptId?: string | null;
   /** Taka per the price unit */
@@ -137,8 +124,6 @@ export type OrderDto = {
   remaining: number;
   /** An ask's least to one buyer; 0 for a bid */
   minQuantity: number;
-  /** A bid's money still held, fee included; 0 for an ask */
-  locked: string;
   /** Its last day */
   endsOn: string;
   /** When it ends */
@@ -159,7 +144,6 @@ export type TradeSideDto = {
   orderId: string;
   /** The receipt: the seller's the kg came from, or the buyer's new one */
   receiptId: string;
-  fee: string;
   /** Shown to the office only */
   person?: PersonRefDto;
 };
@@ -184,8 +168,6 @@ export type TradeDto = {
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
-  /** A trader’s money for it: paid with the fee (bought), or credited less the fee (sold) */
-  net?: string;
   /** A trader sees their own side only */
   buy?: TradeSideDto;
   sell?: TradeSideDto;
@@ -300,7 +282,6 @@ export type HeldReceiptsDto = {
   endingFirst: ReceiptDto[];
 };
 export type TradingDto = {
-  balance: BalanceDto;
   openOrders: OpenOrdersDto;
   recentTrades: RecentTradesDto;
   receipts: HeldReceiptsDto;

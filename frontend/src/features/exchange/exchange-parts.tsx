@@ -7,7 +7,7 @@ import { Amount } from '@/components/payments/payment-parts';
 import { StatusPill } from '@/components/status-pill';
 import { Button } from '@/components/ui/button';
 import { useFormat } from '@/i18n/use-format';
-import { StepDialog } from '@/features/cash/cash-parts';
+import { StepDialog } from '@/components/step-dialog';
 import { useOrdersCancelMutation } from './api';
 import { ORDER_TONE, useKg, useNamed, usePrice } from './exchange-utils';
 
@@ -68,9 +68,7 @@ export function OrderCard({
           label={t('exchange.traded')}
           value={`${kg(o.filled)} / ${kg(o.quantity)}`}
         />
-        {o.side === 'bid' ? (
-          <Amount label={t('exchange.held')} value={fmt.taka(o.locked)} />
-        ) : (
+        {o.side === 'ask' && (
           <Amount label={t('exchange.minimum')} value={kg(o.minQuantity)} />
         )}
         <Amount label={t('exchange.endsOn')} value={fmt.date(o.endsOn)} />
@@ -147,9 +145,9 @@ export function TradeRow({ trade: x }: { trade: TradeDto }) {
         </span>
       </div>
       <div className="grid justify-items-end gap-0.5 text-right">
-        <span className="text-lg font-bold">{fmt.taka(x.net ?? x.total)}</span>
+        <span className="text-lg font-bold">{fmt.taka(x.total)}</span>
         <span className="text-sm text-muted-foreground">
-          {x.mySide ? t(`exchange.net.${x.mySide}`) : t('exchange.total')}
+          {t('exchange.total')}
         </span>
       </div>
     </li>

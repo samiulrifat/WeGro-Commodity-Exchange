@@ -20,21 +20,7 @@ export interface HistoryType {
 export const HISTORY_TYPES = {
   participant: {
     kind: 'uuid',
-    sources: [
-      { contract: 'AccessRegistry', keys: ['participantId'] },
-      // Their money: pay-ins and withdrawals.
-      { contract: 'CashLedger', keys: ['participantId'] },
-    ],
-  },
-  /** Money a trader asked to take out, by its id (CashLedger's withdrawalId). */
-  withdrawal: {
-    kind: 'uuid',
-    sources: [{ contract: 'CashLedger', keys: ['withdrawalId'] }],
-  },
-  /** Money a trader paid in, by its id (CashLedger's depositId). */
-  'pay-in': {
-    kind: 'uuid',
-    sources: [{ contract: 'CashLedger', keys: ['depositId'] }],
+    sources: [{ contract: 'AccessRegistry', keys: ['participantId'] }],
   },
   /** An order on the book, by its id: its own events, and the trades it made. */
   order: {

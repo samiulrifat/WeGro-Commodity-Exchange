@@ -62,35 +62,13 @@ export enum NotificationKind {
   /** To a quality inspector given a site to cover, or taken off one. */
   SITE_INSPECTION_ASSIGNED = 'site.inspection-assigned',
   SITE_INSPECTION_ENDED = 'site.inspection-ended',
-  /** To Accounts: a pay-in to check against the bank statement. */
-  PAY_IN_SUBMITTED = 'pay-in.submitted',
-  /** No longer sent (a recorded pay-in is credited at once); kept for old ones. */
-  PAY_IN_RECORDED = 'pay-in.recorded',
-  /** To the trader: their balance went up. */
-  PAY_IN_APPROVED = 'pay-in.approved',
-  /** To the trader, with the reason. */
-  PAY_IN_REJECTED = 'pay-in.rejected',
-  /** To Accounts: a withdrawal to pay. */
-  WITHDRAWAL_REQUESTED = 'withdrawal.requested',
-  /** To Accounts: a withdrawal the trader took back before it was paid. */
-  WITHDRAWAL_CANCELLED = 'withdrawal.cancelled',
-  /** No longer sent (a paid withdrawal is done at once); kept for old ones. */
-  WITHDRAWAL_PAID = 'withdrawal.paid',
-  /** No longer sent (a payout can no longer be sent back); kept for old ones. */
-  WITHDRAWAL_RETURNED = 'withdrawal.returned',
-  /** To the trader: the money was sent to their bank account. */
-  WITHDRAWAL_CONFIRMED = 'withdrawal.confirmed',
-  /** To the trader, with the reason: the amount is available again. */
-  WITHDRAWAL_REFUSED = 'withdrawal.refused',
-  /** To the super admin and admins: the bank and the cash ledger differ. */
-  RECONCILIATION_MISMATCH = 'reconciliation.mismatch',
   /** To an order's owner: part of it traded, the rest still waits. */
   ORDER_PART_FILLED = 'order.part-filled',
   /** To an order's owner: all of it traded. */
   ORDER_FILLED = 'order.filled',
   /** To an order's owner: it reached its end with some left; that is released. */
   ORDER_EXPIRED = 'order.expired',
-  /** To an order's owner: the ledger stopped it (fees short, or not verified). */
+  /** To an order's owner: the ledger stopped it (owner no longer verified). */
   ORDER_STOPPED = 'order.stopped',
   /** To auditors: a market surveillance rule raised an alert to review. */
   SURVEILLANCE_ALERT = 'surveillance.alert',

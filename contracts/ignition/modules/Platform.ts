@@ -7,14 +7,12 @@ export default buildModule("PlatformModule", (m) => {
   const registry = m.contract("AccessRegistry", [superAdmin]);
   const warehouseReceipt = m.contract("WarehouseReceipt", [registry]);
   const productRegistry = m.contract("ProductRegistry", [registry, warehouseReceipt]);
-  const cashLedger = m.contract("CashLedger", [registry]);
-  const orderBook = m.contract("OrderBook", [registry, cashLedger, warehouseReceipt, productRegistry]);
+  const orderBook = m.contract("OrderBook", [registry, warehouseReceipt, productRegistry]);
 
   // Receipts are issued for standard products registered there.
   m.call(warehouseReceipt, "setProductRegistry", [productRegistry], { from: superAdmin });
-  // The order book holds receipts' kilograms for asks, and traders' money for bids.
+  // The order book holds receipts' kilograms for asks and splits them on a trade.
   m.call(warehouseReceipt, "setLinkedContract", [orderBook, true], { from: superAdmin });
-  m.call(cashLedger, "setLinkedContract", [orderBook, true], { from: superAdmin });
 
-  return { registry, warehouseReceipt, productRegistry, cashLedger, orderBook };
+  return { registry, warehouseReceipt, productRegistry, orderBook };
 });

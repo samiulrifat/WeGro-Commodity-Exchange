@@ -14,7 +14,6 @@ const CONTRACTS = [
   ['access', 'AccessRegistry'],
   ['warehouse', 'WarehouseReceipt'],
   ['catalog', 'ProductRegistry'],
-  ['cash', 'CashLedger'],
   ['exchange', 'OrderBook'],
 ];
 

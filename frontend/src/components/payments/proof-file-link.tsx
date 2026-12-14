@@ -3,9 +3,9 @@ import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
 import { apiFetch, apiUrl } from '@/api/http';
-import type { PayInFileDto } from '@/api/generated/cash';
 import { Button } from '@/components/ui/button';
 import { errorText } from '@/i18n/text';
+import type { ProofFileDto } from './proof-types';
 
 /**
  * Opens a proof's file in a new tab. It comes decrypted from the API with
@@ -15,7 +15,7 @@ export function ProofFileLink({
   file,
   children,
 }: {
-  file: PayInFileDto;
+  file: ProofFileDto;
   index: number;
   children: ReactNode;
 }) {

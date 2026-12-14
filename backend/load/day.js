@@ -151,15 +151,10 @@ function browser(data) {
     () => api('GET', '/markets'),
     () => {
       api('GET', `/products/${code}/book`, null, 'GET /products/:code/book');
-      api('GET', '/me/balance');
     },
     () => api('GET', '/orders?status=open'),
     () => api('GET', '/trades'),
     () => api('GET', '/warehouse-receipts?status=issued'),
-    () => {
-      api('GET', '/me/balance');
-      api('GET', '/me/statement');
-    },
     () => api('GET', '/notifications'),
   ];
   pick(pages)();

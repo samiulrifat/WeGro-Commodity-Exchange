@@ -34,7 +34,6 @@ describe('Audit (node + database)', () => {
   const user: Record<string, User> = {};
   let siteId: string;
   let receipt: string;
-  let payIn: string;
   let ask: string;
   let bid: string;
   let expired: string;
@@ -66,16 +65,6 @@ describe('Audit (node + database)', () => {
         (await chain.app.get(ChainClock).now()).getTime() + offset * 86_400_000,
       ),
     );
-
-  /** A minimal JPEG (structure only): a paying-in slip. */
-  const slip = (label: string) =>
-    Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-      Buffer.from('JFIF\0', 'latin1'),
-      Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-      Buffer.from(label, 'latin1'),
-      Buffer.from([0xff, 0xd9]),
-    ]);
 
   /** Audit rows are written once the response has gone; wait for them. */
   async function auditRows(where: string, params: unknown[], atLeast = 1) {
@@ -142,36 +131,6 @@ describe('Audit (node + database)', () => {
           .expect(200)
       ).body.data.accessToken,
     };
-
-    // The newcomer pays in: recorded by Accounts, which credits it.
-    const account = (
-      await as(t.accounts)
-        .post('/payment-accounts', {
-          routingNumber: '200100405',
-          accountName: 'EXCHANGE TRADERS ACCOUNT',
-          accountNumber: String(randomInt(1e9, 1e10)),
-          holdsBalances: true,
-        })
-        .expect(201)
-    ).body.data.id as string;
-    payIn = (
-      await http
-        .post('/api/pay-ins')
-        .auth(newcomer.token, { type: 'bearer' })
-        .field('paymentAccountId', account)
-        .field('amount', '20000')
-        .field('transferredOn', bdDate(new Date()))
-        .field('method', 'cash')
-        .field('reference', 'Counter slip')
-        .attach('files', slip(`slip-${randomInt(1e9)}`), 'slip.jpg')
-        .expect(201)
-    ).body.data.id as string;
-    await as(t.accounts)
-      .post(`/pay-ins/${payIn}/record`, {
-        statementReference: `AUD-${randomInt(1e9)}`,
-        amount: '20000',
-      })
-      .expect(200);
 
     // A seller's maize in store, asked for; the newcomer's bid takes part
     // of it, and a second bid is left to run out.
@@ -318,24 +277,13 @@ describe('Audit (node + database)', () => {
       expect(checked[0].actor).toMatchObject({ id: user.inspector.id });
       expect(checked[1].actor).toMatchObject({ id: user.warehouse.id });
 
-      const paidIn = await history('pay-in', payIn);
-      expect(paidIn.data.map((e) => e.event)).toEqual([
-        'DepositRecorded',
-        'DepositApproved',
-      ]);
       const p = await history('participant', newcomer.id);
       expect(p.data.slice(0, 2).map((e) => e.event)).toEqual([
         'ParticipantRegistered',
         'ParticipantStatusChanged',
       ]);
       expect(p.data[1].details).toMatchObject({ newStatus: 'verified' });
-      // Their money's moves are theirs too.
-      expect(p.data.map((e) => e.event)).toEqual(
-        expect.arrayContaining([
-          'ParticipantAccountChanged',
-          'DepositApproved',
-        ]),
-      );
+      expect(p.data.map((e) => e.event)).toContain('ParticipantAccountChanged');
     });
 
     it('lists ledger activity newest first, by kind of record or one record', async () => {
@@ -425,7 +373,6 @@ describe('Audit (node + database)', () => {
         ['order', bid],
         ['order', ask],
         ['order', expired],
-        ['pay-in', payIn],
         ['participant', newcomer.id],
         ['warehouse-site', siteId],
       ] as const) {

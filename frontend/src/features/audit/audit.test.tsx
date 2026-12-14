@@ -362,8 +362,6 @@ describe('audit helpers', () => {
       'quality-check': '/warehouse/quality-checks/x',
       order: '/exchange/orders/x',
       product: '/catalog/products/x',
-      'pay-in': '/cash/pay-ins/x',
-      withdrawal: '/cash/withdrawals/x',
       release: '/warehouse/collections/x',
       unknown: null,
     };

@@ -26,7 +26,6 @@ import { ParticipantsModule } from './modules/participants/participants.module';
 import { UsersModule } from './modules/users/users.module';
 import { WarehouseModule } from './modules/warehouse/warehouse.module';
 import { ProductsModule } from './modules/products/products.module';
-import { CashModule } from './modules/cash/cash.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { ReleasesModule } from './modules/releases/releases.module';
 import { SurveillanceModule } from './modules/surveillance/surveillance.module';
@@ -53,7 +52,6 @@ import { SurveillanceModule } from './modules/surveillance/surveillance.module';
     CatalogModule,
     WarehouseModule,
     ProductsModule,
-    CashModule,
     OrdersModule,
     ReleasesModule,
     SurveillanceModule,

@@ -50,34 +50,6 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Orders'],
       }),
-      ordersFees: build.query<OrdersFeesApiResponse, OrdersFeesApiArg>({
-        query: () => ({ url: `/api/trading-fees` }),
-        providesTags: ['Orders'],
-      }),
-      ordersSetFees: build.mutation<
-        OrdersSetFeesApiResponse,
-        OrdersSetFeesApiArg
-      >({
-        query: (queryArg) => ({
-          url: `/api/trading-fees`,
-          method: 'PUT',
-          body: queryArg.setFeeSlabsDto,
-        }),
-        invalidatesTags: ['Orders'],
-      }),
-      ordersBidCost: build.query<OrdersBidCostApiResponse, OrdersBidCostApiArg>(
-        {
-          query: (queryArg) => ({
-            url: `/api/orders/bid-cost`,
-            params: {
-              productCode: queryArg.productCode,
-              quantity: queryArg.quantity,
-              price: queryArg.price,
-            },
-          }),
-          providesTags: ['Orders'],
-        },
-      ),
       ordersPlaceBid: build.mutation<
         OrdersPlaceBidApiResponse,
         OrdersPlaceBidApiArg
@@ -189,29 +161,8 @@ export type OrdersSetOpeningPriceApiArg = {
   code: string;
   setOpeningPriceDto: SetOpeningPriceDto;
 };
-export type OrdersFeesApiResponse =
-  /** status 200 The fee each side of a trade pays, by the trade total */ {
-    data: FeeScheduleDto;
-  };
-export type OrdersFeesApiArg = void;
-export type OrdersSetFeesApiResponse =
-  /** status 200 For trades from now on; orders waiting pay them too */ {
-    data: FeeScheduleDto;
-  };
-export type OrdersSetFeesApiArg = {
-  setFeeSlabsDto: SetFeeSlabsDto;
-};
-export type OrdersBidCostApiResponse =
-  /** status 200 What a bid would hold: its total and the buyer's fee */ {
-    data: BidCostDto;
-  };
-export type OrdersBidCostApiArg = {
-  productCode: string;
-  quantity: number;
-  price: string;
-};
 export type OrdersPlaceBidApiResponse =
-  /** status 201 On the ledger, its money and fee held; it trades at once with any asks it meets, and the rest waits */ {
+  /** status 201 On the ledger; it trades at once with any asks it meets, and the rest waits. The buyer pays WeGro for each trade */ {
     data: OrderDto;
   };
 export type OrdersPlaceBidApiArg = {
@@ -390,32 +341,6 @@ export type SetOpeningPriceDto = {
   /** Taka per the product's price unit, on its tick */
   price: string;
 };
-export type FeeSlabDto = {
-  upTo?: string | null;
-  fee: string;
-};
-export type FeeScheduleDto = {
-  /** Each side of a trade pays the fee of the first slab its total is within */
-  slabs: FeeSlabDto[];
-};
-export type FeeSlabInputDto = {
-  /** The largest trade total (taka) this fee covers; the last slab has none */
-  upTo?: string | null;
-  /** Fee per side, taka */
-  fee: string;
-};
-export type SetFeeSlabsDto = {
-  /** Rising caps; the last slab has none. Each trade pays the fees of when it happens */
-  slabs: FeeSlabInputDto[];
-};
-export type BidCostDto = {
-  /** Taka: the kg at the price */
-  total: string;
-  /** The buyer's fee on it */
-  fee: string;
-  /** What placing the bid holds from the available balance */
-  locked: string;
-};
 export type OrderSide = 'bid' | 'ask';
 export type OrderStatus =
   'submitted' | 'open' | 'filled' | 'cancelled' | 'expired' | 'stopped';
@@ -429,7 +354,7 @@ export type OrderDto = {
   side: OrderSide;
   /** open, filled, cancelled, expired (its end passed) or stopped */
   status: OrderStatus;
-  stopReason?: ('short_of_money' | 'owner_not_verified') | null;
+  stopReason?: 'owner_not_verified' | null;
   /** An ask's receipt */
   receiptId?: string | null;
   /** Taka per the price unit */
@@ -450,8 +375,6 @@ export type OrderDto = {
   remaining: number;
   /** An ask's least to one buyer; 0 for a bid */
   minQuantity: number;
-  /** A bid's money still held, fee included; 0 for an ask */
-  locked: string;
   /** Its last day */
   endsOn: string;
   /** When it ends */
@@ -488,7 +411,6 @@ export type TradeSideDto = {
   orderId: string;
   /** The receipt: the seller's the kg came from, or the buyer's new one */
   receiptId: string;
-  fee: string;
   /** Shown to the office only */
   person?: PersonRefDto;
 };
@@ -513,8 +435,6 @@ export type TradeDto = {
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
-  /** A trader’s money for it: paid with the fee (bought), or credited less the fee (sold) */
-  net?: string;
   /** A trader sees their own side only */
   buy?: TradeSideDto;
   sell?: TradeSideDto;
@@ -527,11 +447,6 @@ export const {
   useOrdersHistoryQuery,
   useLazyOrdersHistoryQuery,
   useOrdersSetOpeningPriceMutation,
-  useOrdersFeesQuery,
-  useLazyOrdersFeesQuery,
-  useOrdersSetFeesMutation,
-  useOrdersBidCostQuery,
-  useLazyOrdersBidCostQuery,
   useOrdersPlaceBidMutation,
   useOrdersPlaceAskMutation,
   useOrdersListQuery,

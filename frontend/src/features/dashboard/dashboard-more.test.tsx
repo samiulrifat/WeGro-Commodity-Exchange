@@ -62,15 +62,6 @@ describe('waiting items in words', () => {
     expect(say('bank-accounts.pending', { change: false })).toBe(
       'New bank details',
     );
-    expect(say('pay-ins.to-record', { amount: '5000.00' })).toBe(
-      '৳ 5,000 paid in',
-    );
-    expect(say('pay-ins.to-record', { amount: '4990.50' })).toBe(
-      '৳ 4,990.50 paid in',
-    );
-    expect(say('withdrawals.to-pay', { amount: '1000.00' })).toBe(
-      '৳ 1,000 to take out',
-    );
     // An alert: its rule, and the product when it is about one.
     expect(
       say('surveillance.open', {
@@ -95,9 +86,9 @@ describe('waiting items in words', () => {
         district: 'BOGURA',
       }),
     ).toBe('Bogura Central, বগুড়া');
-    expect(result.current('pay-ins.to-record', { amount: '10.00' })).toContain(
-      '১০',
-    );
+    expect(
+      result.current('releases.disputed', { quantity: 10, site: 'X' }),
+    ).toContain('১০');
     expect(
       result.current('surveillance.open', {
         rule: 'holding',
@@ -140,13 +131,6 @@ describe('where a waiting item opens', () => {
     expect(QUEUE_LIST['sites.no-inspector']).toEqual({
       to: '/warehouse/sites',
     });
-    // Traders' money: one step each, each item its own page.
-    expect(QUEUE_LIST['pay-ins.to-record']).toEqual({ to: '/cash' });
-    expect(QUEUE_LIST['withdrawals.to-pay']).toEqual({
-      to: '/cash/withdrawals',
-    });
-    expect(itemPath('pay-ins.to-record', item())).toBe('/cash/pay-ins/x1');
-    expect(itemPath('withdrawals.to-pay', item())).toBe('/cash/withdrawals/x1');
     // A receipt waiting for its holder's choice opens where they choose.
     expect(itemPath('my-receipts.to-choose', item())).toBe(
       '/warehouse/receipts/x1',
@@ -211,15 +195,12 @@ describe('the dashboard, further', () => {
       queues: [],
       figures: {
         traded: '0.00',
-        feesEarned: '0.00',
-        paidOut: '0.00',
         receiptsStored: 0,
         participants: { seller: 3 },
       },
       trends: {
         months: ['2026-10'],
         traded: ['0.00'],
-        paidOut: ['0.00'],
         receiptsIssued: [0],
       },
       figuresAsOf: '2026-10-26T05:00:00.000Z',

@@ -1,9 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  ArrayMaxSize,
-  ArrayMinSize,
-  IsArray,
   IsDateString,
   IsEnum,
   IsInt,
@@ -14,7 +11,6 @@ import {
   MaxLength,
   Min,
   IsDivisibleBy,
-  ValidateNested,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { NamedCodeDto, PersonRefDto } from '../../../common/dto/refs.dto';
@@ -86,24 +82,6 @@ export class PlaceAskDto extends OrderTermsDto {
   minQuantity: number;
 }
 
-export class BidCostQueryDto {
-  @ApiProperty({ example: 'MAIZE-BOG-A' })
-  @Matches(PRODUCT_CODE)
-  productCode: string;
-
-  @ApiProperty({ example: 1000 })
-  @Type(() => Number)
-  @IsInt()
-  @Min(ORDER_UNIT_KG)
-  @Max(MAX_KG)
-  @IsDivisibleBy(ORDER_UNIT_KG)
-  quantity: number;
-
-  @ApiProperty({ example: '30.50' })
-  @Matches(TAKA, { message: 'price must be taka, e.g. "30" or "30.50"' })
-  price: string;
-}
-
 export class SetOpeningPriceDto {
   @ApiProperty({
     example: '30.00',
@@ -111,40 +89,6 @@ export class SetOpeningPriceDto {
   })
   @Matches(TAKA, { message: 'price must be taka, e.g. "30" or "30.50"' })
   price: string;
-}
-
-/** The most fee slabs the order book keeps (its MAX_FEE_SLABS). */
-export const MAX_FEE_SLABS = 20;
-
-export class FeeSlabInputDto {
-  @ApiPropertyOptional({
-    nullable: true,
-    type: String,
-    example: '50000.00',
-    description:
-      'The largest trade total (taka) this fee covers; the last slab has none',
-  })
-  @IsOptional()
-  @Matches(TAKA, { message: 'upTo must be taka, e.g. "50000"' })
-  upTo?: string | null;
-
-  @ApiProperty({ example: '20.00', description: 'Fee per side, taka' })
-  @Matches(TAKA, { message: 'fee must be taka, e.g. "20" or "20.50"' })
-  fee: string;
-}
-
-export class SetFeeSlabsDto {
-  @ApiProperty({
-    type: [FeeSlabInputDto],
-    description:
-      'Rising caps; the last slab has none. Each trade pays the fees of when it happens',
-  })
-  @IsArray()
-  @ArrayMinSize(1)
-  @ArrayMaxSize(MAX_FEE_SLABS)
-  @ValidateNested({ each: true })
-  @Type(() => FeeSlabInputDto)
-  slabs: FeeSlabInputDto[];
 }
 
 /** Open orders, or those that ended. */
@@ -210,40 +154,6 @@ export class BookQueryDto {
 }
 
 // --- Responses ---
-
-export class FeeSlabDto {
-  @ApiPropertyOptional({ nullable: true, type: String, example: '50000.00' })
-  upTo: string | null;
-
-  @ApiProperty({ example: '20.00' })
-  fee: string;
-}
-
-export class FeeScheduleDto {
-  @ApiProperty({
-    type: [FeeSlabDto],
-    description:
-      'Each side of a trade pays the fee of the first slab its total is within',
-  })
-  slabs: FeeSlabDto[];
-}
-
-export class BidCostDto {
-  @ApiProperty({
-    example: '30500.00',
-    description: 'Taka: the kg at the price',
-  })
-  total: string;
-
-  @ApiProperty({ example: '250.00', description: "The buyer's fee on it" })
-  fee: string;
-
-  @ApiProperty({
-    example: '30750.00',
-    description: 'What placing the bid holds from the available balance',
-  })
-  locked: string;
-}
 
 export class OrderDto {
   @ApiProperty({ format: 'uuid' })
@@ -313,12 +223,6 @@ export class OrderDto {
   })
   minQuantity: number;
 
-  @ApiProperty({
-    example: '18450.00',
-    description: "A bid's money still held, fee included; 0 for an ask",
-  })
-  locked: string;
-
   @ApiProperty({ example: '2026-12-10', description: 'Its last day' })
   endsOn: string;
 
@@ -342,7 +246,7 @@ export class OrderDto {
   owner?: PersonRefDto | null;
 }
 
-/** One side of a trade: which, its order and receipt, and its fee. */
+/** One side of a trade: which, its order and receipt. */
 export class TradeSideDto {
   @ApiProperty({ format: 'uuid' })
   orderId: string;
@@ -352,9 +256,6 @@ export class TradeSideDto {
       "The receipt: the seller's the kg came from, or the buyer's new one",
   })
   receiptId: string;
-
-  @ApiProperty({ example: '250.00' })
-  fee: string;
 
   @ApiPropertyOptional({
     type: PersonRefDto,
@@ -409,13 +310,6 @@ export class TradeDto {
       "A trader's side of it. The other side is the exchange: never who",
   })
   mySide?: 'bought' | 'sold';
-
-  @ApiPropertyOptional({
-    example: '30750.00',
-    description:
-      'A trader’s money for it: paid with the fee (bought), or credited less the fee (sold)',
-  })
-  net?: string;
 
   @ApiPropertyOptional({
     type: TradeSideDto,

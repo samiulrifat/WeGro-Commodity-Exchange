@@ -5,7 +5,6 @@ import {Test, Vm} from "forge-std/Test.sol";
 import {AccessRegistry} from "../contracts/access/AccessRegistry.sol";
 import {AccessGuarded} from "../contracts/access/AccessGuarded.sol";
 import {Roles} from "../contracts/access/Roles.sol";
-import {CashLedger} from "../contracts/cash/CashLedger.sol";
 import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
 import {OrderBook} from "../contracts/exchange/OrderBook.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
@@ -14,13 +13,10 @@ contract OrderBookTest is Test {
     AccessRegistry registry;
     WarehouseReceipt receipts;
     ProductRegistry products;
-    CashLedger cash;
     OrderBook book;
 
     address superAdmin = makeAddr("superAdmin");
     address admin = makeAddr("tania");
-    address farhana = makeAddr("farhana"); // Accounts
-    address jamal = makeAddr("jamal"); // Accounts, another person
     address rahim = makeAddr("rahim"); // seller, depositor
     address karim = makeAddr("karim"); // another seller
     address sabbir = makeAddr("sabbir"); // buyer
@@ -60,25 +56,19 @@ contract OrderBookTest is Test {
     OrderBook.Side constant BID = OrderBook.Side.Bid;
     OrderBook.Side constant ASK = OrderBook.Side.Ask;
 
-    uint256 deposits;
-
     function setUp() public {
         vm.warp(START);
         registry = new AccessRegistry(superAdmin);
         receipts = new WarehouseReceipt(registry);
         products = new ProductRegistry(registry, receipts);
-        cash = new CashLedger(registry);
-        book = new OrderBook(registry, cash, receipts, products);
+        book = new OrderBook(registry, receipts, products);
 
         vm.startPrank(superAdmin);
         _person(keccak256("STAFF-ADMIN"), registry.ADMIN_ROLE(), admin);
-        _person(keccak256("ACCOUNTS-1"), registry.ACCOUNTS_ROLE(), farhana);
-        _person(keccak256("ACCOUNTS-2"), registry.ACCOUNTS_ROLE(), jamal);
         _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
         receipts.setProductRegistry(products);
         receipts.setLinkedContract(address(book), true);
         receipts.setLinkedContract(mover, true);
-        cash.setLinkedContract(address(book), true);
         vm.stopPrank();
 
         vm.startPrank(admin);
@@ -115,13 +105,6 @@ contract OrderBookTest is Test {
         return ProductRegistry.Terms({lotSize: 1_000, priceUnitSize: unit, tick: tick, priceLimitBps: bps, active: true});
     }
 
-    /// `who` pays in `amount` poisha, recorded (and so credited) by Accounts.
-    function _fund(bytes32 who, uint256 amount) internal {
-        bytes32 id = bytes32(++deposits);
-        vm.prank(farhana);
-        cash.recordDeposit(id, who, amount, keccak256(abi.encode("ref", id)));
-    }
-
     /// Rahim's `kg` of maize, checked by Nasrin and taken in, held until `days_` from now.
     function _receipt(bytes32 id, uint256 kg, uint256 days_) internal {
         _intake(RAHIM, id, kg, uint64(block.timestamp + days_ * 1 days));
@@ -133,9 +116,13 @@ contract OrderBookTest is Test {
     }
 
     function _intake(bytes32 owner, bytes32 id, uint256 kg, uint64 expiresAt) internal {
+        _intakeOf(owner, id, kg, expiresAt, MAIZE);
+    }
+
+    function _intakeOf(bytes32 owner, bytes32 id, uint256 kg, uint64 expiresAt, bytes32 product) internal {
         bytes32 qc = keccak256(abi.encode("QC", id));
         vm.prank(nasrin);
-        receipts.issueQualityCheck(qc, BOGURA, owner, MAIZE, kg, _in(7), keccak256("qc"));
+        receipts.issueQualityCheck(qc, BOGURA, owner, product, kg, _in(7), keccak256("qc"));
         vm.prank(habib);
         receipts.recordIntake(id, qc, expiresAt, keccak256("intake"));
         // The seller puts it up for sale.
@@ -149,15 +136,6 @@ contract OrderBookTest is Test {
     {
         vm.prank(who);
         return book.placeAsk(id, receiptId, kg, min, price, _in(7), 0);
-    }
-
-    /// One flat fee per side on every trade.
-    function _flatFee(uint256 fee) internal {
-        uint256[] memory caps = new uint256[](0);
-        uint256[] memory fees = new uint256[](1);
-        fees[0] = fee;
-        vm.prank(superAdmin);
-        book.setFeeSlabs(caps, fees);
     }
 
     /// The first moment of the next day, Dhaka time.
@@ -179,12 +157,21 @@ contract OrderBookTest is Test {
         book.placeAsk(id, receiptId, kg, 100, price, _in(7), 0);
     }
 
-    function _available(bytes32 who) internal view returns (uint256) {
-        return cash.balanceOf(who).available;
-    }
-
-    function _locked(bytes32 who) internal view returns (uint256) {
-        return cash.balanceOf(who).locked;
+    /// The totals of the trades in the recorded logs, in order.
+    function _tradeTotals() internal view returns (uint256[] memory totals) {
+        Vm.Log[] memory logs = vm.getRecordedLogs();
+        uint256 n;
+        for (uint256 i = 0; i < logs.length; ++i) {
+            if (logs[i].topics[0] == OrderBook.Traded.selector) ++n;
+        }
+        totals = new uint256[](n);
+        n = 0;
+        for (uint256 i = 0; i < logs.length; ++i) {
+            if (logs[i].topics[0] != OrderBook.Traded.selector) continue;
+            (,,,,,,,, totals[n++]) = abi.decode(
+                logs[i].data, (bytes32, bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256)
+            );
+        }
     }
 
     function _prices(bytes32 product, OrderBook.Side side) internal view returns (uint64[] memory prices) {
@@ -198,85 +185,14 @@ contract OrderBookTest is Test {
     // --- setup and settings ------------------------------------------------------
 
     function test_Constructor() public {
-        assertEq(address(book.cash()), address(cash));
         assertEq(address(book.warehouse()), address(receipts));
         assertEq(address(book.products()), address(products));
         vm.expectRevert(OrderBook.ZeroDependency.selector);
-        new OrderBook(registry, CashLedger(address(0)), receipts, products);
+        new OrderBook(registry, WarehouseReceipt(address(0)), products);
         vm.expectRevert(OrderBook.ZeroDependency.selector);
-        new OrderBook(registry, cash, WarehouseReceipt(address(0)), products);
-        vm.expectRevert(OrderBook.ZeroDependency.selector);
-        new OrderBook(registry, cash, receipts, ProductRegistry(address(0)));
+        new OrderBook(registry, receipts, ProductRegistry(address(0)));
         vm.expectRevert(AccessGuarded.ZeroRegistry.selector);
-        new OrderBook(AccessRegistry(address(0)), cash, receipts, products);
-    }
-
-    function test_StartingFeeSlabs() public view {
-        (uint256[] memory caps, uint256[] memory fees) = book.getFeeSlabs();
-        assertEq(caps.length, 4);
-        assertEq(fees.length, 5);
-        assertEq(book.feeFor(1), 20 * TK);
-        assertEq(book.feeFor(5_000 * TK), 20 * TK);
-        assertEq(book.feeFor(5_000 * TK + 1), 75 * TK);
-        assertEq(book.feeFor(25_000 * TK), 75 * TK);
-        assertEq(book.feeFor(100_000 * TK), 250 * TK);
-        assertEq(book.feeFor(500_000 * TK), 750 * TK);
-        assertEq(book.feeFor(500_000 * TK + 1), 1_500 * TK);
-    }
-
-    function test_OnlyTheSuperAdminSetsFeeSlabs() public {
-        uint256[] memory caps = new uint256[](1);
-        caps[0] = 10_000 * TK;
-        uint256[] memory fees = new uint256[](2);
-        fees[0] = 10 * TK;
-        fees[1] = 50 * TK;
-        vm.prank(admin);
-        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotAuthorized.selector, admin));
-        book.setFeeSlabs(caps, fees);
-
-        vm.expectEmit(address(book));
-        emit OrderBook.FeeSlabsSet(caps, fees);
-        vm.prank(superAdmin);
-        book.setFeeSlabs(caps, fees);
-        assertEq(book.feeFor(10_000 * TK), 10 * TK);
-        assertEq(book.feeFor(10_000 * TK + 1), 50 * TK);
-
-        // One flat fee, whatever the total.
-        uint256[] memory none = new uint256[](0);
-        uint256[] memory flat = new uint256[](1);
-        flat[0] = 5 * TK;
-        vm.prank(superAdmin);
-        book.setFeeSlabs(none, flat);
-        assertEq(book.feeFor(1), 5 * TK);
-        assertEq(book.feeFor(type(uint128).max), 5 * TK);
-    }
-
-    function test_BadFeeSlabs() public {
-        vm.startPrank(superAdmin);
-        // One more fee than caps.
-        uint256[] memory caps = new uint256[](2);
-        caps[0] = 100;
-        caps[1] = 200;
-        uint256[] memory fees = new uint256[](2);
-        vm.expectRevert(OrderBook.BadFeeSlabs.selector);
-        book.setFeeSlabs(caps, fees);
-        // Caps rising.
-        fees = new uint256[](3);
-        caps[1] = 100;
-        vm.expectRevert(OrderBook.BadFeeSlabs.selector);
-        book.setFeeSlabs(caps, fees);
-        // No cap at zero.
-        caps[0] = 0;
-        caps[1] = 100;
-        vm.expectRevert(OrderBook.BadFeeSlabs.selector);
-        book.setFeeSlabs(caps, fees);
-        // At most 20 slabs.
-        uint256[] memory many = new uint256[](20);
-        for (uint256 i = 0; i < 20; ++i) many[i] = i + 1;
-        uint256[] memory manyFees = new uint256[](21);
-        vm.expectRevert(OrderBook.BadFeeSlabs.selector);
-        book.setFeeSlabs(many, manyFees);
-        vm.stopPrank();
+        new OrderBook(AccessRegistry(address(0)), receipts, products);
     }
 
     function test_AnAdminSetsTheOpeningPrice() public {
@@ -311,22 +227,10 @@ contract OrderBookTest is Test {
 
     // --- bids -------------------------------------------------------------------
 
-    function test_ABidLocksItsMoneyAndTheBuyersFee() public {
-        _fund(SABBIR, 100_000 * TK);
-        // 1,000 kg at ৳29.50: ৳29,500, whose fee is ৳250.
-        (uint256 total, uint256 fee) = book.bidCost(MAIZE, 1_000, 29_50);
-        assertEq(total, 29_500 * TK);
-        assertEq(fee, 250 * TK);
-
-        vm.expectEmit(address(cash));
-        emit CashLedger.FundsLocked(SABBIR, B1, 29_750 * TK, address(book));
+    function test_ABidHoldsNoMoney() public {
         vm.expectEmit(address(book));
-        emit OrderBook.OrderPlaced(B1, MAIZE, SABBIR, BID, 29_50, 1_000, 0, bytes32(0), _in(7), 29_750 * TK);
+        emit OrderBook.OrderPlaced(B1, MAIZE, SABBIR, BID, 29_50, 1_000, 0, bytes32(0), _in(7));
         _bid(sabbir, B1, 1_000, 29_50);
-
-        assertEq(_available(SABBIR), 70_250 * TK);
-        assertEq(_locked(SABBIR), 29_750 * TK);
-        assertEq(cash.total(), 100_000 * TK);
 
         OrderBook.Order memory o = book.getOrder(B1);
         assertEq(o.productId, MAIZE);
@@ -341,7 +245,6 @@ contract OrderBookTest is Test {
         assertEq(o.quantity, 1_000);
         assertEq(o.remaining, 1_000);
         assertEq(o.minQuantity, 0);
-        assertEq(o.locked, 29_750 * TK);
 
         assertEq(book.bestPrice(MAIZE, BID), 29_50);
         assertEq(book.bestPrice(MAIZE, ASK), 0);
@@ -353,7 +256,6 @@ contract OrderBookTest is Test {
     }
 
     function test_ABidKeepsTheTermsItWasPlacedUnder() public {
-        _fund(SABBIR, 100_000 * TK);
         vm.prank(admin);
         products.setTerms(MAIZE, _terms(1, 10, 2_000), keccak256("maize v2"));
         _bid(sabbir, B1, 100, 30_00);
@@ -361,23 +263,30 @@ contract OrderBookTest is Test {
     }
 
     function test_PricesPerAPriceUnit() public {
-        vm.prank(admin);
+        vm.startPrank(admin);
         book.setOpeningPrice(RICE, 1_400_00); // ৳1,400 a maund of 40 kg
-        _fund(SABBIR, 100_000 * TK);
-        // 1,000 kg is 25 maunds: ৳35,000, fee ৳250.
+        book.setOpeningPrice(TINY, 15); // 15 poisha a tonne
+        vm.stopPrank();
+        _intakeOf(RAHIM, R1, 1_000, _in(180), RICE);
+        _intakeOf(RAHIM, R2, 100, _in(180), TINY);
+        vm.prank(rahim);
+        book.placeAsk(A1, R1, 1_000, 100, 1_400_00, _in(7), 0);
+        vm.prank(rahim);
+        book.placeAsk(A2, R2, 100, 100, 15, _in(7), 0);
+        vm.recordLogs();
+        // 1,000 kg is 25 maunds: ৳35,000.
         vm.prank(sabbir);
         book.placeBid(B1, RICE, 1_000, 1_400_00, _in(7), 0);
-        assertEq(book.getOrder(B1).locked, 35_250 * TK);
-        // 100 kg is 2.5 maunds: ৳3,500.
-        (uint256 total,) = book.bidCost(RICE, 100, 1_400_00);
-        assertEq(total, 3_500 * TK);
         // A part poisha is left out: 100 kg at 15 poisha a tonne is 1.5 poisha.
-        (total,) = book.bidCost(TINY, 100, 15);
-        assertEq(total, 1);
+        vm.prank(sabbir);
+        book.placeBid(B2, TINY, 100, 15, _in(7), 0);
+        uint256[] memory totals = _tradeTotals();
+        assertEq(totals.length, 2);
+        assertEq(totals[0], 35_000 * TK);
+        assertEq(totals[1], 1);
     }
 
     function test_WhoMayBid() public {
-        _fund(RAHIM, 100_000 * TK);
         // A seller only: not a buyer.
         vm.prank(rahim);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotABuyer.selector, RAHIM));
@@ -394,7 +303,6 @@ contract OrderBookTest is Test {
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotABuyer.selector, bytes32(0)));
         book.placeBid(B1, MAIZE, 100, OPEN, _in(7), 0);
         // Access revoked.
-        _fund(MITU, 100_000 * TK);
         vm.prank(admin);
         registry.rejectParticipant(MITU);
         vm.prank(mitu);
@@ -402,24 +310,11 @@ contract OrderBookTest is Test {
         book.placeBid(B1, MAIZE, 100, OPEN, _in(7), 0);
 
         // Someone who is both a buyer and a seller bids.
-        _fund(BOTH, 100_000 * TK);
         _bid(both, B1, 100, OPEN);
         assertEq(book.getOrder(B1).owner, BOTH);
     }
 
-    function test_ABidNeedsTheMoney() public {
-        _fund(SABBIR, 3_019 * TK);
-        // 100 kg at ৳30: ৳3,000 plus ৳20.
-        vm.prank(sabbir);
-        vm.expectRevert(abi.encodeWithSelector(CashLedger.InsufficientBalance.selector, 3_020 * TK, 3_019 * TK));
-        book.placeBid(B1, MAIZE, 100, OPEN, _in(7), 0);
-        _fund(SABBIR, 1 * TK);
-        _bid(sabbir, B1, 100, OPEN);
-        assertEq(_available(SABBIR), 0);
-    }
-
     function test_OrderGuards() public {
-        _fund(SABBIR, 1_000_000 * TK);
         vm.startPrank(sabbir);
         vm.expectRevert(OrderBook.ZeroValue.selector);
         book.placeBid(bytes32(0), MAIZE, 100, OPEN, _in(7), 0);
@@ -449,7 +344,6 @@ contract OrderBookTest is Test {
     }
 
     function test_APausedProductTakesNoOrders() public {
-        _fund(SABBIR, 100_000 * TK);
         ProductRegistry.Terms memory paused = _terms(1, 10, 1_000);
         paused.active = false;
         vm.prank(admin);
@@ -460,14 +354,12 @@ contract OrderBookTest is Test {
     }
 
     function test_NoOrdersBeforeAnOpeningPrice() public {
-        _fund(SABBIR, 100_000 * TK);
         vm.prank(sabbir);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NoReferencePrice.selector, RICE));
         book.placeBid(B1, RICE, 100, 1_400_00, _in(7), 0);
     }
 
     function test_WithinTheDailyPriceLimit() public {
-        _fund(SABBIR, 1_000_000 * TK);
         // 10% either side of ৳30: ৳27 to ৳33, both included.
         vm.startPrank(sabbir);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.OutsidePriceLimit.selector, uint64(26_90), 27_00, 33_00));
@@ -488,7 +380,6 @@ contract OrderBookTest is Test {
     function test_ABidWorthNothingIsRefused() public {
         vm.prank(admin);
         book.setOpeningPrice(TINY, 1);
-        _fund(SABBIR, 100 * TK);
         // 100 kg at 1 poisha a tonne: under a poisha.
         vm.prank(sabbir);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.ZeroTotal.selector, 100, uint64(1)));
@@ -502,7 +393,7 @@ contract OrderBookTest is Test {
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.UnitsLocked(R1, 3_000, address(book));
         vm.expectEmit(address(book));
-        emit OrderBook.OrderPlaced(A1, MAIZE, RAHIM, ASK, 31_00, 3_000, 500, R1, _in(7), 0);
+        emit OrderBook.OrderPlaced(A1, MAIZE, RAHIM, ASK, 31_00, 3_000, 500, R1, _in(7));
         vm.prank(rahim);
         book.placeAsk(A1, R1, 3_000, 500, 31_00, _in(7), 0);
 
@@ -515,7 +406,6 @@ contract OrderBookTest is Test {
         assertEq(o.quantity, 3_000);
         assertEq(o.remaining, 3_000);
         assertEq(o.minQuantity, 500);
-        assertEq(o.locked, 0);
         assertEq(book.bestPrice(MAIZE, ASK), 31_00);
 
         // Another ask on what is left, and no more.
@@ -618,7 +508,6 @@ contract OrderBookTest is Test {
     // --- the book ---------------------------------------------------------------
 
     function test_BidsBestFirstHighestPrice() public {
-        _fund(SABBIR, 1_000_000 * TK);
         _bid(sabbir, B1, 100, 29_00); // first level
         _bid(sabbir, B2, 100, 31_00); // a new best
         _bid(sabbir, B3, 100, 30_00); // between
@@ -648,8 +537,6 @@ contract OrderBookTest is Test {
     }
 
     function test_OrdersAtOnePriceWaitInTheOrderTheyCame() public {
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
         _bid(sabbir, B1, 100, OPEN);
         _bid(mitu, B2, 200, OPEN);
         _bid(sabbir, B3, 300, OPEN);
@@ -681,7 +568,6 @@ contract OrderBookTest is Test {
     }
 
     function test_EmptyLevelsLeaveTheBook() public {
-        _fund(SABBIR, 1_000_000 * TK);
         _bid(sabbir, B1, 100, 31_00);
         _bid(sabbir, B2, 100, 30_00);
         _bid(sabbir, B3, 100, 29_00);
@@ -706,7 +592,6 @@ contract OrderBookTest is Test {
     }
 
     function test_AHintSavesTheWalkAndAWrongOneIsIgnored() public {
-        _fund(SABBIR, 1_000_000 * TK);
         _bid(sabbir, B1, 100, 32_00);
         _bid(sabbir, B2, 100, 31_00);
         _bid(sabbir, B3, 100, 28_00);
@@ -728,8 +613,6 @@ contract OrderBookTest is Test {
     }
 
     function test_DepthShowsPricesAndKilogramsOnly() public {
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
         _bid(sabbir, B1, 100, 30_00);
         _bid(mitu, B2, 200, 30_00);
         _bid(mitu, B3, 500, 29_00);
@@ -749,23 +632,18 @@ contract OrderBookTest is Test {
 
     // --- cancelling and ending --------------------------------------------------
 
-    function test_CancellingABidUnlocksItsMoney() public {
-        _fund(SABBIR, 10_000 * TK);
+    function test_CancellingABidTakesItOutOfTheBook() public {
         _bid(sabbir, B1, 100, OPEN);
         vm.prank(mitu);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYourOrder.selector, B1));
         book.cancelOrder(B1);
 
-        vm.expectEmit(address(cash));
-        emit CashLedger.FundsUnlocked(SABBIR, B1, 3_020 * TK, address(book));
         vm.expectEmit(address(book));
-        emit OrderBook.OrderCancelled(B1, SABBIR, 100, 3_020 * TK);
+        emit OrderBook.OrderCancelled(B1, SABBIR, 100);
         vm.prank(sabbir);
         book.cancelOrder(B1);
-        assertEq(_available(SABBIR), 10_000 * TK);
-        assertEq(_locked(SABBIR), 0);
         assertEq(_status(B1), uint8(OrderBook.Status.Cancelled));
-        assertEq(book.getOrder(B1).locked, 0);
+        assertEq(book.bestPrice(MAIZE, BID), 0);
 
         vm.prank(sabbir);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.OrderNotOpen.selector, B1));
@@ -781,7 +659,7 @@ contract OrderBookTest is Test {
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.UnitsUnlocked(R1, 2_000, address(book));
         vm.expectEmit(address(book));
-        emit OrderBook.OrderCancelled(A1, RAHIM, 2_000, 0);
+        emit OrderBook.OrderCancelled(A1, RAHIM, 2_000);
         vm.prank(rahim);
         book.cancelOrder(A1);
         assertEq(receipts.lockedQuantity(R1), 0);
@@ -791,18 +669,16 @@ contract OrderBookTest is Test {
     }
 
     function test_AnyoneEndsAnOrderPastItsEnd() public {
-        _fund(SABBIR, 10_000 * TK);
         _bid(sabbir, B1, 100, OPEN);
         vm.warp(_in(7) - 1);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYetExpired.selector, B1, uint64(START + 7 days)));
         book.expireOrder(B1);
         vm.warp(START + 7 days);
         vm.expectEmit(address(book));
-        emit OrderBook.OrderExpired(B1, SABBIR, 100, 3_020 * TK);
+        emit OrderBook.OrderExpired(B1, SABBIR, 100);
         vm.prank(stranger);
         book.expireOrder(B1);
         assertEq(_status(B1), uint8(OrderBook.Status.Expired));
-        assertEq(_available(SABBIR), 10_000 * TK);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.OrderNotOpen.selector, B1));
         book.expireOrder(B1);
         // An ended order can't be cancelled either.
@@ -815,36 +691,20 @@ contract OrderBookTest is Test {
 
     function test_ABidMeetsAWaitingAskAtTheAsksPrice() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 100_000 * TK);
         _askMin(rahim, A1, R1, 1_000, 100, 29_50);
 
-        // 1,000 kg at ৳29.50, the waiting ask's price: ৳29,500, fee ৳250 each side.
-        vm.expectEmit(address(cash));
-        emit CashLedger.TradePaid(SABBIR, bytes32(uint256(1)), 29_750 * TK, 0);
-        vm.expectEmit(address(cash));
-        emit CashLedger.TradeCredited(RAHIM, bytes32(uint256(1)), 29_250 * TK);
-        vm.expectEmit(address(cash));
-        emit CashLedger.FeesEarned(bytes32(uint256(1)), 500 * TK);
+        // 1,000 kg at ৳29.50, the waiting ask's price: ৳29,500.
         vm.expectEmit(true, true, false, false, address(book));
-        emit OrderBook.Traded(1, MAIZE, B1, A1, SABBIR, RAHIM, R1, 0, 1_000, 29_50, 29_500 * TK, 250 * TK, 250 * TK);
+        emit OrderBook.Traded(1, MAIZE, B1, A1, SABBIR, RAHIM, R1, 0, 1_000, 29_50, 29_500 * TK);
         vm.recordLogs();
         vm.prank(sabbir);
         bool more = book.placeBid(B1, MAIZE, 1_000, 30_00, _in(7), 0);
         assertFalse(more);
 
-        // The bid locked ৳30,250 at its own price; ৳500 of it was not needed.
-        assertEq(_available(SABBIR), 70_250 * TK);
-        assertEq(_locked(SABBIR), 0);
-        assertEq(_available(RAHIM), 29_250 * TK);
-        assertEq(cash.feesEarned(), 500 * TK);
-        // The money stays in the exchange's accounts: the total does not move.
-        assertEq(cash.total(), 100_000 * TK);
-
         // Both filled, the book empty.
         assertEq(_status(B1), uint8(OrderBook.Status.Filled));
         assertEq(_status(A1), uint8(OrderBook.Status.Filled));
         assertEq(book.getOrder(B1).remaining, 0);
-        assertEq(book.getOrder(B1).locked, 0);
         assertEq(book.bestPrice(MAIZE, BID), 0);
         assertEq(book.bestPrice(MAIZE, ASK), 0);
         assertEq(book.openOrdersOf(MAIZE, SABBIR, BID).length, 0);
@@ -861,16 +721,16 @@ contract OrderBookTest is Test {
         assertEq(mine.parentId, R1);
         assertEq(uint8(mine.status), uint8(WarehouseReceipt.Status.Issued));
 
-        // The Traded event names the buyer's new receipt.
+        // The Traded event names the buyer's new receipt and the total.
         bool seen;
         Vm.Log[] memory logs = vm.getRecordedLogs();
         for (uint256 i = 0; i < logs.length; ++i) {
             if (logs[i].topics[0] != OrderBook.Traded.selector) continue;
-            (,,,,, bytes32 newReceipt,,,,,) = abi.decode(
-                logs[i].data,
-                (bytes32, bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256, uint256, uint256)
+            (,,,,, bytes32 newReceipt,,, uint256 total) = abi.decode(
+                logs[i].data, (bytes32, bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256)
             );
             assertEq(newReceipt, child);
+            assertEq(total, 29_500 * TK);
             seen = true;
         }
         assertTrue(seen);
@@ -883,8 +743,6 @@ contract OrderBookTest is Test {
 
     function test_AnAskMeetsTheBestBidsFirst() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 100_000 * TK);
-        _fund(MITU, 100_000 * TK);
         _bid(mitu, B1, 500, 30_00);
         _bid(sabbir, B2, 500, 30_50);
 
@@ -894,12 +752,6 @@ contract OrderBookTest is Test {
         assertEq(_status(B2), uint8(OrderBook.Status.Filled));
         assertEq(book.getOrder(B1).remaining, 200);
         assertEq(book.getLevel(MAIZE, BID, 30_00).quantity, 200);
-        // Mitu locked ৳15,075 and paid ৳9,075 for 300 kg.
-        assertEq(book.getOrder(B1).locked, 6_000 * TK);
-        assertEq(_locked(MITU), 6_000 * TK);
-        // ৳15,250 less ৳75 and ৳9,000 less ৳75.
-        assertEq(_available(RAHIM), 24_100 * TK);
-        assertEq(cash.feesEarned(), 300 * TK);
         assertEq(book.tradeCount(), 2);
         assertEq(receipts.getReceipt(keccak256(abi.encode(R1, uint256(1)))).owner, SABBIR);
         assertEq(receipts.getReceipt(keccak256(abi.encode(R1, uint256(2)))).owner, MITU);
@@ -909,8 +761,6 @@ contract OrderBookTest is Test {
 
     function test_AtOnePriceTheOrderThatCameFirstTrades() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 100_000 * TK);
-        _fund(MITU, 100_000 * TK);
         _bid(sabbir, B1, 500, 30_00);
         _bid(mitu, B2, 500, 30_00);
         _askMin(rahim, A1, R1, 500, 100, 30_00);
@@ -921,7 +771,6 @@ contract OrderBookTest is Test {
     function test_ABidFilledByTwoSellersGetsTwoReceipts() public {
         _receiptOf(RAHIM, R1, 1_000);
         _receiptOf(KARIM, R2, 1_000);
-        _fund(SABBIR, 100_000 * TK);
         _askMin(rahim, A1, R1, 1_000, 100, 29_00);
         _askMin(karim, A2, R2, 1_000, 100, 29_50);
         _bid(sabbir, B1, 1_500, 30_00);
@@ -939,15 +788,11 @@ contract OrderBookTest is Test {
 
     function test_WhatIsNotFilledWaits() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 100_000 * TK);
         _askMin(rahim, A1, R1, 500, 100, 29_00);
         _bid(sabbir, B1, 2_000, 30_00);
         assertEq(_status(B1), uint8(OrderBook.Status.Open));
         assertEq(book.getOrder(B1).remaining, 1_500);
         assertEq(book.getLevel(MAIZE, BID, 30_00).quantity, 1_500);
-        // Locked ৳60,250; paid ৳14,500 + ৳75.
-        assertEq(book.getOrder(B1).locked, 45_675 * TK);
-        assertEq(_locked(SABBIR), 45_675 * TK);
         // An ask below the bid now trades at the bid's price.
         _askMin(rahim, A2, R1, 1_500, 100, 29_00);
         assertEq(_status(B1), uint8(OrderBook.Status.Filled));
@@ -956,9 +801,6 @@ contract OrderBookTest is Test {
 
     function test_TheSellersMinimumPerBuyer() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
-        _fund(BOTH, 1_000_000 * TK);
         _askMin(rahim, A1, R1, 1_000, 500, 29_00);
         // 300 kg is below the minimum: no trade, and the bid waits.
         _bid(sabbir, B1, 300, 30_00);
@@ -975,8 +817,6 @@ contract OrderBookTest is Test {
 
     function test_WhatIsLeftBelowTheMinimumIsTakenWhole() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
         _askMin(rahim, A1, R1, 1_000, 400, 29_00);
         _bid(sabbir, B1, 700, 29_00);
         // 300 kg left, below the minimum of 400.
@@ -994,8 +834,6 @@ contract OrderBookTest is Test {
 
     function test_AnAskPassesOverBidsBelowItsMinimum() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
         _bid(sabbir, B1, 300, 30_50); // the best, but too small
         _bid(mitu, B2, 600, 30_00);
         _askMin(rahim, A1, R1, 1_000, 500, 29_00);
@@ -1008,7 +846,6 @@ contract OrderBookTest is Test {
         _receipt(R1, 5_000, 180);
         vm.prank(mover);
         bytes32 held = receipts.transferPart(R1, 2_000, BOTH);
-        _fund(BOTH, 1_000_000 * TK);
         _bid(both, B1, 500, 30_00);
         // An ask at or below their own bid would meet it.
         vm.prank(both);
@@ -1040,7 +877,6 @@ contract OrderBookTest is Test {
 
     function test_MatchingPausesAtTheLimitAndCarriesOn() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
         vm.prank(admin);
         book.setMaxMatches(2);
         _askMin(rahim, A1, R1, 100, 100, 29_00);
@@ -1066,20 +902,18 @@ contract OrderBookTest is Test {
 
     function test_CarryingOnPastItsEndEndsTheOrder() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
         vm.prank(admin);
         book.setMaxMatches(1);
         _askMin(rahim, A1, R1, 100, 100, 29_00);
         _askMin(rahim, A2, R1, 100, 100, 29_00);
         vm.prank(sabbir);
         book.placeBid(B1, MAIZE, 200, 30_00, _in(1), 0);
-        uint256 held = book.getOrder(B1).locked;
-        assertGt(held, 0);
+        assertEq(book.getOrder(B1).remaining, 100);
         vm.warp(_in(1));
         vm.expectEmit(address(book));
-        emit OrderBook.OrderExpired(B1, SABBIR, 100, held);
+        emit OrderBook.OrderExpired(B1, SABBIR, 100);
         assertFalse(book.matchMore(B1));
-        assertEq(_locked(SABBIR), 0);
+        assertEq(_status(B1), uint8(OrderBook.Status.Expired));
         assertEq(_status(A2), uint8(OrderBook.Status.Open));
     }
 
@@ -1102,13 +936,12 @@ contract OrderBookTest is Test {
 
     function test_WaitingOrdersPastTheirEndAreEndedNotTraded() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
         vm.prank(rahim);
         book.placeAsk(A1, R1, 500, 100, 29_00, _in(1), 0);
         _askMin(rahim, A2, R1, 500, 100, 29_50);
         vm.warp(_in(1));
         vm.expectEmit(address(book));
-        emit OrderBook.OrderExpired(A1, RAHIM, 500, 0);
+        emit OrderBook.OrderExpired(A1, RAHIM, 500);
         _bid(sabbir, B1, 500, 30_00);
         assertEq(_status(A1), uint8(OrderBook.Status.Expired));
         // It traded with the next ask instead.
@@ -1119,19 +952,14 @@ contract OrderBookTest is Test {
 
     function test_RevokedOwnersOrdersAreStopped() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
         _bid(mitu, B1, 500, 30_00);
-        uint256 mitusMoney = _available(MITU) + _locked(MITU);
         vm.prank(admin);
         registry.rejectParticipant(MITU);
-        // Met by an ask, Mitu's bid is stopped with its money back; Rahim's
-        // ask waits.
+        // Met by an ask, Mitu's bid is stopped; Rahim's ask waits.
         vm.expectEmit(address(book));
-        emit OrderBook.OrderStopped(B1, MITU, 500, 15_075 * TK, OrderBook.StopReason.OwnerNotVerified);
+        emit OrderBook.OrderStopped(B1, MITU, 500, OrderBook.StopReason.OwnerNotVerified);
         _askMin(rahim, A1, R1, 500, 100, 30_00);
         assertEq(_status(B1), uint8(OrderBook.Status.Stopped));
-        assertEq(_available(MITU), mitusMoney);
         assertEq(book.getOrder(A1).remaining, 500);
 
         // The same for a waiting ask whose seller was revoked...
@@ -1149,75 +977,8 @@ contract OrderBookTest is Test {
         assertEq(_status(B2), uint8(OrderBook.Status.Stopped));
     }
 
-    function test_FeesBeyondWhatTheBidHeldComeFromAvailableMoney() public {
-        _receipt(R1, 5_000, 180);
-        _flatFee(100 * TK);
-        // 300 kg at ৳30: ৳9,000 + ৳100 locked. Three trades of 100 kg each
-        // cost ৳3,100: ৳9,300 in all, ৳200 more than held.
-        _fund(SABBIR, 9_300 * TK);
-        _askMin(rahim, A1, R1, 100, 100, 30_00);
-        _askMin(rahim, A2, R1, 100, 100, 30_00);
-        _askMin(rahim, A3, R1, 100, 100, 30_00);
-        vm.expectEmit(address(cash));
-        emit CashLedger.TradePaid(SABBIR, bytes32(uint256(3)), 2_900 * TK, 200 * TK);
-        _bid(sabbir, B1, 300, 30_00);
-        assertEq(_status(B1), uint8(OrderBook.Status.Filled));
-        assertEq(_available(SABBIR), 0);
-        assertEq(_locked(SABBIR), 0);
-        assertEq(cash.feesEarned(), 600 * TK);
-    }
-
-    function test_ABidThatCantPayAFeeStops() public {
-        _receipt(R1, 5_000, 180);
-        _flatFee(100 * TK);
-        _fund(SABBIR, 9_250 * TK); // ৳150 short of the third trade
-        _askMin(rahim, A1, R1, 100, 100, 30_00);
-        _askMin(rahim, A2, R1, 100, 100, 30_00);
-        _askMin(rahim, A3, R1, 100, 100, 30_00);
-        vm.expectEmit(address(book));
-        emit OrderBook.OrderStopped(B1, SABBIR, 100, 2_900 * TK, OrderBook.StopReason.ShortOfMoney);
-        _bid(sabbir, B1, 300, 30_00);
-        assertEq(book.tradeCount(), 2);
-        assertEq(_available(SABBIR), 3_050 * TK);
-        assertEq(_locked(SABBIR), 0);
-        assertEq(_status(A3), uint8(OrderBook.Status.Open));
-
-        // Met by an ask, a waiting bid that can't pay is stopped, and the ask
-        // carries on to the next bid.
-        vm.prank(rahim);
-        book.cancelOrder(A3);
-        _fund(MITU, 6_100 * TK); // 200 kg and one fee: nothing to spare
-        _fund(BOTH, 1_000_000 * TK);
-        _bid(mitu, B2, 200, 30_00);
-        _bid(both, B3, 100, 30_00);
-        _askMin(rahim, "ASK-4", R1, 100, 100, 30_00);
-        assertEq(book.getOrder(B2).locked, 3_000 * TK);
-        // The second 100 kg needs ৳3,100; Mitu has ৳3,000 held and nothing else.
-        vm.expectEmit(address(book));
-        emit OrderBook.OrderStopped(B2, MITU, 100, 3_000 * TK, OrderBook.StopReason.ShortOfMoney);
-        _askMin(rahim, "ASK-5", R1, 200, 100, 30_00);
-        assertEq(_status(B2), uint8(OrderBook.Status.Stopped));
-        assertEq(_available(MITU), 3_000 * TK);
-        assertEq(_locked(MITU), 0);
-        assertEq(_status(B3), uint8(OrderBook.Status.Filled));
-        assertEq(book.getOrder("ASK-5").remaining, 100);
-    }
-
-    function test_TheSellersFeeIsNeverMoreThanTheTotal() public {
-        _receipt(R1, 5_000, 180);
-        _flatFee(5_000 * TK);
-        _fund(SABBIR, 8_000 * TK);
-        _askMin(rahim, A1, R1, 100, 100, 30_00);
-        // ৳3,000 traded: the buyer pays ৳5,000 fee, the seller's is ৳3,000.
-        _bid(sabbir, B1, 100, 30_00);
-        assertEq(_available(RAHIM), 0);
-        assertEq(cash.feesEarned(), 8_000 * TK);
-        assertEq(_available(SABBIR), 0);
-    }
-
     function test_TheDailyLimitFollowsTheLastPriceBeforeToday() public {
         _receipt(R1, 5_000, 180);
-        _fund(SABBIR, 1_000_000 * TK);
         _askMin(rahim, A1, R1, 100, 100, 32_00);
         _bid(sabbir, B1, 100, 32_00);
         // Today's limit is still measured from the opening price, ৳30.
@@ -1257,7 +1018,6 @@ contract OrderBookTest is Test {
     /// Whatever prices come and go, each side stays in price order, and each
     /// level holds the kilograms of its orders.
     function testFuzz_TheBookStaysInOrder(uint8[12] memory ticks, uint16 cancels) public {
-        _fund(SABBIR, 10_000_000 * TK);
         bytes32[12] memory ids;
         for (uint256 i = 0; i < 12; ++i) {
             // 27.00 to 33.00, on the tick.
@@ -1288,23 +1048,16 @@ contract OrderBookTest is Test {
             if ((cancels >> i) & 1 == 0) expected += 100 * (i + 1);
         }
         assertEq(total, expected);
-        // What stays locked is exactly the open bids' money.
-        uint256 held;
-        for (uint256 i = 0; i < 12; ++i) held += book.getOrder(ids[i]).locked;
-        assertEq(_locked(SABBIR), held);
     }
 
-    /// Whatever is bought and sold, no money or kilogram is made or lost, the
-    /// held money is exactly what open bids hold, and the book never sits
-    /// crossed.
+    /// Whatever is bought and sold, no kilogram is made or lost, the kilograms
+    /// held for asks are exactly what open asks have left, and the book never
+    /// sits crossed.
     function testFuzz_TradingKeepsEverythingAccountedFor(uint8[10] memory ticks, uint8[10] memory sizes, uint16 sides)
         public
     {
         _receiptOf(RAHIM, R1, 10_000);
         _receiptOf(KARIM, R2, 10_000);
-        _fund(SABBIR, 1_000_000 * TK);
-        _fund(MITU, 1_000_000 * TK);
-        uint256 funded = 2_000_000 * TK;
         bytes32[10] memory ids;
         for (uint256 i = 0; i < 10; ++i) {
             uint64 price = 27_00 + uint64(ticks[i] % 61) * 10;
@@ -1316,15 +1069,12 @@ contract OrderBookTest is Test {
                 _askMin(i % 2 == 0 ? rahim : karim, ids[i], i % 2 == 0 ? R1 : R2, kg, 100, price);
             }
 
-            assertEq(cash.total(), funded);
-            assertEq(
-                _available(SABBIR) + _locked(SABBIR) + _available(MITU) + _locked(MITU) + _available(RAHIM)
-                    + _available(KARIM) + cash.feesEarned(),
-                funded
-            );
             uint256 held;
-            for (uint256 j = 0; j <= i; ++j) held += book.getOrder(ids[j]).locked;
-            assertEq(_locked(SABBIR) + _locked(MITU), held);
+            for (uint256 j = 0; j <= i; ++j) {
+                OrderBook.Order memory o = book.getOrder(ids[j]);
+                if (o.side == ASK && o.status == OrderBook.Status.Open) held += o.remaining;
+            }
+            assertEq(receipts.lockedQuantity(R1) + receipts.lockedQuantity(R2), held);
             assertEq(_kgOf(R1), 10_000);
             assertEq(_kgOf(R2), 10_000);
             uint64 bestBid = book.bestPrice(MAIZE, BID);

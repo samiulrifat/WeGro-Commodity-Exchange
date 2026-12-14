@@ -118,15 +118,10 @@ export class DashboardService {
     const series = (sql: string) =>
       this.dataSource.query<Array<{ m: string; v: string }>>(sql, [from, to]);
 
-    const [[totals], roles, traded, paidOut, receipts] = await Promise.all([
-      this.dataSource.query<
-        Array<Record<'traded' | 'fees' | 'paid_out' | 'stored', string>>
-      >(
+    const [[totals], roles, traded, receipts] = await Promise.all([
+      this.dataSource.query<Array<Record<'traded' | 'stored', string>>>(
         `SELECT
            (SELECT COALESCE(SUM(total), 0) FROM trades)::text AS traded,
-           (SELECT COALESCE(SUM(buyer_fee + seller_fee), 0) FROM trades)::text AS fees,
-           (SELECT COALESCE(SUM(amount), 0) FROM withdrawals
-             WHERE status = 'confirmed')::text AS paid_out,
            (SELECT COUNT(*) FROM warehouse_receipts
              WHERE status = 'issued')::text AS stored`,
       ),
@@ -139,11 +134,6 @@ export class DashboardService {
       series(
         `SELECT ${month('traded_at')} AS m, SUM(total)::text AS v
            FROM trades WHERE traded_at >= $1 AND traded_at < $2 GROUP BY 1`,
-      ),
-      series(
-        `SELECT ${month('decided_at')} AS m, SUM(amount)::text AS v
-           FROM withdrawals WHERE status = 'confirmed'
-            AND decided_at >= $1 AND decided_at < $2 GROUP BY 1`,
       ),
       series(
         `SELECT ${month('issued_at')} AS m, COUNT(*)::text AS v FROM warehouse_receipts
@@ -162,8 +152,6 @@ export class DashboardService {
       at: now,
       figures: {
         traded: poishaToTaka(BigInt(totals.traded)),
-        feesEarned: poishaToTaka(BigInt(totals.fees)),
-        paidOut: poishaToTaka(BigInt(totals.paid_out)),
         receiptsStored: Number(totals.stored),
         participants: Object.fromEntries(
           roles.map((r) => [r.role, Number(r.n)]),
@@ -172,7 +160,6 @@ export class DashboardService {
       trends: {
         months,
         traded: taka(traded),
-        paidOut: taka(paidOut),
         receiptsIssued: count(receipts),
       },
     };

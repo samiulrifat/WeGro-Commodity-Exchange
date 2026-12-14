@@ -4,7 +4,7 @@ import { useTranslation } from 'react-i18next';
 import { toApiError } from '@/api/errors';
 import { useOrdersHistoryQuery } from '@/api/generated/orders';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { PillTabs } from '@/features/cash/cash-parts';
+import { PillTabs } from '@/components/step-dialog';
 import { PriceChart } from './price-chart';
 import { FIRST_RANGE, PRICE_RANGES, type PriceRange } from './price-utils';
 

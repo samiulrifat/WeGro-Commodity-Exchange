@@ -10,7 +10,7 @@ import {
   type Sent,
 } from '@/test/render';
 import { PaymentAccountsPage } from './payment-accounts-page';
-import type { CashSearch } from './cash-search';
+import type { ListSearch } from '@/lib/list-search';
 
 afterEach(() => {
   cleanup();
@@ -41,7 +41,7 @@ const agrani = {
 
 /** The accounts, the bank list for the branch picker, and `write` for saves. */
 async function page(
-  search: CashSearch = {},
+  search: ListSearch = {},
   over: { accounts?: () => Reply; write?: (sent: Sent) => Reply } = {},
 ) {
   await signedInAs('accounts');
@@ -75,7 +75,7 @@ async function page(
   });
   const view = await renderPage(
     <PaymentAccountsPage search={search} />,
-    '/cash/payment-accounts',
+    '/payments/accounts',
   );
   return { sent, ...view };
 }
@@ -133,9 +133,9 @@ describe('the payment accounts page', () => {
     await userEvent.clear(order);
     await userEvent.type(order, '5000');
     expect(within(dialog).queryByRole('switch', { name: /In Use/ })).toBeNull();
-    // Traders pay into this one: it holds their balances.
+    // Buyers pay their trades into this one.
     await userEvent.click(
-      within(dialog).getByRole('switch', { name: /Holds Traders’ Balances/ }),
+      within(dialog).getByRole('switch', { name: /Takes Buyers’ Payments/ }),
     );
     await userEvent.click(within(dialog).getByRole('button', { name: 'Save' }));
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
@@ -222,7 +222,7 @@ describe('the payment accounts page', () => {
     );
     expect(await screen.findByText('No payment accounts yet')).toBeTruthy();
     expect(
-      screen.getByText('Add one so traders know where to pay in.'),
+      screen.getByText('Add one so buyers know where to pay for their trades.'),
     ).toBeTruthy();
   });
 

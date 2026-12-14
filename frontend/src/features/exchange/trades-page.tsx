@@ -13,7 +13,7 @@ import { PageHeader } from '@/components/page-header';
 import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import type { CashSearch } from '@/features/cash/cash-search';
+import type { ListSearch } from '@/lib/list-search';
 import { useFormat } from '@/i18n/use-format';
 import { useAppSelector } from '@/store/hooks';
 import { TradeRow } from './exchange-parts';
@@ -25,7 +25,7 @@ const PAGE_SIZE = 20;
  * Trades, newest first: a trader's own (their side only: the other is
  * always the exchange), or every trade with both sides for the office.
  */
-export function TradesPage({ search }: { search: CashSearch }) {
+export function TradesPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const office = isStaff(useAppSelector((s) => s.session.user!.role));
@@ -136,13 +136,6 @@ export function TradePage({ id }: { id: string }) {
                 <Amount label={t('exchange.quantity')} value={kg(x.quantity)} />
                 <Amount label={t('exchange.price')} value={price(x.price, x)} />
                 <Amount label={t('exchange.total')} value={fmt.taka(x.total)} />
-                {x.mySide && x.net && (
-                  <Amount
-                    label={t(`exchange.net.${x.mySide}`)}
-                    value={fmt.taka(x.net)}
-                    tone={x.mySide === 'sold' ? 'text-brand' : undefined}
-                  />
-                )}
               </dl>
               {x.buy && <Side kind="buy" side={x.buy} />}
               {x.sell && <Side kind="sell" side={x.sell} />}
@@ -158,10 +151,9 @@ export function TradePage({ id }: { id: string }) {
   );
 }
 
-/** One side of a trade: its order, receipt and fee, and for the office, who. */
+/** One side of a trade: its order and receipt, and for the office, who. */
 function Side({ kind, side }: { kind: 'buy' | 'sell'; side: TradeSideDto }) {
   const { t } = useTranslation();
-  const fmt = useFormat();
   return (
     <section className="grid gap-1 rounded-xl bg-muted p-3 text-sm">
       <h2 className="font-semibold">
@@ -184,8 +176,6 @@ function Side({ kind, side }: { kind: 'buy' | 'sell'; side: TradeSideDto }) {
         >
           {t(`exchange.theReceipt.${kind}`)}
         </Link>
-        {' · '}
-        {t('exchange.fee', { fee: fmt.taka(side.fee) })}
       </p>
     </section>
   );

@@ -23,7 +23,7 @@ import { Textarea } from '@/components/ui/textarea';
 import { toPoisha, typedTaka } from '@/lib/money';
 import { cn } from '@/lib/utils';
 
-/** A row of pill tabs, as the payment queues have them. */
+/** A row of pill tabs over a list. */
 export function PillTabs<T extends string>({
   tabs,
   current,
@@ -72,7 +72,7 @@ export interface StepValues {
 }
 
 /**
- * One step on a pay-in or withdrawal: a question, the fields it needs (an
+ * One step on a record: a question, the fields it needs (an
  * amount, a bank reference, a reason; each checked here first), and the
  * API's answer when it refuses.
  */
@@ -155,7 +155,7 @@ export function StepDialog({
         >
           {asks('amount') && (
             <Field data-invalid={show('amount') || undefined}>
-              <FieldLabel htmlFor="step-amount">{t('cash.amount')}</FieldLabel>
+              <FieldLabel htmlFor="step-amount">{t('step.amount')}</FieldLabel>
               <Input
                 id="step-amount"
                 inputMode="decimal"
@@ -165,14 +165,14 @@ export function StepDialog({
                 className="text-lg font-bold"
               />
               {show('amount') && (
-                <FieldError>{t('cash.amountRule')}</FieldError>
+                <FieldError>{t('step.amountRule')}</FieldError>
               )}
             </Field>
           )}
           {asks('reference') && (
             <Field data-invalid={show('reference') || undefined}>
               <FieldLabel htmlFor="step-reference">
-                {t('cash.bankReference')}
+                {t('step.bankReference')}
               </FieldLabel>
               <Input
                 id="step-reference"
@@ -190,7 +190,7 @@ export function StepDialog({
           )}
           {asks('reason') && (
             <Field data-invalid={show('reason') || undefined}>
-              <FieldLabel htmlFor="step-reason">{t('cash.reason')}</FieldLabel>
+              <FieldLabel htmlFor="step-reason">{t('step.reason')}</FieldLabel>
               <Textarea
                 id="step-reason"
                 rows={3}

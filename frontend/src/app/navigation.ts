@@ -9,7 +9,6 @@ import {
   type LucideIcon,
   ShieldAlert,
   Users,
-  Wallet,
   Warehouse,
 } from 'lucide-react';
 import type { TFunction } from 'i18next';
@@ -74,8 +73,7 @@ export const AREAS = {
   people: { to: '/people', icon: Users },
   warehouse: { to: '/warehouse', icon: Warehouse },
   exchange: { to: '/exchange', icon: ChartCandlestick },
-  cash: { to: '/cash', icon: Landmark },
-  money: { to: '/money', icon: Wallet },
+  payments: { to: '/payments/accounts', icon: Landmark },
   catalog: { to: '/catalog', icon: BookOpen },
   surveillance: { to: '/surveillance', icon: ShieldAlert },
   audit: { to: '/audit', icon: History },
@@ -93,8 +91,7 @@ export type NavLabel =
   | 'receipts'
   | 'myReceipts'
   | 'exchange'
-  | 'cash'
-  | 'money'
+  | 'payments'
   | 'catalog'
   | 'surveillance'
   | 'audit'
@@ -125,11 +122,7 @@ export type SubLabel =
   | 'myOrders'
   | 'trades'
   | 'myTrades'
-  | 'fees'
   | 'paymentAccounts'
-  | 'payIns'
-  | 'withdrawals'
-  | 'reconciliation'
   | 'alerts'
   | 'surveillanceRules'
   | 'ledgerActivity'
@@ -156,11 +149,7 @@ export type SubPath =
   | '/exchange'
   | '/exchange/orders'
   | '/exchange/trades'
-  | '/exchange/fees'
-  | '/cash'
-  | '/cash/withdrawals'
-  | '/cash/reconciliation'
-  | '/cash/payment-accounts'
+  | '/payments/accounts'
   | '/surveillance'
   | '/surveillance/rules'
   | '/audit'
@@ -231,36 +220,24 @@ const SELLER_WAREHOUSE = item('warehouse', 'myReceipts', [
   sub('/warehouse/quality-checks', 'myQualityChecks'),
   sub('/warehouse/collections', 'myCollections'),
 ]);
-/** Traders' money: pay-ins, withdrawals and the daily count against the bank. */
-const CASH_PAGES = [
-  sub('/cash', 'payIns'),
-  sub('/cash/withdrawals', 'withdrawals'),
-  sub('/cash/reconciliation', 'reconciliation'),
-];
-/** WeGro's own accounts traders pay into: kept by Accounts and the super admin. */
-const PAYMENT_ACCOUNTS = sub('/cash/payment-accounts', 'paymentAccounts');
-const CASH = item('cash', 'cash', CASH_PAGES);
-const CASH_KEPT = item('cash', 'cash', [...CASH_PAGES, PAYMENT_ACCOUNTS]);
-/** A trader's balance, pay-ins, withdrawals and statement. */
-const MONEY = item('money', 'money');
+/** WeGro's own accounts buyers pay into: kept by Accounts and the super admin. */
+const PAYMENTS = item('payments', 'payments', [
+  sub('/payments/accounts', 'paymentAccounts'),
+]);
 /**
  * The exchange: each product's order book, orders and the trades they make.
  * Traders see their own; the office sees everyone's.
  */
 const MARKETS = sub('/exchange', 'markets');
-/** The trading fee slabs: everyone here reads them, the super admin sets them. */
-const FEES = sub('/exchange/fees', 'fees');
 const EXCHANGE = item('exchange', 'exchange', [
   MARKETS,
   sub('/exchange/orders', 'orders'),
   sub('/exchange/trades', 'trades'),
-  FEES,
 ]);
 const MY_EXCHANGE = item('exchange', 'exchange', [
   MARKETS,
   sub('/exchange/orders', 'myOrders'),
   sub('/exchange/trades', 'myTrades'),
-  FEES,
 ]);
 /**
  * Market surveillance: auditors review the alerts the rules raise; admins
@@ -289,7 +266,6 @@ const OFFICE: NavItem[] = [
   ]),
   WAREHOUSE_OFFICE,
   EXCHANGE,
-  CASH,
   WHOLE_CATALOG,
   SURVEILLANCE_RULES,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
@@ -304,19 +280,25 @@ const OFFICE: NavItem[] = [
 export const NAV: Record<Role, readonly NavItem[]> = {
   // The super admin also keeps WeGro's payment accounts and reads the request log.
   // The super admin also reviews surveillance alerts, as auditors do.
-  super_admin: OFFICE.map((n) =>
-    n.area === 'cash'
-      ? CASH_KEPT
+  super_admin: OFFICE.flatMap((n) =>
+    n.area === 'exchange'
+      ? [n, PAYMENTS]
       : n.area === 'audit'
-        ? item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG])
+        ? [
+            item('audit', 'audit', [
+              LEDGER_ACTIVITY,
+              LEDGER_CHECKS,
+              REQUEST_LOG,
+            ]),
+          ]
         : n.area === 'surveillance'
-          ? SURVEILLANCE
-          : n,
+          ? [SURVEILLANCE]
+          : [n],
   ),
   admin: OFFICE,
   accounts: [
     item('dashboard', 'dashboard'),
-    CASH_KEPT,
+    PAYMENTS,
     EXCHANGE,
     WAREHOUSE,
     PRODUCE_ONLY,
@@ -329,7 +311,6 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('people', 'people'),
     WAREHOUSE_OFFICE,
     EXCHANGE,
-    CASH,
     WHOLE_CATALOG,
     SYSTEM,
   ],
@@ -359,14 +340,12 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   buyer: [
     item('dashboard', 'dashboard'),
     MY_EXCHANGE,
-    MONEY,
     MY_WAREHOUSE,
     PRODUCE_ONLY,
   ],
   seller: [
     item('dashboard', 'dashboard'),
     MY_EXCHANGE,
-    MONEY,
     SELLER_WAREHOUSE,
     PRODUCE_ONLY,
   ],

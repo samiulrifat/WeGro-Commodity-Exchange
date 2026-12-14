@@ -32,16 +32,6 @@ const PASSWORD = 'my-own-password-1';
 /** Names are letters only. */
 const NAME = `Merged ${RUN.replace(/\d/g, (d) => 'GHIJKLMNOP'[Number(d)])} Person`;
 
-function jpeg(label: string): Buffer {
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-    Buffer.from('JFIF\0', 'latin1'),
-    Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-    Buffer.from(label, 'latin1'),
-    Buffer.from([0xff, 0xd9]),
-  ]);
-}
-
 describe('Signing up with several roles (node + database)', () => {
   let chain: ChainApp;
   let http: ReturnType<typeof request>;
@@ -114,39 +104,6 @@ describe('Signing up with several roles (node + database)', () => {
         (await chain.app.get(ChainClock).now()).getTime() + offset * 86_400_000,
       ),
     );
-
-  /** Money paid in, recorded by Accounts and approved by the super admin. */
-  let balanceAccount = '';
-  const fund = async (token: string, amount: string) => {
-    balanceAccount ||= (
-      await as(t.accounts)
-        .post('/payment-accounts', {
-          routingNumber: '200100405',
-          accountName: 'EXCHANGE TRADERS ACCOUNT',
-          accountNumber: String(randomInt(1e9, 1e10)),
-          holdsBalances: true,
-        })
-        .expect(201)
-    ).body.data.id as string;
-    const id = (
-      await http
-        .post('/api/pay-ins')
-        .auth(token, { type: 'bearer' })
-        .field('paymentAccountId', balanceAccount)
-        .field('amount', amount)
-        .field('transferredOn', bdDate(new Date()))
-        .field('method', 'cash')
-        .field('reference', 'Counter slip')
-        .attach('files', jpeg(randomBytes(6).toString('hex')), 'slip.jpg')
-        .expect(201)
-    ).body.data.id as string;
-    await as(t.accounts)
-      .post(`/pay-ins/${id}/record`, {
-        statementReference: `MR-${RUN}-${randomInt(1e9)}`,
-        amount,
-      })
-      .expect(200);
-  };
 
   const holds = (account: string, role: ParticipantRole) =>
     contracts.get('AccessRegistry').hasRole(CHAIN_ROLE[role], account);
@@ -293,7 +250,6 @@ describe('Signing up with several roles (node + database)', () => {
   describe('permissions merged', () => {
     it('opens to someone all that each of their roles may', async () => {
       await as(both.token).get('/orders').expect(200);
-      await as(both.token).get('/me/balance').expect(200);
       await as(both.token).get('/me/bank-account').expect(200);
     });
 
@@ -302,7 +258,6 @@ describe('Signing up with several roles (node + database)', () => {
       await as(both.token).post('/warehouse-sites', {}).expect(403);
       await as(both.token).get('/dashboard').expect(403);
       await as(both.token).get('/participants').expect(403);
-      await as(both.token).put('/trading-fees', { slabs: [] }).expect(403);
     });
 
     it('changes nothing for someone with one role', async () => {
@@ -346,8 +301,6 @@ describe('Signing up with several roles (node + database)', () => {
       await as(t.admin)
         .put(`/products/${product}/opening-price`, { price: '30' })
         .expect(200);
-      await fund(both.token, '10000');
-      await fund(t.buyer, '10000');
       // They sell their own crop; the demo buyer takes some.
       const own = await m.receipt({
         quantity: 1000,

@@ -1,5 +1,5 @@
 /** The dashboards end to end (the office’s and everyone else’s own), against the local chain and a throwaway schema. */
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../src/blockchain/chain-clock';
@@ -14,19 +14,6 @@ import {
 } from './support/chain-app';
 import { travel as chainTravel } from './support/chain-time';
 import { market } from './support/market';
-
-const RUN = randomBytes(4).toString('hex').toUpperCase();
-
-/** A minimal JPEG (structure only). */
-function jpeg(label: string): Buffer {
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-    Buffer.from('JFIF\0', 'latin1'),
-    Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-    Buffer.from(label, 'latin1'),
-    Buffer.from([0xff, 0xd9]),
-  ]);
-}
 
 interface Queue {
   key: string;
@@ -46,8 +33,6 @@ const ALL_QUEUES = [
   'sites.no-inspector',
   'releases.disputed',
   'surveillance.open',
-  'pay-ins.to-record',
-  'withdrawals.to-pay',
 ];
 
 describe('Dashboard (node + database)', () => {
@@ -60,10 +45,6 @@ describe('Dashboard (node + database)', () => {
   let newcomer: string;
   let siteId: string;
   let storeName: string;
-  let sent: string;
-  let waiting: string;
-  let fees: number;
-  let refs = 0;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -77,7 +58,6 @@ describe('Dashboard (node + database)', () => {
     (await as(token).get('/dashboard').expect(200)).body.data;
   const queue = (d: { queues: Queue[] }, key: string) =>
     d.queues.find((q) => q.key === key)!;
-  const ref = (what: string) => `DSH-${what}-${RUN}-${++refs}`;
 
   async function day(offset = 0): Promise<string> {
     const now = await chain.app.get(ChainClock).now();
@@ -142,39 +122,6 @@ describe('Dashboard (node + database)', () => {
       .post(`/participants/${user.buyer.id}/bank-account/verify`)
       .expect(200);
 
-    // The buyer pays in twice: one approved, one just sent.
-    const account = (
-      await as(t.accounts)
-        .post('/payment-accounts', {
-          routingNumber: '200100405',
-          accountName: 'EXCHANGE TRADERS ACCOUNT',
-          accountNumber: String(randomInt(1e9, 1e10)),
-          holdsBalances: true,
-        })
-        .expect(201)
-    ).body.data.id as string;
-    const payIn = async (amount: string) =>
-      (
-        await http
-          .post('/api/pay-ins')
-          .auth(t.buyer, { type: 'bearer' })
-          .field('paymentAccountId', account)
-          .field('amount', amount)
-          .field('transferredOn', bdDate(new Date()))
-          .field('method', 'cash')
-          .field('reference', 'Counter slip')
-          .attach('files', jpeg(`dash-${RUN}-${amount}`), 'slip.jpg')
-          .expect(201)
-      ).body.data.id as string;
-    const credited = await payIn('20000');
-    await as(t.accounts)
-      .post(`/pay-ins/${credited}/record`, {
-        statementReference: ref('STMT'),
-        amount: '20000',
-      })
-      .expect(200);
-    sent = await payIn('500');
-
     // The seller's maize in store; the buyer's bid takes 100 kg of it.
     m = market(
       as,
@@ -205,22 +152,6 @@ describe('Dashboard (node + database)', () => {
       })
       .expect(201);
     expect(placed.body.data.status).toBe('filled');
-    const [trade] = (await as(t.admin).get('/trades').expect(200)).body
-      .data as Array<{ id: number }>;
-    const both = (await as(t.admin).get(`/trades/${trade.id}`).expect(200)).body
-      .data as { buy: { fee: string }; sell: { fee: string } };
-    fees = Number(both.buy.fee) + Number(both.sell.fee);
-
-    // The buyer takes money out: once paid, once waiting.
-    const out = (
-      await as(t.buyer).post('/withdrawals', { amount: '1000' }).expect(201)
-    ).body.data.id as string;
-    await as(t.accounts)
-      .post(`/withdrawals/${out}/pay`, { paymentReference: ref('OUT') })
-      .expect(200);
-    waiting = (
-      await as(t.buyer).post('/withdrawals', { amount: '250' }).expect(201)
-    ).body.data.id as string;
   });
 
   afterAll(async () => {
@@ -260,31 +191,13 @@ describe('Dashboard (node + database)', () => {
         },
       ],
     });
-    // Money in taka, with whose it is.
-    expect(queue(d, 'pay-ins.to-record')).toMatchObject({
-      count: 1,
-      oldest: [
-        {
-          id: sent,
-          title: 'Pay-in',
-          person: { id: user.buyer.id, name: 'Demo Buyer' },
-          params: { amount: '500.00' },
-        },
-      ],
-    });
-    expect(queue(d, 'withdrawals.to-pay')).toMatchObject({
-      count: 1,
-      oldest: [{ id: waiting, params: { amount: '250.00' } }],
-    });
   });
 
   it('tailors the queues to each role', async () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
-    expect(await keys(t.accounts)).toEqual([
-      'pay-ins.to-record',
-      'withdrawals.to-pay',
-    ]);
+    // Nothing waits for Accounts until buyers pay for trades.
+    expect(await keys(t.accounts)).toEqual([]);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);
     for (const token of [t.buyer, t.seller, t.warehouse]) {
@@ -296,32 +209,25 @@ describe('Dashboard (node + database)', () => {
     const d = await dashboard(t.super_admin);
     expect(d.figures).toMatchObject({
       traded: '3000.00',
-      feesEarned: fees.toFixed(2),
-      paidOut: '1000.00',
       // The seller's receipt, and the buyer's 100 kg of it.
       receiptsStored: 2,
     });
-    expect(fees).toBeGreaterThan(0);
     expect(d.figures.participants.seller).toBeGreaterThan(0);
     expect(d.trends.months).toHaveLength(12);
     expect(d.trends.months[11]).toBe((await day()).slice(0, 7));
     expect(d.trends.traded[11]).toBe('3000.00');
-    expect(d.trends.paidOut[11]).toBe('1000.00');
     expect(d.trends.receiptsIssued[11]).toBe(1);
     expect(Date.parse(d.figuresAsOf)).toBeLessThanOrEqual(Date.parse(d.asOf));
   });
 
   it('works the figures out again once the ledger clock moves on a minute', async () => {
-    await as(t.accounts)
-      .post(`/withdrawals/${waiting}/pay`, { paymentReference: ref('OUT') })
-      .expect(200);
+    await m.receipt({ quantity: 100 });
     let d = await dashboard(t.accounts);
-    // The queue is live; the figures are a minute old at most.
-    expect(queue(d, 'withdrawals.to-pay').count).toBe(0);
-    expect(d.figures.paidOut).toBe('1000.00');
+    // The figures are a minute old at most.
+    expect(d.figures.receiptsStored).toBe(2);
     await travel(61);
     d = await dashboard(t.accounts);
-    expect(d.figures.paidOut).toBe('1250.00');
+    expect(d.figures.receiptsStored).toBe(3);
   });
 
   it('puts a disputed collection in the admins’ queue, with whose and where', async () => {
@@ -353,11 +259,9 @@ describe('Dashboard (node + database)', () => {
     let ending: string;
     let collection: string;
 
-    it('shows a seller their money, orders, trades and receipts, never the buyer', async () => {
+    it('shows a seller their orders, trades and receipts, never the buyer', async () => {
       const d = await mine(t.seller);
-      const balance = (await as(t.seller).get('/me/balance').expect(200)).body
-        .data;
-      expect(d.trading.balance).toEqual(balance);
+      expect(d.trading).not.toHaveProperty('balance');
       // The ask, 100 kg of it sold.
       expect(d.trading.openOrders.total).toBe(1);
       expect(d.trading.openOrders.latest[0]).toMatchObject({

@@ -51,8 +51,6 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
     `status <> 'submitted'`,
   ),
   product: keyset('products', 'code', 'text', `chain_state = 'registered'`),
-  'pay-in': keyset('pay_ins', 'id', 'uuid', `recorded_by_id IS NOT NULL`),
-  withdrawal: keyset('withdrawals', 'id', 'uuid', `status <> 'submitted'`),
   order: keyset('orders', 'id', 'uuid', `status <> 'submitted'`),
   release: keyset('releases', 'id', 'uuid', `status <> 'submitted'`),
 };

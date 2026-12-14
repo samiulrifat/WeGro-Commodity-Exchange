@@ -68,12 +68,6 @@ export class FiguresDto {
   @ApiProperty({ description: 'The value of every trade, all time' })
   traded: string;
 
-  @ApiProperty({ description: 'Trading fees, both sides, all time' })
-  feesEarned: string;
-
-  @ApiProperty({ description: 'Withdrawals paid to traders and confirmed' })
-  paidOut: string;
-
   @ApiProperty({ description: 'Receipts whose goods are still stored' })
   receiptsStored: number;
 
@@ -96,9 +90,6 @@ export class TrendsDto {
 
   @ApiProperty({ type: [String] })
   traded: string[];
-
-  @ApiProperty({ type: [String] })
-  paidOut: string[];
 
   @ApiProperty({ type: [Number] })
   receiptsIssued: number[];

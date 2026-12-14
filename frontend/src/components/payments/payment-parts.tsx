@@ -31,8 +31,8 @@ export function Amount({
 }
 
 /**
- * WeGro's accounts holding traders' balances, with copy buttons: any amount
- * may be paid in, and the payer says which account they used.
+ * WeGro's accounts taking buyers' payments, with copy buttons; the payer
+ * says which account they used.
  */
 export function PayTo({
   onPaid,
@@ -63,7 +63,7 @@ export function PayTo({
               <CopyRow label={t('bank.branch')} value={a.branchName} />
             </dl>
             <Button className="min-h-12" onClick={() => onPaid(a)}>
-              <Upload /> {t('cash.paidInto')}
+              <Upload /> {t('payments.paidInto')}
             </Button>
           </div>
         ))}

@@ -1,6 +1,5 @@
 import {
   AccessRegistry__factory,
-  CashLedger__factory,
   OrderBook__factory,
   WarehouseReceipt__factory,
 } from '../../blockchain/generated';
@@ -12,7 +11,6 @@ import type { NotificationWriter } from './notification-writer';
 const ABIS: Record<string, readonly { type: string; name?: string }[]> = {
   AccessRegistry: AccessRegistry__factory.abi,
   WarehouseReceipt: WarehouseReceipt__factory.abi,
-  CashLedger: CashLedger__factory.abi,
   OrderBook: OrderBook__factory.abi,
 };
 
@@ -37,7 +35,6 @@ describe('notification rules', () => {
       ['WarehouseReceipt', 'ReceiptIssued'],
       ['WarehouseReceipt', 'QualityCheckIssued'],
       ['WarehouseReceipt', 'RecheckRecorded'],
-      ['CashLedger', 'WithdrawalRequested'],
     ]) {
       expect(`${contract}.${name}: ${has(contract, name)}`).toBe(
         `${contract}.${name}: true`,
@@ -303,7 +300,7 @@ describe('notification rules', () => {
           { orderId: uuidToBytes32(BID), owner: uuidToBytes32(BUYER), ...args },
           [row('closed') as [RegExp, unknown[]]],
         );
-      expect(await ended('OrderFilled', { refund: 0n })).toEqual([
+      expect(await ended('OrderFilled', {})).toEqual([
         expect.objectContaining({
           to: [BUYER],
           kind: 'order.filled',
@@ -311,9 +308,7 @@ describe('notification rules', () => {
           params: expect.objectContaining({ quantity: '1000', remaining: '0' }),
         }),
       ]);
-      expect(
-        await ended('OrderExpired', { remaining: 300n, refund: 9000n }),
-      ).toEqual([
+      expect(await ended('OrderExpired', { remaining: 300n })).toEqual([
         expect.objectContaining({
           kind: 'order.expired',
           title: 'Your order for Maize ended with 300 kg not traded',
@@ -321,17 +316,14 @@ describe('notification rules', () => {
         }),
       ]);
       const stopped = (reason: bigint) =>
-        ended('OrderStopped', { remaining: 200n, refund: 0n, reason });
+        ended('OrderStopped', { remaining: 200n, reason });
       expect(await stopped(0n)).toEqual([
         expect.objectContaining({
           kind: 'order.stopped',
           title: 'Your order for Maize was stopped with 200 kg not traded',
-          params: expect.objectContaining({ reason: 'short_of_money' }),
+          params: expect.objectContaining({ reason: 'owner_not_verified' }),
         }),
       ]);
-      expect((await stopped(1n))[0]?.params).toMatchObject({
-        reason: 'owner_not_verified',
-      });
       expect((await stopped(9n))[0]?.params).toMatchObject({ reason: null });
     });
 
@@ -361,7 +353,6 @@ describe('notification rules', () => {
         {
           orderId: uuidToBytes32(BID),
           owner: uuidToBytes32(BUYER),
-          refund: 0n,
         },
         [doer, row('filled') as [RegExp, unknown[]]],
       );
@@ -376,7 +367,6 @@ describe('notification rules', () => {
           orderId: uuidToBytes32(BID),
           owner: uuidToBytes32(BUYER),
           remaining: 300n,
-          refund: 9000n,
         },
         [doer, row('expired') as [RegExp, unknown[]]],
       );
@@ -388,7 +378,6 @@ describe('notification rules', () => {
         await notify('OrderBook', 'OrderFilled', {
           orderId: uuidToBytes32(BID),
           owner: uuidToBytes32(BUYER),
-          refund: 0n,
         }),
       ).toEqual([]);
     });

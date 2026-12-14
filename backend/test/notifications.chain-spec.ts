@@ -66,43 +66,6 @@ describe('Notifications (node + database)', () => {
       ),
     );
 
-  /** Money the demo buyer paid in, recorded and approved by Accounts. */
-  async function fundBuyer(amount: string) {
-    const account = (
-      await as(t.accounts)
-        .post('/payment-accounts', {
-          routingNumber: '200100405',
-          accountName: 'EXCHANGE TRADERS ACCOUNT',
-          accountNumber: String(randomInt(1e9, 1e10)),
-          holdsBalances: true,
-        })
-        .expect(201)
-    ).body.data.id as string;
-    const slip = Buffer.concat([
-      Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-      Buffer.from(`slip-${randomInt(1e9)}`, 'latin1'),
-      Buffer.from([0xff, 0xd9]),
-    ]);
-    const id = (
-      await http
-        .post('/api/pay-ins')
-        .auth(t.buyer, { type: 'bearer' })
-        .field('paymentAccountId', account)
-        .field('amount', amount)
-        .field('transferredOn', bdDate(new Date()))
-        .field('method', 'cash')
-        .field('reference', 'Counter slip')
-        .attach('files', slip, 'slip.jpg')
-        .expect(201)
-    ).body.data.id as string;
-    await as(t.accounts)
-      .post(`/pay-ins/${id}/record`, {
-        statementReference: `NOTE-${randomInt(1e9)}`,
-        amount,
-      })
-      .expect(200);
-  }
-
   beforeAll(async () => {
     chain = await startChainApp({ DEMO_MODE: 'true' });
     http = request(chain.app.getHttpServer());
@@ -179,7 +142,6 @@ describe('Notifications (node + database)', () => {
   });
 
   it('tells both owners of the trade: the waiting bid’s, with the receipt it brings, and the seller whose ask met it', async () => {
-    await fundBuyer('20000');
     const product = await m.product('MAIZE');
     await as(t.admin)
       .put(`/products/${product}/opening-price`, { price: '30' })

@@ -35,7 +35,7 @@ import {
   type Choice,
 } from '@/features/bank-details/branch-picker';
 import { CheckField, TextField } from '@/features/catalog/entry-form';
-import type { CashSearch } from './cash-search';
+import type { ListSearch } from '@/lib/list-search';
 
 /** Words typed must each start a word of the bank, branch, account name or number. */
 function matches(a: PaymentAccountDto, q: string | undefined): boolean {
@@ -58,7 +58,7 @@ function matches(a: PaymentAccountDto, q: string | undefined): boolean {
  * and Accounts, the branch picked from the bank list. Retired ones stay
  * listed here but buyers no longer see them.
  */
-export function PaymentAccountsPage({ search }: { search: CashSearch }) {
+export function PaymentAccountsPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const query = usePaymentAccountsAllQuery();
@@ -81,7 +81,7 @@ export function PaymentAccountsPage({ search }: { search: CashSearch }) {
         className="lg:max-w-xl"
         value={search.q}
         onSearch={(q) =>
-          void navigate({ to: '/cash/payment-accounts', search: { q } })
+          void navigate({ to: '/payments/accounts', search: { q } })
         }
         placeholder={t('paymentAccounts.search')}
       />

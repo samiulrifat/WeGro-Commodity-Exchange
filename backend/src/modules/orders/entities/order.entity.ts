@@ -29,7 +29,7 @@ import { OrderSide, OrderStatus, StopReason } from '../orders.enums';
 )
 @Check(
   'ck_orders_amounts',
-  `"quantity" > 0 AND "remaining" >= 0 AND "remaining" <= "quantity" AND "price" > 0 AND "locked" >= 0`,
+  `"quantity" > 0 AND "remaining" >= 0 AND "remaining" <= "quantity" AND "price" > 0`,
 )
 @Check(
   'ck_orders_ask',
@@ -84,10 +84,6 @@ export class Order {
   /** An ask's least kilograms to any one buyer; 0 for a bid. */
   @Column({ type: 'bigint', transformer: numericBigintTransformer, default: 0 })
   minQuantity: number;
-
-  /** A bid's money still held, fee included, in poisha; 0 for an ask. */
-  @Column({ type: 'bigint', transformer: bigintTransformer, default: 0 })
-  locked: bigint;
 
   /** Ends at the end of the day its owner chose (Dhaka time). */
   @Column({ type: 'timestamptz' })

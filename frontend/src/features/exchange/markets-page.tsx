@@ -8,7 +8,7 @@ import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
 import { StatusPill } from '@/components/status-pill';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import type { CashSearch } from '@/features/cash/cash-search';
+import type { ListSearch } from '@/lib/list-search';
 import { Change } from '@/features/prices/change';
 import { useKg, useNamed, usePrice } from './exchange-utils';
 
@@ -18,7 +18,7 @@ const PAGE_SIZE = 20;
  * Every product traded here, with its last price and the best bid and ask
  * waiting; each opens its order book.
  */
-export function MarketsPage({ search }: { search: CashSearch }) {
+export function MarketsPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const page = search.page ?? 1;

@@ -37,7 +37,7 @@ import {
 import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Textarea } from '@/components/ui/textarea';
 import { HistoryButton } from '@/features/audit/history-button';
-import { PillTabs } from '@/features/cash/cash-parts';
+import { PillTabs } from '@/components/step-dialog';
 import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { useFormat } from '@/i18n/use-format';
 import { useAppSelector } from '@/store/hooks';

@@ -12,8 +12,8 @@ import { PageHeader } from '@/components/page-header';
 import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import { PillTabs } from '@/features/cash/cash-parts';
-import { type CashSearch, tabOf } from '@/features/cash/cash-search';
+import { PillTabs } from '@/components/step-dialog';
+import { type ListSearch, tabOf } from '@/lib/list-search';
 import { useAppSelector } from '@/store/hooks';
 import { OrderCard, TradeRow } from './exchange-parts';
 
@@ -24,7 +24,7 @@ const TABS = ['open', 'closed'] as const;
  * Orders, open or ended, newest first: a trader's own, or everyone's for
  * the office. Found by product, and by trader for the office.
  */
-export function OrdersPage({ search }: { search: CashSearch }) {
+export function OrdersPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const office = isStaff(useAppSelector((s) => s.session.user!.role));
@@ -36,7 +36,7 @@ export function OrdersPage({ search }: { search: CashSearch }) {
     page,
     limit: PAGE_SIZE,
   });
-  const set = (patch: Partial<CashSearch>) =>
+  const set = (patch: Partial<ListSearch>) =>
     void navigate({
       to: '/exchange/orders',
       search: { ...search, ...patch, page: undefined },

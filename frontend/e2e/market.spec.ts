@@ -40,7 +40,7 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   test.setTimeout(360_000);
   const phone = info.project.name === 'phone';
   const KG = 100;
-  const market = await demoMarket(page, KG);
+  const market = await demoMarket(page);
   const problems: string[] = [];
   const check = async (where: string, bengali = false) => {
     problems.push(...(await a11yOn(page, where, phone)));
@@ -148,8 +148,8 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   const bid = page.getByRole('dialog');
   await bid.locator('#order-quantity').fill(String(KG));
   await bid.locator('#order-price').fill(market.price);
-  // What it costs, worked out by the ledger, shows before placing.
-  await expect(bid.locator('.bg-muted')).toBeVisible();
+  // A bid holds no money: the buyer pays WeGro for each trade.
+  await expect(bid.getByText(bn.exchange.placeText.bid)).toBeVisible();
   await check('buy order dialog', true);
   await bid
     .getByRole('button', { name: bn.exchange.confirm.bid, exact: true })

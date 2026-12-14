@@ -242,12 +242,11 @@ async function demoSellerReceipt(page: Page, quantity: number) {
  * Where a story trades the demo seller's crop to the demo buyer, set up
  * through the API: a product kept at the demo operator's site whose book is
  * empty, so the two orders can only meet each other; its price for the
- * day; and the demo buyer paid in enough (recorded by Accounts) for a bid
- * of `quantity` kg at that price. Gives the product, its quality measures,
+ * day. Gives the product, its quality measures,
  * the price, both people's names (which the other must never see) and the
  * demo seller's phone, which the operator looks them up by.
  */
-export async function demoMarket(page: Page, quantity: number) {
+export async function demoMarket(page: Page) {
   const { products, admin, siteName } = await demoSite(page);
   const buyer = await apiAs(page, 'buyer');
   let found: { product: Product; book: Book } | null = null;
@@ -264,20 +263,10 @@ export async function demoMarket(page: Page, quantity: number) {
   ).not.toBeNull();
   const { product, book } = found!;
   const price = book.referencePrice!;
-  const cost = await buyer<{ locked: string }>(
-    'GET',
-    `/orders/bid-cost?productCode=${product.code}&quantity=${quantity}&price=${price}`,
-  );
   const { fullName: buyerName } = await buyer<{ fullName: string }>(
     'GET',
     '/auth/me',
   );
-  const { available } = await buyer<{ available: string }>(
-    'GET',
-    '/me/balance',
-  );
-  const short = Math.ceil(Number(cost.locked) - Number(available));
-  if (short > 0) await payIn(page, buyer, short + 1000);
   const seller = await apiAs(page, 'seller');
   const me = await seller<{ phone: string; fullName: string }>(
     'GET',
@@ -295,32 +284,6 @@ export async function demoMarket(page: Page, quantity: number) {
     buyerName,
     siteName,
   };
-}
-
-/** `taka` paid in by `trader` with a slip, and recorded by Accounts. */
-async function payIn(page: Page, trader: Api, taka: number) {
-  const [account] = await trader<Array<{ id: string }>>(
-    'GET',
-    '/payment-accounts?for=balances',
-  );
-  const payIn = await trader<{ id: string }>('POST', '/pay-ins', undefined, {
-    paymentAccountId: account!.id,
-    amount: String(taka),
-    transferredOn: bdDay(0),
-    method: 'cash',
-    files: {
-      name: 'slip.pdf',
-      mimeType: 'application/pdf',
-      buffer: Buffer.from(
-        '%PDF-1.4\n1 0 obj<</Type/Catalog>>endobj\ntrailer<</Root 1 0 R>>\n%%EOF\n',
-      ),
-    },
-  });
-  const accounts = await apiAs(page, 'accounts');
-  await accounts('POST', `/pay-ins/${payIn.id}/record`, {
-    amount: String(taka),
-    statementReference: `E2E-${RUN}-${Date.now()}`,
-  });
 }
 
 /**
@@ -358,31 +321,6 @@ export async function demoSellerStock(page: Page): Promise<string> {
   const { receipt } = await demoSellerReceipt(page, 200);
   await page.context().clearCookies();
   return receipt;
-}
-
-/**
- * The demo buyer's bank details, entered and verified through the API if
- * they have none verified yet: money is only taken out to a verified account.
- */
-export async function demoBuyerBank(page: Page): Promise<void> {
-  const buyer = await apiAs(page, 'buyer');
-  const mine = await buyer<{ verified: object | null; pending: object | null }>(
-    'GET',
-    '/me/bank-account',
-  );
-  if (!mine.verified) {
-    if (!mine.pending) {
-      await buyer('PUT', '/me/bank-account', {
-        holderName: 'Demo Buyer',
-        accountNumber: '0987654321',
-        routingNumber: '200100405',
-      });
-    }
-    const { id } = await buyer<{ id: string }>('GET', '/auth/me');
-    const admin = await apiAs(page, 'admin');
-    await admin('POST', `/participants/${id}/bank-account/verify`);
-  }
-  await page.context().clearCookies();
 }
 
 /** Signs out through the account menu, as a person would, in either language. */

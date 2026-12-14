@@ -25,7 +25,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   MissingRole: HttpStatus.FORBIDDEN,
   NotAuthorized: HttpStatus.FORBIDDEN,
   NotSiteInspector: HttpStatus.FORBIDDEN,
-  NotYourWithdrawal: HttpStatus.FORBIDDEN,
   NotYourOrder: HttpStatus.FORBIDDEN,
   NotYourReceipt: HttpStatus.FORBIDDEN,
   NotABuyer: HttpStatus.FORBIDDEN,
@@ -41,7 +40,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
 
   // Conflicts with the current state: duplicates, wrong stage, already done.
   AccountAlreadyUsed: HttpStatus.CONFLICT,
-  DepositExists: HttpStatus.CONFLICT,
   InspectorUnchanged: HttpStatus.CONFLICT,
   QualityCheckExists: HttpStatus.CONFLICT,
   QualityCheckExpired: HttpStatus.CONFLICT,
@@ -52,7 +50,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   ParticipantAlreadyRegistered: HttpStatus.CONFLICT,
   ProductExists: HttpStatus.CONFLICT,
   ProductRegistryAlreadySet: HttpStatus.CONFLICT,
-  RefAlreadyUsed: HttpStatus.CONFLICT,
   ReceiptExists: HttpStatus.CONFLICT,
   ReceiptExpired: HttpStatus.CONFLICT,
   RecheckPending: HttpStatus.CONFLICT,
@@ -62,8 +59,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   StatusUnchanged: HttpStatus.CONFLICT,
   TermsUnchanged: HttpStatus.CONFLICT,
   WrongStatus: HttpStatus.CONFLICT,
-  WithdrawalExists: HttpStatus.CONFLICT,
-  WithdrawalNotRequested: HttpStatus.CONFLICT,
   OrderExists: HttpStatus.CONFLICT,
   OrderNotOpen: HttpStatus.CONFLICT,
   NotYetExpired: HttpStatus.CONFLICT,
@@ -75,8 +70,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   AlreadyTraded: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
-  InsufficientBalance: HttpStatus.UNPROCESSABLE_ENTITY,
-  InsufficientLocked: HttpStatus.UNPROCESSABLE_ENTITY,
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,
   OutsidePriceLimit: HttpStatus.UNPROCESSABLE_ENTITY,
   OffTick: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -95,7 +88,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   DuplicateRole: HttpStatus.UNPROCESSABLE_ENTITY,
 
   // Malformed input.
-  BadFeeSlabs: HttpStatus.BAD_REQUEST,
   InvalidExpiry: HttpStatus.BAD_REQUEST,
   InvalidMaxMatches: HttpStatus.BAD_REQUEST,
   InvalidQuantity: HttpStatus.BAD_REQUEST,
@@ -109,7 +101,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   // Deployment step missed: receipts cannot be issued until it is done.
   ProductRegistryNotSet: HttpStatus.INTERNAL_SERVER_ERROR,
   // A trade whose payment and credits don't add up: only a broken order book.
-  Unbalanced: HttpStatus.INTERNAL_SERVER_ERROR,
 };
 
 /** Every code a ledger refusal can carry: the contracts' errors and Solidity's own. */

@@ -1,5 +1,4 @@
 /** The order book end to end: orders, matching, settlement, anonymity. */
-import { randomBytes, randomInt } from 'node:crypto';
 import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../src/blockchain/chain-clock';
@@ -21,19 +20,6 @@ import { travel as chainTravel } from './support/chain-time';
 import { market } from './support/market';
 import { type Person, registerPerson } from './support/people';
 
-const RUN = randomBytes(4).toString('hex').toUpperCase();
-
-/** A minimal JPEG (structure only). */
-function jpeg(label: string): Buffer {
-  return Buffer.concat([
-    Buffer.from([0xff, 0xd8, 0xff, 0xe0, 0x00, 0x07]),
-    Buffer.from('JFIF\0', 'latin1'),
-    Buffer.from([0xff, 0xda, 0x00, 0x04, 0x01, 0x02]),
-    Buffer.from(label, 'latin1'),
-    Buffer.from([0xff, 0xd9]),
-  ]);
-}
-
 /** Taka as a number of poisha, for sums. */
 const poisha = (taka: string) => Math.round(Number(taka) * 100);
 
@@ -42,7 +28,6 @@ interface Order {
   status: string;
   remaining: number;
   filled: number;
-  locked: string;
   stopReason: string | null;
   owner?: { id: string };
 }
@@ -56,8 +41,6 @@ describe('The order book (node + database)', () => {
   let mitu: Person;
   let m: ReturnType<typeof market>;
   let product: string;
-  let balanceAccount: string;
-  let refs = 0;
 
   const as = (token: string) => ({
     get: (path: string) =>
@@ -71,35 +54,6 @@ describe('The order book (node + database)', () => {
   async function day(offset = 0): Promise<string> {
     const now = await chain.app.get(ChainClock).now();
     return bdDate(new Date(now.getTime() + offset * 86_400_000));
-  }
-
-  const balance = async (token: string) => {
-    const b = (await as(token).get('/me/balance').expect(200)).body.data as {
-      available: string;
-      locked: string;
-    };
-    return { available: poisha(b.available), locked: poisha(b.locked) };
-  };
-
-  /** Money paid in, recorded by Accounts and approved by the super admin. */
-  async function fund(token: string, amount: string): Promise<void> {
-    const sent = await http
-      .post('/api/pay-ins')
-      .auth(token, { type: 'bearer' })
-      .field('paymentAccountId', balanceAccount)
-      .field('amount', amount)
-      .field('transferredOn', bdDate(new Date()))
-      .field('method', 'cash')
-      .field('reference', 'Counter slip')
-      .attach('files', jpeg(`slip-${randomInt(1e9)}`), 'slip.jpg')
-      .expect(201);
-    const id = sent.body.data.id as string;
-    await as(t.accounts)
-      .post(`/pay-ins/${id}/record`, {
-        statementReference: `ORD-${RUN}-${++refs}`,
-        amount,
-      })
-      .expect(200);
   }
 
   const bid = (
@@ -163,16 +117,6 @@ describe('The order book (node + database)', () => {
         .getRepository(User)
         .findOneByOrFail({ role: r, isDemo: true });
     }
-    balanceAccount = (
-      await as(t.accounts)
-        .post('/payment-accounts', {
-          routingNumber: '200100405',
-          accountName: 'EXCHANGE TRADERS ACCOUNT',
-          accountNumber: String(randomInt(1e9, 1e10)),
-          holdsBalances: true,
-        })
-        .expect(201)
-    ).body.data.id as string;
     m = market(
       as,
       { t, sellerId: user.seller.id, operatorId: user.warehouse.id },
@@ -180,8 +124,6 @@ describe('The order book (node + database)', () => {
     );
     product = await m.product('MAIZE');
     mitu = await registerPerson(http, as, t.admin, 'buyer', 'Mitu Order Buyer');
-    await fund(t.buyer, '100000');
-    await fund(mitu.token, '20000');
   });
 
   afterAll(async () => {
@@ -285,10 +227,6 @@ describe('The order book (node + database)', () => {
       });
       // Whole units of 100 kg.
       await bid(t.buyer, 150, '30', end).expect(400);
-      expect(await code(bid(mitu.token, 1000, '30', end), 422)).toMatchObject({
-        code: 'ORDER_BALANCE_SHORT',
-        details: { available: '20000.00' },
-      });
 
       const receipt = await m.receipt({ quantity: 1000 });
       // Only its holder sells it.
@@ -308,9 +246,6 @@ describe('The order book (node + database)', () => {
         (await code(ask(t.seller, receipt, 100, '30', await day(200)), 422))
           .code,
       ).toBe('ORDER_END_INVALID');
-      await as(t.buyer)
-        .get('/orders/bid-cost?productCode=X&quantity=100&price=30')
-        .expect(404);
       // Nothing refused was kept.
       expect(
         (await as(t.buyer).get('/orders').expect(200)).body.meta.total,
@@ -320,23 +255,10 @@ describe('The order book (node + database)', () => {
 
   describe('trading', () => {
     let bidId: string;
-    let held: number;
     let newReceipt: string;
     let sellerReceipt: string;
 
-    it('holds a bid’s money and fee while it waits; the book shows prices and kilograms, never who', async () => {
-      const cost = (
-        await as(t.buyer)
-          .get(
-            `/orders/bid-cost?productCode=${product}&quantity=1000&price=29.50`,
-          )
-          .expect(200)
-      ).body.data as { total: string; fee: string; locked: string };
-      expect(cost.total).toBe('29500.00');
-      expect(poisha(cost.locked)).toBe(poisha(cost.total) + poisha(cost.fee));
-      held = poisha(cost.locked);
-
-      const before = await balance(t.buyer);
+    it('takes a bid with no money held; the book shows prices and kilograms, never who', async () => {
       const placed = (
         await bid(t.buyer, 1000, '29.50', await day(7)).expect(201)
       ).body.data as Order & { endsOn: string; txHash: string };
@@ -347,16 +269,12 @@ describe('The order book (node + database)', () => {
         quantity: 1000,
         remaining: 1000,
         filled: 0,
-        locked: cost.locked,
         price: '29.50',
         endsOn: await day(7),
       });
       expect(placed.txHash).toMatch(/^0x[0-9a-f]{64}$/);
       expect(placed.owner).toBeUndefined();
-      expect(await balance(t.buyer)).toEqual({
-        available: before.available - held,
-        locked: before.locked + held,
-      });
+      expect(placed).not.toHaveProperty('locked');
 
       const book = await http.get(`/api/products/${product}/book`).expect(200);
       expect(book.body.data.bids).toEqual([
@@ -372,7 +290,6 @@ describe('The order book (node + database)', () => {
 
     it('trades an ask that meets it at once, at the waiting bid’s price, and settles both sides', async () => {
       sellerReceipt = await m.receipt({ quantity: 5000 });
-      const sellerBefore = await balance(t.seller);
       const placed = (
         await ask(t.seller, sellerReceipt, 600, '29.00', await day(7)).expect(
           201,
@@ -396,7 +313,9 @@ describe('The order book (node + database)', () => {
         buy: { orderId: bidId },
       });
       expect(mine.sell).toBeUndefined();
-      expect(poisha(mine.net)).toBe(17_700_00 + poisha(mine.buy.fee));
+      // No fee on either side, and no net: the price is all there is.
+      expect(mine).not.toHaveProperty('net');
+      expect(mine.buy).not.toHaveProperty('fee');
       newReceipt = mine.buy.receiptId;
 
       const sold = (await as(t.seller).get('/trades').expect(200)).body.data[0];
@@ -424,19 +343,13 @@ describe('The order book (node + database)', () => {
       expect(office.mySide).toBeUndefined();
       await as(mitu.token).get(`/trades/${mine.id}`).expect(404);
 
-      // The seller is credited the total less their fee.
-      expect((await balance(t.seller)).available).toBe(
-        sellerBefore.available + poisha(sold.net),
-      );
-      // What is left of the bid waits, holding the rest of its money.
+      // What is left of the bid waits.
       const left = await order(t.buyer, bidId);
       expect(left).toMatchObject({
         status: 'open',
         remaining: 400,
         filled: 600,
       });
-      held -= poisha(mine.net);
-      expect(poisha(left.locked)).toBe(held);
       // Both sides hear of it: the waiting bid's owner of the part that
       // traded, and the seller, whose order did it, that theirs is filled.
       const told = async (token: string) =>
@@ -545,20 +458,14 @@ describe('The order book (node + database)', () => {
       await as(t.buyer).post(`/orders/${resale.id}/cancel`).expect(200);
     });
 
-    it('lets the owner cancel what is left, releasing its money', async () => {
+    it('lets the owner cancel what is left', async () => {
       await as(mitu.token).post(`/orders/${bidId}/cancel`).expect(404);
-      const before = await balance(t.buyer);
       const cancelled = (
         await as(t.buyer).post(`/orders/${bidId}/cancel`).expect(200)
       ).body.data as Order;
       expect(cancelled).toMatchObject({
         status: 'cancelled',
         remaining: 400,
-        locked: '0.00',
-      });
-      expect(await balance(t.buyer)).toEqual({
-        available: before.available + held,
-        locked: before.locked - held,
       });
       const again = await as(t.buyer)
         .post(`/orders/${bidId}/cancel`)
@@ -590,28 +497,6 @@ describe('The order book (node + database)', () => {
           .expect(200)
       ).body.meta.total;
       expect(office).toBe(0);
-    });
-
-    it('shows each move of the money on the trader’s statement', async () => {
-      await chain.app.get(EventIndexerService).catchUp();
-      const kinds = async (token: string) =>
-        (
-          (await as(token).get('/me/statement?limit=100').expect(200)).body
-            .data as Array<{
-            kind: string;
-            recordType: string;
-            recordId: string;
-          }>
-        ).map((e) => `${e.kind} ${e.recordType}`);
-      const buyer = await kinds(t.buyer);
-      expect(buyer).toEqual(
-        expect.arrayContaining([
-          'order-held order',
-          'trade-paid trade',
-          'order-released order',
-        ]),
-      );
-      expect(await kinds(t.seller)).toContain('trade-credited trade');
     });
   });
 
@@ -655,13 +540,9 @@ describe('The order book (node + database)', () => {
   });
 
   describe('ending', () => {
-    it('ends orders past their last day, releasing what they held', async () => {
-      const before = await balance(mitu.token);
+    it('ends orders past their last day', async () => {
       const placed = (await bid(mitu.token, 100, '28', await day()).expect(201))
         .body.data as Order;
-      expect((await balance(mitu.token)).available).toBeLessThan(
-        before.available,
-      );
       // Not yet.
       await chain.app.get(OrderExpiryJob).run();
       expect((await order(mitu.token, placed.id)).status).toBe('open');
@@ -670,13 +551,10 @@ describe('The order book (node + database)', () => {
       await chain.app.get(OrderExpiryJob).run();
       expect(await order(mitu.token, placed.id)).toMatchObject({
         status: 'expired',
-        locked: '0.00',
       });
-      expect(await balance(mitu.token)).toEqual(before);
     });
 
     it('stops a waiting bid whose owner lost access when an ask meets it', async () => {
-      await fund(mitu.token, '5000');
       const end = await day(7);
       // The opening day has passed: the limit follows the last price.
       const placed = (await bid(mitu.token, 100, '29.70', end).expect(201)).body
@@ -695,7 +573,6 @@ describe('The order book (node + database)', () => {
       expect(await order(t.auditor, placed.id)).toMatchObject({
         status: 'stopped',
         stopReason: 'owner_not_verified',
-        locked: '0.00',
       });
       await as(t.seller).post(`/orders/${waiting.id}/cancel`).expect(200);
     });
@@ -763,7 +640,6 @@ describe('The order book (node + database)', () => {
       });
 
       // Two trades today: 100 kg at 29.80, then 100 kg at 29.90.
-      await fund(t.buyer, '10000');
       const receipt = await m.receipt({ quantity: 200 });
       const end = await day(7);
       await ask(t.seller, receipt, 100, '29.80', end).expect(201);
@@ -824,66 +700,6 @@ describe('The order book (node + database)', () => {
     });
   });
 
-  describe('trading fees', () => {
-    it('shows the slabs to everyone in the exchange; only the super admin changes them', async () => {
-      type Slab = { upTo: string | null; fee: string };
-      const before = (await as(t.buyer).get('/trading-fees').expect(200)).body
-        .data.slabs as Slab[];
-      expect(before.at(-1)!.upTo).toBeNull();
-      await as(t.seller).get('/trading-fees').expect(200);
-      await as(t.auditor).get('/trading-fees').expect(200);
-      await as(t.warehouse).get('/trading-fees').expect(403);
-
-      const slabs = [
-        { upTo: '1000', fee: '5' },
-        { upTo: '100000', fee: '50' },
-        { fee: '200' },
-      ];
-      await as(t.admin).put('/trading-fees', { slabs }).expect(403);
-      // Caps that do not rise, a zero cap, a capped last slab: refused
-      // before the ledger is asked.
-      for (const bad of [
-        [{ upTo: '1000', fee: '5' }, { upTo: '1000', fee: '6' }, { fee: '7' }],
-        [{ upTo: '0', fee: '5' }, { fee: '7' }],
-        [
-          { upTo: '1000', fee: '5' },
-          { upTo: '5000', fee: '7' },
-        ],
-      ]) {
-        const refused = await as(t.super_admin)
-          .put('/trading-fees', { slabs: bad })
-          .expect(422);
-        expect(refused.body.code).toBe('FEE_SLABS_INVALID');
-      }
-      await as(t.super_admin).put('/trading-fees', { slabs: [] }).expect(400);
-      await as(t.super_admin)
-        .put('/trading-fees', { slabs: [{ fee: 'free' }] })
-        .expect(400);
-
-      const set = await as(t.super_admin)
-        .put('/trading-fees', { slabs })
-        .expect(200);
-      expect(set.body.data.slabs).toEqual([
-        { upTo: '1000.00', fee: '5.00' },
-        { upTo: '100000.00', fee: '50.00' },
-        { upTo: null, fee: '200.00' },
-      ]);
-      // A bid's cost follows at once: ৳3,000 is in the second slab.
-      const cost = await as(t.buyer)
-        .get(`/orders/bid-cost?productCode=${product}&quantity=100&price=30`)
-        .expect(200);
-      expect(cost.body.data).toMatchObject({ total: '3000.00', fee: '50.00' });
-
-      // Back as they were, for what follows.
-      await as(t.super_admin)
-        .put('/trading-fees', { slabs: before })
-        .expect(200);
-      expect(
-        (await as(t.buyer).get('/trading-fees').expect(200)).body.data.slabs,
-      ).toEqual(before);
-    });
-  });
-
   describe('the ledger', () => {
     it('agrees with every order', async () => {
       expect(
@@ -891,17 +707,14 @@ describe('The order book (node + database)', () => {
       ).toEqual([]);
     });
 
-    it('rebuilds orders, trades, prices and balances the same from the ledger', async () => {
+    it('rebuilds orders, trades and prices the same from the ledger', async () => {
       const snapshot = async () => ({
         orders: await db.query(
-          'SELECT id, status, remaining, locked, stop_reason, placed_at, closed_at FROM orders ORDER BY id',
+          'SELECT id, status, remaining, stop_reason, placed_at, closed_at FROM orders ORDER BY id',
         ),
         trades: await db.query('SELECT * FROM trades ORDER BY id'),
         markets: await db.query(
           'SELECT product_code, opening_price, last_price, previous_close, last_trade_day, traded FROM product_markets ORDER BY product_code',
-        ),
-        balances: await db.query(
-          'SELECT participant_id, available, locked FROM cash_balances ORDER BY participant_id',
         ),
       });
       const indexer = chain.app.get(EventIndexerService);

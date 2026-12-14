@@ -23,10 +23,7 @@ import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser, PublicPrices, Roles } from '../auth/decorators';
 import { Role } from '../users/roles';
 import {
-  BidCostDto,
-  BidCostQueryDto,
   BookQueryDto,
-  FeeScheduleDto,
   ListMarketsQueryDto,
   ListOrdersQueryDto,
   ListTradesQueryDto,
@@ -37,7 +34,6 @@ import {
   PlaceBidDto,
   PriceHistoryDto,
   PriceHistoryQueryDto,
-  SetFeeSlabsDto,
   SetOpeningPriceDto,
   TradeDto,
 } from './dto/orders.dto';
@@ -122,39 +118,6 @@ export class OrdersController {
     return this.market.setOpeningPrice(actor, code, dto.price);
   }
 
-  @Get('trading-fees')
-  @Roles(...TRADERS, ...OFFICE)
-  @ApiOkResponse({
-    type: FeeScheduleDto,
-    description: 'The fee each side of a trade pays, by the trade total',
-  })
-  fees(): Promise<FeeScheduleDto> {
-    return this.market.feeSchedule();
-  }
-
-  @Put('trading-fees')
-  @Roles(Role.SUPER_ADMIN)
-  @ApiOkResponse({
-    type: FeeScheduleDto,
-    description: 'For trades from now on; orders waiting pay them too',
-  })
-  setFees(
-    @CurrentUser() actor: AuthUser,
-    @Body() dto: SetFeeSlabsDto,
-  ): Promise<FeeScheduleDto> {
-    return this.market.setFeeSchedule(actor, dto);
-  }
-
-  @Get('orders/bid-cost')
-  @Roles(...TRADERS)
-  @ApiOkResponse({
-    type: BidCostDto,
-    description: "What a bid would hold: its total and the buyer's fee",
-  })
-  bidCost(@Query() q: BidCostQueryDto): Promise<BidCostDto> {
-    return this.market.bidCost(q.productCode, q.quantity, q.price);
-  }
-
   // --- Orders ---
 
   @Post('orders/bids')
@@ -162,7 +125,7 @@ export class OrdersController {
   @ApiCreatedResponse({
     type: OrderDto,
     description:
-      'On the ledger, its money and fee held; it trades at once with any asks it meets, and the rest waits',
+      'On the ledger; it trades at once with any asks it meets, and the rest waits. The buyer pays WeGro for each trade',
   })
   placeBid(
     @CurrentUser() actor: AuthUser,

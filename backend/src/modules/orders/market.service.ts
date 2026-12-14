@@ -21,15 +21,12 @@ import { CatalogService } from '../catalog/catalog.service';
 import { Product } from '../products/entities/product.entity';
 import { ProductStatus } from '../products/product.enums';
 import type {
-  BidCostDto,
   BookLevelDto,
   DayPricesDto,
-  FeeScheduleDto,
   ListMarketsQueryDto,
   MarketDto,
   OrderBookDto,
   PriceHistoryDto,
-  SetFeeSlabsDto,
 } from './dto/orders.dto';
 import { ProductMarket } from './entities/product-market.entity';
 import { OrderSide, PriceRange, RANGE_DAYS } from './orders.enums';
@@ -299,73 +296,6 @@ export class MarketService {
     );
     await this.applier.apply(result);
     return this.book(code, 10);
-  }
-
-  /** The fee slabs as the ledger has them now: one read, always current. */
-  async feeSchedule(): Promise<FeeScheduleDto> {
-    const [caps, fees] = await this.contracts.get('OrderBook').getFeeSlabs();
-    return {
-      slabs: fees.map((fee, i) => ({
-        upTo: i < caps.length ? poishaToTaka(caps[i]) : null,
-        fee: poishaToTaka(fee),
-      })),
-    };
-  }
-
-  /** The super admin sets the slabs; each trade pays the fees of its time. */
-  async setFeeSchedule(
-    actor: AuthUser,
-    dto: SetFeeSlabsDto,
-  ): Promise<FeeScheduleDto> {
-    const last = dto.slabs[dto.slabs.length - 1];
-    const caps = dto.slabs
-      .slice(0, -1)
-      .map((x) => (x.upTo ? takaToPoisha(x.upTo) : 0n));
-    const rising = caps.every((c, i) => c > 0n && (i === 0 || c > caps[i - 1]));
-    if (!rising || (last.upTo !== undefined && last.upTo !== null)) {
-      throw new UnprocessableEntityException({
-        message:
-          'Each slab but the last needs a cap above the one before; the last has none',
-        code: ErrorCode.FEE_SLABS_INVALID,
-      });
-    }
-    const fees = dto.slabs.map((x) => takaToPoisha(x.fee));
-    const result = await this.tx.send(actor.keyIndex, 'OrderBook', (c) =>
-      c.setFeeSlabs.populateTransaction(caps, fees),
-    );
-    await this.applier.apply(result);
-    return this.feeSchedule();
-  }
-
-  /** What a bid of `quantity` kg at `price` holds: its total and the fee. */
-  async bidCost(
-    code: string,
-    quantity: number,
-    priceTaka: string,
-  ): Promise<BidCostDto> {
-    await this.product(code);
-    const { total, fee } = await this.cost(
-      code,
-      quantity,
-      takaToPoisha(priceTaka),
-    );
-    return {
-      total: poishaToTaka(total),
-      fee: poishaToTaka(fee),
-      locked: poishaToTaka(total + fee),
-    };
-  }
-
-  /** The ledger's own reckoning, at today's fee slabs. */
-  async cost(
-    code: string,
-    quantity: number,
-    price: bigint,
-  ): Promise<{ total: bigint; fee: bigint }> {
-    const [total, fee] = await this.contracts
-      .get('OrderBook')
-      .bidCost(codeToBytes32(code), quantity, price);
-    return { total, fee };
   }
 
   /**

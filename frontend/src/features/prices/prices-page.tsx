@@ -11,7 +11,7 @@ import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
 import { StatCard } from '@/components/stat-card';
 import { EmptyState, ErrorState, LoadingState } from '@/components/states';
-import type { CashSearch } from '@/features/cash/cash-search';
+import type { ListSearch } from '@/lib/list-search';
 import { Levels } from '@/features/exchange/book-page';
 import { useKg, useNamed, usePrice } from '@/features/exchange/exchange-utils';
 import { MarketCard } from '@/features/exchange/markets-page';
@@ -29,7 +29,7 @@ const LEVELS = 5;
  * Open to anyone, without signing in: every product's price today, its
  * change from the previous close, the best bid and ask and what traded.
  */
-export function PricesPage({ search }: { search: CashSearch }) {
+export function PricesPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const page = search.page ?? 1;

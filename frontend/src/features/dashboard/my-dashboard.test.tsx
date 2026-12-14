@@ -44,7 +44,6 @@ const order = (over: object = {}) => ({
   filled: 100,
   remaining: 900,
   minQuantity: 100,
-  locked: '0.00',
   endsOn: '2026-12-20',
   expiresAt: '2026-12-20T17:59:59Z',
   placedAt: '2026-12-08T04:00:00Z',
@@ -63,8 +62,7 @@ const trade = (over: object = {}) => ({
   tradedAt: '2026-12-08T05:00:00Z',
   txHash: '0xdef',
   mySide: 'sold',
-  net: '3000.00',
-  sell: { orderId: 'o1', receiptId: '0x1', fee: '50.00' },
+  sell: { orderId: 'o1', receiptId: '0x1' },
   ...over,
 });
 
@@ -84,7 +82,6 @@ const receipt = (over: object = {}) => ({
 
 const trading = (over: Partial<TradingDto> = {}): TradingDto =>
   ({
-    balance: { available: '12500.00', locked: '3000.00', awaiting: '0.00' },
     openOrders: { total: 7, latest: [order()] },
     recentTrades: { total: 1, latest: [trade()] },
     receipts: { total: 2, kg: 1400, endingFirst: [receipt()] },
@@ -155,17 +152,11 @@ async function show(role: Role, d: MyDashboardDto | (() => object)) {
 }
 
 describe('a trader’s own dashboard', () => {
-  it('shows their money, what waits, open orders, trades and receipts', async () => {
+  it('shows what waits, open orders, trades and receipts, and no money', async () => {
     await show(
       'seller',
       mine({
-        trading: trading({
-          balance: {
-            available: '12500.00',
-            locked: '3000.00',
-            awaiting: '5000.00',
-          },
-        }),
+        trading: trading(),
         deadlines: ['my-receipts.ending', 'my-qcs.to-bring'],
         queues: [
           queue({
@@ -207,23 +198,16 @@ describe('a trader’s own dashboard', () => {
       }),
     );
     expect(
-      (await screen.findByText('Available')).previousSibling?.textContent,
-    ).toMatch(/^৳\s?12,500$/);
-    expect(screen.getByText('Set Aside').previousSibling?.textContent).toMatch(
-      /^৳\s?3,000$/,
-    );
-    expect(screen.getByText('Open Orders').previousSibling?.textContent).toBe(
-      '7',
-    );
+      (await screen.findByText('Open Orders')).previousSibling?.textContent,
+    ).toBe('7');
+    expect(screen.getByText('Trades').previousSibling?.textContent).toBe('1');
+    expect(
+      screen.getAllByText('Receipts')[0]!.previousSibling?.textContent,
+    ).toBe('2');
+    expect(screen.queryByText('Available')).toBeNull();
     expect(
       screen.getAllByText('Crop in Store')[0]!.previousSibling?.textContent,
     ).toBe('1,400 kg');
-    expect(
-      screen.getByText(/5,000 paid in and being checked by Accounts\./),
-    ).toBeTruthy();
-    expect(
-      screen.getByRole('link', { name: /Open My Money/ }).getAttribute('href'),
-    ).toBe('/money');
 
     // What waits: worded from its values, linked to each item and its list.
     const waiting = screen.getByText('Waiting for You').closest('section')!;
@@ -282,7 +266,7 @@ describe('a trader’s own dashboard', () => {
     expect(
       within(trades).getByRole('link', { name: /Open the List$/ }),
     ).toBeTruthy();
-    expect(within(trades).getByText(/^৳\s?3,000$/)).toBeTruthy();
+    expect(within(trades).getByText(/^৳\s?3,050$/)).toBeTruthy();
 
     // Their receipts, the term ending first first.
     const receipts = screen.getByText('Your Receipts').closest('section')!;
@@ -311,7 +295,6 @@ describe('a trader’s own dashboard', () => {
         queues: [queue({}), queue({ key: 'my-receipts.ending' })],
         deadlines: ['my-receipts.ending'],
         trading: trading({
-          balance: { available: '0.00', locked: '0.00', awaiting: '0.00' },
           openOrders: { total: 0, latest: [] },
           recentTrades: { total: 0, latest: [] },
           receipts: { total: 0, kg: 0, endingFirst: [] },
@@ -367,7 +350,7 @@ describe('a trader’s own dashboard', () => {
     await applyLanguage('bn');
     try {
       await renderPage(<MyDashboardPage />, '/dashboard');
-      expect(await screen.findByText('ব্যবহারযোগ্য')).toBeTruthy();
+      expect(await screen.findByText('খোলা অর্ডার')).toBeTruthy();
       expect(
         screen.getByRole('link', {
           name: 'Bogura Central-এ ৩০০ কেজি ভুট্টা, বগুড়া',
@@ -392,7 +375,7 @@ describe('a trader’s own dashboard', () => {
     await userEvent.click(
       await screen.findByRole('button', { name: /Try Again/ }),
     );
-    expect(await screen.findByText('Available')).toBeTruthy();
+    expect(await screen.findByText('Open Orders')).toBeTruthy();
     await userEvent.click(screen.getByRole('button', { name: /Refresh/ }));
     await waitFor(() =>
       expect(

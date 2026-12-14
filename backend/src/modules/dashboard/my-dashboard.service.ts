@@ -3,7 +3,6 @@ import { DataSource } from 'typeorm';
 import { ChainClock } from '../../blockchain/chain-clock';
 import { bdDate } from '../../common/time/bd-dates';
 import type { AuthUser } from '../auth/auth-user';
-import { CashService } from '../cash/cash.service';
 import {
   ListOrdersQueryDto,
   ListTradesQueryDto,
@@ -41,7 +40,7 @@ interface QueueRow {
 
 /**
  * The dashboard of someone outside the office: what waits for them, and
- * their own picture. A buyer or seller sees their balance, open orders,
+ * their own picture. A buyer or seller sees their open orders,
  * latest trades and the receipts they hold; an operator sees their site,
  * an inspector the sites they cover, with what waits there. Built from the
  * same services as their own pages, so each sees only what those show
@@ -52,7 +51,6 @@ export class MyDashboardService {
   constructor(
     private readonly dataSource: DataSource,
     private readonly clock: ChainClock,
-    private readonly cash: CashService,
     private readonly orders: OrdersService,
     private readonly warehouse: WarehouseService,
   ) {}
@@ -112,8 +110,7 @@ export class MyDashboardService {
   }
 
   private async trading(actor: AuthUser): Promise<TradingDto> {
-    const [balance, orders, trades, receipts, [held]] = await Promise.all([
-      this.cash.balance(actor),
+    const [orders, trades, receipts, [held]] = await Promise.all([
       this.orders.list(
         actor,
         query(ListOrdersQueryDto, { status: OrderListStatus.OPEN }),
@@ -130,7 +127,6 @@ export class MyDashboardService {
       ),
     ]);
     return {
-      balance,
       openOrders: { total: orders.meta.total, latest: orders.items },
       recentTrades: { total: trades.meta.total, latest: trades.items },
       receipts: {

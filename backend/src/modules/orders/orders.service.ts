@@ -32,8 +32,7 @@ import {
   isPastDay,
 } from '../../common/time/bd-dates';
 import type { AuthUser } from '../auth/auth-user';
-import { amountOf } from '../cash/statement.service';
-import { CashBalance } from '../cash/entities/cash-balance.entity';
+import { amountOf } from '../../common/search/amount';
 import { Product } from '../products/entities/product.entity';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PeopleNames } from '../users/people-names';
@@ -94,8 +93,6 @@ export class OrdersService {
     @InjectRepository(User) private readonly users: Repository<User>,
     @InjectRepository(WarehouseReceipt)
     private readonly receipts: Repository<WarehouseReceipt>,
-    @InjectRepository(CashBalance)
-    private readonly balances: Repository<CashBalance>,
     private readonly market: MarketService,
     private readonly clock: ChainClock,
     private readonly people: PeopleNames,
@@ -106,7 +103,7 @@ export class OrdersService {
 
   // --- Placing and cancelling ---
 
-  /** A verified buyer bids: the money for it and the fee are held. */
+  /** A verified buyer bids; they pay WeGro for each trade it makes. */
   async placeBid(actor: AuthUser, dto: PlaceBidDto): Promise<OrderDto> {
     const user = await this.verified(actor.id);
     if (!user || !holdsRole(user, Role.BUYER)) {
@@ -121,24 +118,6 @@ export class OrdersService {
     await this.market.checkPrice(product, price, now);
     const expiresAt = this.end(dto.endsOn, now, null);
     await this.checkOwn(actor.id, product.code, OrderSide.BID, price, now);
-    const { total, fee } = await this.market.cost(
-      product.code,
-      dto.quantity,
-      price,
-    );
-    const available =
-      (await this.balances.findOneBy({ participantId: actor.id }))?.available ??
-      0n;
-    if (total + fee > available) {
-      throw new UnprocessableEntityException({
-        message: `This bid holds ${poishaToTaka(total + fee)} with the fee; ${poishaToTaka(available)} is available`,
-        code: ErrorCode.ORDER_BALANCE_SHORT,
-        details: {
-          needed: poishaToTaka(total + fee),
-          available: poishaToTaka(available),
-        },
-      });
-    }
     return this.place(
       actor,
       {
@@ -625,7 +604,6 @@ export class OrdersService {
         filled: o.quantity - o.remaining,
         remaining: o.remaining,
         minQuantity: o.minQuantity,
-        locked: poishaToTaka(o.locked),
         endsOn: bdLastDay(seconds(o.expiresAt)),
         expiresAt: o.expiresAt,
         placedAt: o.placedAt,
@@ -657,16 +635,8 @@ export class OrdersService {
     const person = (id: string) => ({ id, fullName: names.get(id) ?? '' });
     return rows.map((t) => {
       const p = products.get(t.productCode)!;
-      const buy = {
-        orderId: t.bidId,
-        receiptId: t.newReceiptId.trim(),
-        fee: poishaToTaka(t.buyerFee),
-      };
-      const sell = {
-        orderId: t.askId,
-        receiptId: t.receiptId.trim(),
-        fee: poishaToTaka(t.sellerFee),
-      };
+      const buy = { orderId: t.bidId, receiptId: t.newReceiptId.trim() };
+      const sell = { orderId: t.askId, receiptId: t.receiptId.trim() };
       const base = {
         id: t.id,
         product: { code: p.code, name: p.name, nameBn: p.nameBn },
@@ -685,18 +655,8 @@ export class OrdersService {
         };
       }
       return t.buyerId === actor.id
-        ? {
-            ...base,
-            mySide: 'bought' as const,
-            net: poishaToTaka(t.total + t.buyerFee),
-            buy,
-          }
-        : {
-            ...base,
-            mySide: 'sold' as const,
-            net: poishaToTaka(t.total - t.sellerFee),
-            sell,
-          };
+        ? { ...base, mySide: 'bought' as const, buy }
+        : { ...base, mySide: 'sold' as const, sell };
     });
   }
 }

@@ -124,36 +124,28 @@ function Trading({
   const { t } = useTranslation();
   const fmt = useFormat();
   const kg = useKg();
-  const b = x.balance;
   return (
     <>
       <div className="grid gap-3">
         <div className="grid grid-cols-2 gap-3 sm:gap-4 xl:grid-cols-4">
           <StatCard
             tone="positive"
-            value={fmt.taka(b.available)}
-            label={t('dashboard.my.available')}
+            value={fmt.number(x.openOrders.total)}
+            label={t('dashboard.my.openOrders')}
           />
           <StatCard
             tone="total"
-            value={fmt.taka(b.locked)}
-            label={t('dashboard.my.setAside')}
+            value={fmt.number(x.recentTrades.total)}
+            label={t('dashboard.my.trades')}
           />
           <StatCard
-            value={fmt.number(x.openOrders.total)}
-            label={t('dashboard.my.openOrders')}
+            value={fmt.number(x.receipts.total)}
+            label={t('dashboard.my.receipts')}
           />
           <StatCard
             value={kg(x.receipts.kg)}
             label={t('dashboard.my.inStore')}
           />
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <p className="text-sm text-muted-foreground">
-            {Number(b.awaiting) > 0 &&
-              t('dashboard.my.awaiting', { amount: fmt.taka(b.awaiting) })}
-          </p>
-          <ListLink to="/money">{t('dashboard.my.openMoney')}</ListLink>
         </div>
       </div>
       <WaitingSection queues={d.queues} deadlines={d.deadlines} />

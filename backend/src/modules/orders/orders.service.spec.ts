@@ -41,9 +41,7 @@ function setup(
     findOneBy: jest.fn((where: { id: string }) => {
       const row = rows.get(where.id);
       return Promise.resolve(
-        row
-          ? { locked: 0n, ...row, status: OrderStatus.OPEN, placedAt: NOW }
-          : null,
+        row ? { ...row, status: OrderStatus.OPEN, placedAt: NOW } : null,
       );
     }),
     createQueryBuilder: jest.fn(() => fakeQueryBuilder().qb),
@@ -63,7 +61,6 @@ function setup(
   const market = {
     product: jest.fn(() => Promise.resolve(product)),
     checkPrice: jest.fn(() => Promise.resolve()),
-    cost: jest.fn(() => Promise.resolve({ total: 3_000_000n, fee: 25_000n })),
     unitOf: () => ({
       priceUnit: 'KG',
       priceUnitSymbol: 'kg',
@@ -104,9 +101,6 @@ function setup(
       ),
     ),
   });
-  const balances = fakeRepo({
-    findOneBy: jest.fn(() => Promise.resolve({ available: 10_000_000n })),
-  });
   const paused = over.paused ?? (() => false);
   const tx = fakeTx((call) => {
     if (over.fails?.(call.method)) throw new Error('node went away');
@@ -128,7 +122,6 @@ function setup(
     fakeRepo({ findBy: jest.fn(() => Promise.resolve([product])) }) as never,
     users as never,
     receipts as never,
-    balances as never,
     market as never,
     fakeClock(NOW) as never,
     { names: jest.fn(() => Promise.resolve(new Map())) } as never,
@@ -136,7 +129,7 @@ function setup(
     tx.tx as never,
     applier as never,
   );
-  return { service, me, rows, orders, tx, applier, market, balances };
+  return { service, me, rows, orders, tx, applier, market };
 }
 
 const bid = {

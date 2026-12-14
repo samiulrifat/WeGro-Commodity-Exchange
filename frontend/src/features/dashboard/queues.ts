@@ -7,8 +7,6 @@ export const QUEUE_KEYS = [
   'sites.no-inspector',
   'releases.disputed',
   'surveillance.open',
-  'pay-ins.to-record',
-  'withdrawals.to-pay',
   // A buyer's or seller's own.
   'my-collections.at-gate',
   'my-receipts.to-choose',
@@ -47,8 +45,6 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
     search: { tab: 'disputed' },
   },
   'surveillance.open': { to: '/surveillance' },
-  'pay-ins.to-record': { to: '/cash' },
-  'withdrawals.to-pay': { to: '/cash/withdrawals' },
   'my-collections.at-gate': { to: '/warehouse/collections' },
   'my-receipts.to-choose': { to: '/warehouse', search: { tab: 'to-choose' } },
   'my-receipts.ending': { to: '/warehouse', search: { tab: 'expiring' } },
@@ -75,10 +71,6 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
       return `/warehouse/collections/${item.id}`;
     case 'surveillance.open':
       return `/surveillance/${item.id}`;
-    case 'pay-ins.to-record':
-      return `/cash/pay-ins/${item.id}`;
-    case 'withdrawals.to-pay':
-      return `/cash/withdrawals/${item.id}`;
     case 'my-collections.at-gate':
     case 'site-collections.to-hand-over':
       return `/warehouse/collections/${item.id}`;

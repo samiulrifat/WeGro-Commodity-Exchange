@@ -4,15 +4,15 @@ pragma solidity ^0.8.28;
 import {AccessGuarded} from "../access/AccessGuarded.sol";
 import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
-import {CashLedger} from "../cash/CashLedger.sol";
 import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 
 /// @title OrderBook
 /// @notice The exchange's order book: one per standard product, bids to buy
-/// and asks to sell, limit orders only. A bid locks its money plus the buyer's
-/// fee in CashLedger; an ask locks kilograms of the seller's receipt in
-/// WarehouseReceipt and names the least the seller sells to any one buyer.
+/// and asks to sell, limit orders only. A bid holds no money: the buyer pays
+/// WeGro for each trade outside the ledger. An ask locks kilograms of the
+/// seller's receipt in WarehouseReceipt and names the least the seller sells
+/// to any one buyer.
 /// Quantities are in kg, whole units of 100 kg; prices in poisha per the
 /// product's price unit, on its tick, within its daily price limit of the
 /// reference price; each order ends on a date its owner chose, at most 30 days
@@ -21,11 +21,9 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 ///
 /// A new order meets the other side at once, best price first and, at one
 /// price, the order that came first; it trades at the waiting order's price,
-/// as much as both have, and the rest waits in the book. Each trade settles in
-/// the same transaction: the buyer's money, less nothing, goes to the seller
-/// less the seller's fee; both fees go to the exchange; the kilograms split
-/// off the seller's receipt into a new receipt held by the buyer, one per
-/// seller's receipt. A trader's orders never meet each other: an order that
+/// as much as both have, and the rest waits in the book. Each trade splits the
+/// kilograms off the seller's receipt into a new receipt held by the buyer,
+/// one per seller's receipt. A trader's orders never meet each other: an order that
 /// would cross the trader's own on the other side is refused. At most
 /// `maxMatches` waiting orders are met per transaction; past that, the order
 /// waits and `matchMore` carries on.
@@ -45,7 +43,6 @@ contract OrderBook is AccessGuarded {
     }
 
     enum StopReason {
-        ShortOfMoney, // a bid could not pay a trade's fee, even from available money
         OwnerNotVerified // the owner's access was revoked
     }
 
@@ -62,7 +59,6 @@ contract OrderBook is AccessGuarded {
         uint256 quantity; // kg
         uint256 remaining; // kg not yet traded
         uint256 minQuantity; // an ask's least kg to any one buyer; zero for a bid
-        uint256 locked; // a bid's money still held, fee included; zero for an ask
     }
 
     /// @notice The orders waiting at one price on one side, oldest first.
@@ -88,26 +84,15 @@ contract OrderBook is AccessGuarded {
         bool traded;
     }
 
-    /// @notice What a trade costs and pays.
-    struct Money {
-        uint256 total; // kg at the price
-        uint256 buyerFee;
-        uint256 sellerFee; // never more than the total
-        uint256 fromLocked; // what the buyer pays out of the bid's money...
-        uint256 fromAvailable; // ...and, when that falls short, out of available money
-    }
-
     /// @notice Orders are in whole warehouse units of 100 kg.
     uint256 public constant UNIT_SIZE = 100;
     /// @notice The furthest an order's end may be.
     uint64 public constant MAX_ORDER_TERM = 30 days;
-    uint256 public constant MAX_FEE_SLABS = 20;
     uint32 public constant MAX_MATCHES_CAP = 100;
     /// @notice Days run on Dhaka time (UTC+6).
     uint256 private constant DAY_OFFSET = 6 hours;
     uint256 private constant BPS = 10_000;
 
-    CashLedger public immutable cash;
     WarehouseReceipt public immutable warehouse;
     ProductRegistry public immutable products;
 
@@ -127,11 +112,6 @@ contract OrderBook is AccessGuarded {
     mapping(bytes32 productId => mapping(bytes32 owner => mapping(Side => bytes32[]))) private _own;
     mapping(bytes32 orderId => uint256) private _ownIndex;
 
-    /// @notice Fee slabs: a trade's total up to caps[i] pays fees[i] on each
-    /// side; above the last cap, the last fee.
-    uint256[] private _feeCaps;
-    uint256[] private _feeAmounts;
-
     event OrderPlaced(
         bytes32 indexed orderId,
         bytes32 indexed productId,
@@ -141,18 +121,15 @@ contract OrderBook is AccessGuarded {
         uint256 quantity,
         uint256 minQuantity,
         bytes32 receiptId,
-        uint64 expiresAt,
-        uint256 locked
+        uint64 expiresAt
     );
-    /// @notice What was left is unlocked: a bid's money (`refund`), or an
-    /// ask's `remaining` kg on its receipt (`refund` 0).
-    event OrderCancelled(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining, uint256 refund);
-    event OrderExpired(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining, uint256 refund);
-    event OrderStopped(
-        bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining, uint256 refund, StopReason reason
-    );
-    /// @notice All of it traded; a bid's money not spent is unlocked (`refund`).
-    event OrderFilled(bytes32 indexed orderId, bytes32 indexed owner, uint256 refund);
+    /// @notice What was left leaves the book: an ask's `remaining` kg are
+    /// unlocked on its receipt.
+    event OrderCancelled(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining);
+    event OrderExpired(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining);
+    event OrderStopped(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining, StopReason reason);
+    /// @notice All of it traded.
+    event OrderFilled(bytes32 indexed orderId, bytes32 indexed owner);
     /// @notice One trade, settled. `newReceiptId` is the buyer's receipt for it.
     event Traded(
         uint256 indexed tradeId,
@@ -165,21 +142,17 @@ contract OrderBook is AccessGuarded {
         bytes32 newReceiptId,
         uint256 quantity,
         uint64 price,
-        uint256 total,
-        uint256 buyerFee,
-        uint256 sellerFee
+        uint256 total
     );
     /// @notice The order still crosses the other side after `maxMatches`
     /// meetings: `matchMore` carries on.
     event MatchingPaused(bytes32 indexed orderId);
     event OpeningPriceSet(bytes32 indexed productId, uint64 price, bytes32 setBy);
     event MaxMatchesSet(uint32 maxMatches);
-    event FeeSlabsSet(uint256[] caps, uint256[] fees);
 
     error ZeroDependency();
     error ZeroValue();
     error NotAuthorized(address account);
-    error BadFeeSlabs();
     error InvalidMaxMatches(uint32 maxMatches);
     error OrderExists(bytes32 orderId);
     error OrderNotOpen(bytes32 orderId);
@@ -199,40 +172,15 @@ contract OrderBook is AccessGuarded {
     error CrossesOwnOrder(bytes32 orderId);
     error AlreadyTraded(bytes32 productId);
 
-    constructor(AccessRegistry registry_, CashLedger cash_, WarehouseReceipt warehouse_, ProductRegistry products_)
+    constructor(AccessRegistry registry_, WarehouseReceipt warehouse_, ProductRegistry products_)
         AccessGuarded(registry_)
     {
-        if (address(cash_) == address(0) || address(warehouse_) == address(0) || address(products_) == address(0)) {
-            revert ZeroDependency();
-        }
-        cash = cash_;
+        if (address(warehouse_) == address(0) || address(products_) == address(0)) revert ZeroDependency();
         warehouse = warehouse_;
         products = products_;
-        // The agreed starting slabs, per side (poisha):
-        // up to Tk 5,000 pays Tk 20; to 25,000, Tk 75; to 1,00,000, Tk 250; to
-        // 5,00,000, Tk 750; above, Tk 1,500.
-        uint256[] memory caps = new uint256[](4);
-        caps[0] = 5_000_00;
-        caps[1] = 25_000_00;
-        caps[2] = 100_000_00;
-        caps[3] = 500_000_00;
-        uint256[] memory fees = new uint256[](5);
-        fees[0] = 20_00;
-        fees[1] = 75_00;
-        fees[2] = 250_00;
-        fees[3] = 750_00;
-        fees[4] = 1_500_00;
-        _setFeeSlabs(caps, fees);
     }
 
     // --- Settings ---
-
-    /// @notice The super admin sets the fee slabs; each trade pays the fees of
-    /// when it happens.
-    function setFeeSlabs(uint256[] calldata caps, uint256[] calldata fees) external {
-        if (!_isSuperAdmin()) revert NotAuthorized(msg.sender);
-        _setFeeSlabs(caps, fees);
-    }
 
     /// @notice An admin sets the price a product's daily limit is measured
     /// from until it first trades: no order is taken before one is set.
@@ -255,9 +203,7 @@ contract OrderBook is AccessGuarded {
     // --- Placing orders ---
 
     /// @notice A verified buyer offers to buy `quantity` kg of a product at up
-    /// to `price`, until `expiresAt`. The money for it at that price, plus the
-    /// buyer's fee on that total, is locked from their available balance; it
-    /// then meets the asks it crosses. `hint` is a price already in the book at
+    /// to `price`, until `expiresAt`; it then meets the asks it crosses. `hint` is a price already in the book at
     /// or better than `price` on this side, to start looking for its place from
     /// (0 or a stale one: the best). Returns whether matching paused.
     function placeBid(
@@ -272,10 +218,7 @@ contract OrderBook is AccessGuarded {
         if (!registry.isVerifiedAs(me, Roles.BUYER)) revert NotABuyer(me);
         (uint32 version, uint64 priceUnitSize) = _check(orderId, productId, quantity, price, expiresAt);
         _checkOwn(productId, me, Side.Bid, price);
-        uint256 total = quantity * price / priceUnitSize;
-        if (total == 0) revert ZeroTotal(quantity, price);
-        uint256 locked = total + feeFor(total);
-        cash.lockFunds(me, locked, orderId);
+        if (quantity * price / priceUnitSize == 0) revert ZeroTotal(quantity, price);
         _place(orderId, Order({
             productId: productId,
             owner: me,
@@ -288,8 +231,7 @@ contract OrderBook is AccessGuarded {
             expiresAt: expiresAt,
             quantity: quantity,
             remaining: quantity,
-            minQuantity: 0,
-            locked: locked
+            minQuantity: 0
         }), hint);
         return _match(orderId);
     }
@@ -333,8 +275,7 @@ contract OrderBook is AccessGuarded {
             expiresAt: expiresAt,
             quantity: quantity,
             remaining: quantity,
-            minQuantity: minQuantity,
-            locked: 0
+            minQuantity: minQuantity
         }), hint);
         return _match(orderId);
     }
@@ -356,8 +297,8 @@ contract OrderBook is AccessGuarded {
     function cancelOrder(bytes32 orderId) external {
         Order storage o = _open(orderId);
         if (registry.participantOf(msg.sender) != o.owner) revert NotYourOrder(orderId);
-        uint256 refund = _close(orderId, o, Status.Cancelled);
-        emit OrderCancelled(orderId, o.owner, o.remaining, refund);
+        _close(orderId, o, Status.Cancelled);
+        emit OrderCancelled(orderId, o.owner, o.remaining);
     }
 
     /// @notice Anyone ends an open order past its end: what is left is unlocked.
@@ -430,30 +371,6 @@ contract OrderBook is AccessGuarded {
         return m.lastDay == _today() ? m.previousClose : m.lastPrice;
     }
 
-    /// @notice What a bid of `quantity` kg at `price` locks: its total and the
-    /// buyer's fee on it (at today's slabs).
-    function bidCost(bytes32 productId, uint256 quantity, uint64 price)
-        external
-        view
-        returns (uint256 total, uint256 fee)
-    {
-        total = quantity * price / _priceUnit(productId);
-        fee = feeFor(total);
-    }
-
-    /// @notice The fee one side pays on a trade of this total.
-    function feeFor(uint256 total) public view returns (uint256) {
-        uint256 n = _feeCaps.length;
-        for (uint256 i = 0; i < n; ++i) {
-            if (total <= _feeCaps[i]) return _feeAmounts[i];
-        }
-        return _feeAmounts[n];
-    }
-
-    function getFeeSlabs() external view returns (uint256[] memory caps, uint256[] memory fees) {
-        return (_feeCaps, _feeAmounts);
-    }
-
     // --- Matching ---
 
     /// @dev The order meets the other side's waiting orders it crosses, best
@@ -499,36 +416,15 @@ contract OrderBook is AccessGuarded {
         uint256 quantity = t.remaining < m.remaining ? t.remaining : m.remaining;
         // At least the seller's minimum, or all the ask has left.
         if (quantity < ask.minQuantity && quantity != ask.remaining) return;
-        Order storage bid = _orders[bidId];
-        if (!_trade(bidId, bid, askId, ask, quantity, m.price, unit)) {
-            _stop(bidId, bid, StopReason.ShortOfMoney);
-        }
+        _trade(bidId, askId, quantity, m.price, quantity * m.price / unit);
     }
 
-    /// @dev Settles one trade at `price`, or returns false when the buyer
-    /// can't pay its fee even from their available money.
-    function _trade(
-        bytes32 bidId,
-        Order storage bid,
-        bytes32 askId,
-        Order storage ask,
-        uint256 quantity,
-        uint64 price,
-        uint64 unit
-    ) private returns (bool) {
-        Money memory money = _money(bid, quantity, price, unit);
-        if (money.fromAvailable > cash.balanceOf(bid.owner).available) return false;
-        bid.locked -= money.fromLocked;
+    /// @dev One trade of `quantity` kg at `price` (worth `total`): the
+    /// kilograms split off the ask's receipt into a new receipt for the buyer.
+    function _trade(bytes32 bidId, bytes32 askId, uint256 quantity, uint64 price, uint256 total) private {
+        Order storage bid = _orders[bidId];
+        Order storage ask = _orders[askId];
         uint256 tradeId = ++tradeCount;
-        cash.settleTrade(
-            bytes32(tradeId),
-            bid.owner,
-            ask.owner,
-            money.fromLocked,
-            money.fromAvailable,
-            money.total - money.sellerFee,
-            money.buyerFee + money.sellerFee
-        );
         bytes32 newReceiptId = warehouse.transferLocked(ask.receiptId, quantity, bid.owner);
         _recordPrice(bid.productId, price);
         emit Traded(
@@ -542,39 +438,20 @@ contract OrderBook is AccessGuarded {
             newReceiptId,
             quantity,
             price,
-            money.total,
-            money.buyerFee,
-            money.sellerFee
+            total
         );
         _fill(bidId, bid, quantity);
         _fill(askId, ask, quantity);
-        return true;
-    }
-
-    /// @dev What a trade of `quantity` kg at `price` costs the buyer and pays
-    /// the seller: the fee by slab on each side, the seller's never more than
-    /// the total; paid from the bid's money first.
-    function _money(Order storage bid, uint256 quantity, uint64 price, uint64 unit)
-        private
-        view
-        returns (Money memory m)
-    {
-        m.total = quantity * price / unit;
-        m.buyerFee = feeFor(m.total);
-        m.sellerFee = m.buyerFee < m.total ? m.buyerFee : m.total;
-        uint256 pay = m.total + m.buyerFee;
-        m.fromLocked = pay < bid.locked ? pay : bid.locked;
-        m.fromAvailable = pay - m.fromLocked;
     }
 
     /// @dev Takes `quantity` off an order; at 0 it is filled and leaves the
-    /// book, a bid's unspent money unlocked.
+    /// book.
     function _fill(bytes32 orderId, Order storage o, uint256 quantity) private {
         o.remaining -= quantity;
         _books[o.productId][o.side].levels[o.price].quantity -= quantity;
         if (o.remaining == 0) {
-            uint256 refund = _close(orderId, o, Status.Filled);
-            emit OrderFilled(orderId, o.owner, refund);
+            _close(orderId, o, Status.Filled);
+            emit OrderFilled(orderId, o.owner);
         }
     }
 
@@ -632,32 +509,26 @@ contract OrderBook is AccessGuarded {
         _orders[orderId] = o;
         _enqueue(orderId, o, hint);
         emit OrderPlaced(
-            orderId, o.productId, o.owner, o.side, o.price, o.quantity, o.minQuantity, o.receiptId, o.expiresAt, o.locked
+            orderId, o.productId, o.owner, o.side, o.price, o.quantity, o.minQuantity, o.receiptId, o.expiresAt
         );
     }
 
     function _expire(bytes32 orderId, Order storage o) private {
-        uint256 refund = _close(orderId, o, Status.Expired);
-        emit OrderExpired(orderId, o.owner, o.remaining, refund);
+        _close(orderId, o, Status.Expired);
+        emit OrderExpired(orderId, o.owner, o.remaining);
     }
 
     function _stop(bytes32 orderId, Order storage o, StopReason reason) private {
-        uint256 refund = _close(orderId, o, Status.Stopped);
-        emit OrderStopped(orderId, o.owner, o.remaining, refund, reason);
+        _close(orderId, o, Status.Stopped);
+        emit OrderStopped(orderId, o.owner, o.remaining, reason);
     }
 
-    /// @dev Takes an open order out of the book and unlocks what it still
-    /// holds: a bid's money, which it returns, or an ask's remaining kg.
-    function _close(bytes32 orderId, Order storage o, Status status) private returns (uint256 refund) {
+    /// @dev Takes an open order out of the book and unlocks an ask's
+    /// remaining kg on its receipt.
+    function _close(bytes32 orderId, Order storage o, Status status) private {
         _dequeue(orderId, o);
         o.status = status;
-        if (o.side == Side.Bid) {
-            refund = o.locked;
-            o.locked = 0;
-            if (refund != 0) cash.unlockFunds(o.owner, refund, orderId);
-        } else if (o.remaining != 0) {
-            warehouse.unlockUnits(o.receiptId, o.remaining);
-        }
+        if (o.side == Side.Ask && o.remaining != 0) warehouse.unlockUnits(o.receiptId, o.remaining);
     }
 
     /// @dev Adds the order at the back of its price level, making the level
@@ -775,16 +646,5 @@ contract OrderBook is AccessGuarded {
     function _open(bytes32 orderId) private view returns (Order storage o) {
         o = _orders[orderId];
         if (o.status != Status.Open) revert OrderNotOpen(orderId);
-    }
-
-    function _setFeeSlabs(uint256[] memory caps, uint256[] memory fees) private {
-        if (fees.length != caps.length + 1 || fees.length > MAX_FEE_SLABS) revert BadFeeSlabs();
-        if (caps.length > 0 && caps[0] == 0) revert BadFeeSlabs();
-        for (uint256 i = 1; i < caps.length; ++i) {
-            if (caps[i] <= caps[i - 1]) revert BadFeeSlabs();
-        }
-        _feeCaps = caps;
-        _feeAmounts = fees;
-        emit FeeSlabsSet(caps, fees);
     }
 }

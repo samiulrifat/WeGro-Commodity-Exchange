@@ -44,21 +44,6 @@ const TITLES: Readonly<Record<string, string>> = {
   // ProductRegistry
   ProductRegistered: 'Product registered',
   ProductTermsSet: 'Product terms set',
-  // CashLedger
-  DepositRecorded: 'Pay-in recorded against the bank statement',
-  DepositApproved: 'Pay-in credited to the balance',
-  DepositRejected: 'Pay-in rejected',
-  WithdrawalRequested: 'Withdrawal asked for: amount locked',
-  WithdrawalCancelled: 'Withdrawal cancelled by the trader',
-  WithdrawalRefused: 'Withdrawal refused by Accounts',
-  PayoutRecorded: 'Payout recorded with its payment reference',
-  PayoutReturned: 'Payout sent back to be paid again',
-  PayoutConfirmed: 'Payout done: money left the balance',
-  FundsLocked: 'Money held for a buy order',
-  FundsUnlocked: 'Money released from a buy order',
-  TradePaid: 'Paid for a trade',
-  TradeCredited: 'Credited for a trade',
-  FeesEarned: 'Trading fees earned',
   // OrderBook
   OrderPlaced: 'Order placed',
   OrderCancelled: 'Order cancelled: what was left released',
@@ -69,26 +54,13 @@ const TITLES: Readonly<Record<string, string>> = {
   Traded: 'Trade made',
   MatchingPaused: 'Matching paused at the limit, to carry on',
   MaxMatchesSet: 'Matches per transaction changed',
-  FeeSlabsSet: 'Trading fees changed',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */
 export const SYSTEM_EVENTS: ReadonlySet<string> = new Set(['OrderExpired']);
 
 /** Amounts in poisha, shown as taka. */
-const MONEY = new Set([
-  'amount',
-  'price',
-  'locked',
-  'refund',
-  'total',
-  'buyerFee',
-  'sellerFee',
-  'fromLocked',
-  'fromAvailable',
-  'caps',
-  'fees',
-]);
+const MONEY = new Set(['price', 'total']);
 /** Ledger seconds, shown as ISO times. */
 const TIMES = new Set(['expiresAt', 'newExpiresAt']);
 /** Short readable codes kept as bytes32. */
@@ -116,7 +88,7 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
 /** OrderBook's enums, in the contract's order. */
 const ORDER_BOOK_NAMES: Record<string, readonly string[]> = {
   side: ['bid', 'ask'],
-  reason: ['short_of_money', 'owner_not_verified'],
+  reason: ['owner_not_verified'],
 };
 
 const ZERO = `0x${'0'.repeat(64)}`;

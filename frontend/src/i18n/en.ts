@@ -242,23 +242,9 @@ export const en = {
       NO_DETAILS_WAITING: 'No new bank details are waiting to be checked.',
       PAYMENT_ACCOUNT_NOT_FOUND: 'This payment account was not found.',
       PAYMENT_ACCOUNT_EXISTS: 'This account is already listed.',
-      NOT_A_BALANCE_ACCOUNT: 'Pay into one of the exchange’s balance accounts.',
       NOT_A_TRADER: 'Only a verified buyer or seller holds money here.',
-      PAY_IN_NOT_FOUND: 'This pay-in could not be found.',
-      PAY_IN_WRONG_STATUS: 'This pay-in is {{status, word}}.',
-      RECONCILIATION_ACCOUNTS_MISMATCH:
-        'Give one balance for each balance account in use, and only those.',
-      RECONCILIATION_NOT_FOUND: 'This reconciliation could not be found.',
-      NO_VERIFIED_BANK_ACCOUNT:
-        'Add your bank account, and have it verified, to take money out.',
-      INSUFFICIENT_BALANCE:
-        'The amount must be above zero and at most {{available, taka}}, what is available.',
-      WITHDRAWAL_NOT_FOUND: 'This withdrawal could not be found.',
-      WITHDRAWAL_WRONG_STATUS: 'This withdrawal is {{status, word}}.',
       OPENING_PRICE_LOCKED:
         'This product has traded, so its daily price limit now follows its trades.',
-      ORDER_BALANCE_SHORT:
-        'This buy order holds {{needed, taka}} with the fee; {{available, taka}} is available.',
       ORDER_CROSSES_OWN:
         'This would meet your own order at {{price, taka}}. Change the price or cancel that order.',
       ORDER_END_INVALID:
@@ -277,13 +263,8 @@ export const en = {
       ORDER_RECEIPT_SHORT:
         'Only {{free, number}} kg of this receipt is free to sell.',
       TRADE_NOT_FOUND: 'This trade could not be found.',
-      PROOF_AMOUNT_INVALID: 'The amount must be above zero.',
-      PROOF_BANK_REQUIRED: 'Choose the bank the money was paid from.',
-      PROOF_DATE_FUTURE: 'The transfer date cannot be in the future.',
       PROOF_FILE_COUNT: 'Attach 1 to {{max, number}} files.',
       PROOF_FILE_MISSING: 'The file is missing.',
-      PROOF_FILE_ALTERED:
-        'This file no longer matches the one that was sent, so it is not shown. The admins have been told.',
       PROOF_FILE_SIZE: 'Each file must be at most {{maxMb, number}} MB.',
       PROOF_FILE_TYPE: 'Proofs must be photos (JPEG, PNG, WebP) or PDFs.',
       ACCESS_REVOKED:
@@ -315,8 +296,6 @@ export const en = {
       CATALOG_CODE_RETIRED: '{{code}} is no longer in use.',
       CATALOG_REFERENCE_UNKNOWN: 'A code this refers to does not exist.',
       UNIT_IN_USE: 'The unit {{unit}} is still used by: {{entries}}.',
-      PAYMENT_REF_INVALID: 'A payment reference must be 1 to 128 characters.',
-      PAYMENT_REF_ALREADY_USED: 'This payment reference was already used.',
       MEASUREMENT_UNKNOWN:
         '{{key}} is not a measurement of this kind of update.',
       MEASUREMENT_REQUIRED: '{{label}} is required.',
@@ -398,8 +377,6 @@ export const en = {
       PRICE_UNIT_KIND_MISMATCH:
         'Prices must be per a unit of the same kind as the crop’s.',
       LOT_NOT_WHOLE_PRICE_UNITS: 'A lot must be a whole number of price units.',
-      FEE_SLABS_INVALID:
-        'Each slab needs a fee and a higher upper limit than the one before; only the last has no limit.',
       PHONE_INVALID: 'Enter a Bangladeshi mobile number, such as 01712345678.',
       CODE_WAIT:
         'Wait {{seconds, number}} seconds before asking for another code.',
@@ -492,54 +469,10 @@ export const en = {
         body: 'Reason: {{reason, word}}. What it held is released.',
       },
     },
-    'pay-in': {
-      submitted: {
-        title:
-          'A pay-in of {{amount, taka}} waits to be checked against the bank statement',
-      },
-      recorded: {
-        title: 'A pay-in of {{amount, taka}} awaits your approval',
-      },
-      approved: {
-        title: '{{amount, taka}} was added to your balance',
-      },
-      rejected: {
-        title: 'Your pay-in was not accepted',
-        body: '{{reason}}',
-      },
-    },
-    withdrawal: {
-      requested: {
-        title: 'A withdrawal of {{amount, taka}} waits to be paid',
-      },
-      cancelled: {
-        title: 'A withdrawal of {{amount, taka}} was taken back by the trader',
-      },
-      paid: {
-        title: 'A payout of {{amount, taka}} awaits your confirmation',
-      },
-      returned: {
-        title: 'A payout you recorded was sent back to be paid again',
-        body: '{{reason}}',
-      },
-      confirmed: {
-        title: '{{amount, taka}} was sent to your bank account',
-      },
-      refused: {
-        title: 'Your withdrawal was refused: the amount is available again',
-        body: '{{reason}}',
-      },
-    },
     surveillance: {
       alert: {
         title: 'New surveillance alert: {{rule, alertRule}}',
         body: 'Review it and close it with a note.',
-      },
-    },
-    reconciliation: {
-      mismatch: {
-        title: 'The bank and the cash ledger differ by {{difference, taka}}',
-        body: 'Check the latest count against the bank statements.',
       },
     },
     participant: {
@@ -651,8 +584,7 @@ export const en = {
     receipts: 'Receipts',
     myReceipts: 'My Receipts',
     exchange: 'Exchange',
-    cash: 'Cash',
-    money: 'My Money',
+    payments: 'Payments',
     catalog: 'Catalog',
     surveillance: 'Surveillance',
     audit: 'History & Audit',
@@ -667,9 +599,6 @@ export const en = {
       produce: 'Produce',
       products: 'Products',
       paymentAccounts: 'Payment Accounts',
-      payIns: 'Pay-Ins',
-      withdrawals: 'Withdrawals',
-      reconciliation: 'Reconciliation',
       allReceipts: 'Receipts',
       qualityChecks: 'Quality Checks',
       myQualityChecks: 'My Quality Checks',
@@ -684,7 +613,6 @@ export const en = {
       myOrders: 'My Orders',
       trades: 'Trades',
       myTrades: 'My Trades',
-      fees: 'Fees',
       alerts: 'Alerts',
       surveillanceRules: 'Rules',
       ledgerActivity: 'Ledger Activity',
@@ -1154,181 +1082,35 @@ export const en = {
     reject: 'Reject',
     refHint: 'As on the statement; a reference can be used only once.',
     refRequired: 'Enter the reference.',
+    paidInto: 'I Paid Into This Account',
   },
   paymentAccounts: {
     intro:
-      'WeGro’s bank accounts: those traders pay into to add to their balance, and the exchange’s own. Traders see those holding balances that are in use.',
+      'WeGro’s bank accounts: those buyers pay their trades into, and the exchange’s own. Buyers see those taking trade payments that are in use.',
     add: 'Add Payment Account',
     edit: 'Edit Payment Account',
     search: 'Bank, branch, account name or number',
     none: 'No payment accounts yet',
-    noneHint: 'Add one so traders know where to pay in.',
+    noneHint: 'Add one so buyers know where to pay for their trades.',
     formText:
       'Pick the branch from the bank list; its routing number comes with it.',
     orderHint: 'Lower numbers are shown first.',
-    activeHint: 'Turned off, traders no longer see it.',
-    holdsBalances: 'Holds Traders’ Balances',
+    activeHint: 'Turned off, buyers no longer see it.',
+    holdsBalances: 'Takes Buyers’ Payments',
     holdsBalancesHint:
-      'Traders pay into this account to add to their balance, and it is reconciled with the cash ledger. Leave it off for one of the exchange’s own.',
+      'Buyers pay for their trades into this account. Leave it off for one of the exchange’s own.',
     use: 'Used For',
-    forBalances: 'Traders’ balances (pay-ins)',
+    forBalances: 'Buyers’ trade payments',
     forOther: 'The exchange’s own',
     saved: 'Payment account saved.',
   },
-  cash: {
-    moneyIntro:
-      'Your money with the exchange: pay in to trade, take it out to your bank account, and every move on the ledger.',
-    available: 'Available',
-    locked: 'Set Aside for Withdrawals',
-    awaiting: 'Pay-Ins Being Checked',
-    payIn: 'Pay In',
-    payInText:
-      'Send money to one of these accounts from your bank, by cash deposit or by cheque. Then tell us which account you used and send the slip or receipt.',
-    paidInto: 'I Paid Into This Account',
-    proofText:
-      'Your payment into {{bank}}. Accounts checks it against the bank statement; then it is added to your balance.',
-    withdraw: 'Withdraw',
-    withdrawText:
-      'To {{holder}}, {{bank}} {{account}}. Up to {{available}}. It is set aside at once, and you may take the request back until it is paid.',
-    withdrawn: 'Withdrawal requested; the amount is set aside.',
-    needBank:
-      'To take money out, add your bank details and have them verified.',
-    addBank: 'Add Bank Details',
-    tabs: 'What to show',
-    noMatch: 'Nothing matches',
-    noMatchHint:
-      'Check the amount, the name or the number, or clear the search.',
-    moneyTab: {
-      statement: 'Statement',
-      'pay-ins': 'Pay-Ins',
-      withdrawals: 'Withdrawals',
-    },
-    searchAmount: 'An amount, e.g. 5,000',
-    searchMine: 'An amount, e.g. 5,000',
-    searchOffice: 'Trader’s name, mobile number or NID, or an amount',
-    searchCounts: 'A day (e.g. 2026-12-03) or words from the note',
-    statementKind: {
-      'pay-in': 'Paid In',
-      'withdrawal-requested': 'Set Aside for a Withdrawal',
-      'withdrawal-cancelled': 'Withdrawal Taken Back',
-      'withdrawal-refused': 'Withdrawal Refused',
-      'payout-confirmed': 'Paid Out to Your Bank',
-      'order-held': 'Set Aside for a Buy Order',
-      'order-released': 'Released from a Buy Order',
-      'trade-paid': 'Paid for a Trade',
-      'trade-credited': 'Received for a Sale',
-    },
-    after: 'Then {{available}} available, {{locked}} set aside',
-    none: {
-      statement: 'Nothing on your statement yet',
-      myPayIns: 'No pay-ins yet',
-      myWithdrawals: 'No withdrawals yet',
-      counts: 'No counts yet',
-      payIns: {
-        submitted: 'No pay-ins to record',
-        approved: 'No approved pay-ins',
-        rejected: 'No rejected pay-ins',
-      },
-      withdrawals: {
-        requested: 'No withdrawals to pay',
-        confirmed: 'No confirmed payouts',
-        refused: 'No refused withdrawals',
-        cancelled: 'No withdrawals taken back',
-      },
-    },
-    payInOf: 'Pay-In of {{amount}}',
-    withdrawalOf: 'Withdrawal of {{amount}}',
-    into: 'Into {{bank}} {{account}}',
-    sent: 'Sent',
-    credited: 'Found on the Statement',
+  step: {
     amount: 'Amount',
     amountRule: 'Enter an amount above zero, and no more than allowed.',
-    balanceRule: 'Enter the balance in taka, e.g. 1250000.50.',
     bankReference: 'Bank Reference',
     reason: 'Reason',
-    payInStatus: {
-      submitted: 'Sent',
-      recorded: 'Recorded',
-      approved: 'Approved',
-      rejected: 'Rejected',
-    },
-    payInTab: {
-      submitted: 'To Record',
-      approved: 'Approved',
-      rejected: 'Rejected',
-    },
-    withdrawalStatus: {
-      submitted: 'Sending',
-      requested: 'Requested',
-      paid: 'Paid',
-      confirmed: 'Confirmed',
-      refused: 'Refused',
-      cancelled: 'Taken Back',
-    },
-    withdrawalTab: {
-      requested: 'To Pay',
-      confirmed: 'Confirmed',
-      refused: 'Refused',
-      cancelled: 'Taken Back',
-    },
-    recordedBy: 'recorded by {{name}}, {{at, datetime}}',
-    approvedBy: 'approved by {{name}}, {{at, datetime}}',
-    record: 'Record',
-    recordTitle: 'Record This Pay-In',
-    recordText:
-      'The amount and reference as the bank statement shows them. The amount is added to the trader’s balance at once.',
-    recorded: 'Recorded; added to the balance.',
-    rejectTitle: 'Reject This Pay-In?',
-    rejectText: 'The trader sees the reason.',
-    rejected: 'Pay-in rejected.',
-    asked: 'Asked {{at, datetime}}',
-    payTo: 'Pay To',
-    paidBy: 'paid by {{name}}, {{at, datetime}}',
-    decidedBy: {
-      confirmed: 'confirmed by {{name}}, {{at, datetime}}',
-      refused: 'refused by {{name}}, {{at, datetime}}',
-      cancelled: 'taken back {{at, datetime}}',
-    },
-    returnedBecause: 'Sent back to be paid again: {{reason}}',
-    takeBack: 'Take Back',
-    takeBackTitle: 'Take Back the Withdrawal of {{amount}}?',
-    takeBackText: 'The amount becomes available again.',
-    takenBack: 'Withdrawal taken back.',
-    pay: 'Pay',
-    payTitle: 'Pay {{amount}} to {{name}}',
-    payText:
-      'Send it to the account shown, then record the bank’s reference. It leaves the trader’s balance at once.',
-    paid: 'Payment recorded; it has left the balance.',
-    refuse: 'Refuse',
-    refuseTitle: 'Refuse This Withdrawal?',
-    refuseText:
-      'The amount becomes available to the trader again; they see the reason.',
-    refused: 'Withdrawal refused.',
-    payInsIntro:
-      'Traders’ pay-ins: one Accounts person records each from the bank statement, and it is added to the balance at once.',
-    withdrawalsIntro:
-      'Traders’ withdrawals: one Accounts person pays each and records the bank’s reference; it leaves the balance at once.',
-    reconcileIntro:
-      'What the balance accounts hold, compared with the cash ledger. Admins are told at once of a mismatch.',
-    reconcileTab: { all: 'All', mismatch: 'Mismatch', matched: 'Matched' },
-    count: 'Record a Count',
-    countText:
-      'Enter what each balance account holds now, as the bank shows it.',
-    compare: 'Compare With the Ledger',
-    countMatched: 'The bank matches the ledger.',
-    countMismatch:
-      'The bank and the ledger differ by {{difference}}; admins have been told.',
-    countOf: 'Count of {{day}}',
-    countedBy: 'Counted by {{name}}, {{at, datetime}}',
-    countStatus: { matched: 'Matched', mismatch: 'Mismatch' },
-    inBank: 'In the Bank',
-    shouldBe: 'Should Be in the Bank',
-    difference: 'Difference',
-    workings: 'How It Is Worked Out',
-    ledgerTotal: 'Traders’ Balances on the Ledger',
-    pendingPayIns: 'Pay-Ins Recorded, Not Yet Approved',
-    unconfirmedPayouts: 'Payouts Paid, Not Yet Confirmed',
   },
+
   exchange: {
     marketsIntro:
       'Every product traded here, with its last price and the best buy and sell orders waiting.',
@@ -1376,7 +1158,7 @@ export const en = {
     openingSet: 'Opening price set',
     place: { bid: 'Buy {{product}}', ask: 'Sell {{product}}' },
     placeText: {
-      bid: 'Its cost and fee are set aside from your balance. It trades at once with any sell order at your price or lower; the rest waits in the book.',
+      bid: 'No money is set aside: you pay WeGro for each trade it makes. It trades at once with any sell order at your price or lower; the rest waits in the book.',
       ask: 'The kilograms are held on your receipt. It trades at once with any buy order at your price or higher; the rest waits in the book.',
     },
     receipt: 'Warehouse Receipt',
@@ -1394,9 +1176,6 @@ export const en = {
     endsOn: 'Ends On',
     endsHint: 'It ends at the end of this day if not filled before.',
     endsRule: 'From today up to {{days, number}} days ahead',
-    cost: 'Cost {{total}} + fee {{fee}}: {{locked}} set aside',
-    available: 'Available in your balance: {{available}}',
-    short: 'Not enough in your balance: {{available}} available',
     summary: {
       bid: 'You are buying {{kg}} of {{product}}.',
       ask: 'You are selling {{kg}} of {{product}}.',
@@ -1426,17 +1205,14 @@ export const en = {
       stopped: 'Stopped',
     },
     traded: 'Traded',
-    held: 'Set Aside',
     stopReason: {
-      short_of_money:
-        'Stopped: not enough money for the fees of a split trade. What was left is released.',
       owner_not_verified:
         'Stopped: the account is no longer verified. What was left is released.',
     },
     fromReceipt: 'From receipt',
     cancel: 'Cancel Order',
     cancelText: {
-      bid: 'The {{kg, number}} kg not yet bought are taken off the book, and the money set aside for them is released.',
+      bid: 'The {{kg, number}} kg not yet bought are taken off the book.',
       ask: 'The {{kg, number}} kg not yet sold are taken off the book and released on your receipt.',
     },
     cancelled: 'Order cancelled',
@@ -1447,45 +1223,12 @@ export const en = {
       office: 'Trade #{{id}}: {{quantity, number}} kg of {{product}}',
     },
     total: 'Total',
-    net: { bought: 'Paid with Fee', sold: 'Received after Fee' },
     side: { buy: 'Buy Side', sell: 'Sell Side' },
     theOrder: 'Order',
     theReceipt: { buy: 'New receipt', sell: 'Receipt sold from' },
-    fee: 'Fee {{fee}}',
     txHash: 'Ledger transaction',
   },
-  tradingFees: {
-    intro:
-      'A fixed fee on each trade, by the trade total. It keeps the exchange running.',
-    slabs: 'Fee Table',
-    slabsText: 'The fee each side pays, by the trade total (quantity × price).',
-    tradeTotal: 'Trade Total',
-    perSide: 'Fee Per Side',
-    upTo: 'Up to {{amount}}',
-    between: '{{from}} to {{to}}',
-    above: 'Above {{amount}}',
-    any: 'Any amount',
-    whoPays: 'Who Pays',
-    whoPaysText:
-      'Every trade: the buyer pays the fee on top of the trade total, and the seller gets the trade total less the same fee.',
-    whenText:
-      'A trade pays the fees of when it happens. A buy order holds back enough for its fee by today’s table.',
-    calculator: 'Fee for a Trade',
-    calculatorHint: 'Enter a trade total in taka.',
-    result: 'Fee per side: {{fee}}',
-    edit: 'Edit Fees',
-    editText:
-      'Rising upper limits, a fee for each. The last slab has no limit. Applies to trades from now on.',
-    slabUpTo: 'Trade Total Up To',
-    slabLast: 'Above That',
-    noLimit: 'No limit',
-    removeSlab: 'Remove Slab',
-    addSlab: 'Add Slab',
-    invalid:
-      'Each upper limit must be more than the one before, and every slab needs a fee.',
-    save: 'Save Fees',
-    saved: 'Fees saved. They apply to trades from now on.',
-  },
+
   catalog: {
     intro: {
       units:
@@ -2078,8 +1821,6 @@ export const en = {
       'quality-check': 'Quality Check',
       receipt: 'Warehouse Receipt',
       product: 'Product',
-      'pay-in': 'Pay-In',
-      withdrawal: 'Withdrawal',
       order: 'Order',
       release: 'Collection',
     },
@@ -2152,15 +1893,6 @@ export const en = {
       QualityCheckWithdrawn: 'QC Withdrawn by the Inspector',
       QualityCheckUsed: 'QC Taken In: Receipt Issued',
       ProductRegistrySet: 'Product Registry Linked',
-      DepositRecorded: 'Pay-In Recorded, Awaiting a Second Accounts Person',
-      DepositApproved: 'Pay-In Approved: Balance Credited',
-      DepositRejected: 'Pay-In Rejected',
-      WithdrawalRequested: 'Withdrawal Asked For: Amount Locked',
-      WithdrawalCancelled: 'Withdrawal Cancelled by the Trader',
-      WithdrawalRefused: 'Withdrawal Refused by Accounts',
-      PayoutRecorded: 'Payout Recorded, Awaiting a Second Accounts Person',
-      PayoutReturned: 'Payout Sent Back to Be Paid Again',
-      PayoutConfirmed: 'Payout Confirmed: Money Left the Balance',
       ReceiptIssued: 'Warehouse Receipt Issued',
       ReceiptTransferred: 'Receipt Transferred',
       ExpiryExtended: 'Storage Extended After Re-Check',
@@ -2175,11 +1907,6 @@ export const en = {
       ReleaseCancelled: 'Collection Cancelled: Kilograms Free Again',
       UnitsLocked: 'Units Held for a Sell Order',
       UnitsUnlocked: 'Units Released',
-      FundsLocked: 'Money Held for a Buy Order',
-      FundsUnlocked: 'Held Money Released',
-      TradePaid: 'Buyer Paid for a Trade',
-      TradeCredited: 'Seller Credited for a Trade',
-      FeesEarned: 'Trading Fees Earned',
       OrderPlaced: 'Order Placed',
       Traded: 'Traded',
       OrderFilled: 'Order Filled',
@@ -2189,7 +1916,6 @@ export const en = {
       MatchingPaused: 'Matching Paused, More to Come',
       OpeningPriceSet: 'Opening Price Set',
       MaxMatchesSet: 'Matches per Order Changed',
-      FeeSlabsSet: 'Trading Fees Changed',
     },
     startSweep: 'Check Every Record',
     sweepRunning: 'Checking…',
@@ -2525,12 +2251,6 @@ export const en = {
       sites: { 'no-inspector': 'Open Sites Without a Quality Inspector' },
       surveillance: { open: 'Surveillance Alerts to Review' },
       releases: { disputed: 'Disputed Collections Awaiting an Admin' },
-      'pay-ins': {
-        'to-record': 'Pay-Ins to Check Against the Bank Statement',
-      },
-      withdrawals: {
-        'to-pay': 'Withdrawals to Pay',
-      },
       'my-collections': { 'at-gate': 'Your Collections Waiting at the Gate' },
       'my-receipts': {
         'to-choose': 'Your Receipts Waiting for Your Choice',
@@ -2560,17 +2280,12 @@ export const en = {
       siteNoInspector: '{{site}}, {{district}}',
       alertOn: '{{rule}}: {{product}}',
       releaseDisputed: '{{quantity}} at {{site}}',
-      payIn: '{{amount}} paid in',
-      withdrawal: '{{amount}} to take out',
       crop: '{{quantity}} of {{product}} at {{site}}',
     },
     my: {
-      available: 'Available',
-      setAside: 'Set Aside',
+      trades: 'Trades',
       openOrders: 'Open Orders',
       inStore: 'Crop in Store',
-      awaiting: '{{amount}} paid in and being checked by Accounts.',
-      openMoney: 'Open My Money',
       openMarkets: 'Open the Markets',
       ordersTitle: 'Your Open Orders',
       noOrders: 'No open orders. Place one from a market.',
@@ -2597,8 +2312,6 @@ export const en = {
     figuresAsOf: 'Worked out at {{time}}; refreshed at most once a minute.',
     figures: {
       traded: 'Traded',
-      feesEarned: 'Fees Earned',
-      paidOut: 'Paid Out to Traders',
       receiptsStored: 'Receipts in Store',
     },
     peopleTitle: 'Verified People',
@@ -2607,7 +2320,6 @@ export const en = {
       'Month by month in Bangladesh time. Point at a month for its figure.',
     trend: {
       traded: 'Traded',
-      paidOut: 'Paid Out to Traders',
       receiptsIssued: 'Receipts Issued',
     },
     trendTotal: '{{total}} in all',
