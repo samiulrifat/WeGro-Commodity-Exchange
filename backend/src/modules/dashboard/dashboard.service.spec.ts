@@ -15,7 +15,7 @@ function database() {
     }
     if (sql.includes('GROUP BY r.role'))
       return Promise.resolve([{ role: 'farmer', n: '10' }]);
-    if (sql.includes('traded_at >='))
+    if (sql.includes('paid_at >='))
       return Promise.resolve([{ m: '2026-10', v: '10000000' }]);
     if (sql.includes('issued_at >='))
       return Promise.resolve([{ m: '2026-04', v: '3' }]);

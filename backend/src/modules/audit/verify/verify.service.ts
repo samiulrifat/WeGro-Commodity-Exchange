@@ -23,6 +23,7 @@ import {
   siteFingerprint,
 } from '../../warehouse/warehouse.service';
 import { Order } from '../../orders/entities/order.entity';
+import { Trade } from '../../orders/entities/trade.entity';
 import { Release } from '../../releases/entities/release.entity';
 import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
 import {
@@ -44,6 +45,8 @@ export interface Verification {
 const QC_STATUS = ['none', 'issued', 'used', 'withdrawn'];
 
 const RECEIPT_STATUS = ['none', 'issued', 'collected', 'sold_out'];
+/** OrderBook's TradeStatus, in the contract's order. */
+const TRADE_STATUS = ['none', 'awaiting_payment', 'paid', 'expired'];
 
 const ORDER_STATUS = [
   'none',
@@ -61,6 +64,7 @@ export const VERIFY_TYPES = [
   'quality-check',
   'product',
   'order',
+  'trade',
   'release',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
@@ -100,6 +104,8 @@ export class VerifyService {
         return this.product(code(id));
       case 'order':
         return this.order(uuid(id));
+      case 'trade':
+        return this.trade(tradeNumber(id));
       case 'release':
         return this.release(uuid(id));
     }
@@ -211,6 +217,30 @@ export class VerifyService {
     m.check('minQuantity', BigInt(o.minQuantity), c.minQuantity);
     m.check('expiresAt', BigInt(o.expiresAt.getTime() / 1000), c.expiresAt);
     m.check('status', o.status, ORDER_STATUS[Number(c.status)]);
+    return m.done();
+  }
+
+  /** A trade: who, what, its payment's deadline and reference, where it stands. */
+  private async trade(id: number): Promise<Verification> {
+    const t = await this.row(Trade, { id });
+    const c = await this.c('OrderBook').getTrade(id);
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    m.check('productCode', codeToBytes32(t.productCode), c.productId);
+    m.check('buyerId', uuidToBytes32(t.buyerId), c.buyer);
+    m.check('sellerId', uuidToBytes32(t.sellerId), c.seller);
+    m.check('receiptId', t.receiptId, c.receiptId);
+    m.check('newReceiptId', t.newReceiptId ?? ZERO_BYTES32, c.newReceiptId);
+    m.check(
+      'paymentRefHash',
+      t.status === 'paid' ? t.paymentRefHash : ZERO_BYTES32,
+      c.paymentRefHash,
+    );
+    m.check('quantity', BigInt(t.quantity), c.quantity);
+    m.check('price', t.price, c.price);
+    m.check('total', t.total, c.total);
+    m.check('dueAt', BigInt(t.dueAt.getTime() / 1000), c.dueAt);
+    m.check('status', t.status, TRADE_STATUS[Number(c.status)]);
     return m.done();
   }
 
@@ -327,6 +357,16 @@ function uuid(id: string): string {
       code: ErrorCode.RECORD_NOT_FOUND,
     });
   return id.toLowerCase();
+}
+
+/** A trade's number: the ledger's, from 1. */
+function tradeNumber(id: string): number {
+  if (!/^[1-9]\d{0,9}$/.test(id))
+    throw new NotFoundException({
+      message: 'Record not found',
+      code: ErrorCode.RECORD_NOT_FOUND,
+    });
+  return Number(id);
 }
 
 function code(id: string): string {

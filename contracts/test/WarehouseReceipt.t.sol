@@ -937,11 +937,22 @@ contract WarehouseReceiptTest is Test {
         receipts.transferLocked(R1, 100, RAHIM);
         vm.stopPrank();
 
-        // Not once expired: the order book ends such orders instead.
+        // Once expired, kilograms held for a sale made in its term still move:
+        // the buyer's part keeps the term.
         vm.warp(block.timestamp + 180 days);
         vm.prank(trade);
-        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptExpired.selector, R1));
-        receipts.transferLocked(R1, 100, SABBIR);
+        bytes32 late = receipts.transferLocked(R1, 100, SABBIR);
+        assertEq(receipts.getReceipt(late).expiresAt, receipts.getReceipt(R1).expiresAt);
+        // Not off a receipt that is no longer issued.
+        _issue(R2);
+        vm.startPrank(trade);
+        receipts.lockUnits(R2, 5_000);
+        receipts.transferLocked(R2, 5_000, SABBIR);
+        vm.expectRevert(
+            abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R2, WarehouseReceipt.Status.SoldOut)
+        );
+        receipts.transferLocked(R2, 100, SABBIR);
+        vm.stopPrank();
     }
 
     // --- collection --------------------------------------------------------------------------

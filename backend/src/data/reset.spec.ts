@@ -173,7 +173,7 @@ describe('resetLocal', () => {
     seederRun.mockResolvedValueOnce({
       people: 46,
       receipts: 9,
-      history: { days: 0, trades: 0 },
+      history: { days: 0, trades: 0, unpaid: 0 },
       credentials: [],
     });
     await resetLocal(options({ seedScale: 1 }));
@@ -199,7 +199,7 @@ describe('resetLocal', () => {
     seederRun.mockResolvedValueOnce({
       people: 54,
       receipts: 5,
-      history: { days: 90, trades: 270 },
+      history: { days: 90, trades: 270, unpaid: 0 },
       credentials: [],
     });
     await resetLocal(options({ seedScale: 1 }));

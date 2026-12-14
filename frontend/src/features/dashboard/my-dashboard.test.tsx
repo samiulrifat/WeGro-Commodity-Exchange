@@ -60,6 +60,10 @@ const trade = (over: object = {}) => ({
   ...unit,
   total: '3050.00',
   tradedAt: '2026-12-08T05:00:00Z',
+  status: 'paid',
+  dueAt: '2026-12-13T05:00:00Z',
+  paidAt: '2026-12-08T09:00:00Z',
+  expiredAt: null,
   txHash: '0xdef',
   mySide: 'sold',
   sell: { orderId: 'o1', receiptId: '0x1' },
@@ -194,6 +198,18 @@ describe('a trader’s own dashboard', () => {
               }),
             ],
           }),
+          queue({
+            key: 'my-trades.to-pay',
+            count: 1,
+            oldest: [
+              item('17', {
+                quantity: 600,
+                product: 'Maize, Bogura',
+                amount: '17700.00',
+                dueAt: '2026-12-13T06:00:00Z',
+              }),
+            ],
+          }),
         ],
       }),
     );
@@ -236,6 +252,13 @@ describe('a trader’s own dashboard', () => {
         .getAttribute('href'),
     ).toBe(`/warehouse/quality-checks/0x${'ef'.repeat(32)}`);
     expect(within(waiting).getByText('good until 16 Dec 2026')).toBeTruthy();
+    // A trade to pay for shows the amount and the time to pay by.
+    expect(
+      within(waiting)
+        .getByRole('link', { name: /^600 kg of Maize, Bogura for ৳\s?17,700$/ })
+        .getAttribute('href'),
+    ).toBe('/exchange/trades/17');
+    expect(within(waiting).getByText(/^pay by 13 Dec 2026/)).toBeTruthy();
     expect(within(waiting).getAllByText(/waiting since/)).toHaveLength(1);
     const lists = within(waiting)
       .getAllByRole('link', { name: /Open the List/ })
@@ -244,6 +267,7 @@ describe('a trader’s own dashboard', () => {
       '/warehouse/collections',
       '/warehouse?tab=expiring',
       '/warehouse/quality-checks',
+      '/exchange/trades?tab=awaiting',
     ]);
 
     // The open orders: the latest, and the rest in the list.

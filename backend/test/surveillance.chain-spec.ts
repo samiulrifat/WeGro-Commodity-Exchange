@@ -101,8 +101,9 @@ describe('Market surveillance (database)', () => {
     await db.query(
       `INSERT INTO "trades" ("id", "product_code", "bid_id", "ask_id", "buyer_id", "seller_id",
          "receipt_id", "new_receipt_id", "quantity", "price", "total",
-         "traded_at", "tx_hash")
-       VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9, $10, $11)`,
+         "traded_at", "tx_hash", "status", "due_at", "paid_at")
+       VALUES ($1, $2, gen_random_uuid(), gen_random_uuid(), $3, $4, $5, $6, $7, $8, $9, $10, $11,
+               'paid', $10, $10)`,
       [
         id,
         product,

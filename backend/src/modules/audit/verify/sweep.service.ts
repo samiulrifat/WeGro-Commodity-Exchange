@@ -52,6 +52,7 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
   ),
   product: keyset('products', 'code', 'text', `chain_state = 'registered'`),
   order: keyset('orders', 'id', 'uuid', `status <> 'submitted'`),
+  trade: keyset('trades', 'id', 'int', 'true'),
   release: keyset('releases', 'id', 'uuid', `status <> 'submitted'`),
 };
 
@@ -248,14 +249,16 @@ export class SweepService implements OnModuleInit, OnApplicationShutdown {
 function keyset(
   table: string,
   column: string,
-  type: 'uuid' | 'text',
+  type: 'uuid' | 'text' | 'int',
   where: string,
 ): { sql: string; start: string } {
   return {
     sql: `SELECT ${column}::text AS id FROM ${table}
            WHERE ${where} AND ${column} > $1::${type}
            ORDER BY ${column} LIMIT ${PAGE}`,
-    start: type === 'uuid' ? '00000000-0000-0000-0000-000000000000' : '',
+    start: { uuid: '00000000-0000-0000-0000-000000000000', text: '', int: '0' }[
+      type
+    ],
   };
 }
 

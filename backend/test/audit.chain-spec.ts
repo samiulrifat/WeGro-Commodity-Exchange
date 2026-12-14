@@ -37,6 +37,7 @@ describe('Audit (node + database)', () => {
   let ask: string;
   let bid: string;
   let expired: string;
+  let trade: number;
   let newcomer: { id: string; token: string };
 
   const as = (token: string) => ({
@@ -168,6 +169,16 @@ describe('Audit (node + database)', () => {
           .expect(201)
       ).body.data.id as string;
     bid = await placeBid(300, '30', await day(7));
+    // The newcomer pays WeGro; Accounts confirms it.
+    trade = (
+      (await as(t.accounts).get(`/orders/${bid}/trades`).expect(200)).body
+        .data as Array<{ id: number }>
+    )[0]!.id;
+    await as(t.accounts)
+      .post(`/trades/${trade}/confirm-payment`, {
+        reference: `AUDIT-${Date.now()}`,
+      })
+      .expect(200);
     expired = await placeBid(100, '29', await day());
     // The seller takes back what is left.
     await as(t.seller).post(`/orders/${ask}/cancel`).expect(200);
@@ -242,6 +253,32 @@ describe('Audit (node + database)', () => {
         event: 'OrderExpired',
         actor: { kind: 'system' },
       });
+    });
+
+    it("tells a trade's story: made, then paid, with who confirmed it", async () => {
+      const { data } = await history('trade', trade);
+      expect(data.map((e) => e.event)).toEqual(['Traded', 'TradePaid']);
+      expect(data[0].details).toMatchObject({
+        tradeId: String(trade),
+        bidId: bid,
+        askId: ask,
+        total: '9000.00',
+      });
+      expect(data[0].details.dueAt).toMatch(/^\d{4}-\d{2}-\d{2}T/);
+      expect(data[1]).toMatchObject({
+        actor: { kind: 'participant', id: user.accounts.id },
+      });
+      // Opened from an event that names it.
+      const named = await as(t.auditor)
+        .get(`/audit/events?type=trade&q=${trade}`)
+        .expect(200);
+      expect(named.body.data[0].records).toContainEqual({
+        type: 'trade',
+        id: String(trade),
+      });
+      for (const wrong of ['0', '01', 'x']) {
+        await as(t.auditor).get(`/audit/history/trade/${wrong}`).expect(404);
+      }
     });
 
     it('follows a receipt across the warehouse and the order book', async () => {

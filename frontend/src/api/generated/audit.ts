@@ -104,6 +104,7 @@ export type AuditActivityApiArg = {
   type?:
     | 'participant'
     | 'order'
+    | 'trade'
     | 'warehouse-site'
     | 'product'
     | 'release'
@@ -121,6 +122,7 @@ export type AuditRecordHistoryApiArg = {
   type:
     | 'participant'
     | 'order'
+    | 'trade'
     | 'warehouse-site'
     | 'product'
     | 'release'
@@ -143,6 +145,7 @@ export type AuditVerifyApiArg = {
     | 'quality-check'
     | 'product'
     | 'order'
+    | 'trade'
     | 'release';
   id: string;
 };
@@ -201,6 +204,7 @@ export type RecordRefDto = {
   type:
     | 'participant'
     | 'order'
+    | 'trade'
     | 'warehouse-site'
     | 'product'
     | 'release'

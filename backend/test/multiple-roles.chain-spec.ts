@@ -349,6 +349,12 @@ describe('Signing up with several roles (node + database)', () => {
           .expect(201)
       ).body.data.id as string;
       purchase = await tradeOf(both.token, bid);
+      // They pay WeGro for it; Accounts confirms.
+      await as(t.accounts)
+        .post(`/trades/${purchase}/confirm-payment`, {
+          reference: `ROLES-${Date.now()}`,
+        })
+        .expect(200);
     });
 
     it('cannot trade with themselves', async () => {

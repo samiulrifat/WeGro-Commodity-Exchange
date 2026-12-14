@@ -108,6 +108,23 @@ class Context {
     return { ...r, operators: operators.map((o) => o.operator_id) };
   }
 
+  /** A trade with its product's names, as the read model has it after the transaction. */
+  trade(id: unknown) {
+    return this.one<{
+      buyer_id: string;
+      seller_id: string;
+      quantity: number;
+      total: string;
+      product: string;
+      product_bn: string | null;
+    }>(
+      `SELECT t.buyer_id, t.seller_id, t.quantity, t.total::text AS total,
+              p.name AS product, p.name_bn AS product_bn
+         FROM trades t JOIN products p ON p.code = t.product_code WHERE t.id = $1`,
+      [Number(id)],
+    );
+  }
+
   /** An order with its product's names, as the read model has it after the transaction. */
   order(id: string | null) {
     return this.one<{
@@ -476,6 +493,28 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
     // waiting one too: the market filled it, not they. A filled order is
     // told once.
     Traded: async (e, _m, x) => {
+      // The buyer has to act: pay WeGro before the deadline.
+      const t = await x.trade(e.args.tradeId);
+      if (t) {
+        const dueAt = new Date(Number(e.args.dueAt) * 1000).toISOString();
+        await x.send(
+          [t.buyer_id],
+          {
+            category: ACTION,
+            kind: NotificationKind.TRADE_TO_PAY,
+            title: `Pay WeGro ৳${taka(e.args.total)} for ${String(e.args.quantity)} kg of ${t.product} by ${dueAt}`,
+            params: {
+              quantity: String(e.args.quantity),
+              amount: taka(e.args.total),
+              product: t.product,
+              productBn: t.product_bn,
+              dueAt,
+            },
+            subject: { type: 'trade', id: String(e.args.tradeId) },
+          },
+          true,
+        );
+      }
       for (const [id, owner] of [
         [uuid(e.args.bidId), uuid(e.args.buyer)],
         [uuid(e.args.askId), uuid(e.args.seller)],
@@ -502,6 +541,16 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
         );
       }
     },
+    // Accounts confirmed it: buyer and seller hear, Accounts (the doer) not.
+    TradePaid: tradeOutcome(
+      NotificationKind.TRADE_PAID,
+      (t) =>
+        `Payment confirmed: ${t.quantity} kg of ${t.product} is the buyer's`,
+    ),
+    TradeExpired: tradeOutcome(
+      NotificationKind.TRADE_EXPIRED,
+      (t) => `Unpaid: ${t.quantity} kg of ${t.product} went back to the seller`,
+    ),
     OrderFilled: orderOutcome(
       NotificationKind.ORDER_FILLED,
       (o) => `Your order for ${o.quantity} kg of ${o.product} is filled`,
@@ -525,6 +574,29 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
 };
 
 // --- Shared rule shapes ---
+
+/** To a trade's buyer and seller: how its payment ended. */
+function tradeOutcome(
+  kind: NotificationKind,
+  title: (t: { quantity: number; product: string }) => string,
+): Rule {
+  return async (e, _m, x) => {
+    const t = await x.trade(e.args.tradeId);
+    if (!t) return;
+    await x.send([t.buyer_id, t.seller_id], {
+      category: OUTCOME,
+      kind,
+      title: title(t),
+      params: {
+        quantity: String(t.quantity),
+        amount: taka(t.total),
+        product: t.product,
+        productBn: t.product_bn,
+      },
+      subject: { type: 'trade', id: String(e.args.tradeId) },
+    });
+  };
+}
 
 /** A QC's words: how much of which product. */
 async function qcParams(x: Context, product: string, quantity: unknown) {

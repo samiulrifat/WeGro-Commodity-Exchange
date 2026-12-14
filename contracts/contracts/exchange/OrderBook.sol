@@ -21,9 +21,14 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 ///
 /// A new order meets the other side at once, best price first and, at one
 /// price, the order that came first; it trades at the waiting order's price,
-/// as much as both have, and the rest waits in the book. Each trade splits the
-/// kilograms off the seller's receipt into a new receipt held by the buyer,
-/// one per seller's receipt. A trader's orders never meet each other: an order that
+/// as much as both have, and the rest waits in the book. A trade then waits
+/// for the buyer's payment, its kilograms held on the seller's receipt: the
+/// buyer has PAYMENT_PERIOD to pay WeGro. Once Accounts confirms the payment,
+/// the kilograms split off the seller's receipt into a new receipt held by the
+/// buyer, and the trade's price counts as the product's last. Unpaid past its
+/// deadline, anyone ends the trade and the kilograms go back to the seller,
+/// free to sell again. While a payment is under review the clock is paused.
+/// A trader's orders never meet each other: an order that
 /// would cross the trader's own on the other side is refused. At most
 /// `maxMatches` waiting orders are met per transaction; past that, the order
 /// waits and `matchMore` carries on.
@@ -44,6 +49,28 @@ contract OrderBook is AccessGuarded {
 
     enum StopReason {
         OwnerNotVerified // the owner's access was revoked
+    }
+
+    enum TradeStatus {
+        None,
+        AwaitingPayment,
+        Paid,
+        Expired // unpaid past its deadline: the crop went back to the seller
+    }
+
+    struct Trade {
+        bytes32 productId;
+        bytes32 buyer;
+        bytes32 seller;
+        bytes32 receiptId; // the seller's receipt the kilograms are held on
+        bytes32 newReceiptId; // the buyer's receipt, once paid
+        bytes32 paymentRefHash; // fingerprint of the payment's reference, once paid
+        TradeStatus status;
+        uint64 price;
+        uint64 tradedAt;
+        uint64 dueAt; // the buyer pays before this; moves on after a pause
+        uint256 quantity; // kg
+        uint256 total; // poisha
     }
 
     struct Order {
@@ -88,6 +115,8 @@ contract OrderBook is AccessGuarded {
     uint256 public constant UNIT_SIZE = 100;
     /// @notice The furthest an order's end may be.
     uint64 public constant MAX_ORDER_TERM = 30 days;
+    /// @notice The time a buyer has to pay for a trade.
+    uint64 public constant PAYMENT_PERIOD = 5 days;
     uint32 public constant MAX_MATCHES_CAP = 100;
     /// @notice Days run on Dhaka time (UTC+6).
     uint256 private constant DAY_OFFSET = 6 hours;
@@ -111,6 +140,12 @@ contract OrderBook is AccessGuarded {
     /// in its list (position + 1).
     mapping(bytes32 productId => mapping(bytes32 owner => mapping(Side => bytes32[]))) private _own;
     mapping(bytes32 orderId => uint256) private _ownIndex;
+    mapping(uint256 tradeId => Trade) private _trades;
+    /// @notice A trade's time left to pay while its clock is paused; 0 when
+    /// running.
+    mapping(uint256 tradeId => uint64) public pausedRemaining;
+    /// @notice Payment references already used, by fingerprint.
+    mapping(bytes32 refHash => bool) public paymentRefUsed;
 
     event OrderPlaced(
         bytes32 indexed orderId,
@@ -130,7 +165,8 @@ contract OrderBook is AccessGuarded {
     event OrderStopped(bytes32 indexed orderId, bytes32 indexed owner, uint256 remaining, StopReason reason);
     /// @notice All of it traded.
     event OrderFilled(bytes32 indexed orderId, bytes32 indexed owner);
-    /// @notice One trade, settled. `newReceiptId` is the buyer's receipt for it.
+    /// @notice One trade made: it waits for the buyer's payment until `dueAt`,
+    /// its kilograms held on `receiptId`.
     event Traded(
         uint256 indexed tradeId,
         bytes32 indexed productId,
@@ -139,11 +175,18 @@ contract OrderBook is AccessGuarded {
         bytes32 buyer,
         bytes32 seller,
         bytes32 receiptId,
-        bytes32 newReceiptId,
         uint256 quantity,
         uint64 price,
-        uint256 total
+        uint256 total,
+        uint64 dueAt
     );
+    /// @notice Accounts confirmed the buyer's payment: `newReceiptId` is the
+    /// buyer's receipt for the trade.
+    event TradePaid(uint256 indexed tradeId, bytes32 newReceiptId, bytes32 paymentRefHash, bytes32 confirmedBy);
+    /// @notice Unpaid past its deadline: the kilograms went back to the seller.
+    event TradeExpired(uint256 indexed tradeId);
+    event TradeClockPaused(uint256 indexed tradeId, uint64 remaining, bytes32 pausedBy);
+    event TradeClockResumed(uint256 indexed tradeId, uint64 dueAt, bytes32 resumedBy);
     /// @notice The order still crosses the other side after `maxMatches`
     /// meetings: `matchMore` carries on.
     event MatchingPaused(bytes32 indexed orderId);
@@ -171,6 +214,12 @@ contract OrderBook is AccessGuarded {
     error ZeroTotal(uint256 quantity, uint64 price);
     error CrossesOwnOrder(bytes32 orderId);
     error AlreadyTraded(bytes32 productId);
+    error TradeNotAwaitingPayment(uint256 tradeId);
+    error PaymentOverdue(uint256 tradeId, uint64 dueAt);
+    error PaymentNotYetDue(uint256 tradeId, uint64 dueAt);
+    error ClockPaused(uint256 tradeId);
+    error ClockNotPaused(uint256 tradeId);
+    error PaymentRefAlreadyUsed(bytes32 refHash);
 
     constructor(AccessRegistry registry_, WarehouseReceipt warehouse_, ProductRegistry products_)
         AccessGuarded(registry_)
@@ -308,7 +357,66 @@ contract OrderBook is AccessGuarded {
         _expire(orderId, o);
     }
 
+    // --- Paying for trades ---
+
+    /// @notice Accounts confirms the buyer paid for a trade: the kilograms
+    /// split off the seller's receipt into a new receipt for the buyer, and the
+    /// trade's price becomes the product's last. Before the deadline, or
+    /// whatever the time while the clock is paused.
+    function confirmPayment(uint256 tradeId, bytes32 paymentRefHash) external onlyRole(Roles.ACCOUNTS) {
+        Trade storage t = _awaiting(tradeId);
+        if (pausedRemaining[tradeId] == 0 && block.timestamp >= t.dueAt) revert PaymentOverdue(tradeId, t.dueAt);
+        if (paymentRefHash == bytes32(0)) revert ZeroValue();
+        if (paymentRefUsed[paymentRefHash]) revert PaymentRefAlreadyUsed(paymentRefHash);
+        paymentRefUsed[paymentRefHash] = true;
+        delete pausedRemaining[tradeId];
+        t.status = TradeStatus.Paid;
+        t.paymentRefHash = paymentRefHash;
+        t.newReceiptId = warehouse.transferLocked(t.receiptId, t.quantity, t.buyer);
+        _recordPrice(t.productId, t.price);
+        emit TradePaid(tradeId, t.newReceiptId, paymentRefHash, _callerId());
+    }
+
+    /// @notice The buyer, for their own trade, or Accounts stops the clock
+    /// while a payment is under review.
+    function pausePaymentClock(uint256 tradeId) external {
+        Trade storage t = _awaiting(tradeId);
+        bytes32 me = _callerId();
+        if (me != t.buyer && !_hasRole(Roles.ACCOUNTS)) revert NotAuthorized(msg.sender);
+        if (pausedRemaining[tradeId] != 0) revert ClockPaused(tradeId);
+        if (block.timestamp >= t.dueAt) revert PaymentOverdue(tradeId, t.dueAt);
+        uint64 remaining = t.dueAt - uint64(block.timestamp);
+        pausedRemaining[tradeId] = remaining;
+        emit TradeClockPaused(tradeId, remaining, me);
+    }
+
+    /// @notice Accounts restarts the clock once no payment is under review:
+    /// the deadline moves on by the time it was stopped.
+    function resumePaymentClock(uint256 tradeId) external onlyRole(Roles.ACCOUNTS) {
+        Trade storage t = _awaiting(tradeId);
+        uint64 remaining = pausedRemaining[tradeId];
+        if (remaining == 0) revert ClockNotPaused(tradeId);
+        delete pausedRemaining[tradeId];
+        t.dueAt = uint64(block.timestamp) + remaining;
+        emit TradeClockResumed(tradeId, t.dueAt, _callerId());
+    }
+
+    /// @notice Anyone ends a trade left unpaid past its deadline, its clock
+    /// running: the kilograms go back to the seller's receipt, free to sell.
+    function expireTrade(uint256 tradeId) external {
+        Trade storage t = _awaiting(tradeId);
+        if (pausedRemaining[tradeId] != 0) revert ClockPaused(tradeId);
+        if (block.timestamp < t.dueAt) revert PaymentNotYetDue(tradeId, t.dueAt);
+        t.status = TradeStatus.Expired;
+        warehouse.unlockUnits(t.receiptId, t.quantity);
+        emit TradeExpired(tradeId);
+    }
+
     // --- Views ---
+
+    function getTrade(uint256 tradeId) external view returns (Trade memory) {
+        return _trades[tradeId];
+    }
 
     function getOrder(bytes32 orderId) external view returns (Order memory) {
         return _orders[orderId];
@@ -419,26 +527,29 @@ contract OrderBook is AccessGuarded {
         _trade(bidId, askId, quantity, m.price, quantity * m.price / unit);
     }
 
-    /// @dev One trade of `quantity` kg at `price` (worth `total`): the
-    /// kilograms split off the ask's receipt into a new receipt for the buyer.
+    /// @dev One trade of `quantity` kg at `price` (worth `total`), waiting
+    /// for the buyer's payment: the kilograms stay held on the ask's receipt.
     function _trade(bytes32 bidId, bytes32 askId, uint256 quantity, uint64 price, uint256 total) private {
         Order storage bid = _orders[bidId];
         Order storage ask = _orders[askId];
         uint256 tradeId = ++tradeCount;
-        bytes32 newReceiptId = warehouse.transferLocked(ask.receiptId, quantity, bid.owner);
-        _recordPrice(bid.productId, price);
+        uint64 dueAt = uint64(block.timestamp) + PAYMENT_PERIOD;
+        _trades[tradeId] = Trade({
+            productId: bid.productId,
+            buyer: bid.owner,
+            seller: ask.owner,
+            receiptId: ask.receiptId,
+            newReceiptId: bytes32(0),
+            paymentRefHash: bytes32(0),
+            status: TradeStatus.AwaitingPayment,
+            price: price,
+            tradedAt: uint64(block.timestamp),
+            dueAt: dueAt,
+            quantity: quantity,
+            total: total
+        });
         emit Traded(
-            tradeId,
-            bid.productId,
-            bidId,
-            askId,
-            bid.owner,
-            ask.owner,
-            ask.receiptId,
-            newReceiptId,
-            quantity,
-            price,
-            total
+            tradeId, bid.productId, bidId, askId, bid.owner, ask.owner, ask.receiptId, quantity, price, total, dueAt
         );
         _fill(bidId, bid, quantity);
         _fill(askId, ask, quantity);
@@ -641,6 +752,11 @@ contract OrderBook is AccessGuarded {
     /// @dev Today's number, on Dhaka time.
     function _today() private view returns (uint32) {
         return uint32((block.timestamp + DAY_OFFSET) / 1 days);
+    }
+
+    function _awaiting(uint256 tradeId) private view returns (Trade storage t) {
+        t = _trades[tradeId];
+        if (t.status != TradeStatus.AwaitingPayment) revert TradeNotAwaitingPayment(tradeId);
     }
 
     function _open(bytes32 orderId) private view returns (Order storage o) {

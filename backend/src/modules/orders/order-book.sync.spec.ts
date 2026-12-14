@@ -19,7 +19,7 @@ describe('OrderBookSync', () => {
       blockTime: new Date('2026-12-03T06:00:00Z'),
     }) as never;
 
-  it('changes the orders and prices for a trade only the first time it is applied', async () => {
+  it('changes the orders for a trade only the first time it is applied, and never the price', async () => {
     let written = false;
     const m = fakeRepo({
       query: jest.fn((sql: string) => {
@@ -37,18 +37,26 @@ describe('OrderBookSync', () => {
       buyer: ID(3),
       seller: ID(4),
       receiptId: ID(5),
-      newReceiptId: ID(6),
       quantity: '600',
       price: '2950',
       total: '1770000',
+      dueAt: '1765173600',
     });
     await sync.apply(traded, m as never);
     await sync.apply(traded, m as never);
     const sqls = m.query.mock.calls.map(([sql]) => String(sql).trim());
     expect(sqls.filter((s) => s.startsWith('UPDATE "orders"'))).toHaveLength(1);
+    // Only a paid trade's price counts.
     expect(
       sqls.filter((s) => s.startsWith('INSERT INTO "product_markets"')),
-    ).toHaveLength(1);
+    ).toHaveLength(0);
+    // Waiting for payment until its deadline.
+    const insert = m.query.mock.calls.find(([sql]) =>
+      String(sql).startsWith('INSERT INTO "trades"'),
+    )!;
+    expect((insert[1] as unknown[])[10]).toEqual(
+      new Date('2025-12-08T06:00:00Z'),
+    );
     // Both orders lose the kg traded.
     const orders = m.query.mock.calls.find(([sql]) =>
       String(sql).trim().startsWith('UPDATE "orders"'),
@@ -58,6 +66,52 @@ describe('OrderBookSync', () => {
       600,
       '22222222-2222-2222-2222-222222222222',
     ]);
+  });
+
+  it('counts a trade’s price once it is paid, and only the first time', async () => {
+    let paid = false;
+    const m = fakeRepo({
+      query: jest.fn((sql: string) => {
+        if (!sql.startsWith('UPDATE "trades"')) return Promise.resolve([]);
+        const first = !paid;
+        paid = true;
+        return Promise.resolve([
+          first ? [{ product_code: 'MAIZE', price: '2950' }] : [],
+          first ? 1 : 0,
+        ]);
+      }),
+    });
+    const ev = event('TradePaid', {
+      tradeId: '1',
+      newReceiptId: ID(6),
+      paymentRefHash: ID(7),
+      confirmedBy: ID(8),
+    });
+    await sync.apply(ev, m as never);
+    await sync.apply(ev, m as never);
+    const calls = m.query.mock.calls as unknown as Array<[string, unknown[]]>;
+    const markets = calls.filter(([sql]) =>
+      sql.startsWith('INSERT INTO "product_markets"'),
+    );
+    expect(markets).toHaveLength(1);
+    expect(markets[0]![1]).toEqual(['MAIZE', '2950', '2026-12-03']);
+    expect(calls[0]![1]).toEqual([
+      1,
+      new Date('2026-12-03T06:00:00Z'),
+      ID(6),
+      ID(7),
+      '88888888-8888-8888-8888-888888888888',
+    ]);
+  });
+
+  it('marks a trade left unpaid as expired', async () => {
+    const m = fakeRepo();
+    await sync.apply(event('TradeExpired', { tradeId: '3' }), m as never);
+    const [[sql, params]] = m.query.mock.calls as unknown as Array<
+      [string, unknown[]]
+    >;
+    expect(sql).toContain(`"status" = 'expired'`);
+    expect(params).toEqual([3, new Date('2026-12-03T06:00:00Z')]);
   });
 
   it('names why an order stopped, and that a filled one has nothing left', async () => {

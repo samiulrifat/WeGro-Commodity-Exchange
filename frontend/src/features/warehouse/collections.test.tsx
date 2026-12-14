@@ -509,6 +509,7 @@ describe('collecting from a receipt', () => {
       },
       heldIn: [],
       heldForOrders: 0,
+      awaitingPayment: 0,
       releasing: 0,
       openReleaseId: null,
       recheckPending: false,

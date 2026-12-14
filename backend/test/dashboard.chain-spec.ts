@@ -29,6 +29,7 @@ interface Queue {
 
 const ALL_QUEUES = [
   'participants.pending',
+  'trades.awaiting-payment',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -152,6 +153,38 @@ describe('Dashboard (node + database)', () => {
       })
       .expect(201);
     expect(placed.body.data.status).toBe('filled');
+
+    // The trade waits for the buyer's payment: on Accounts' dashboard,
+    // and the buyer's own.
+    const waiting = queue(
+      await dashboard(t.accounts),
+      'trades.awaiting-payment',
+    );
+    expect(waiting).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          person: { id: user.buyer.id, name: 'Demo Buyer' },
+          params: { quantity: 100, amount: '3000.00' },
+        },
+      ],
+    });
+    const toPay = queue(
+      (await as(t.buyer).get('/dashboard/mine').expect(200)).body.data,
+      'my-trades.to-pay',
+    );
+    expect(toPay).toMatchObject({
+      count: 1,
+      oldest: [{ id: waiting.oldest[0]!.id, params: { amount: '3000.00' } }],
+    });
+    expect(toPay.oldest[0]!.since).toBe(waiting.oldest[0]!.since);
+    await as(t.accounts)
+      .post(`/trades/${waiting.oldest[0]!.id}/confirm-payment`, {
+        reference: `DASH-${Date.now()}`,
+      })
+      .expect(200);
+    // The figures worked out above are a minute old at most.
+    await travel(61);
   });
 
   afterAll(async () => {
@@ -162,7 +195,9 @@ describe('Dashboard (node + database)', () => {
     const d = await dashboard(t.admin);
     // Every queue but the auditors' surveillance alerts.
     expect(d.queues.map((q: Queue) => q.key)).toEqual(
-      ALL_QUEUES.filter((k) => k !== 'surveillance.open'),
+      ALL_QUEUES.filter(
+        (k) => k !== 'surveillance.open' && k !== 'trades.awaiting-payment',
+      ),
     );
     const people = queue(d, 'participants.pending');
     expect(people.count).toBe(1);
@@ -196,8 +231,11 @@ describe('Dashboard (node + database)', () => {
   it('tailors the queues to each role', async () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
-    // Nothing waits for Accounts until buyers pay for trades.
-    expect(await keys(t.accounts)).toEqual([]);
+    // Accounts confirms buyers' payments; none waits now.
+    expect(await keys(t.accounts)).toEqual(['trades.awaiting-payment']);
+    expect(
+      queue(await dashboard(t.accounts), 'trades.awaiting-payment').count,
+    ).toBe(0);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);
     for (const token of [t.buyer, t.seller, t.warehouse]) {
@@ -290,12 +328,19 @@ describe('Dashboard (node + database)', () => {
       expect(ends).toEqual([...ends].sort((a, b) => a.localeCompare(b)));
       expect(d.sites).toBeNull();
       expect(d.queues.map((q: Queue) => q.key)).toEqual([
+        'my-trades.to-pay',
         'my-collections.at-gate',
         'my-receipts.to-choose',
         'my-receipts.ending',
         'my-qcs.to-bring',
       ]);
-      expect(d.deadlines).toEqual(['my-receipts.ending', 'my-qcs.to-bring']);
+      expect(d.deadlines).toEqual([
+        'my-trades.to-pay',
+        'my-receipts.ending',
+        'my-qcs.to-bring',
+      ]);
+      // Nothing of theirs to pay for.
+      expect(queue(d, 'my-trades.to-pay').count).toBe(0);
       // Every receipt of theirs here was put up for sale.
       expect(queue(d, 'my-receipts.to-choose').count).toBe(0);
       // Nothing checked and waiting to be taken in yet.

@@ -263,6 +263,14 @@ export const en = {
       ORDER_RECEIPT_SHORT:
         'Only {{free, number}} kg of this receipt is free to sell.',
       TRADE_NOT_FOUND: 'This trade could not be found.',
+      TRADE_NOT_AWAITING_PAYMENT:
+        'This trade no longer waits for payment: it is already paid or has lapsed.',
+      TRADE_CONFIRMING:
+        'This trade’s payment is already being confirmed. Refresh in a moment.',
+      PAYMENT_OVERDUE:
+        'The payment deadline for this trade has passed: it is being cancelled.',
+      PAYMENT_REF_ALREADY_USED:
+        'This payment reference was already used for another payment.',
       PROOF_FILE_COUNT: 'Attach 1 to {{max, number}} files.',
       PROOF_FILE_MISSING: 'The file is missing.',
       PROOF_FILE_SIZE: 'Each file must be at most {{maxMb, number}} MB.',
@@ -467,6 +475,22 @@ export const en = {
         title:
           'Your order for {{product}} was stopped with {{remaining, number}} kg not traded',
         body: 'Reason: {{reason, word}}. What it held is released.',
+      },
+    },
+    trade: {
+      'to-pay': {
+        title:
+          'Pay WeGro {{amount, taka}} for {{quantity, number}} kg of {{product}} by {{dueAt, datetime}}',
+        body: 'The crop becomes yours once Accounts confirms the payment; unpaid by then, the trade is cancelled.',
+      },
+      paid: {
+        title:
+          'The trade of {{quantity, number}} kg of {{product}} ({{amount, taka}}) is paid: the crop is the buyer’s',
+      },
+      expired: {
+        title:
+          'The trade of {{quantity, number}} kg of {{product}} lapsed unpaid',
+        body: 'The crop went back to the seller’s receipt.',
       },
     },
     surveillance: {
@@ -1127,7 +1151,35 @@ export const en = {
     noMatch: 'Nothing matches your search',
     noMarkets: 'No Products Traded Yet',
     noOrders: { open: 'No Open Orders', closed: 'No Ended Orders' },
-    noTrades: 'No Trades Yet',
+    noTrades: {
+      all: 'No Trades Yet',
+      awaiting: 'No Trades Waiting for Payment',
+      paid: 'No Paid Trades Yet',
+      expired: 'No Lapsed Trades',
+    },
+    tradeTabs: 'Trades by payment',
+    tradeTab: {
+      all: 'All',
+      awaiting: 'Awaiting Payment',
+      paid: 'Paid',
+      expired: 'Lapsed',
+    },
+    tradeStatus: {
+      awaiting_payment: 'Awaiting Payment',
+      paid: 'Paid',
+      expired: 'Lapsed',
+    },
+    payBy: 'Pay by {{when}}',
+    paidOn: 'Paid {{when}}',
+    lapsedOn: 'Lapsed unpaid {{when}}: the crop went back to the seller',
+    payWeGro:
+      'Pay WeGro {{amount}} by {{when}} into one of the accounts below. The crop becomes yours once Accounts confirms the payment; unpaid by then, the trade is cancelled.',
+    sellerWaits:
+      'The buyer has until the deadline to pay WeGro. Your crop is held for them until then; unpaid, it comes back to your receipt.',
+    confirmPayment: 'Confirm Payment',
+    confirmPaymentText:
+      'Confirm WeGro received {{amount}} for this trade. Enter the bank statement’s reference; the crop then becomes the buyer’s.',
+    paymentConfirmed: 'Payment confirmed: the crop is the buyer’s',
     noTradesYet: 'Nothing has traded on this order yet.',
     ordersTabs: 'Open or Ended',
     ordersTab: { open: 'Open', closed: 'Ended' },
@@ -1822,6 +1874,7 @@ export const en = {
       receipt: 'Warehouse Receipt',
       product: 'Product',
       order: 'Order',
+      trade: 'Trade',
       release: 'Collection',
     },
     verify: {
@@ -1908,7 +1961,11 @@ export const en = {
       UnitsLocked: 'Units Held for a Sell Order',
       UnitsUnlocked: 'Units Released',
       OrderPlaced: 'Order Placed',
-      Traded: 'Traded',
+      Traded: 'Trade Made: Waiting for the Buyer’s Payment',
+      TradePaid: 'Payment Confirmed: Crop Moved to the Buyer',
+      TradeExpired: 'Trade Lapsed Unpaid: Crop Back With the Seller',
+      TradeClockPaused: 'Payment Clock Paused for Review',
+      TradeClockResumed: 'Payment Clock Resumed',
       OrderFilled: 'Order Filled',
       OrderCancelled: 'Order Cancelled',
       OrderExpired: 'Order Ended Unfilled',
@@ -2017,7 +2074,7 @@ export const en = {
       },
       'order-expiry': {
         title: 'End Lapsed Orders',
-        text: 'Ends orders past their last day, releasing the money or kilograms they held.',
+        text: 'Ends orders past their last day, releasing the kilograms they held.',
       },
       'order-matching': {
         title: 'Carry On Matching',
@@ -2026,6 +2083,10 @@ export const en = {
       reminders: {
         title: 'Reminders',
         text: 'Sends reminders before the end of storage.',
+      },
+      'trade-expiry': {
+        title: 'End Unpaid Trades',
+        text: 'Ends trades left unpaid past their deadline, giving the crop back to the seller.',
       },
       'surveillance-trades': {
         title: 'Watch New Trades',
@@ -2117,7 +2178,7 @@ export const en = {
     title: 'What Is {{number}} For?',
     text: 'Only crop put up for sale can be sold or collected.',
     rule: 'Choose one.',
-    held: 'Cancel its sell orders and collection first: {{quantity}} is held now.',
+    held: 'Cancel its sell orders and collection, and wait for its sales to be paid, first: {{quantity}} is held now.',
     save: 'Save Choice',
     saved: 'Saved: {{purpose}}.',
   },
@@ -2129,6 +2190,7 @@ export const en = {
     nothingFree:
       'Nothing is free to collect: it is all held for your sell orders.',
     heldForOrders: '{{quantity}} is held for your sell orders.',
+    awaitingPayment: '{{quantity}} is sold and held until the buyer pays.',
     button: 'Collect',
     open: 'Open the Collection',
     title: 'Collect From {{number}}',
@@ -2246,6 +2308,8 @@ export const en = {
     nothingWaiting: 'Nothing is waiting. Every queue is clear.',
     allClear: 'All Clear:',
     queue: {
+      trades: { 'awaiting-payment': 'Trades Waiting for the Buyer’s Payment' },
+      'my-trades': { 'to-pay': 'Your Trades to Pay WeGro For' },
       participants: { pending: 'Registrations Awaiting Verification' },
       'bank-accounts': { pending: 'Bank Details Awaiting Verification' },
       sites: { 'no-inspector': 'Open Sites Without a Quality Inspector' },
@@ -2271,6 +2335,7 @@ export const en = {
     openAllMore_one: 'Open the List ({{n}} more)',
     openAllMore_other: 'Open the List ({{n}} more)',
     waitingWhen: 'waiting since {{when}}',
+    payBy: 'pay by {{when}}',
     endsOn: 'term ends {{date}}',
     goodUntil: 'good until {{date}}',
     item: {
@@ -2281,6 +2346,7 @@ export const en = {
       alertOn: '{{rule}}: {{product}}',
       releaseDisputed: '{{quantity}} at {{site}}',
       crop: '{{quantity}} of {{product}} at {{site}}',
+      trade: '{{quantity}} of {{product}} for {{amount}}',
     },
     my: {
       trades: 'Trades',

@@ -34,10 +34,14 @@ import { OrderSide, PriceRange, RANGE_DAYS } from './orders.enums';
 const BPS = 10_000n;
 const DAY_S = 86_400;
 
-/** A trade's day in Dhaka (UTC+6, as bd-dates counts it), as YYYY-MM-DD. */
-const TRADE_DAY = `to_char((("traded_at" AT TIME ZONE 'UTC') + interval '6 hours')::date, 'YYYY-MM-DD')`;
+/**
+ * A paid trade's day in Dhaka (UTC+6, as bd-dates counts it), as
+ * YYYY-MM-DD: prices count from when the payment was confirmed, as on the
+ * ledger. Trades still waiting for payment, or left unpaid, never count.
+ */
+const TRADE_DAY = `to_char((("paid_at" AT TIME ZONE 'UTC') + interval '6 hours')::date, 'YYYY-MM-DD')`;
 
-/** What trades in a product came to today. */
+/** What paid trades in a product came to today. */
 export interface DayStats {
   high: string;
   low: string;
@@ -195,8 +199,8 @@ export class MarketService {
 
   /**
    * A product's trading by day (Dhaka time), oldest first: each day's first
-   * and last trade price, its highest and lowest, and the kilograms traded.
-   * Days without a trade are left out.
+   * and last paid trade's price, its highest and lowest, and the kilograms
+   * traded. Days without a paid trade are left out.
    */
   async history(code: string, range: PriceRange): Promise<PriceHistoryDto> {
     const product = await this.product(code);
@@ -218,15 +222,15 @@ export class MarketService {
       }>
     >(
       `SELECT ${TRADE_DAY} AS "day",
-              (array_agg("price" ORDER BY "id"))[1] AS "open",
+              (array_agg("price" ORDER BY "paid_at", "id"))[1] AS "open",
               MAX("price") AS "high",
               MIN("price") AS "low",
-              (array_agg("price" ORDER BY "id" DESC))[1] AS "close",
+              (array_agg("price" ORDER BY "paid_at" DESC, "id" DESC))[1] AS "close",
               SUM("quantity") AS "volume",
               COUNT(*) AS "trades"
          FROM "trades"
-        WHERE "product_code" = $1
-          AND ($2::timestamptz IS NULL OR "traded_at" >= $2)
+        WHERE "product_code" = $1 AND "status" = 'paid'
+          AND ($2::timestamptz IS NULL OR "paid_at" >= $2)
         GROUP BY 1
         ORDER BY 1`,
       [code, from === null ? null : new Date(bdDayStart(from) * 1000)],
@@ -249,7 +253,7 @@ export class MarketService {
     };
   }
 
-  /** Each product's trades so far today (Dhaka time), by product. */
+  /** Each product's paid trades so far today (Dhaka time), by product. */
   private async dayStats(
     codes: string[],
     now: Date,
@@ -264,7 +268,7 @@ export class MarketService {
               SUM("quantity") AS "volume",
               COUNT(*) AS "trades"
          FROM "trades"
-        WHERE "product_code" = ANY($1) AND "traded_at" >= $2
+        WHERE "product_code" = ANY($1) AND "status" = 'paid' AND "paid_at" >= $2
         GROUP BY "product_code"`,
       [codes, new Date(bdDayStart(bdDate(now)) * 1000)],
     );

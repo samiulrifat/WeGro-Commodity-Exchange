@@ -13,6 +13,8 @@ const EVENTS = [
   'OrderStopped',
   'OrderFilled',
   'Traded',
+  'TradePaid',
+  'TradeExpired',
   'MatchingPaused',
   'OpeningPriceSet',
 ] as const;
@@ -27,10 +29,11 @@ const ENDINGS: Record<string, OrderStatus> = {
 
 /**
  * Keeps orders, trades and each product's prices in step with OrderBook.
- * Every apply is idempotent: an order moves only from the status before
- * it, and a trade changes its orders and prices only when its row is first
- * written (the ledger's trade number is unique), so an event applied twice
- * changes nothing the second time.
+ * Every apply is idempotent: an order or trade moves only from the status
+ * before it, and a trade changes its orders only when its row is first
+ * written (the ledger's trade number is unique), and its product's prices
+ * only when it moves to paid, so an event applied twice changes nothing the
+ * second time.
  */
 @Injectable()
 export class OrderBookSync implements OnModuleInit {
@@ -41,9 +44,11 @@ export class OrderBookSync implements OnModuleInit {
       this.handlers.on('OrderBook', name, (e, m) => this.apply(e, m));
     }
     // Replaying the ledger from the start places every order again and
-    // trades it as it traded.
+    // trades it as it traded. Trades are kept, their status cleared: what
+    // only the database holds (the encrypted payment reference) survives,
+    // and the ledger's events set everything else again.
     this.handlers.onReset(async (m) => {
-      await m.query('DELETE FROM "trades"');
+      await m.query('UPDATE "trades" SET "status" = NULL');
       await m.query('DELETE FROM "product_markets"');
       await m.query(
         `UPDATE "orders" SET "status" = 'submitted', "remaining" = "quantity",
@@ -69,6 +74,18 @@ export class OrderBookSync implements OnModuleInit {
 
       case 'Traded':
         return this.trade(event, m);
+
+      case 'TradePaid':
+        return this.paid(event, m);
+
+      case 'TradeExpired':
+        // Unpaid: the kilograms went back to the seller.
+        await m.query(
+          `UPDATE "trades" SET "status" = 'expired', "expired_at" = $2
+            WHERE "id" = $1 AND "status" = 'awaiting_payment'`,
+          [Number(a.tradeId), when],
+        );
+        return;
 
       case 'MatchingPaused':
         await m.query(
@@ -115,34 +132,42 @@ export class OrderBookSync implements OnModuleInit {
   }
 
   /**
-   * One trade: its row, the kilograms off both orders, and the product's
-   * last price, carried to the previous close on a new day.
+   * One trade, waiting for the buyer's payment: its row, and the kilograms
+   * off both orders.
    */
   private async trade(event: ChainEvent, m: EntityManager): Promise<void> {
     const a = event.args;
     const when = event.blockTime ?? new Date();
-    const product = bytes32ToCode(String(a.productId));
     const bid = orderId(a.bidId);
     const ask = orderId(a.askId);
     const inserted: unknown[] = await m.query(
       `INSERT INTO "trades" ("id", "product_code", "bid_id", "ask_id", "buyer_id", "seller_id",
-         "receipt_id", "new_receipt_id", "quantity", "price", "total",
+         "receipt_id", "quantity", "price", "total", "status", "due_at",
          "traded_at", "tx_hash")
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13)
-       ON CONFLICT ("id") DO NOTHING
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, 'awaiting_payment', $11, $12, $13)
+       ON CONFLICT ("id") DO UPDATE
+         SET "product_code" = EXCLUDED."product_code", "bid_id" = EXCLUDED."bid_id",
+             "ask_id" = EXCLUDED."ask_id", "buyer_id" = EXCLUDED."buyer_id",
+             "seller_id" = EXCLUDED."seller_id", "receipt_id" = EXCLUDED."receipt_id",
+             "quantity" = EXCLUDED."quantity", "price" = EXCLUDED."price",
+             "total" = EXCLUDED."total", "status" = 'awaiting_payment',
+             "due_at" = EXCLUDED."due_at", "traded_at" = EXCLUDED."traded_at",
+             "tx_hash" = EXCLUDED."tx_hash", "new_receipt_id" = NULL,
+             "paid_at" = NULL, "expired_at" = NULL
+         WHERE "trades"."status" IS NULL
        RETURNING "id"`,
       [
         Number(a.tradeId),
-        product,
+        bytes32ToCode(String(a.productId)),
         bid,
         ask,
         bytes32ToUuidOrNull(a.buyer),
         bytes32ToUuidOrNull(a.seller),
         String(a.receiptId),
-        String(a.newReceiptId),
         Number(a.quantity),
         String(a.price),
         String(a.total),
+        new Date(Number(a.dueAt) * 1000),
         when,
         event.txHash,
       ],
@@ -153,6 +178,33 @@ export class OrderBookSync implements OnModuleInit {
         WHERE "id" IN ($1, $3) AND "status" = 'open'`,
       [bid, Number(a.quantity), ask],
     );
+  }
+
+  /**
+   * Accounts confirmed the buyer's payment: the buyer's new receipt, and
+   * the trade's price as the product's last, carried to the previous close
+   * on a new day.
+   */
+  private async paid(event: ChainEvent, m: EntityManager): Promise<void> {
+    const a = event.args;
+    const when = event.blockTime ?? new Date();
+    const [[trade]]: [Array<{ product_code: string; price: string }>, number] =
+      await m.query(
+        `UPDATE "trades" SET "status" = 'paid', "paid_at" = $2, "new_receipt_id" = $3,
+                "payment_ref_hash" = COALESCE("payment_ref_hash", $4),
+                "paid_confirmed_by_id" = COALESCE("paid_confirmed_by_id", $5)
+          WHERE "id" = $1 AND "status" = 'awaiting_payment'
+          RETURNING "product_code", "price"`,
+        [
+          Number(a.tradeId),
+          when,
+          String(a.newReceiptId),
+          String(a.paymentRefHash),
+          bytes32ToUuidOrNull(a.confirmedBy),
+        ],
+      );
+    if (!trade) return;
+    const product = trade.product_code;
     await m.query(
       `INSERT INTO "product_markets" ("product_code", "last_price", "last_trade_day", "traded")
        VALUES ($1, $2, $3, true)
@@ -161,7 +213,7 @@ export class OrderBookSync implements OnModuleInit {
                                      THEN "product_markets"."last_price"
                                      ELSE "product_markets"."previous_close" END,
              "last_price" = $2, "last_trade_day" = $3, "traded" = true, "updated_at" = now()`,
-      [product, String(a.price), bdDate(when)],
+      [product, trade.price, bdDate(when)],
     );
   }
 }

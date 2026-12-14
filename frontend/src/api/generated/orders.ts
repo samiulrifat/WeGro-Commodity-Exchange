@@ -112,6 +112,7 @@ const injectedRtkApi = api
             page: queryArg.page,
             limit: queryArg.limit,
             q: queryArg.q,
+            status: queryArg.status,
           },
         }),
         providesTags: ['Orders'],
@@ -119,6 +120,17 @@ const injectedRtkApi = api
       ordersTrade: build.query<OrdersTradeApiResponse, OrdersTradeApiArg>({
         query: (queryArg) => ({ url: `/api/trades/${queryArg.id}` }),
         providesTags: ['Orders'],
+      }),
+      ordersConfirmPayment: build.mutation<
+        OrdersConfirmPaymentApiResponse,
+        OrdersConfirmPaymentApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trades/${queryArg.id}/confirm-payment`,
+          method: 'POST',
+          body: queryArg.confirmTradePaymentDto,
+        }),
+        invalidatesTags: ['Orders'],
       }),
     }),
     overrideExisting: false,
@@ -217,12 +229,21 @@ export type OrdersTradesApiArg = {
   limit?: number;
   /** A product's code or whole words of its name, or an amount in taka; for the office, also a trader */
   q?: string;
+  status?: TradeStatus;
 };
 export type OrdersTradeApiResponse = /** status 200  */ {
   data: TradeDto;
 };
 export type OrdersTradeApiArg = {
   id: number;
+};
+export type OrdersConfirmPaymentApiResponse =
+  /** status 200 Accounts saw the buyer pay WeGro: the crop becomes the buyer's and the price counts */ {
+    data: TradeDto;
+  };
+export type OrdersConfirmPaymentApiArg = {
+  id: number;
+  confirmTradePaymentDto: ConfirmTradePaymentDto;
 };
 export type NamedCodeDto = {
   code: string;
@@ -407,10 +428,11 @@ export type PlaceAskDto = {
   minQuantity: number;
 };
 export type OrderListStatus = 'open' | 'closed';
+export type TradeStatus = 'awaiting_payment' | 'paid' | 'expired';
 export type TradeSideDto = {
   orderId: string;
-  /** The receipt: the seller's the kg came from, or the buyer's new one */
-  receiptId: string;
+  /** The receipt: the seller's the kg came from, or the buyer's new one (none until paid) */
+  receiptId: string | null;
   /** Shown to the office only */
   person?: PersonRefDto;
 };
@@ -432,12 +454,23 @@ export type TradeDto = {
   /** Taka: the kg at the price */
   total: string;
   tradedAt: string;
+  status: TradeStatus;
+  /** The buyer pays WeGro before this; past it, unpaid, the crop goes back to the seller */
+  dueAt: string;
+  /** When Accounts confirmed the payment */
+  paidAt: string | null;
+  /** When it went back to the seller, unpaid */
+  expiredAt: string | null;
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
   /** A trader sees their own side only */
   buy?: TradeSideDto;
   sell?: TradeSideDto;
+};
+export type ConfirmTradePaymentDto = {
+  /** The bank's reference for the buyer's payment; kept encrypted, only its fingerprint goes on the ledger */
+  reference: string;
 };
 export const {
   useOrdersMarketsQuery,
@@ -460,4 +493,5 @@ export const {
   useLazyOrdersTradesQuery,
   useOrdersTradeQuery,
   useLazyOrdersTradeQuery,
+  useOrdersConfirmPaymentMutation,
 } = injectedRtkApi;

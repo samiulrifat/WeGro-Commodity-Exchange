@@ -20,32 +20,45 @@ export declare namespace OrderBook {
 
     export type OrderStructOutput = [productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint] & {productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint }
   
+
+    export type TradeStruct = {productId: BytesLike, buyer: BytesLike, seller: BytesLike, receiptId: BytesLike, newReceiptId: BytesLike, paymentRefHash: BytesLike, status: BigNumberish, price: BigNumberish, tradedAt: BigNumberish, dueAt: BigNumberish, quantity: BigNumberish, total: BigNumberish}
+
+    export type TradeStructOutput = [productId: string, buyer: string, seller: string, receiptId: string, newReceiptId: string, paymentRefHash: string, status: bigint, price: bigint, tradedAt: bigint, dueAt: bigint, quantity: bigint, total: bigint] & {productId: string, buyer: string, seller: string, receiptId: string, newReceiptId: string, paymentRefHash: string, status: bigint, price: bigint, tradedAt: bigint, dueAt: bigint, quantity: bigint, total: bigint }
+  
     }
 
   export interface OrderBookInterface extends Interface {
-    getFunction(nameOrSignature: "MAX_MATCHES_CAP" | "MAX_ORDER_TERM" | "UNIT_SIZE" | "bestPrice" | "cancelOrder" | "depth" | "expireOrder" | "getLevel" | "getMarket" | "getOrder" | "matchMore" | "maxMatches" | "openOrdersOf" | "ordersAt" | "placeAsk" | "placeBid" | "products" | "referencePrice" | "registry" | "setMaxMatches" | "setOpeningPrice" | "tradeCount" | "warehouse"): FunctionFragment;
+    getFunction(nameOrSignature: "MAX_MATCHES_CAP" | "MAX_ORDER_TERM" | "PAYMENT_PERIOD" | "UNIT_SIZE" | "bestPrice" | "cancelOrder" | "confirmPayment" | "depth" | "expireOrder" | "expireTrade" | "getLevel" | "getMarket" | "getOrder" | "getTrade" | "matchMore" | "maxMatches" | "openOrdersOf" | "ordersAt" | "pausePaymentClock" | "pausedRemaining" | "paymentRefUsed" | "placeAsk" | "placeBid" | "products" | "referencePrice" | "registry" | "resumePaymentClock" | "setMaxMatches" | "setOpeningPrice" | "tradeCount" | "warehouse"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "MatchingPaused" | "MaxMatchesSet" | "OpeningPriceSet" | "OrderCancelled" | "OrderExpired" | "OrderFilled" | "OrderPlaced" | "OrderStopped" | "Traded"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "MatchingPaused" | "MaxMatchesSet" | "OpeningPriceSet" | "OrderCancelled" | "OrderExpired" | "OrderFilled" | "OrderPlaced" | "OrderStopped" | "TradeClockPaused" | "TradeClockResumed" | "TradeExpired" | "TradePaid" | "Traded"): EventFragment;
 
     encodeFunctionData(functionFragment: 'MAX_MATCHES_CAP', values?: undefined): string;
 encodeFunctionData(functionFragment: 'MAX_ORDER_TERM', values?: undefined): string;
+encodeFunctionData(functionFragment: 'PAYMENT_PERIOD', values?: undefined): string;
 encodeFunctionData(functionFragment: 'UNIT_SIZE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'bestPrice', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'cancelOrder', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'confirmPayment', values: [BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'depth', values: [BytesLike, BigNumberish, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'expireOrder', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'expireTrade', values: [BigNumberish]): string;
 encodeFunctionData(functionFragment: 'getLevel', values: [BytesLike, BigNumberish, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'getMarket', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getOrder', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'getTrade', values: [BigNumberish]): string;
 encodeFunctionData(functionFragment: 'matchMore', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'maxMatches', values?: undefined): string;
 encodeFunctionData(functionFragment: 'openOrdersOf', values: [BytesLike, BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'ordersAt', values: [BytesLike, BigNumberish, BigNumberish]): string;
+encodeFunctionData(functionFragment: 'pausePaymentClock', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'pausedRemaining', values: [BigNumberish]): string;
+encodeFunctionData(functionFragment: 'paymentRefUsed', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'placeAsk', values: [BytesLike, BytesLike, BigNumberish, BigNumberish, BigNumberish, BigNumberish, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'placeBid', values: [BytesLike, BytesLike, BigNumberish, BigNumberish, BigNumberish, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'products', values?: undefined): string;
 encodeFunctionData(functionFragment: 'referencePrice', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
+encodeFunctionData(functionFragment: 'resumePaymentClock', values: [BigNumberish]): string;
 encodeFunctionData(functionFragment: 'setMaxMatches', values: [BigNumberish]): string;
 encodeFunctionData(functionFragment: 'setOpeningPrice', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'tradeCount', values?: undefined): string;
@@ -53,23 +66,31 @@ encodeFunctionData(functionFragment: 'warehouse', values?: undefined): string;
 
     decodeFunctionResult(functionFragment: 'MAX_MATCHES_CAP', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'MAX_ORDER_TERM', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'PAYMENT_PERIOD', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'UNIT_SIZE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'bestPrice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'cancelOrder', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'confirmPayment', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'depth', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'expireOrder', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'expireTrade', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getLevel', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getMarket', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getOrder', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getTrade', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'matchMore', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'maxMatches', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'openOrdersOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'ordersAt', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'pausePaymentClock', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'pausedRemaining', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'paymentRefUsed', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'placeAsk', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'placeBid', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'products', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'referencePrice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registry', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'resumePaymentClock', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setMaxMatches', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setOpeningPrice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'tradeCount', data: BytesLike): Result;
@@ -173,10 +194,58 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
 
   
 
+    export namespace TradeClockPausedEvent {
+      export type InputTuple = [tradeId: BigNumberish, remaining: BigNumberish, pausedBy: BytesLike];
+      export type OutputTuple = [tradeId: bigint, remaining: bigint, pausedBy: string];
+      export interface OutputObject {tradeId: bigint, remaining: bigint, pausedBy: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace TradeClockResumedEvent {
+      export type InputTuple = [tradeId: BigNumberish, dueAt: BigNumberish, resumedBy: BytesLike];
+      export type OutputTuple = [tradeId: bigint, dueAt: bigint, resumedBy: string];
+      export interface OutputObject {tradeId: bigint, dueAt: bigint, resumedBy: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace TradeExpiredEvent {
+      export type InputTuple = [tradeId: BigNumberish];
+      export type OutputTuple = [tradeId: bigint];
+      export interface OutputObject {tradeId: bigint };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace TradePaidEvent {
+      export type InputTuple = [tradeId: BigNumberish, newReceiptId: BytesLike, paymentRefHash: BytesLike, confirmedBy: BytesLike];
+      export type OutputTuple = [tradeId: bigint, newReceiptId: string, paymentRefHash: string, confirmedBy: string];
+      export interface OutputObject {tradeId: bigint, newReceiptId: string, paymentRefHash: string, confirmedBy: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
     export namespace TradedEvent {
-      export type InputTuple = [tradeId: BigNumberish, productId: BytesLike, bidId: BytesLike, askId: BytesLike, buyer: BytesLike, seller: BytesLike, receiptId: BytesLike, newReceiptId: BytesLike, quantity: BigNumberish, price: BigNumberish, total: BigNumberish];
-      export type OutputTuple = [tradeId: bigint, productId: string, bidId: string, askId: string, buyer: string, seller: string, receiptId: string, newReceiptId: string, quantity: bigint, price: bigint, total: bigint];
-      export interface OutputObject {tradeId: bigint, productId: string, bidId: string, askId: string, buyer: string, seller: string, receiptId: string, newReceiptId: string, quantity: bigint, price: bigint, total: bigint };
+      export type InputTuple = [tradeId: BigNumberish, productId: BytesLike, bidId: BytesLike, askId: BytesLike, buyer: BytesLike, seller: BytesLike, receiptId: BytesLike, quantity: BigNumberish, price: BigNumberish, total: BigNumberish, dueAt: BigNumberish];
+      export type OutputTuple = [tradeId: bigint, productId: string, bidId: string, askId: string, buyer: string, seller: string, receiptId: string, quantity: bigint, price: bigint, total: bigint, dueAt: bigint];
+      export interface OutputObject {tradeId: bigint, productId: string, bidId: string, askId: string, buyer: string, seller: string, receiptId: string, quantity: bigint, price: bigint, total: bigint, dueAt: bigint };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -235,6 +304,14 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     
 
     
+    PAYMENT_PERIOD: TypedContractMethod<
+      [],
+      [bigint],
+      'view'
+    >
+    
+
+    
     UNIT_SIZE: TypedContractMethod<
       [],
       [bigint],
@@ -259,6 +336,14 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     
 
     
+    confirmPayment: TypedContractMethod<
+      [tradeId: BigNumberish, paymentRefHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
     depth: TypedContractMethod<
       [productId: BytesLike, side: BigNumberish, maxLevels: BigNumberish, ],
       [[bigint[], bigint[]] & {prices: bigint[], quantities: bigint[] }],
@@ -269,6 +354,14 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     
     expireOrder: TypedContractMethod<
       [orderId: BytesLike, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
+    expireTrade: TypedContractMethod<
+      [tradeId: BigNumberish, ],
       [void],
       'nonpayable'
     >
@@ -294,6 +387,14 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     getOrder: TypedContractMethod<
       [orderId: BytesLike, ],
       [OrderBook.OrderStructOutput],
+      'view'
+    >
+    
+
+    
+    getTrade: TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [OrderBook.TradeStructOutput],
       'view'
     >
     
@@ -326,6 +427,30 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     ordersAt: TypedContractMethod<
       [productId: BytesLike, side: BigNumberish, price: BigNumberish, ],
       [string[]],
+      'view'
+    >
+    
+
+    
+    pausePaymentClock: TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
+    pausedRemaining: TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [bigint],
+      'view'
+    >
+    
+
+    
+    paymentRefUsed: TypedContractMethod<
+      [refHash: BytesLike, ],
+      [boolean],
       'view'
     >
     
@@ -367,6 +492,14 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
       [],
       [string],
       'view'
+    >
+    
+
+    
+    resumePaymentClock: TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [void],
+      'nonpayable'
     >
     
 
@@ -415,6 +548,11 @@ getFunction(nameOrSignature: 'MAX_ORDER_TERM'): TypedContractMethod<
       [bigint],
       'view'
     >;
+getFunction(nameOrSignature: 'PAYMENT_PERIOD'): TypedContractMethod<
+      [],
+      [bigint],
+      'view'
+    >;
 getFunction(nameOrSignature: 'UNIT_SIZE'): TypedContractMethod<
       [],
       [bigint],
@@ -430,6 +568,11 @@ getFunction(nameOrSignature: 'cancelOrder'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
+getFunction(nameOrSignature: 'confirmPayment'): TypedContractMethod<
+      [tradeId: BigNumberish, paymentRefHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >;
 getFunction(nameOrSignature: 'depth'): TypedContractMethod<
       [productId: BytesLike, side: BigNumberish, maxLevels: BigNumberish, ],
       [[bigint[], bigint[]] & {prices: bigint[], quantities: bigint[] }],
@@ -437,6 +580,11 @@ getFunction(nameOrSignature: 'depth'): TypedContractMethod<
     >;
 getFunction(nameOrSignature: 'expireOrder'): TypedContractMethod<
       [orderId: BytesLike, ],
+      [void],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'expireTrade'): TypedContractMethod<
+      [tradeId: BigNumberish, ],
       [void],
       'nonpayable'
     >;
@@ -453,6 +601,11 @@ getFunction(nameOrSignature: 'getMarket'): TypedContractMethod<
 getFunction(nameOrSignature: 'getOrder'): TypedContractMethod<
       [orderId: BytesLike, ],
       [OrderBook.OrderStructOutput],
+      'view'
+    >;
+getFunction(nameOrSignature: 'getTrade'): TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [OrderBook.TradeStructOutput],
       'view'
     >;
 getFunction(nameOrSignature: 'matchMore'): TypedContractMethod<
@@ -473,6 +626,21 @@ getFunction(nameOrSignature: 'openOrdersOf'): TypedContractMethod<
 getFunction(nameOrSignature: 'ordersAt'): TypedContractMethod<
       [productId: BytesLike, side: BigNumberish, price: BigNumberish, ],
       [string[]],
+      'view'
+    >;
+getFunction(nameOrSignature: 'pausePaymentClock'): TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [void],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'pausedRemaining'): TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [bigint],
+      'view'
+    >;
+getFunction(nameOrSignature: 'paymentRefUsed'): TypedContractMethod<
+      [refHash: BytesLike, ],
+      [boolean],
       'view'
     >;
 getFunction(nameOrSignature: 'placeAsk'): TypedContractMethod<
@@ -499,6 +667,11 @@ getFunction(nameOrSignature: 'registry'): TypedContractMethod<
       [],
       [string],
       'view'
+    >;
+getFunction(nameOrSignature: 'resumePaymentClock'): TypedContractMethod<
+      [tradeId: BigNumberish, ],
+      [void],
+      'nonpayable'
     >;
 getFunction(nameOrSignature: 'setMaxMatches'): TypedContractMethod<
       [n: BigNumberish, ],
@@ -529,6 +702,10 @@ getEvent(key: 'OrderExpired'): TypedContractEvent<OrderExpiredEvent.InputTuple, 
 getEvent(key: 'OrderFilled'): TypedContractEvent<OrderFilledEvent.InputTuple, OrderFilledEvent.OutputTuple, OrderFilledEvent.OutputObject>;
 getEvent(key: 'OrderPlaced'): TypedContractEvent<OrderPlacedEvent.InputTuple, OrderPlacedEvent.OutputTuple, OrderPlacedEvent.OutputObject>;
 getEvent(key: 'OrderStopped'): TypedContractEvent<OrderStoppedEvent.InputTuple, OrderStoppedEvent.OutputTuple, OrderStoppedEvent.OutputObject>;
+getEvent(key: 'TradeClockPaused'): TypedContractEvent<TradeClockPausedEvent.InputTuple, TradeClockPausedEvent.OutputTuple, TradeClockPausedEvent.OutputObject>;
+getEvent(key: 'TradeClockResumed'): TypedContractEvent<TradeClockResumedEvent.InputTuple, TradeClockResumedEvent.OutputTuple, TradeClockResumedEvent.OutputObject>;
+getEvent(key: 'TradeExpired'): TypedContractEvent<TradeExpiredEvent.InputTuple, TradeExpiredEvent.OutputTuple, TradeExpiredEvent.OutputObject>;
+getEvent(key: 'TradePaid'): TypedContractEvent<TradePaidEvent.InputTuple, TradePaidEvent.OutputTuple, TradePaidEvent.OutputObject>;
 getEvent(key: 'Traded'): TypedContractEvent<TradedEvent.InputTuple, TradedEvent.OutputTuple, TradedEvent.OutputObject>;
 
     filters: {
@@ -565,7 +742,23 @@ getEvent(key: 'Traded'): TypedContractEvent<TradedEvent.InputTuple, TradedEvent.
       OrderStopped: TypedContractEvent<OrderStoppedEvent.InputTuple, OrderStoppedEvent.OutputTuple, OrderStoppedEvent.OutputObject>;
     
 
-      'Traded(uint256,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,uint256,uint64,uint256)': TypedContractEvent<TradedEvent.InputTuple, TradedEvent.OutputTuple, TradedEvent.OutputObject>;
+      'TradeClockPaused(uint256,uint64,bytes32)': TypedContractEvent<TradeClockPausedEvent.InputTuple, TradeClockPausedEvent.OutputTuple, TradeClockPausedEvent.OutputObject>;
+      TradeClockPaused: TypedContractEvent<TradeClockPausedEvent.InputTuple, TradeClockPausedEvent.OutputTuple, TradeClockPausedEvent.OutputObject>;
+    
+
+      'TradeClockResumed(uint256,uint64,bytes32)': TypedContractEvent<TradeClockResumedEvent.InputTuple, TradeClockResumedEvent.OutputTuple, TradeClockResumedEvent.OutputObject>;
+      TradeClockResumed: TypedContractEvent<TradeClockResumedEvent.InputTuple, TradeClockResumedEvent.OutputTuple, TradeClockResumedEvent.OutputObject>;
+    
+
+      'TradeExpired(uint256)': TypedContractEvent<TradeExpiredEvent.InputTuple, TradeExpiredEvent.OutputTuple, TradeExpiredEvent.OutputObject>;
+      TradeExpired: TypedContractEvent<TradeExpiredEvent.InputTuple, TradeExpiredEvent.OutputTuple, TradeExpiredEvent.OutputObject>;
+    
+
+      'TradePaid(uint256,bytes32,bytes32,bytes32)': TypedContractEvent<TradePaidEvent.InputTuple, TradePaidEvent.OutputTuple, TradePaidEvent.OutputObject>;
+      TradePaid: TypedContractEvent<TradePaidEvent.InputTuple, TradePaidEvent.OutputTuple, TradePaidEvent.OutputObject>;
+    
+
+      'Traded(uint256,bytes32,bytes32,bytes32,bytes32,bytes32,bytes32,uint256,uint64,uint256,uint64)': TypedContractEvent<TradedEvent.InputTuple, TradedEvent.OutputTuple, TradedEvent.OutputObject>;
       Traded: TypedContractEvent<TradedEvent.InputTuple, TradedEvent.OutputTuple, TradedEvent.OutputObject>;
     
     };

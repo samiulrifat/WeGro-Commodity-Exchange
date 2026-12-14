@@ -45,6 +45,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   },
   heldIn: [],
   heldForOrders: 0,
+  awaitingPayment: 0,
   releasing: 0,
   openReleaseId: null,
   recheckPending: false,
@@ -156,23 +157,28 @@ describe('what the crop is for', () => {
 
   it('pledges crop for sale for a loan, saying what is held, and shows the refusal', async () => {
     await signedInAs('seller');
-    await open(receipt({ purpose: 'for_sale', heldForOrders: 300 }), () => ({
-      status: 409,
-      body: {
-        statusCode: 409,
-        code: 'PURPOSE_PARTS_HELD',
-        message: 'held',
-        details: { heldForOrders: 300, releasing: 0 },
-      },
-    }));
+    await open(
+      receipt({
+        purpose: 'for_sale',
+        heldForOrders: 300,
+        awaitingPayment: 200,
+      }),
+      () => ({
+        status: 409,
+        body: {
+          statusCode: 409,
+          code: 'PURPOSE_PARTS_HELD',
+          message: 'held',
+          details: { heldForOrders: 300, awaitingPayment: 200, releasing: 0 },
+        },
+      }),
+    );
     await userEvent.click(
       screen.getByRole('button', { name: 'Use for a Loan' }),
     );
     const dialog = screen.getByRole('dialog');
     expect(
-      within(dialog).getByText(
-        /Cancel its sell orders and collection first: 300 kg/,
-      ),
+      within(dialog).getByText(/wait for its sales to be paid, first: 500 kg/),
     ).toBeTruthy();
     await userEvent.click(
       within(dialog).getByRole('radio', { name: /^Loan Settlement/ }),

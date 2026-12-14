@@ -25,8 +25,9 @@ const latin = (text: string) =>
  * Crop through the whole exchange, every step on the screens: the site's
  * inspector checks a seller's crop and issues a QC, in Bengali; the
  * operator takes the crop in against it; the seller chooses For Sale and
- * sells it; a buyer, in Bengali, buys it; the buyer
- * asks to collect from the receipt the trade gave them; the operator hands
+ * sells it; a buyer, in Bengali, buys it and is told to pay WeGro;
+ * Accounts confirms the payment; the buyer asks to collect from the
+ * receipt the paid trade gave them; the operator hands
  * it over at the gate with their code. Each dialog and the pages around it
  * pass axe (and on the phone, 44 px targets), the Bengali ones show no
  * English, and neither trader ever sees who the other is.
@@ -158,13 +159,36 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   const trade = main.locator('a[href^="/exchange/trades/"]').first();
   await expect(trade).toBeVisible({ timeout: 30_000 });
   await trade.click();
-  await landedOn(page, /\/exchange\/trades\/\d+$/);
+  const tradePath = await landedOn(page, /\/exchange\/trades\/\d+$/);
   await expect(main.getByRole('heading', { level: 1 })).toBeVisible();
-  // The buyer never learns who sold to them.
+  // The buyer never learns who sold to them, and sees where to pay WeGro:
+  // the crop is theirs only once Accounts confirms the payment.
   await expect(main).not.toContainText(market.sellerName);
-  await check('the trade, bought', true);
+  await expect(
+    main.getByText(bn.exchange.tradeStatus.awaiting_payment).first(),
+  ).toBeVisible();
+  await expect(
+    main.getByRole('link', { name: bn.exchange.theReceipt.buy, exact: true }),
+  ).toHaveCount(0);
+  await check('the trade, bought and waiting for payment', true);
+  await signOut(page);
 
-  // Collect: the buyer opens the receipt the trade gave them and asks.
+  // Accounts sees the buyer paid WeGro and confirms it with the bank's reference.
+  await signInAs(page, 'accounts');
+  await go(page, tradePath);
+  await page.getByRole('button', { name: 'Confirm Payment' }).click();
+  const confirm = page.getByRole('dialog');
+  await confirm.getByLabel('Bank Reference').fill(`E2E-PAY-${RUN}`);
+  await check('confirm payment dialog');
+  await confirm.getByRole('button', { name: 'Confirm Payment' }).click();
+  await expect(main.getByText('Paid', { exact: true }).first()).toBeVisible({
+    timeout: 30_000,
+  });
+  await signOut(page);
+
+  // Collect: the buyer opens the receipt the paid trade gave them and asks.
+  await signInAs(page, 'buyer', 'bn');
+  await go(page, tradePath);
   await main
     .getByRole('link', { name: bn.exchange.theReceipt.buy, exact: true })
     .click();

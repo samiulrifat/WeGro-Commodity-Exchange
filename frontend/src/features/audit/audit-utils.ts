@@ -9,6 +9,7 @@ export const HISTORY_TYPES = [
   'quality-check',
   'receipt',
   'order',
+  'trade',
   'product',
   'release',
 ] as const satisfies readonly HistoryType[];
@@ -39,6 +40,8 @@ export function recordPage(type: string, id: string): string | null {
       return `/warehouse/receipts/${id}`;
     case 'order':
       return `/exchange/orders/${id}`;
+    case 'trade':
+      return `/exchange/trades/${id}`;
     case 'product':
       return `/catalog/products/${id}`;
     case 'release':
@@ -50,7 +53,7 @@ export function recordPage(type: string, id: string): string | null {
 
 /** A record's id as people read it: the start of a long id, a code whole. */
 export function shortId(type: string, id: string): string {
-  if (type === 'product') return id;
+  if (type === 'product' || type === 'trade') return id;
   if (type === 'receipt' || type === 'quality-check')
     return `${id.slice(0, 10)}…`;
   return id.slice(0, 8);

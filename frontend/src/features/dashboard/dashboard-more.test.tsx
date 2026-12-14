@@ -139,6 +139,17 @@ describe('where a waiting item opens', () => {
       to: '/warehouse',
       search: { tab: 'to-choose' },
     });
+    // A trade waiting for payment opens on its own page, for both sides.
+    for (const key of [
+      'trades.awaiting-payment',
+      'my-trades.to-pay',
+    ] as const) {
+      expect(itemPath(key, item())).toBe('/exchange/trades/x1');
+      expect(QUEUE_LIST[key]).toEqual({
+        to: '/exchange/trades',
+        search: { tab: 'awaiting' },
+      });
+    }
   });
 });
 

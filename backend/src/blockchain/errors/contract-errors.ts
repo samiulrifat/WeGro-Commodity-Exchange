@@ -68,6 +68,12 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   WrongReleaseStatus: HttpStatus.CONFLICT,
   CrossesOwnOrder: HttpStatus.CONFLICT,
   AlreadyTraded: HttpStatus.CONFLICT,
+  TradeNotAwaitingPayment: HttpStatus.CONFLICT,
+  PaymentOverdue: HttpStatus.CONFLICT,
+  PaymentNotYetDue: HttpStatus.CONFLICT,
+  PaymentRefAlreadyUsed: HttpStatus.CONFLICT,
+  ClockPaused: HttpStatus.CONFLICT,
+  ClockNotPaused: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,
@@ -100,7 +106,6 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   ZeroRegistry: HttpStatus.INTERNAL_SERVER_ERROR,
   // Deployment step missed: receipts cannot be issued until it is done.
   ProductRegistryNotSet: HttpStatus.INTERNAL_SERVER_ERROR,
-  // A trade whose payment and credits don't add up: only a broken order book.
 };
 
 /** Every code a ledger refusal can carry: the contracts' errors and Solidity's own. */

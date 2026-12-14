@@ -29,6 +29,7 @@ describe('queues by role', () => {
     const all = keys(Role.SUPER_ADMIN);
     expect(all).toEqual([
       'participants.pending',
+      'trades.awaiting-payment',
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
@@ -37,8 +38,8 @@ describe('queues by role', () => {
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
 
-  it('gives Accounts no queue until buyers pay for trades', () => {
-    expect(keys(Role.ACCOUNTS)).toEqual([]);
+  it('gives Accounts the trades waiting for the buyer’s payment', () => {
+    expect(keys(Role.ACCOUNTS)).toEqual(['trades.awaiting-payment']);
   });
 
   it('shows an admin only the non-staff registrations they can verify', () => {

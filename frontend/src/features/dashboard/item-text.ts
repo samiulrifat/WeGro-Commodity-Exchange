@@ -55,6 +55,18 @@ export function useItemText() {
           : str(p, 'product');
         return product ? t('dashboard.item.alertOn', { rule, product }) : rule;
       }
+      // A trade waiting for payment: how much of what, for how much.
+      case 'trades.awaiting-payment':
+      case 'my-trades.to-pay':
+        return t('dashboard.item.trade', {
+          quantity: t('collect.kg', {
+            quantity: fmt.number(str(p, 'quantity')),
+          }),
+          product: bengali
+            ? str(p, 'productBn') || str(p, 'product')
+            : str(p, 'product'),
+          amount: fmt.taka(str(p, 'amount')),
+        });
       // Crop at a site: how much of which product, and where.
       default:
         return t('dashboard.item.crop', {

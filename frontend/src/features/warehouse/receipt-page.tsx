@@ -572,8 +572,10 @@ function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
   if (r.owner.id !== me || r.status !== 'issued' || r.purpose !== 'for_sale')
     return null;
   const free =
-    Math.floor((r.quantity - r.heldForOrders - r.releasing) / UNIT_KG) *
-    UNIT_KG;
+    Math.floor(
+      (r.quantity - r.heldForOrders - r.awaitingPayment - r.releasing) /
+        UNIT_KG,
+    ) * UNIT_KG;
   const q = (n: number) =>
     t('warehouse.quantityOf', {
       quantity: fmt.number(n),
@@ -595,6 +597,11 @@ function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
         {r.heldForOrders > 0 && (
           <p className="text-sm text-muted-foreground">
             {t('collect.heldForOrders', { quantity: q(r.heldForOrders) })}
+          </p>
+        )}
+        {r.awaitingPayment > 0 && (
+          <p className="text-sm text-muted-foreground">
+            {t('collect.awaitingPayment', { quantity: q(r.awaitingPayment) })}
           </p>
         )}
         {r.openReleaseId ? (

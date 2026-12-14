@@ -217,6 +217,10 @@ export enum ErrorCode {
   PAYMENT_ACCOUNT_EXISTS = 'PAYMENT_ACCOUNT_EXISTS',
   /** Payment account not found */
   PAYMENT_ACCOUNT_NOT_FOUND = 'PAYMENT_ACCOUNT_NOT_FOUND',
+  /** The payment deadline for this trade has passed */
+  PAYMENT_OVERDUE = 'PAYMENT_OVERDUE',
+  /** This payment reference was already used */
+  PAYMENT_REF_ALREADY_USED = 'PAYMENT_REF_ALREADY_USED',
   /** This phone number is already registered */
   PHONE_ALREADY_REGISTERED = 'PHONE_ALREADY_REGISTERED',
   /** Enter a Bangladeshi mobile number */
@@ -339,8 +343,12 @@ export enum ErrorCode {
   SWEEP_RUNNING = 'SWEEP_RUNNING',
   /** Too many requests; wait a moment */
   TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
+  /** This trade's payment is already being confirmed */
+  TRADE_CONFIRMING = 'TRADE_CONFIRMING',
   /** Trade not found */
   TRADE_NOT_FOUND = 'TRADE_NOT_FOUND',
+  /** This trade is {status}: it no longer waits for payment */
+  TRADE_NOT_AWAITING_PAYMENT = 'TRADE_NOT_AWAITING_PAYMENT',
   /** Unit {unit} is used by active entries: {entries} */
   UNIT_IN_USE = 'UNIT_IN_USE',
   /** Unknown record type */

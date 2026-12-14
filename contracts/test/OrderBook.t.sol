@@ -25,6 +25,7 @@ contract OrderBookTest is Test {
     address habib = makeAddr("habib"); // operator, Bogura
     address nasrin = makeAddr("nasrin"); // inspector, Bogura
     address mover = makeAddr("mover"); // a linked contract moving receipts
+    address asha = makeAddr("asha"); // Accounts
     address stranger = makeAddr("stranger"); // not registered
 
     bytes32 constant RAHIM = keccak256("SELLER-0001");
@@ -66,6 +67,7 @@ contract OrderBookTest is Test {
         vm.startPrank(superAdmin);
         _person(keccak256("STAFF-ADMIN"), registry.ADMIN_ROLE(), admin);
         _person(NASRIN, registry.INSPECTOR_ROLE(), nasrin);
+        _person(keccak256("STAFF-ACCOUNTS"), registry.ACCOUNTS_ROLE(), asha);
         receipts.setProductRegistry(products);
         receipts.setLinkedContract(address(book), true);
         receipts.setLinkedContract(mover, true);
@@ -157,6 +159,22 @@ contract OrderBookTest is Test {
         book.placeAsk(id, receiptId, kg, 100, price, _in(7), 0);
     }
 
+    /// Accounts confirms the buyer paid for trade `id`.
+    function _pay(uint256 id) internal {
+        vm.prank(asha);
+        book.confirmPayment(id, keccak256(abi.encode("REF", id)));
+    }
+
+    function _payAll() internal {
+        for (uint256 id = 1; id <= book.tradeCount(); ++id) {
+            if (book.getTrade(id).status == OrderBook.TradeStatus.AwaitingPayment) _pay(id);
+        }
+    }
+
+    function _tradeStatus(uint256 id) internal view returns (uint8) {
+        return uint8(book.getTrade(id).status);
+    }
+
     /// The totals of the trades in the recorded logs, in order.
     function _tradeTotals() internal view returns (uint256[] memory totals) {
         Vm.Log[] memory logs = vm.getRecordedLogs();
@@ -168,8 +186,8 @@ contract OrderBookTest is Test {
         n = 0;
         for (uint256 i = 0; i < logs.length; ++i) {
             if (logs[i].topics[0] != OrderBook.Traded.selector) continue;
-            (,,,,,,,, totals[n++]) = abi.decode(
-                logs[i].data, (bytes32, bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256)
+            (,,,,,,, totals[n++],) = abi.decode(
+                logs[i].data, (bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256, uint64)
             );
         }
     }
@@ -693,10 +711,10 @@ contract OrderBookTest is Test {
         _receipt(R1, 5_000, 180);
         _askMin(rahim, A1, R1, 1_000, 100, 29_50);
 
-        // 1,000 kg at ৳29.50, the waiting ask's price: ৳29,500.
-        vm.expectEmit(true, true, false, false, address(book));
-        emit OrderBook.Traded(1, MAIZE, B1, A1, SABBIR, RAHIM, R1, 0, 1_000, 29_50, 29_500 * TK);
-        vm.recordLogs();
+        // 1,000 kg at ৳29.50, the waiting ask's price: ৳29,500, to pay in 5 days.
+        uint64 due = uint64(block.timestamp + 5 days);
+        vm.expectEmit(address(book));
+        emit OrderBook.Traded(1, MAIZE, B1, A1, SABBIR, RAHIM, R1, 1_000, 29_50, 29_500 * TK, due);
         vm.prank(sabbir);
         bool more = book.placeBid(B1, MAIZE, 1_000, 30_00, _in(7), 0);
         assertFalse(more);
@@ -710,30 +728,48 @@ contract OrderBookTest is Test {
         assertEq(book.openOrdersOf(MAIZE, SABBIR, BID).length, 0);
         assertEq(book.tradeCount(), 1);
 
-        // The kilograms left Rahim's receipt for a new one of Sabbir's.
+        // The trade waits for Sabbir's payment, the kilograms held on Rahim's
+        // receipt, and the price doesn't count yet.
+        OrderBook.Trade memory t = book.getTrade(1);
+        assertEq(uint8(t.status), uint8(OrderBook.TradeStatus.AwaitingPayment));
+        assertEq(t.productId, MAIZE);
+        assertEq(t.buyer, SABBIR);
+        assertEq(t.seller, RAHIM);
+        assertEq(t.receiptId, R1);
+        assertEq(t.quantity, 1_000);
+        assertEq(t.price, 29_50);
+        assertEq(t.total, 29_500 * TK);
+        assertEq(t.tradedAt, START);
+        assertEq(t.dueAt, due);
+        assertEq(t.newReceiptId, bytes32(0));
+        assertEq(receipts.getReceipt(R1).quantity, 5_000);
+        assertEq(receipts.lockedQuantity(R1), 1_000);
+        assertFalse(book.getMarket(MAIZE).traded);
+        assertEq(book.getMarket(MAIZE).lastPrice, OPEN);
+
+        // Accounts confirms the payment: the kilograms leave Rahim's receipt
+        // for a new one of Sabbir's, and the price counts.
+        bytes32 child = keccak256(abi.encode(R1, uint256(1)));
+        bytes32 ref = keccak256("BRAC-778812");
+        vm.expectEmit(address(book));
+        emit OrderBook.TradePaid(1, child, ref, keccak256("STAFF-ACCOUNTS"));
+        vm.prank(asha);
+        book.confirmPayment(1, ref);
+        t = book.getTrade(1);
+        assertEq(uint8(t.status), uint8(OrderBook.TradeStatus.Paid));
+        assertEq(t.newReceiptId, child);
+        assertEq(t.paymentRefHash, ref);
+        assertTrue(book.paymentRefUsed(ref));
+        assertEq(book.getMarket(MAIZE).lastPrice, 29_50);
+        assertTrue(book.getMarket(MAIZE).traded);
         assertEq(receipts.getReceipt(R1).quantity, 4_000);
         assertEq(receipts.lockedQuantity(R1), 0);
-        bytes32 child = keccak256(abi.encode(R1, uint256(1)));
         WarehouseReceipt.Receipt memory mine = receipts.getReceipt(child);
         assertEq(mine.owner, SABBIR);
         assertEq(mine.quantity, 1_000);
         assertEq(mine.productId, MAIZE);
         assertEq(mine.parentId, R1);
         assertEq(uint8(mine.status), uint8(WarehouseReceipt.Status.Issued));
-
-        // The Traded event names the buyer's new receipt and the total.
-        bool seen;
-        Vm.Log[] memory logs = vm.getRecordedLogs();
-        for (uint256 i = 0; i < logs.length; ++i) {
-            if (logs[i].topics[0] != OrderBook.Traded.selector) continue;
-            (,,,,, bytes32 newReceipt,,, uint256 total) = abi.decode(
-                logs[i].data, (bytes32, bytes32, bytes32, bytes32, bytes32, bytes32, uint256, uint64, uint256)
-            );
-            assertEq(newReceipt, child);
-            assertEq(total, 29_500 * TK);
-            seen = true;
-        }
-        assertTrue(seen);
 
         // The buyer sells it on.
         vm.prank(sabbir);
@@ -753,6 +789,8 @@ contract OrderBookTest is Test {
         assertEq(book.getOrder(B1).remaining, 200);
         assertEq(book.getLevel(MAIZE, BID, 30_00).quantity, 200);
         assertEq(book.tradeCount(), 2);
+        _pay(1);
+        _pay(2);
         assertEq(receipts.getReceipt(keccak256(abi.encode(R1, uint256(1)))).owner, SABBIR);
         assertEq(receipts.getReceipt(keccak256(abi.encode(R1, uint256(2)))).owner, MITU);
         // The last trade's price is the product's last.
@@ -774,6 +812,7 @@ contract OrderBookTest is Test {
         _askMin(rahim, A1, R1, 1_000, 100, 29_00);
         _askMin(karim, A2, R2, 1_000, 100, 29_50);
         _bid(sabbir, B1, 1_500, 30_00);
+        _payAll();
         // Never one mixed receipt: one from each seller's.
         WarehouseReceipt.Receipt memory fromRahim = receipts.getReceipt(keccak256(abi.encode(R1, uint256(1))));
         WarehouseReceipt.Receipt memory fromKarim = receipts.getReceipt(keccak256(abi.encode(R2, uint256(1))));
@@ -796,6 +835,7 @@ contract OrderBookTest is Test {
         // An ask below the bid now trades at the bid's price.
         _askMin(rahim, A2, R1, 1_500, 100, 29_00);
         assertEq(_status(B1), uint8(OrderBook.Status.Filled));
+        _payAll();
         assertEq(book.getMarket(MAIZE).lastPrice, 30_00);
     }
 
@@ -946,6 +986,9 @@ contract OrderBookTest is Test {
         assertEq(_status(A1), uint8(OrderBook.Status.Expired));
         // It traded with the next ask instead.
         assertEq(_status(A2), uint8(OrderBook.Status.Filled));
+        // Only the traded kilograms stay held, for the trade.
+        assertEq(receipts.lockedQuantity(R1), 500);
+        _pay(1);
         assertEq(receipts.lockedQuantity(R1), 0);
         assertEq(book.getMarket(MAIZE).lastPrice, 29_50);
     }
@@ -981,6 +1024,7 @@ contract OrderBookTest is Test {
         _receipt(R1, 5_000, 180);
         _askMin(rahim, A1, R1, 100, 100, 32_00);
         _bid(sabbir, B1, 100, 32_00);
+        _pay(1);
         // Today's limit is still measured from the opening price, ৳30.
         assertEq(book.referencePrice(MAIZE), 30_00);
         OrderBook.Market memory m = book.getMarket(MAIZE);
@@ -1009,8 +1053,154 @@ contract OrderBookTest is Test {
 
         // A trade on the new day moves the last price; today's reference stays.
         _askMin(rahim, A2, R1, 100, 100, 35_00);
+        _pay(2);
         assertEq(book.getMarket(MAIZE).lastPrice, 35_20);
         assertEq(book.referencePrice(MAIZE), 32_00);
+    }
+
+    // --- paying for trades -------------------------------------------------------
+
+    /// Rahim's 1,000 kg on R1 sold to Sabbir at ৳30: trade 1, waiting for payment.
+    function _waitingTrade() internal {
+        _receipt(R1, 5_000, 180);
+        _askMin(rahim, A1, R1, 1_000, 100, 30_00);
+        _bid(sabbir, B1, 1_000, 30_00);
+    }
+
+    function test_OnlyAccountsConfirmsAPayment() public {
+        _waitingTrade();
+        bytes32 ref = keccak256("REF-1");
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, sabbir, Roles.ACCOUNTS));
+        book.confirmPayment(1, ref);
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, Roles.ACCOUNTS));
+        book.confirmPayment(1, ref);
+        vm.startPrank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.TradeNotAwaitingPayment.selector, 2));
+        book.confirmPayment(2, ref);
+        vm.expectRevert(OrderBook.ZeroValue.selector);
+        book.confirmPayment(1, bytes32(0));
+        vm.stopPrank();
+        // The super admin holds Accounts' power.
+        vm.prank(superAdmin);
+        book.confirmPayment(1, ref);
+        assertEq(_tradeStatus(1), uint8(OrderBook.TradeStatus.Paid));
+        assertEq(book.getTrade(1).newReceiptId, keccak256(abi.encode(R1, uint256(1))));
+        // Once paid, never again; and a reference is used once only.
+        vm.startPrank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.TradeNotAwaitingPayment.selector, 1));
+        book.confirmPayment(1, keccak256("REF-2"));
+        vm.stopPrank();
+        _askMin(rahim, A2, R1, 1_000, 100, 30_00);
+        _bid(mitu, B2, 1_000, 30_00);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentRefAlreadyUsed.selector, ref));
+        book.confirmPayment(2, ref);
+    }
+
+    function test_AnUnpaidTradeGoesBackToTheSeller() public {
+        _waitingTrade();
+        uint64 due = book.getTrade(1).dueAt;
+        assertEq(due, START + 5 days);
+        // Not before its deadline.
+        vm.warp(due - 1);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentNotYetDue.selector, 1, due));
+        book.expireTrade(1);
+        // At it, too late to confirm; anyone ends it.
+        vm.warp(due);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentOverdue.selector, 1, due));
+        book.confirmPayment(1, keccak256("REF-1"));
+        vm.expectEmit(address(book));
+        emit OrderBook.TradeExpired(1);
+        vm.prank(stranger);
+        book.expireTrade(1);
+        assertEq(_tradeStatus(1), uint8(OrderBook.TradeStatus.Expired));
+        // The kilograms are Rahim's again, free to sell; the price never counted.
+        assertEq(receipts.lockedQuantity(R1), 0);
+        assertEq(receipts.getReceipt(R1).quantity, 5_000);
+        assertFalse(book.getMarket(MAIZE).traded);
+        // The orders stay filled.
+        assertEq(_status(A1), uint8(OrderBook.Status.Filled));
+        assertEq(_status(B1), uint8(OrderBook.Status.Filled));
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.TradeNotAwaitingPayment.selector, 1));
+        book.expireTrade(1);
+        _askMin(rahim, A2, R1, 5_000, 100, 30_00);
+        assertEq(receipts.lockedQuantity(R1), 5_000);
+    }
+
+    function test_TheClockPausesWhileAPaymentIsUnderReview() public {
+        _waitingTrade();
+        uint64 due = book.getTrade(1).dueAt;
+        // Not the seller, nor anyone else; the buyer or Accounts.
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotAuthorized.selector, rahim));
+        book.pausePaymentClock(1);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotAuthorized.selector, stranger));
+        book.pausePaymentClock(1);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.TradeNotAwaitingPayment.selector, 2));
+        book.pausePaymentClock(2);
+
+        // A day in, Sabbir sends a proof: 4 days left, held.
+        vm.warp(START + 1 days);
+        vm.expectEmit(address(book));
+        emit OrderBook.TradeClockPaused(1, 4 days, SABBIR);
+        vm.prank(sabbir);
+        book.pausePaymentClock(1);
+        assertEq(book.pausedRemaining(1), 4 days);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.ClockPaused.selector, 1));
+        book.pausePaymentClock(1);
+        // Past the old deadline, it can't lapse.
+        vm.warp(due + 1 days);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.ClockPaused.selector, 1));
+        book.expireTrade(1);
+        // Accounts restarts the clock: the deadline moves on by the pause.
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, sabbir, Roles.ACCOUNTS));
+        book.resumePaymentClock(1);
+        uint64 newDue = uint64(block.timestamp) + 4 days;
+        vm.expectEmit(address(book));
+        emit OrderBook.TradeClockResumed(1, newDue, keccak256("STAFF-ACCOUNTS"));
+        vm.prank(asha);
+        book.resumePaymentClock(1);
+        assertEq(book.getTrade(1).dueAt, newDue);
+        assertEq(book.pausedRemaining(1), 0);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.ClockNotPaused.selector, 1));
+        book.resumePaymentClock(1);
+
+        // Accounts pauses it too; then confirms whatever the time.
+        vm.prank(asha);
+        book.pausePaymentClock(1);
+        vm.warp(newDue + 30 days);
+        _pay(1);
+        assertEq(_tradeStatus(1), uint8(OrderBook.TradeStatus.Paid));
+        assertEq(book.pausedRemaining(1), 0);
+    }
+
+    function test_AnOverdueClockIsNotPaused() public {
+        _waitingTrade();
+        uint64 due = book.getTrade(1).dueAt;
+        vm.warp(due);
+        vm.prank(sabbir);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentOverdue.selector, 1, due));
+        book.pausePaymentClock(1);
+    }
+
+    function test_ASaleMadeInTheReceiptsTermCompletesAfterIt() public {
+        // A receipt held 7 days; sold on day 6, paid on day 9.
+        _receipt(R1, 1_000, 7);
+        _askMin(rahim, A1, R1, 1_000, 100, 30_00);
+        vm.warp(START + 6 days);
+        _bid(sabbir, B1, 1_000, 30_00);
+        vm.warp(START + 9 days);
+        _pay(1);
+        WarehouseReceipt.Receipt memory mine = receipts.getReceipt(book.getTrade(1).newReceiptId);
+        assertEq(mine.owner, SABBIR);
+        assertEq(mine.expiresAt, START + 7 days);
     }
 
     // --- property ---------------------------------------------------------------
@@ -1050,9 +1240,9 @@ contract OrderBookTest is Test {
         assertEq(total, expected);
     }
 
-    /// Whatever is bought and sold, no kilogram is made or lost, the kilograms
-    /// held for asks are exactly what open asks have left, and the book never
-    /// sits crossed.
+    /// Whatever is bought and sold, paid for or not yet, no kilogram is
+    /// made or lost, the kilograms held are exactly what open asks have left
+    /// and trades still waiting for payment, and the book never sits crossed.
     function testFuzz_TradingKeepsEverythingAccountedFor(uint8[10] memory ticks, uint8[10] memory sizes, uint16 sides)
         public
     {
@@ -1069,10 +1259,19 @@ contract OrderBookTest is Test {
                 _askMin(i % 2 == 0 ? rahim : karim, ids[i], i % 2 == 0 ? R1 : R2, kg, 100, price);
             }
 
+            // Every other trade is paid; the rest wait.
+            for (uint256 id = 2; id <= book.tradeCount(); id += 2) {
+                if (book.getTrade(id).status == OrderBook.TradeStatus.AwaitingPayment) _pay(id);
+            }
+
             uint256 held;
             for (uint256 j = 0; j <= i; ++j) {
                 OrderBook.Order memory o = book.getOrder(ids[j]);
                 if (o.side == ASK && o.status == OrderBook.Status.Open) held += o.remaining;
+            }
+            for (uint256 id = 1; id <= book.tradeCount(); ++id) {
+                OrderBook.Trade memory t = book.getTrade(id);
+                if (t.status == OrderBook.TradeStatus.AwaitingPayment) held += t.quantity;
             }
             assertEq(receipts.lockedQuantity(R1) + receipts.lockedQuantity(R2), held);
             assertEq(_kgOf(R1), 10_000);

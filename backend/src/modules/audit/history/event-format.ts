@@ -51,18 +51,25 @@ const TITLES: Readonly<Record<string, string>> = {
   OpeningPriceSet: 'Opening price set',
   OrderFilled: 'Order filled: anything not needed released',
   OrderStopped: 'Order stopped: what was left released',
-  Traded: 'Trade made',
+  Traded: 'Trade made: waiting for the buyer’s payment',
+  TradePaid: 'Payment confirmed by Accounts: the crop is the buyer’s',
+  TradeExpired: 'Unpaid by the deadline: the crop went back to the seller',
+  TradeClockPaused: 'Payment clock paused while a payment is reviewed',
+  TradeClockResumed: 'Payment clock restarted',
   MatchingPaused: 'Matching paused at the limit, to carry on',
   MaxMatchesSet: 'Matches per transaction changed',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */
-export const SYSTEM_EVENTS: ReadonlySet<string> = new Set(['OrderExpired']);
+export const SYSTEM_EVENTS: ReadonlySet<string> = new Set([
+  'OrderExpired',
+  'TradeExpired',
+]);
 
 /** Amounts in poisha, shown as taka. */
 const MONEY = new Set(['price', 'total']);
 /** Ledger seconds, shown as ISO times. */
-const TIMES = new Set(['expiresAt', 'newExpiresAt']);
+const TIMES = new Set(['expiresAt', 'newExpiresAt', 'dueAt']);
 /** Short readable codes kept as bytes32. */
 const CODES = new Set(['produceCode']);
 /** Participant ids: their names are looked up. */
@@ -83,6 +90,8 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'raisedBy',
   'by',
   'setBy',
+  'pausedBy',
+  'resumedBy',
 ]);
 
 /** OrderBook's enums, in the contract's order. */

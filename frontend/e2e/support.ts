@@ -325,8 +325,10 @@ export async function demoSellerStock(page: Page): Promise<string> {
 
 /** Signs out through the account menu, as a person would, in either language. */
 export async function signOut(page: Page) {
+  // The menu's button: other buttons may name an account (a bank's, to copy).
   await page
     .getByRole('button', { name: new RegExp(`^(Account|${bn.shell.account})`) })
+    .and(page.locator('[aria-haspopup="menu"]'))
     .click();
   await page
     .getByRole('menuitem', {

@@ -34,6 +34,7 @@ export function recordLink(
           'quality-check': [`/warehouse/quality-checks/${s.id}`],
           site: ['/warehouse/sites', '/warehouse'],
           order: [`/exchange/orders/${s.id}`],
+          trade: [`/exchange/trades/${s.id}`],
           release: [`/warehouse/collections/${s.id}`],
           'surveillance-alert': [`/surveillance/${s.id}`],
         } as Record<string, string[]>

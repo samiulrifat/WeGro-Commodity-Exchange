@@ -127,6 +127,10 @@ const trade = (over: object = {}) => ({
   priceUnitSize: 1,
   total: '17700.00',
   tradedAt: '2026-12-03T06:00:00Z',
+  status: 'paid',
+  dueAt: '2026-12-08T06:00:00Z',
+  paidAt: '2026-12-04T06:00:00Z',
+  expiredAt: null,
   txHash: '0xdef',
   mySide: 'bought',
   buy: { orderId: 'o1', receiptId: '0xnew' },
@@ -965,6 +969,161 @@ describe('trades', () => {
     expect(await screen.findByText('Buy Side · Rahim Buyer')).toBeTruthy();
     expect(screen.getByText('Sell Side · Karim Seller')).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Trades' })).toBeTruthy();
+  });
+
+  const waiting = (over: object = {}) =>
+    trade({
+      status: 'awaiting_payment',
+      paidAt: null,
+      buy: { orderId: 'o1', receiptId: null },
+      ...over,
+    });
+  const accounts = () => ({
+    body: {
+      data: [
+        {
+          id: 'a1',
+          bankName: 'SONALI BANK LTD.',
+          branchName: 'BOGRA BAZAR',
+          districtName: 'BOGRA',
+          routingNumber: '200100405',
+          accountName: 'WeGro Collections',
+          accountNumber: '0123456789',
+          sortOrder: 1,
+          active: true,
+        },
+      ],
+    },
+  });
+
+  it('picks trades by payment, each showing where it stands', async () => {
+    const asked: (string | null)[] = [];
+    await signedInAs('buyer');
+    fakeServer(({ url }) => {
+      if (url.pathname !== '/api/trades') return undefined;
+      asked.push(url.searchParams.get('status'));
+      return paged([
+        waiting(),
+        trade({ id: 19, status: 'expired', paidAt: null }),
+      ]);
+    });
+    const { router } = await renderPage(
+      <Live page={TradesPage} />,
+      '/exchange/trades',
+    );
+    expect(
+      await screen.findByText(/^Pay by /, { selector: 'span' }),
+    ).toBeTruthy();
+    expect(screen.getAllByText('Awaiting Payment').length).toBeGreaterThan(1);
+    expect(screen.getAllByText('Lapsed').length).toBeGreaterThan(1);
+    await userEvent.click(
+      screen.getByRole('tab', { name: 'Awaiting Payment' }),
+    );
+    expect(router.state.location.search).toEqual({ tab: 'awaiting' });
+    await waitFor(() => expect(asked).toContain('awaiting_payment'));
+    await userEvent.click(screen.getByRole('tab', { name: 'Paid' }));
+    await waitFor(() => expect(asked).toContain('paid'));
+    await userEvent.click(screen.getByRole('tab', { name: 'All' }));
+    expect(router.state.location.search).toEqual({});
+    expect(asked[0]).toBeNull();
+  });
+
+  it('says when a tab has none', async () => {
+    await serve('buyer', { '/api/trades': () => paged([]) });
+    await renderPage(
+      <TradesPage search={{ tab: 'expired' }} />,
+      '/exchange/trades?tab=expired',
+    );
+    expect(await screen.findByText('No Lapsed Trades')).toBeTruthy();
+  });
+
+  it('shows a buyer what to pay, where and by when, before the receipt exists', async () => {
+    await serve('buyer', {
+      '/api/trades/17': () => ({ body: { data: waiting() } }),
+      '/api/payment-accounts/in-use': accounts,
+      '/api/payment-accounts': accounts,
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(await screen.findByText(/^Pay WeGro ৳\s?17,700 by /)).toBeTruthy();
+    expect(await screen.findByText('0123456789')).toBeTruthy();
+    // No proof to send yet, and no receipt until the payment is confirmed.
+    expect(screen.queryByRole('button', { name: /Paid Into/i })).toBeNull();
+    expect(screen.queryByRole('link', { name: 'New receipt' })).toBeNull();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm Payment' }),
+    ).toBeNull();
+  });
+
+  it('tells the seller their crop is held for the buyer', async () => {
+    await serve('seller', {
+      '/api/trades/18': () => ({
+        body: {
+          data: waiting({
+            id: 18,
+            mySide: 'sold',
+            buy: undefined,
+            sell: { orderId: 'o2', receiptId: '0xold' },
+          }),
+        },
+      }),
+    });
+    await renderPage(<TradePage id="18" />, '/exchange/trades/18');
+    expect(
+      await screen.findByText(/Your crop is held for them until then/),
+    ).toBeTruthy();
+  });
+
+  it('lets Accounts confirm a payment with the bank’s reference', async () => {
+    let sent: Sent | undefined;
+    let data = waiting({ mySide: undefined });
+    await serve(
+      'accounts',
+      { '/api/trades/17': () => ({ body: { data } }) },
+      (s) => {
+        sent = s;
+        data = trade({ mySide: undefined });
+        return { body: { data } };
+      },
+    );
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Confirm Payment' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText('Bank Reference'),
+      ' TRX-9 ',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Confirm Payment' }),
+    );
+    await waitFor(() => expect(sent).toBeDefined());
+    expect(sent!.method).toBe('POST');
+    expect(sent!.url.pathname).toBe('/api/trades/17/confirm-payment');
+    expect(sent!.body).toEqual({ reference: 'TRX-9' });
+    expect(await screen.findByText(/^Paid /)).toBeTruthy();
+  });
+
+  it('says when a trade lapsed unpaid', async () => {
+    await serve('admin', {
+      '/api/trades/17': () => ({
+        body: {
+          data: trade({
+            mySide: undefined,
+            status: 'expired',
+            paidAt: null,
+            expiredAt: '2026-12-08T06:00:01Z',
+          }),
+        },
+      }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(
+      await screen.findByText(/^Lapsed unpaid .*went back to the seller$/),
+    ).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm Payment' }),
+    ).toBeNull();
   });
 
   it('shows a trade it cannot open, and tries again', async () => {

@@ -140,10 +140,11 @@ export type OpenOrdersDto = {
   /** The 5 placed last */
   latest: OrderDto[];
 };
+export type TradeStatus = 'awaiting_payment' | 'paid' | 'expired';
 export type TradeSideDto = {
   orderId: string;
-  /** The receipt: the seller's the kg came from, or the buyer's new one */
-  receiptId: string;
+  /** The receipt: the seller's the kg came from, or the buyer's new one (none until paid) */
+  receiptId: string | null;
   /** Shown to the office only */
   person?: PersonRefDto;
 };
@@ -165,6 +166,13 @@ export type TradeDto = {
   /** Taka: the kg at the price */
   total: string;
   tradedAt: string;
+  status: TradeStatus;
+  /** The buyer pays WeGro before this; past it, unpaid, the crop goes back to the seller */
+  dueAt: string;
+  /** When Accounts confirmed the payment */
+  paidAt: string | null;
+  /** When it went back to the seller, unpaid */
+  expiredAt: string | null;
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
@@ -259,6 +267,8 @@ export type ReceiptDto = {
   heldIn: PlacementDto[];
   /** Kilograms held for open sell orders */
   heldForOrders: number;
+  /** Kilograms sold, held until the buyer's payment is confirmed (or it lapses) */
+  awaitingPayment: number;
   /** Kilograms set aside for an open collection request */
   releasing: number;
   /** The open collection request, if any */

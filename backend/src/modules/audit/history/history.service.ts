@@ -290,8 +290,18 @@ function ledgerValue(kind: IdKind, id: string): string {
           code: ErrorCode.RECORD_NOT_FOUND,
         });
       return codeToBytes32(id).toLowerCase();
+    case 'number':
+      if (!NUMBER.test(id))
+        throw new NotFoundException({
+          message: 'Record not found',
+          code: ErrorCode.RECORD_NOT_FOUND,
+        });
+      return id;
   }
 }
+
+/** A ledger number, as event arguments hold it: no leading zeros. */
+const NUMBER = /^[1-9]\d{0,9}$/;
 
 const isUuid = (v: unknown): v is string =>
   typeof v === 'string' && UUID.test(v);
@@ -315,6 +325,7 @@ function recordId(kind: IdKind, value: unknown): string | null {
   if (typeof value !== 'string') return null;
   const v = String(value);
   if (kind === 'uuid') return bytes32ToUuidOrNull(v);
+  if (kind === 'number') return NUMBER.test(v) ? v : null;
   if (!BYTES32.test(v) || /^0x0{64}$/.test(v)) return null;
   if (kind === 'code') {
     try {

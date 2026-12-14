@@ -1,3 +1,4 @@
+import { poishaToTaka } from '../../blockchain/utils/money';
 import { Role, STAFF_ROLES } from '../users/roles';
 
 /** Roles with a dashboard. */
@@ -32,7 +33,24 @@ export interface QueueDef {
 /** Item params holding poisha, sent as taka. */
 export const ITEM_MONEY = new Set(['amount']);
 
+type ItemParams = Record<string, string | number | boolean | null>;
+
+/** An item's values as sent: money in taka, everything else as stored. */
+export function itemParams(params: ItemParams | null): ItemParams {
+  return Object.fromEntries(
+    Object.entries(params ?? {}).map(([k, v]) => [
+      k,
+      ITEM_MONEY.has(k) && typeof v === 'string' ? poishaToTaka(BigInt(v)) : v,
+    ]),
+  );
+}
+
+/** A trade's values: its product, kilograms, amount and payment deadline. */
+export const TRADE_PARAMS = `json_build_object('quantity', t.quantity, 'product', p.name,
+  'productBn', p.name_bn, 'amount', t.total::text, 'dueAt', t.due_at)`;
+
 const ADMIN = [Role.ADMIN];
+const ACCOUNTS = [Role.ACCOUNTS];
 
 const staffRoles = [...STAFF_ROLES].map((r) => `'${r}'`).join(', ');
 
@@ -72,6 +90,18 @@ const NO_INSPECTOR = `s.status = 'registered' AND NOT s.closed AND NOT EXISTS (
   SELECT 1 FROM warehouse_inspectors i WHERE i.site_id = s.id AND i.assigned)`;
 
 const QUEUES: QueueDef[] = [
+  {
+    // Nearest deadline first: unpaid past it, the crop goes back to the seller.
+    key: 'trades.awaiting-payment',
+    title: 'Trades waiting for the buyer’s payment',
+    actionBy: 'accounts (confirm once the money is in)',
+    roles: ACCOUNTS,
+    count: `SELECT COUNT(*) AS n FROM trades WHERE status = 'awaiting_payment'`,
+    items: `SELECT t.id::text AS id, p.name AS title, NULL AS detail,
+                   t.buyer_id AS person_id, t.due_at AS since, ${TRADE_PARAMS} AS params
+              FROM trades t JOIN products p ON p.code = t.product_code
+             WHERE t.status = 'awaiting_payment' ORDER BY t.due_at, t.id LIMIT 5`,
+  },
   {
     key: 'bank-accounts.pending',
     title: 'Bank details awaiting verification',

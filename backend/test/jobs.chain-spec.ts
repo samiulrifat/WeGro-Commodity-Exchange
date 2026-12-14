@@ -9,6 +9,7 @@ const JOBS = [
   'sign-up-retry',
   'surveillance-holdings',
   'surveillance-trades',
+  'trade-expiry',
 ];
 
 describe('Jobs (node + database)', () => {

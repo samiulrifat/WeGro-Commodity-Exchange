@@ -218,7 +218,7 @@ describe('command-line tools', () => {
         return Promise.resolve({
           people: 46,
           receipts: 9,
-          history: { days: 0, trades: 0 },
+          history: { days: 0, trades: 0, unpaid: 0 },
           credentials: [
             {
               role: 'farmer',
@@ -252,7 +252,7 @@ describe('command-line tools', () => {
         Promise.resolve({
           people: 54,
           receipts: 5,
-          history: { days: opts.historyDays, trades: 270 },
+          history: { days: opts.historyDays, trades: 270, unpaid: 0 },
           credentials: [],
         }),
       );

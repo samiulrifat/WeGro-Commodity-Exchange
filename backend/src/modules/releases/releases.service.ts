@@ -643,14 +643,19 @@ export class ReleasesService {
   }
 }
 
-/** Kilograms of a receipt held for open sell orders. */
+/**
+ * Kilograms of a receipt held for open sell orders, and for its trades
+ * waiting for payment.
+ */
 export async function heldForOrders(
   repo: Repository<ObjectLiteral>,
   receiptId: string,
 ): Promise<number> {
   const rows = await repo.query<Array<{ held: string | null }>>(
-    `SELECT SUM("remaining") AS "held" FROM "orders"
-      WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')`,
+    `SELECT COALESCE((SELECT SUM("remaining") FROM "orders"
+              WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')), 0)
+          + COALESCE((SELECT SUM("quantity") FROM "trades"
+              WHERE "receipt_id" = $1 AND "status" = 'awaiting_payment'), 0) AS "held"`,
     [receiptId],
   );
   return Number(rows[0]?.held ?? 0);

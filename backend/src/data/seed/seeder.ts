@@ -6,6 +6,7 @@ import type { INestApplicationContext } from '@nestjs/common';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../../blockchain/chain-clock';
 import { ContractsRegistry } from '../../blockchain/contracts.registry';
+import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import { bdDate } from '../../common/time/bd-dates';
 import type { AuthUser } from '../../modules/auth/auth-user';
 import { BankAccountsService } from '../../modules/bank-accounts/bank-accounts.service';
@@ -21,6 +22,8 @@ import {
 } from '../../modules/products/product.enums';
 import { MarketService } from '../../modules/orders/market.service';
 import { OrdersService } from '../../modules/orders/orders.service';
+import { PAYMENT_DAYS } from '../../modules/orders/orders.enums';
+import { TradePaymentsService } from '../../modules/orders/trade-payments.service';
 import { ProductsService } from '../../modules/products/products.service';
 import { ReleasesService } from '../../modules/releases/releases.service';
 import { ImportRecord } from '../entities/import-record.entity';
@@ -58,7 +61,8 @@ const SITES = [
 export interface SeedSummary {
   people: number;
   /** The market's past: how many days were entered and the trades made. */
-  history: { days: number; trades: number };
+  /** The market's past: its trades, and how many of them were never paid. */
+  history: { days: number; trades: number; unpaid: number };
   receipts: number;
   products: number;
   stories: Record<string, number>;
@@ -182,6 +186,8 @@ const HARVESTS: Array<{
 /** Days on which a trader collects some of what they bought. */
 const COLLECTION_DAYS = [20, 45, 70];
 const MINUTE_MS = 60_000;
+/** Every this many trades in the market's past, one is never paid. */
+const UNPAID_EVERY = 25;
 
 /** What the sample intakes measured: within each product's limits. */
 const READINGS: Record<
@@ -306,12 +312,14 @@ export class Seeder {
 
     // 3. The market's past, day by day; then the clock is brought to now.
     const days = this.opts.historyDays ?? 0;
-    const trades = days ? await this.history(data, days) : 0;
+    const { trades, unpaid } = days
+      ? await this.history(data, days)
+      : { trades: 0, unpaid: 0 };
 
     // 4. Each deposit through its story.
     const summary: SeedSummary = {
       people: Object.values(data.people).flat().length,
-      history: { days, trades },
+      history: { days, trades, unpaid },
       receipts: data.deposits.length,
       products,
       stories: {},
@@ -401,12 +409,14 @@ export class Seeder {
         return;
       }
       case 'traded':
-        // A tonne asked at the last price and bought whole.
+        // A tonne asked at the last price and bought whole; the buyer paid
+        // WeGro and Accounts confirmed it.
         await ask(1000, 1000, price);
-        await bid(1000, price);
+        await this.pay(data, (await bid(1000, price)).id);
         return;
       case 'part-sold':
-        // Two tonnes asked; a bid takes 800 kg, the rest waits.
+        // Two tonnes asked; a bid takes 800 kg, the rest waits. The 800 kg
+        // wait for the buyer's payment.
         await ask(2000, 500, price);
         await bid(800, price);
         {
@@ -436,11 +446,16 @@ export class Seeder {
    * `days` days of trading, from tomorrow by the ledger's clock: the
    * farmers' crop comes in today, and each day's planned trades are made
    * at their times (a farmer's or trader's receipt asked for, a trader's
-   * bid meeting it), with now and then a trader collecting crop. Then the
-   * clock is
-   * brought up to real time. Returns the trades made.
+   * bid meeting it, Accounts confirming the buyer paid), with now and then a
+   * trader collecting crop. Every UNPAID_EVERY-th trade, before the last
+   * PAYMENT_DAYS days, is never paid: once the clock is brought up to real
+   * time, those go back to their sellers. Returns the trades made, and how
+   * many were never paid.
    */
-  private async history(data: Dataset, days: number): Promise<number> {
+  private async history(
+    data: Dataset,
+    days: number,
+  ): Promise<{ trades: number; unpaid: number }> {
     const farmers = data.people.farmer;
     const traders = data.people.trader;
     const pick = seededRandom(20261208);
@@ -466,6 +481,7 @@ export class Seeder {
     );
     const orders = this.get(OrdersService);
     const holders = [...farmers, ...traders].map((x) => this.id(x));
+    const unpaid: string[] = [];
     let made = 0;
     for (let day = 0; day < days; day++) {
       for (const h of HARVESTS.filter((x) => x.day === day)) {
@@ -496,13 +512,16 @@ export class Seeder {
           price,
           endsOn,
         });
-        await orders.placeBid(await this.as(buyer), {
+        const placed = await orders.placeBid(await this.as(buyer), {
           productCode: t.productCode,
           quantity,
           price,
           endsOn,
         });
         made++;
+        if (made % UNPAID_EVERY === 0 && day < days - PAYMENT_DAYS - 1) {
+          unpaid.push(placed.id);
+        } else await this.pay(data, placed.id);
       }
       if (COLLECTION_DAYS.includes(day)) {
         await this.moveTo(time(day, 430));
@@ -512,10 +531,15 @@ export class Seeder {
         );
       }
     }
-    // Today, by the wall clock (never back: a clock ahead stays).
+    // Today, by the wall clock (never back: a clock ahead stays). Trades
+    // never paid are past their deadline: the crop goes back.
     await this.moveTo(Date.now());
+    const payments = this.get(TradePaymentsService);
+    for (const id of await this.tradesOf(unpaid)) {
+      await this.get(ReceiptApplier).apply(await payments.expire(id));
+    }
     this.opts.log(`The market's past: ${made} trades`);
-    return made;
+    return { trades: made, unpaid: unpaid.length };
   }
 
   /** A farmer's crop taken in through both steps, as the stories' are. */
@@ -545,10 +569,16 @@ export class Seeder {
     pick: () => number,
   ): Promise<{ id: string; ownerId: string; quantity: number } | null> {
     const rows: Array<{ id: string; ownerId: string; quantity: string }> =
+      // What is not held for a sale waiting for payment.
       await this.ds.query(
-        `SELECT id, owner_id AS "ownerId", quantity FROM warehouse_receipts
-          WHERE product_code = $1 AND status = 'issued' AND quantity >= 100
-            AND purpose = 'for_sale' AND owner_id::text = ANY($2::text[])
+        `SELECT * FROM (
+           SELECT r.id, r.owner_id AS "ownerId",
+                  r.quantity - COALESCE((SELECT SUM(t.quantity) FROM trades t
+                     WHERE t.receipt_id = r.id AND t.status = 'awaiting_payment'), 0) AS quantity
+             FROM warehouse_receipts r
+            WHERE r.product_code = $1 AND r.status = 'issued'
+              AND r.purpose = 'for_sale' AND r.owner_id::text = ANY($2::text[])) f
+          WHERE quantity >= 100
           ORDER BY (quantity >= $3) DESC, quantity DESC, id LIMIT 4`,
         [productCode, owners, wanted],
       );
@@ -560,9 +590,10 @@ export class Seeder {
   /** A trader collects 300 kg of their largest receipt at its site. */
   private async collect(data: Dataset, trader: string) {
     const rows: Array<{ id: string; siteId: string }> = await this.ds.query(
-      `SELECT id, site_id AS "siteId" FROM warehouse_receipts
-        WHERE owner_id = $1 AND status = 'issued' AND quantity >= 300
-          AND purpose = 'for_sale'
+      `SELECT id, site_id AS "siteId" FROM warehouse_receipts r
+        WHERE owner_id = $1 AND status = 'issued' AND purpose = 'for_sale'
+          AND quantity - COALESCE((SELECT SUM(t.quantity) FROM trades t
+                WHERE t.receipt_id = r.id AND t.status = 'awaiting_payment'), 0) >= 300
         ORDER BY quantity DESC, id LIMIT 1`,
       [this.id(trader)],
     );
@@ -580,10 +611,30 @@ export class Seeder {
     });
   }
 
-  /** The ledger's market price: its last trade's, else the opening price. */
+  /** The trades a bid made (by its id), waiting for payment. */
+  private async tradesOf(bidIds: string[]): Promise<number[]> {
+    const rows: Array<{ id: number }> = await this.ds.query(
+      `SELECT id FROM trades WHERE bid_id = ANY($1::uuid[])
+          AND status = 'awaiting_payment' ORDER BY id`,
+      [bidIds],
+    );
+    return rows.map((r) => r.id);
+  }
+
+  /** The buyer paid WeGro for what their bid bought, and Accounts confirms it. */
+  private async pay(data: Dataset, bidId: string): Promise<void> {
+    const accounts = await this.accountant(data);
+    const payments = this.get(TradePaymentsService);
+    for (const id of await this.tradesOf([bidId])) {
+      await payments.confirm(accounts, id, this.ref('TRADE'));
+    }
+  }
+
+  /** The ledger's market price: its last paid trade's, else the opening price. */
   private async lastPrice(code: string): Promise<bigint> {
     const rows: Array<{ price: string }> = await this.ds.query(
-      `SELECT price FROM trades WHERE product_code = $1 ORDER BY id DESC LIMIT 1`,
+      `SELECT price FROM trades WHERE product_code = $1 AND status = 'paid'
+        ORDER BY paid_at DESC, id DESC LIMIT 1`,
       [code],
     );
     return rows.length

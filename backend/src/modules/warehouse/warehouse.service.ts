@@ -844,24 +844,31 @@ export class WarehouseService {
       });
     }
     const [held] = await this.receipts.manager.query<
-      Array<{ orders: string | null; releases: string | null }>
+      Array<{
+        orders: string | null;
+        trades: string | null;
+        releases: string | null;
+      }>
     >(
       `SELECT
          (SELECT SUM("remaining") FROM "orders"
            WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')) AS "orders",
+         (SELECT SUM("quantity") FROM "trades"
+           WHERE "receipt_id" = $1 AND "status" = 'awaiting_payment') AS "trades",
          (SELECT SUM("quantity") FROM "releases"
            WHERE "receipt_id" = $1
              AND "status" IN ('submitted', 'requested', 'handed_over', 'disputed')) AS "releases"`,
       [id],
     );
     const locked = Number(held?.orders ?? 0);
+    const awaitingPayment = Number(held?.trades ?? 0);
     const releasing = Number(held?.releases ?? 0);
-    if (locked > 0 || releasing > 0) {
+    if (locked > 0 || awaitingPayment > 0 || releasing > 0) {
       throw new ConflictException({
         message:
-          'Cancel its sell orders and collection request before changing what this crop is for',
+          'Cancel its sell orders and collection request, and wait for its sales to be paid, before changing what this crop is for',
         code: ErrorCode.PURPOSE_PARTS_HELD,
-        details: { heldForOrders: locked, releasing },
+        details: { heldForOrders: locked, awaitingPayment, releasing },
       });
     }
     await this.send(actor, (c) =>
@@ -1277,10 +1284,16 @@ export class WarehouseService {
     );
     // Kilograms held for sell orders, and the open collection request.
     const ids = rows.map((r) => r.id);
-    const [held, releases] = await Promise.all([
+    const [held, sold, releases] = await Promise.all([
       this.receipts.manager.query<Array<{ receipt_id: string; kg: string }>>(
         `SELECT "receipt_id", SUM("remaining") AS "kg" FROM "orders"
           WHERE "receipt_id" = ANY($1) AND "status" IN ('submitted', 'open')
+          GROUP BY "receipt_id"`,
+        [ids],
+      ),
+      this.receipts.manager.query<Array<{ receipt_id: string; kg: string }>>(
+        `SELECT "receipt_id", SUM("quantity") AS "kg" FROM "trades"
+          WHERE "receipt_id" = ANY($1) AND "status" = 'awaiting_payment'
           GROUP BY "receipt_id"`,
         [ids],
       ),
@@ -1294,6 +1307,7 @@ export class WarehouseService {
       ),
     ]);
     const heldOf = new Map(held.map((h) => [h.receipt_id, Number(h.kg)]));
+    const soldOf = new Map(sold.map((h) => [h.receipt_id, Number(h.kg)]));
     const releaseOf = new Map(releases.map((r) => [r.receipt_id, r]));
     const heldIn = new Map<string, LotPlacement[]>();
     for (const u of units) {
@@ -1349,6 +1363,7 @@ export class WarehouseService {
         },
         heldIn: heldIn.get(r.id) ?? [],
         heldForOrders: heldOf.get(r.id) ?? 0,
+        awaitingPayment: soldOf.get(r.id) ?? 0,
         releasing: releaseOf.get(r.id)?.quantity ?? 0,
         openReleaseId: releaseOf.get(r.id)?.id ?? null,
         expiresOn: r.expiresOn,

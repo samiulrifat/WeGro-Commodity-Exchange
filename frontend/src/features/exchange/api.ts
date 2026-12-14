@@ -1,15 +1,16 @@
 import { ordersApi } from '@/api/generated/orders';
 
 /**
- * Orders hold money and kilograms, and trades move them: placing or
- * cancelling one refreshes the balance, the statement and the receipts too.
+ * Orders hold kilograms, and paid trades move them: placing or cancelling
+ * one, or confirming a trade's payment, refreshes the receipts too.
  */
 const exchangeApi = ordersApi.enhanceEndpoints({
-  addTagTypes: ['Cash', 'Warehouse'],
+  addTagTypes: ['Warehouse'],
   endpoints: {
-    ordersPlaceBid: { invalidatesTags: ['Orders', 'Cash', 'Warehouse'] },
-    ordersPlaceAsk: { invalidatesTags: ['Orders', 'Cash', 'Warehouse'] },
-    ordersCancel: { invalidatesTags: ['Orders', 'Cash', 'Warehouse'] },
+    ordersPlaceBid: { invalidatesTags: ['Orders', 'Warehouse'] },
+    ordersPlaceAsk: { invalidatesTags: ['Orders', 'Warehouse'] },
+    ordersCancel: { invalidatesTags: ['Orders', 'Warehouse'] },
+    ordersConfirmPayment: { invalidatesTags: ['Orders', 'Warehouse'] },
   },
 });
 
@@ -17,4 +18,5 @@ export const {
   useOrdersPlaceBidMutation,
   useOrdersPlaceAskMutation,
   useOrdersCancelMutation,
+  useOrdersConfirmPaymentMutation,
 } = exchangeApi;

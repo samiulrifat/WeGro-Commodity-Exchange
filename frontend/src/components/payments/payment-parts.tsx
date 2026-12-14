@@ -38,7 +38,7 @@ export function PayTo({
   onPaid,
 }: {
   /** The payer sent money into this account: they send proof next. */
-  onPaid: (account: PaymentAccountDto) => void;
+  onPaid?: (account: PaymentAccountDto) => void;
 }) {
   const { t } = useTranslation();
   const accounts =
@@ -62,9 +62,11 @@ export function PayTo({
               <CopyRow label={t('bank.routing')} value={a.routingNumber} mono />
               <CopyRow label={t('bank.branch')} value={a.branchName} />
             </dl>
-            <Button className="min-h-12" onClick={() => onPaid(a)}>
-              <Upload /> {t('payments.paidInto')}
-            </Button>
+            {onPaid && (
+              <Button className="min-h-12" onClick={() => onPaid(a)}>
+                <Upload /> {t('payments.paidInto')}
+              </Button>
+            )}
           </div>
         ))}
       </CardContent>
@@ -91,24 +93,26 @@ function CopyRow({
     }
   }
   return (
-    <div className="flex items-center justify-between gap-3 px-4 py-3">
-      <div className="grid min-w-0 gap-0.5">
-        <dt className="text-sm text-muted-foreground">{label}</dt>
-        <dd
-          className={`font-semibold break-all ${mono ? 'font-mono tracking-wide' : ''}`}
-        >
-          {value}
-        </dd>
-      </div>
-      <Button
-        type="button"
-        variant="secondary"
-        size="sm"
-        aria-label={t('booking.copyWhat', { what: label })}
-        onClick={() => void copy()}
+    // A list row holds only its term and descriptions: the copy button is
+    // the value's second description, beside it.
+    <div className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 px-4 py-3">
+      <dt className="text-sm text-muted-foreground">{label}</dt>
+      <dd
+        className={`col-start-1 font-semibold break-all ${mono ? 'font-mono tracking-wide' : ''}`}
       >
-        <Copy /> {t('booking.copy')}
-      </Button>
+        {value}
+      </dd>
+      <dd className="col-start-2 row-span-2 row-start-1">
+        <Button
+          type="button"
+          variant="secondary"
+          size="sm"
+          aria-label={t('booking.copyWhat', { what: label })}
+          onClick={() => void copy()}
+        >
+          <Copy /> {t('booking.copy')}
+        </Button>
+      </dd>
     </div>
   );
 }

@@ -254,6 +254,14 @@ export const bn: Translation = {
       ORDER_RECEIPT_SHORT:
         'এই রসিদের মাত্র {{free, number}} কেজি বিক্রির জন্য খালি আছে।',
       TRADE_NOT_FOUND: 'লেনদেনটি খুঁজে পাওয়া যায়নি।',
+      TRADE_NOT_AWAITING_PAYMENT:
+        'এই লেনদেন আর পেমেন্টের অপেক্ষায় নেই: এটি আগেই পরিশোধিত বা মেয়াদোত্তীর্ণ।',
+      TRADE_CONFIRMING:
+        'এই লেনদেনের পেমেন্ট ইতিমধ্যে নিশ্চিত করা হচ্ছে। একটু পরে রিফ্রেশ করুন।',
+      PAYMENT_OVERDUE:
+        'এই লেনদেনের পেমেন্টের সময়সীমা পেরিয়ে গেছে: এটি বাতিল হচ্ছে।',
+      PAYMENT_REF_ALREADY_USED:
+        'এই পেমেন্ট রেফারেন্স আগেই অন্য পেমেন্টে ব্যবহার হয়েছে।',
       PROOF_FILE_COUNT: '১ থেকে {{max, number}}টি ফাইল যুক্ত করুন।',
       PROOF_FILE_MISSING: 'ফাইলটি পাওয়া যাচ্ছে না।',
       PROOF_FILE_SIZE: 'প্রতিটি ফাইল সর্বোচ্চ {{maxMb, number}} MB হতে পারে।',
@@ -450,6 +458,22 @@ export const bn: Translation = {
         title:
           'আপনার {{product}}-এর অর্ডার থামানো হয়েছে, {{remaining, number}} কেজির লেনদেন হয়নি',
         body: 'কারণ: {{reason, word}}। এর জন্য আলাদা রাখা অংশ ফেরত দেওয়া হয়েছে।',
+      },
+    },
+    trade: {
+      'to-pay': {
+        title:
+          '{{quantity, number}} কেজি {{product}}-এর জন্য {{dueAt, datetime}}-এর মধ্যে WeGro-কে {{amount, taka}} পরিশোধ করুন',
+        body: 'অ্যাকাউন্টস পেমেন্ট নিশ্চিত করলে ফসল আপনার হবে; এর মধ্যে পরিশোধ না হলে লেনদেন বাতিল হবে।',
+      },
+      paid: {
+        title:
+          '{{quantity, number}} কেজি {{product}}-এর লেনদেন ({{amount, taka}}) পরিশোধিত: ফসল এখন ক্রেতার',
+      },
+      expired: {
+        title:
+          '{{quantity, number}} কেজি {{product}}-এর লেনদেন অপরিশোধিত অবস্থায় মেয়াদোত্তীর্ণ হয়েছে',
+        body: 'ফসল বিক্রেতার রসিদে ফিরে গেছে।',
       },
     },
     site: {
@@ -1112,7 +1136,36 @@ export const bn: Translation = {
       open: 'কোনো চালু অর্ডার নেই',
       closed: 'কোনো শেষ হওয়া অর্ডার নেই',
     },
-    noTrades: 'এখনও কোনো লেনদেন নেই',
+    noTrades: {
+      all: 'এখনও কোনো লেনদেন নেই',
+      awaiting: 'পেমেন্টের অপেক্ষায় কোনো লেনদেন নেই',
+      paid: 'এখনও কোনো পরিশোধিত লেনদেন নেই',
+      expired: 'কোনো বাতিল লেনদেন নেই',
+    },
+    tradeTabs: 'পেমেন্ট অনুযায়ী লেনদেন',
+    tradeTab: {
+      all: 'সব',
+      awaiting: 'পেমেন্টের অপেক্ষায়',
+      paid: 'পরিশোধিত',
+      expired: 'মেয়াদোত্তীর্ণ',
+    },
+    tradeStatus: {
+      awaiting_payment: 'পেমেন্টের অপেক্ষায়',
+      paid: 'পরিশোধিত',
+      expired: 'মেয়াদোত্তীর্ণ',
+    },
+    payBy: '{{when}}-এর মধ্যে পরিশোধ করুন',
+    paidOn: '{{when}} পরিশোধিত',
+    lapsedOn:
+      '{{when}} অপরিশোধিত অবস্থায় মেয়াদ শেষ: ফসল বিক্রেতার কাছে ফিরে গেছে',
+    payWeGro:
+      '{{when}}-এর মধ্যে নিচের যেকোনো অ্যাকাউন্টে WeGro-কে {{amount}} পরিশোধ করুন। অ্যাকাউন্টস পেমেন্ট নিশ্চিত করলে ফসল আপনার হবে; এর মধ্যে পরিশোধ না হলে লেনদেন বাতিল হবে।',
+    sellerWaits:
+      'ক্রেতা নির্ধারিত সময় পর্যন্ত WeGro-কে পরিশোধ করতে পারবেন। ততক্ষণ আপনার ফসল তাঁর জন্য রাখা থাকবে; পরিশোধ না হলে তা আপনার রসিদে ফিরে আসবে।',
+    confirmPayment: 'পেমেন্ট নিশ্চিত করুন',
+    confirmPaymentText:
+      'এই লেনদেনের জন্য WeGro {{amount}} পেয়েছে তা নিশ্চিত করুন। ব্যাংক স্টেটমেন্টের রেফারেন্স দিন; এরপর ফসল ক্রেতার হবে।',
+    paymentConfirmed: 'পেমেন্ট নিশ্চিত: ফসল এখন ক্রেতার',
     noTradesYet: 'এই অর্ডারে এখনও কোনো লেনদেন হয়নি।',
     ordersTabs: 'চালু বা শেষ',
     ordersTab: { open: 'চালু', closed: 'শেষ' },
@@ -1795,6 +1848,7 @@ export const bn: Translation = {
       receipt: 'গুদাম রসিদ',
       product: 'মানক পণ্য',
       order: 'অর্ডার',
+      trade: 'লেনদেন',
       release: 'পণ্য তোলা',
     },
     verify: {
@@ -1881,7 +1935,11 @@ export const bn: Translation = {
       UnitsLocked: 'বিক্রয় অর্ডারের জন্য একক আটকানো',
       UnitsUnlocked: 'একক ছাড়া হয়েছে',
       OrderPlaced: 'অর্ডার দেওয়া হয়েছে',
-      Traded: 'লেনদেন হয়েছে',
+      Traded: 'লেনদেন হয়েছে: ক্রেতার পেমেন্টের অপেক্ষায়',
+      TradePaid: 'পেমেন্ট নিশ্চিত: ফসল ক্রেতার কাছে গেছে',
+      TradeExpired: 'অপরিশোধিত লেনদেনের মেয়াদ শেষ: ফসল বিক্রেতার কাছে ফিরেছে',
+      TradeClockPaused: 'যাচাইয়ের জন্য পেমেন্টের সময় থামানো হয়েছে',
+      TradeClockResumed: 'পেমেন্টের সময় আবার চালু হয়েছে',
       OrderFilled: 'অর্ডার পূর্ণ',
       OrderCancelled: 'অর্ডার বাতিল',
       OrderExpired: 'অর্ডার অপূর্ণ অবস্থায় শেষ',
@@ -1987,7 +2045,7 @@ export const bn: Translation = {
       },
       'order-expiry': {
         title: 'মেয়াদ পেরোনো অর্ডার শেষ করা',
-        text: 'শেষ দিন পেরিয়ে যাওয়া অর্ডার শেষ করে, সেগুলোর আলাদা রাখা টাকা বা কেজি ফিরিয়ে দেয়।',
+        text: 'শেষ দিন পেরিয়ে যাওয়া অর্ডার শেষ করে, সেগুলোর আলাদা রাখা কেজি ফিরিয়ে দেয়।',
       },
       'order-matching': {
         title: 'মেলানো চালিয়ে যাওয়া',
@@ -1996,6 +2054,10 @@ export const bn: Translation = {
       reminders: {
         title: 'অনুস্মারক',
         text: 'সংরক্ষণ শেষ হওয়ার আগে অনুস্মারক পাঠায়।',
+      },
+      'trade-expiry': {
+        title: 'অপরিশোধিত লেনদেন বাতিল করা',
+        text: 'নির্ধারিত সময়ের মধ্যে পরিশোধ না হওয়া লেনদেন বাতিল করে, ফসল বিক্রেতাকে ফিরিয়ে দেয়।',
       },
       'surveillance-trades': {
         title: 'নতুন লেনদেনে নজর',
@@ -2088,7 +2150,7 @@ export const bn: Translation = {
     title: '{{number}} কীসের জন্য?',
     text: 'শুধু বিক্রির জন্য দেওয়া ফসল বিক্রি বা সংগ্রহ করা যায়।',
     rule: 'একটি বেছে নিন।',
-    held: 'আগে এর বিক্রির অর্ডার ও সংগ্রহ বাতিল করুন: এখন {{quantity}} আটকে আছে।',
+    held: 'আগে এর বিক্রির অর্ডার ও সংগ্রহ বাতিল করুন, আর বিক্রিগুলোর পেমেন্টের অপেক্ষা করুন: এখন {{quantity}} আটকে আছে।',
     save: 'পছন্দ সংরক্ষণ করুন',
     saved: 'সংরক্ষিত: {{purpose}}।',
   },
@@ -2099,6 +2161,8 @@ export const bn: Translation = {
     underWay: '{{quantity}} তোলা চলছে।',
     nothingFree: 'তোলার মতো খালি কিছু নেই: সবটাই আপনার বিক্রয় অর্ডারে আটকানো।',
     heldForOrders: '{{quantity}} আপনার বিক্রয় অর্ডারে আটকানো আছে।',
+    awaitingPayment:
+      '{{quantity}} বিক্রি হয়েছে, ক্রেতা পরিশোধ না করা পর্যন্ত রাখা আছে।',
     button: 'পণ্য তুলুন',
     open: 'পণ্য তোলার অনুরোধ খুলুন',
     title: '{{number}} থেকে পণ্য তোলা',
@@ -2217,6 +2281,8 @@ export const bn: Translation = {
     nothingWaiting: 'কিছুই অপেক্ষায় নেই। সব তালিকা খালি।',
     allClear: 'সব খালি:',
     queue: {
+      trades: { 'awaiting-payment': 'ক্রেতার পেমেন্টের অপেক্ষায় লেনদেন' },
+      'my-trades': { 'to-pay': 'যেসব লেনদেনের জন্য WeGro-কে পরিশোধ করবেন' },
       participants: { pending: 'যাচাইয়ের অপেক্ষায় নিবন্ধন' },
       'bank-accounts': { pending: 'যাচাইয়ের অপেক্ষায় ব্যাংক তথ্য' },
       sites: { 'no-inspector': 'মান পরিদর্শক ছাড়া খোলা গুদাম' },
@@ -2242,6 +2308,7 @@ export const bn: Translation = {
     openAllMore_one: 'তালিকা খুলুন (আরও {{n}}টি)',
     openAllMore_other: 'তালিকা খুলুন (আরও {{n}}টি)',
     waitingWhen: '{{when}} থেকে অপেক্ষায়',
+    payBy: '{{when}}-এর মধ্যে পরিশোধ',
     endsOn: '{{date}} মেয়াদ শেষ',
     goodUntil: '{{date}} পর্যন্ত বৈধ',
     item: {
@@ -2252,6 +2319,7 @@ export const bn: Translation = {
       alertOn: '{{rule}}: {{product}}',
       releaseDisputed: '{{site}}-এ {{quantity}}',
       crop: '{{site}}-এ {{quantity}} {{product}}',
+      trade: '{{amount}}-এ {{quantity}} {{product}}',
     },
     my: {
       trades: 'লেনদেন',

@@ -47,6 +47,15 @@ describe('where a notification leads', () => {
       '/exchange/orders/o1',
     );
     expect(recordLink(order as never, user('warehouse'))).toBeNull();
+    // A trade to pay for: the buyer and Accounts open it.
+    const toPay = {
+      kind: 'trade.to-pay',
+      subject: { type: 'trade', id: '17' },
+    };
+    for (const role of ['buyer', 'accounts'] as const)
+      expect(recordLink(toPay as never, user(role))).toBe(
+        '/exchange/trades/17',
+      );
     // A collection: the holder, the site and the office open it.
     const collection = {
       kind: 'release.requested',

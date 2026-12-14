@@ -82,6 +82,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   },
   heldIn: [],
   heldForOrders: 0,
+  awaitingPayment: 0,
   releasing: 0,
   openReleaseId: null,
   recheckPending: false,

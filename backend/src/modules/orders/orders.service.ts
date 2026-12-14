@@ -53,7 +53,12 @@ import { Order } from './entities/order.entity';
 import { Trade } from './entities/trade.entity';
 import { MarketService, tradable } from './market.service';
 import { requireForSale } from '../warehouse/receipt-purpose';
-import { ORDER_MAX_DAYS, OrderSide, OrderStatus } from './orders.enums';
+import {
+  ORDER_MAX_DAYS,
+  OrderSide,
+  OrderStatus,
+  TradeStatus,
+} from './orders.enums';
 
 /** Who sees every order and trade, and who was on each side. */
 const OFFICE: ReadonlySet<Role> = new Set([
@@ -327,14 +332,17 @@ export class OrdersService {
     if (!office) {
       qb.where('(t.buyer_id = :me OR t.seller_id = :me)', { me: actor.id });
     }
+    if (q.status) qb.andWhere('t.status = :status', { status: q.status });
     this.narrow(qb, q.q, office ? ['t.buyer_id', 't.seller_id'] : [], [
       't.total',
     ]);
-    const [rows, total] = await qb
-      .orderBy('t.id', 'DESC')
-      .skip(q.skip)
-      .take(q.limit)
-      .getManyAndCount();
+    // Waiting for payment: the nearest deadline first.
+    if (q.status === TradeStatus.AWAITING_PAYMENT) {
+      qb.orderBy('t.due_at', 'ASC').addOrderBy('t.id', 'ASC');
+    } else {
+      qb.orderBy('t.id', 'DESC');
+    }
+    const [rows, total] = await qb.skip(q.skip).take(q.limit).getManyAndCount();
     return new Paginated(await this.tradeDtos(actor, rows), total, q);
   }
 
@@ -514,11 +522,16 @@ export class OrdersService {
     }
   }
 
-  /** Kilograms of a receipt its open asks hold, or set aside for its collection. */
+  /**
+   * Kilograms of a receipt its open asks hold, its trades waiting for
+   * payment hold, or set aside for its collection.
+   */
   private async heldOn(receiptId: string): Promise<number> {
     const rows = await this.orders.query<Array<{ held: string | null }>>(
       `SELECT COALESCE((SELECT SUM("remaining") FROM "orders"
                 WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'open')), 0)
+            + COALESCE((SELECT SUM("quantity") FROM "trades"
+                WHERE "receipt_id" = $1 AND "status" = 'awaiting_payment'), 0)
             + COALESCE((SELECT SUM("quantity") FROM "releases"
                 WHERE "receipt_id" = $1
                   AND "status" IN ('submitted', 'requested', 'handed_over', 'disputed')), 0) AS "held"`,
@@ -635,7 +648,10 @@ export class OrdersService {
     const person = (id: string) => ({ id, fullName: names.get(id) ?? '' });
     return rows.map((t) => {
       const p = products.get(t.productCode)!;
-      const buy = { orderId: t.bidId, receiptId: t.newReceiptId.trim() };
+      const buy = {
+        orderId: t.bidId,
+        receiptId: t.newReceiptId?.trim() ?? null,
+      };
       const sell = { orderId: t.askId, receiptId: t.receiptId.trim() };
       const base = {
         id: t.id,
@@ -645,6 +661,11 @@ export class OrdersService {
         ...this.market.unitOf(p),
         total: poishaToTaka(t.total),
         tradedAt: t.tradedAt,
+        // Null only for a moment while the ledger is replayed.
+        status: t.status!,
+        dueAt: t.dueAt,
+        paidAt: t.paidAt,
+        expiredAt: t.expiredAt,
         txHash: t.txHash.trim(),
       };
       if (office) {

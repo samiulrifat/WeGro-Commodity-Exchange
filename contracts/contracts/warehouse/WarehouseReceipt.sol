@@ -464,7 +464,9 @@ contract WarehouseReceipt is AccessGuarded {
     /// sell order to the buyer, as `transferPart` does: the trade settles.
     function transferLocked(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 childId) {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
-        Receipt storage parent = _transferable(receiptId);
+        // Sold while in its term: it completes even if the term has ended since.
+        Receipt storage parent = _existing(receiptId);
+        if (parent.status != Status.Issued) revert WrongStatus(receiptId, parent.status);
         uint256 held = lockedQuantity[receiptId];
         if (quantity == 0 || quantity > held) revert InvalidQuantity(quantity, held);
         lockedQuantity[receiptId] = held - quantity;

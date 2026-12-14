@@ -88,7 +88,7 @@ function PurposeDialog({
   );
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const held = r.heldForOrders + r.releasing;
+  const held = r.heldForOrders + r.awaitingPayment + r.releasing;
 
   async function submit(e: FormEvent) {
     e.preventDefault();

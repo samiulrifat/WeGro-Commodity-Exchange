@@ -21,6 +21,7 @@ import {
   OrderStatus,
   PriceRange,
   StopReason,
+  TradeStatus,
 } from '../orders.enums';
 
 const TAKA = /^(0|[1-9]\d{0,13})(\.\d{1,2})?$/;
@@ -127,6 +128,23 @@ export class ListTradesQueryDto extends PaginationQueryDto {
   @IsString()
   @MaxLength(SEARCH_MAX_LENGTH)
   q?: string;
+
+  @ApiPropertyOptional({ enum: TradeStatus, enumName: 'TradeStatus' })
+  @IsOptional()
+  @IsEnum(TradeStatus)
+  status?: TradeStatus;
+}
+
+export class ConfirmTradePaymentDto {
+  @ApiProperty({
+    example: 'BRAC-778812',
+    description:
+      "The bank's reference for the buyer's payment; kept encrypted, only its fingerprint goes on the ledger",
+  })
+  @IsString()
+  @Matches(/\S/, { message: 'reference must not be blank' })
+  @MaxLength(128)
+  reference: string;
 }
 
 export class ListMarketsQueryDto extends PaginationQueryDto {
@@ -252,10 +270,12 @@ export class TradeSideDto {
   orderId: string;
 
   @ApiProperty({
+    nullable: true,
+    type: String,
     description:
-      "The receipt: the seller's the kg came from, or the buyer's new one",
+      "The receipt: the seller's the kg came from, or the buyer's new one (none until paid)",
   })
-  receiptId: string;
+  receiptId: string | null;
 
   @ApiPropertyOptional({
     type: PersonRefDto,
@@ -300,6 +320,29 @@ export class TradeDto {
 
   @ApiProperty()
   tradedAt: Date;
+
+  @ApiProperty({ enum: TradeStatus, enumName: 'TradeStatus' })
+  status: TradeStatus;
+
+  @ApiProperty({
+    description:
+      'The buyer pays WeGro before this; past it, unpaid, the crop goes back to the seller',
+  })
+  dueAt: Date;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'When Accounts confirmed the payment',
+  })
+  paidAt: Date | null;
+
+  @ApiProperty({
+    nullable: true,
+    type: Date,
+    description: 'When it went back to the seller, unpaid',
+  })
+  expiredAt: Date | null;
 
   @ApiProperty()
   txHash: string;

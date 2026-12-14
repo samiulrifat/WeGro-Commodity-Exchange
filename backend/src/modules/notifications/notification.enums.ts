@@ -70,6 +70,12 @@ export enum NotificationKind {
   ORDER_EXPIRED = 'order.expired',
   /** To an order's owner: the ledger stopped it (owner no longer verified). */
   ORDER_STOPPED = 'order.stopped',
+  /** To the buyer: a trade waits for their payment, with its deadline. */
+  TRADE_TO_PAY = 'trade.to-pay',
+  /** To buyer and seller: Accounts confirmed the payment; the crop is the buyer's. */
+  TRADE_PAID = 'trade.paid',
+  /** To buyer and seller: unpaid past its deadline, the crop went back to the seller. */
+  TRADE_EXPIRED = 'trade.expired',
   /** To auditors: a market surveillance rule raised an alert to review. */
   SURVEILLANCE_ALERT = 'surveillance.alert',
   BANK_ACCOUNT_SUBMITTED = 'bank-account.submitted',

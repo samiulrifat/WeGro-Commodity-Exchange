@@ -24,6 +24,7 @@ import { CurrentUser, PublicPrices, Roles } from '../auth/decorators';
 import { Role } from '../users/roles';
 import {
   BookQueryDto,
+  ConfirmTradePaymentDto,
   ListMarketsQueryDto,
   ListOrdersQueryDto,
   ListTradesQueryDto,
@@ -39,6 +40,7 @@ import {
 } from './dto/orders.dto';
 import { MarketService } from './market.service';
 import { OrdersService } from './orders.service';
+import { TradePaymentsService } from './trade-payments.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 const tradeNumber = new ParseIntPipe({
@@ -59,6 +61,7 @@ export class OrdersController {
   constructor(
     private readonly orders: OrdersService,
     private readonly market: MarketService,
+    private readonly payments: TradePaymentsService,
   ) {}
 
   // --- The market ---
@@ -221,5 +224,21 @@ export class OrdersController {
     @Param('id', tradeNumber) id: number,
   ): Promise<TradeDto> {
     return this.orders.trade(actor, id);
+  }
+
+  @Post('trades/:id/confirm-payment')
+  @Roles(Role.SUPER_ADMIN, Role.ACCOUNTS)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: TradeDto,
+    description:
+      "Accounts saw the buyer pay WeGro: the crop becomes the buyer's and the price counts",
+  })
+  confirmPayment(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', tradeNumber) id: number,
+    @Body() dto: ConfirmTradePaymentDto,
+  ): Promise<TradeDto> {
+    return this.payments.confirm(actor, id, dto.reference);
   }
 }

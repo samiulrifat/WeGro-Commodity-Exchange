@@ -1,5 +1,9 @@
 import { useTranslation } from 'react-i18next';
-import type { NamedCodeDto, OrderStatus } from '@/api/generated/orders';
+import type {
+  NamedCodeDto,
+  OrderStatus,
+  TradeStatus,
+} from '@/api/generated/orders';
 import { useFormat } from '@/i18n/use-format';
 import { useUnit } from '@/i18n/use-unit';
 
@@ -13,6 +17,18 @@ export const ORDER_TONE: Record<OrderStatus, Tone> = {
   expired: 'neutral',
   stopped: 'danger',
 };
+
+export const TRADE_TONE: Record<TradeStatus, Tone> = {
+  awaiting_payment: 'warning',
+  paid: 'success',
+  expired: 'neutral',
+};
+
+/** The trades list's tabs, and the status each one lists. */
+export const TRADE_TABS = ['all', 'awaiting', 'paid', 'expired'] as const;
+export type TradeTab = (typeof TRADE_TABS)[number];
+export const tradeTabStatus = (tab: TradeTab): TradeStatus | undefined =>
+  tab === 'all' ? undefined : tab === 'awaiting' ? 'awaiting_payment' : tab;
 
 /** A product's name in the reader's language. */
 export function useNamed() {

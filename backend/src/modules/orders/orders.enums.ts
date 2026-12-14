@@ -32,6 +32,20 @@ export const STOP_REASONS: readonly StopReason[] = [
   StopReason.OWNER_NOT_VERIFIED,
 ];
 
+/**
+ * A trade's payment, as the ledger keeps it: the buyer pays WeGro within the
+ * payment period; once Accounts confirms it, the crop is theirs. Unpaid past
+ * the deadline, it goes back to the seller.
+ */
+export enum TradeStatus {
+  AWAITING_PAYMENT = 'awaiting_payment',
+  PAID = 'paid',
+  EXPIRED = 'expired',
+}
+
+/** Days a buyer has to pay for a trade (the ledger's PAYMENT_PERIOD). */
+export const PAYMENT_DAYS = 5;
+
 /** Orders come in whole warehouse units. */
 export const ORDER_UNIT_KG = 100;
 /** The furthest ahead an order may end: today and the 29 days after. */

@@ -2,12 +2,14 @@ import type { QueueDto, QueueItemDto } from '@/api/generated/dashboard';
 
 /** Every queue a dashboard may list, in the backend's order. */
 export const QUEUE_KEYS = [
+  'trades.awaiting-payment',
   'participants.pending',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
   'surveillance.open',
   // A buyer's or seller's own.
+  'my-trades.to-pay',
   'my-collections.at-gate',
   'my-receipts.to-choose',
   'my-receipts.ending',
@@ -37,6 +39,11 @@ export interface Target {
 
 /** Where each queue's whole list is worked. */
 export const QUEUE_LIST: Record<QueueKey, Target> = {
+  'trades.awaiting-payment': {
+    to: '/exchange/trades',
+    search: { tab: 'awaiting' },
+  },
+  'my-trades.to-pay': { to: '/exchange/trades', search: { tab: 'awaiting' } },
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
   'sites.no-inspector': { to: '/warehouse/sites' },
@@ -62,6 +69,9 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
 /** The page of one waiting item, where it is acted on. */
 export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
   switch (key) {
+    case 'trades.awaiting-payment':
+    case 'my-trades.to-pay':
+      return `/exchange/trades/${item.id}`;
     case 'participants.pending':
     case 'bank-accounts.pending':
       return item.person ? `/people/${item.person.id}` : null;

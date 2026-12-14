@@ -663,6 +663,8 @@ export type ReceiptDetailDto = {
   heldIn: PlacementDto[];
   /** Kilograms held for open sell orders */
   heldForOrders: number;
+  /** Kilograms sold, held until the buyer's payment is confirmed (or it lapses) */
+  awaitingPayment: number;
   /** Kilograms set aside for an open collection request */
   releasing: number;
   /** The open collection request, if any */
@@ -711,6 +713,8 @@ export type ReceiptDto = {
   heldIn: PlacementDto[];
   /** Kilograms held for open sell orders */
   heldForOrders: number;
+  /** Kilograms sold, held until the buyer's payment is confirmed (or it lapses) */
+  awaitingPayment: number;
   /** Kilograms set aside for an open collection request */
   releasing: number;
   /** The open collection request, if any */

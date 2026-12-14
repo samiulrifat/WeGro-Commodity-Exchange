@@ -544,6 +544,19 @@ describe('Data tools (node + database)', () => {
       expect(await count(`SELECT COUNT(*) AS n FROM trades`)).toBe(
         2 + summary.history.trades,
       );
+      // Accounts confirmed what buyers paid; a few past trades were never
+      // paid and went back to their sellers; the part-sold story's waits.
+      const { trades: made, unpaid } = summary.history;
+      expect(unpaid).toBeGreaterThan(0);
+      expect(
+        await db.query(
+          `SELECT status, COUNT(*)::int AS n FROM trades GROUP BY status ORDER BY status`,
+        ),
+      ).toEqual([
+        { status: 'awaiting_payment', n: 1 },
+        { status: 'expired', n: unpaid },
+        { status: 'paid', n: 1 + made - unpaid },
+      ]);
       // Collections: one waiting at the gate, one collected, one disputed.
       // The past: on day 20 a trader collected 300 kg of what they bought.
       expect(
@@ -612,7 +625,7 @@ describe('Data tools (node + database)', () => {
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NOT NULL`,
         ),
-      ).toBe(2 + summary.history.trades);
+      ).toBe(1 + made - unpaid);
 
       expect(await ledgerDisagreements(chain)).toEqual([]);
       await expect(seeder.run()).rejects.toThrow(/already loaded/);

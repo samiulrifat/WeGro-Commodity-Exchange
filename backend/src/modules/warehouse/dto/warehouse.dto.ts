@@ -563,6 +563,12 @@ export class ReceiptDto {
   heldForOrders: number;
 
   @ApiProperty({
+    description:
+      "Kilograms sold, held until the buyer's payment is confirmed (or it lapses)",
+  })
+  awaitingPayment: number;
+
+  @ApiProperty({
     description: 'Kilograms set aside for an open collection request',
   })
   releasing: number;

@@ -361,6 +361,7 @@ describe('audit helpers', () => {
       receipt: '/warehouse/receipts/x',
       'quality-check': '/warehouse/quality-checks/x',
       order: '/exchange/orders/x',
+      trade: '/exchange/trades/x',
       product: '/catalog/products/x',
       release: '/warehouse/collections/x',
       unknown: null,
@@ -368,6 +369,7 @@ describe('audit helpers', () => {
     for (const [type, path] of Object.entries(pagesBy))
       expect(recordPage(type, 'x')).toBe(path);
     expect(shortId('product', 'MAIZE-BOGURA')).toBe('MAIZE-BOGURA');
+    expect(shortId('trade', '1234567890')).toBe('1234567890');
     expect(shortId('receipt', '0x1234567890abcdef')).toBe('0x12345678…');
     expect(shortId('quality-check', '0x1234567890abcdef')).toBe('0x12345678…');
     expect(shortId('participant', PERSON)).toBe('11111111');

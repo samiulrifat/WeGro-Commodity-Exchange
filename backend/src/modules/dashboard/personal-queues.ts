@@ -1,5 +1,7 @@
+import { TRADE_PARAMS } from './dashboard-queues';
+
 /**
- * What waits for one person outside the office: a trader's own collections,
+ * What waits for one person outside the office: a buyer's trades to pay, a trader's own collections,
  * receipts waiting for their choice, receipts nearing their end and QCs to bring in, and what waits at the
  * sites an operator runs or an inspector covers. Each queue's SQL takes `$1` (the trader's id,
  * or the site ids) and, if it uses it, `$2` (the last day counted as soon,
@@ -131,8 +133,22 @@ const TO_RECHECK = `r.status = 'issued' AND ${AT_SITES} AND r.expires_on <= $2::
   AND NOT EXISTS (SELECT 1 FROM receipt_rechecks c
                    WHERE c.receipt_id = r.id AND c.status = 'pending')`;
 
+/** A buyer's trades waiting for their payment, nearest deadline first. */
+const TO_PAY = `t.buyer_id = $1::uuid AND t.status = 'awaiting_payment'`;
+
 const QUEUES: Record<Who, PersonalQueueDef[]> = {
   trader: [
+    {
+      key: 'my-trades.to-pay',
+      title: 'Your trades waiting for your payment',
+      actionBy: 'you (pay WeGro before the deadline)',
+      deadline: true,
+      count: `SELECT COUNT(*) AS n FROM trades t WHERE ${TO_PAY}`,
+      items: `SELECT t.id::text AS id, p.name AS title, NULL AS detail,
+                     NULL::uuid AS person_id, t.due_at AS since, ${TRADE_PARAMS} AS params
+                FROM trades t JOIN products p ON p.code = t.product_code
+               WHERE ${TO_PAY} ORDER BY t.due_at, t.id LIMIT 5`,
+    },
     collections(
       'my-collections.at-gate',
       'Your collections waiting at the gate',

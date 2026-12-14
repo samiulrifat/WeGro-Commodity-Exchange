@@ -14,6 +14,8 @@ import { OrderExpiryJob } from './order-expiry.job';
 import { OrderMatchingJob } from './order-matching.job';
 import { OrdersController } from './orders.controller';
 import { OrdersService } from './orders.service';
+import { TradeExpiryJob } from './trade-expiry.job';
+import { TradePaymentsService } from './trade-payments.service';
 
 /** The order book (OrderBook): orders, trades and each product's market. */
 @Module({
@@ -36,7 +38,9 @@ import { OrdersService } from './orders.service';
     OrderBookSync,
     OrderExpiryJob,
     OrderMatchingJob,
+    TradePaymentsService,
+    TradeExpiryJob,
   ],
-  exports: [OrdersService],
+  exports: [OrdersService, TradePaymentsService],
 })
 export class OrdersModule {}

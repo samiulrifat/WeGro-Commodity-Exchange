@@ -7,6 +7,7 @@ import { TransactionService } from '../src/blockchain/tx/transaction.service';
 import { bdDate } from '../src/common/time/bd-dates';
 import { OrderExpiryJob } from '../src/modules/orders/order-expiry.job';
 import { OrderMatchingJob } from '../src/modules/orders/order-matching.job';
+import { TradeExpiryJob } from '../src/modules/orders/trade-expiry.job';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Role } from '../src/modules/users/roles';
 import {
@@ -87,6 +88,21 @@ describe('The order book (node + database)', () => {
 
   const order = async (token: string, id: string): Promise<Order> =>
     (await as(token).get(`/orders/${id}`).expect(200)).body.data as Order;
+
+  let refs = 0;
+  /** Accounts confirms the buyer paid WeGro for each of an order's trades still waiting. */
+  const pay = async (orderId: string) => {
+    const trades = (
+      await as(t.accounts).get(`/orders/${orderId}/trades`).expect(200)
+    ).body.data as Array<{ id: number; status: string }>;
+    for (const x of trades.filter((x) => x.status === 'awaiting_payment')) {
+      await as(t.accounts)
+        .post(`/trades/${x.id}/confirm-payment`, {
+          reference: `ORDERS-${Date.now()}-${++refs}`,
+        })
+        .expect(200);
+    }
+  };
 
   /** The ledger's limit on matches per transaction, set by the demo admin. */
   const maxMatches = async (n: number) => {
@@ -288,7 +304,7 @@ describe('The order book (node + database)', () => {
       expect(hidden.body.code).toBe('ORDER_NOT_FOUND');
     });
 
-    it('trades an ask that meets it at once, at the waiting bid’s price, and settles both sides', async () => {
+    it('trades an ask that meets it at once, at the waiting bid’s price; the crop waits for the buyer’s payment', async () => {
       sellerReceipt = await m.receipt({ quantity: 5000 });
       const placed = (
         await ask(t.seller, sellerReceipt, 600, '29.00', await day(7)).expect(
@@ -310,13 +326,20 @@ describe('The order book (node + database)', () => {
         quantity: 600,
         price: '29.50',
         total: '17700.00',
-        buy: { orderId: bidId },
+        status: 'awaiting_payment',
+        paidAt: null,
+        expiredAt: null,
+        // No receipt of their own until the payment is confirmed.
+        buy: { orderId: bidId, receiptId: null },
       });
+      // Five days to pay.
+      expect(
+        new Date(mine.dueAt).getTime() - new Date(mine.tradedAt).getTime(),
+      ).toBe(5 * 86_400_000);
       expect(mine.sell).toBeUndefined();
       // No fee on either side, and no net: the price is all there is.
       expect(mine).not.toHaveProperty('net');
       expect(mine.buy).not.toHaveProperty('fee');
-      newReceipt = mine.buy.receiptId;
 
       const sold = (await as(t.seller).get('/trades').expect(200)).body.data[0];
       expect(sold).toMatchObject({
@@ -352,11 +375,11 @@ describe('The order book (node + database)', () => {
       });
       // Both sides hear of it: the waiting bid's owner of the part that
       // traded, and the seller, whose order did it, that theirs is filled.
-      const told = async (token: string) =>
+      const told = async (token: string, prefix = 'order.') =>
         (
           (await as(token).get('/notifications?limit=50').expect(200)).body.data
             .items as Array<{ kind: string; subject: { id: string } | null }>
-        ).filter((n) => n.kind.startsWith('order.'));
+        ).filter((n) => n.kind.startsWith(prefix));
       expect(await told(t.buyer)).toContainEqual(
         expect.objectContaining({
           kind: 'order.part-filled',
@@ -375,6 +398,110 @@ describe('The order book (node + database)', () => {
           params: expect.objectContaining({ quantity: '600', remaining: '0' }),
         }),
       ]);
+
+      // The buyer is told to pay, by when.
+      expect(await told(t.buyer, 'trade.')).toEqual([
+        expect.objectContaining({
+          kind: 'trade.to-pay',
+          category: 'action',
+          subject: { type: 'trade', id: String(mine.id) },
+          params: expect.objectContaining({
+            quantity: '600',
+            amount: '17700.00',
+            dueAt: new Date(mine.dueAt).toISOString(),
+          }),
+        }),
+      ]);
+
+      // Until paid, the 600 kg stay on the seller's receipt, held; the
+      // price doesn't count yet.
+      const held = (
+        await as(t.seller)
+          .get(`/warehouse-receipts/${sellerReceipt}`)
+          .expect(200)
+      ).body.data;
+      expect(held).toMatchObject({
+        quantity: 5000,
+        heldForOrders: 0,
+        awaitingPayment: 600,
+      });
+      const before = (
+        await http.get(`/api/products/${product}/book`).expect(200)
+      ).body.data;
+      expect(before).toMatchObject({
+        lastPrice: '30.00',
+        traded: false,
+        day: { volume: 0, trades: 0 },
+      });
+      // The seller can't sell, or collect, what is held for the buyer.
+      const tooMuch = await ask(
+        t.seller,
+        sellerReceipt,
+        4500,
+        '31.00',
+        await day(7),
+      ).expect(422);
+      expect(tooMuch.body).toMatchObject({
+        code: 'ORDER_RECEIPT_SHORT',
+        details: { free: 4400 },
+      });
+
+      // Only Accounts confirms the payment, with the bank's reference.
+      const confirm = (token: string, body: object) =>
+        as(token).post(`/trades/${mine.id}/confirm-payment`, body);
+      await confirm(t.buyer, { reference: 'BRAC-1' }).expect(403);
+      await confirm(t.admin, { reference: 'BRAC-1' }).expect(403);
+      await confirm(t.accounts, { reference: '   ' }).expect(400);
+      await as(t.accounts)
+        .post('/trades/999999/confirm-payment', { reference: 'BRAC-1' })
+        .expect(404);
+      const reference = `BRAC-${Date.now()}`;
+      const paid = (
+        await confirm(t.accounts, {
+          reference: ` ${reference.toLowerCase()} `,
+        }).expect(200)
+      ).body.data;
+      expect(paid).toMatchObject({
+        id: mine.id,
+        status: 'paid',
+        buy: { person: { id: user.buyer.id } },
+      });
+      expect(paid.paidAt).not.toBeNull();
+      newReceipt = paid.buy.receiptId;
+      expect(newReceipt).toMatch(/^0x[0-9a-f]{64}$/);
+      // Once only, and the reference is kept encrypted, its fingerprint on the ledger.
+      expect(
+        (await confirm(t.accounts, { reference: 'BRAC-2' }).expect(409)).body,
+      ).toMatchObject({
+        code: 'TRADE_NOT_AWAITING_PAYMENT',
+        details: { status: 'paid' },
+      });
+      const [row] = await db.query<
+        Array<{
+          payment_ref_enc: string;
+          payment_ref_hash: string;
+          paid_confirmed_by_id: string;
+        }>
+      >(
+        'SELECT payment_ref_enc, payment_ref_hash, paid_confirmed_by_id FROM trades WHERE id = $1',
+        [mine.id],
+      );
+      expect(row.payment_ref_enc).not.toContain(reference);
+      expect(row.payment_ref_hash).toMatch(/^0x[0-9a-f]{64}$/);
+      expect(row.paid_confirmed_by_id).toBe(user.accounts.id);
+      // Both sides hear it; Accounts, who did it, not.
+      for (const token of [t.buyer, t.seller]) {
+        expect(await told(token, 'trade.paid')).toEqual([
+          expect.objectContaining({
+            subject: { type: 'trade', id: String(mine.id) },
+            params: expect.objectContaining({
+              quantity: '600',
+              amount: '17700.00',
+            }),
+          }),
+        ]);
+      }
+      expect(await told(t.accounts, 'trade.')).toEqual([]);
 
       // The buyer holds a receipt of their own for the 600 kg; the seller's
       // has the rest.
@@ -554,6 +681,66 @@ describe('The order book (node + database)', () => {
       });
     });
 
+    it('gives the crop back to the seller when the buyer doesn’t pay in time', async () => {
+      const end = await day(7);
+      const receipt = await m.receipt({ quantity: 300 });
+      const sold = (await ask(t.seller, receipt, 300, '29.70', end).expect(201))
+        .body.data as Order;
+      await bid(t.buyer, 300, '29.70', end).expect(201);
+      const [trade] = (
+        await as(t.seller).get(`/orders/${sold.id}/trades`).expect(200)
+      ).body.data as Array<{ id: number; status: string }>;
+      expect(trade!.status).toBe('awaiting_payment');
+      // Waiting: on Accounts' list, nearest deadline first, and the buyer's.
+      const waiting = (
+        await as(t.accounts)
+          .get('/trades?status=awaiting_payment&limit=100')
+          .expect(200)
+      ).body.data as Array<{ id: number; dueAt: string }>;
+      expect(waiting.map((x) => x.id)).toContain(trade!.id);
+      const dues = waiting.map((x) => new Date(x.dueAt).getTime());
+      expect(dues).toEqual([...dues].sort((a, b) => a - b));
+
+      // Not yet due.
+      await chain.app.get(TradeExpiryJob).run();
+      expect(
+        (await as(t.seller).get(`/trades/${trade!.id}`).expect(200)).body.data
+          .status,
+      ).toBe('awaiting_payment');
+
+      // Five days on, unpaid: it ends, and the 300 kg are the seller's again.
+      await chainTravel(chain.app, 5 * 86_400);
+      const lateRef = { reference: `LATE-${Date.now()}` };
+      expect(
+        (
+          await as(t.accounts)
+            .post(`/trades/${trade!.id}/confirm-payment`, lateRef)
+            .expect(409)
+        ).body.code,
+      ).toBe('PAYMENT_OVERDUE');
+      expect(await chain.app.get(TradeExpiryJob).run()).toBeGreaterThanOrEqual(
+        1,
+      );
+      const ended = (await as(t.seller).get(`/trades/${trade!.id}`).expect(200))
+        .body.data;
+      expect(ended.status).toBe('expired');
+      expect(ended.expiredAt).not.toBeNull();
+      expect(
+        (await as(t.seller).get(`/warehouse-receipts/${receipt}`).expect(200))
+          .body.data,
+      ).toMatchObject({ quantity: 300, awaitingPayment: 0 });
+      const told = (
+        (await as(t.seller).get('/notifications?limit=50').expect(200)).body
+          .data.items as Array<{ kind: string; subject: { id: string } | null }>
+      ).filter((n) => n.kind === 'trade.expired');
+      expect(told.map((n) => n.subject?.id)).toContain(String(trade!.id));
+      // Free to sell again.
+      const again = (
+        await ask(t.seller, receipt, 300, '31.00', await day(7)).expect(201)
+      ).body.data as Order;
+      await as(t.seller).post(`/orders/${again.id}/cancel`).expect(200);
+    });
+
     it('stops a waiting bid whose owner lost access when an ask meets it', async () => {
       const end = await day(7);
       // The opening day has passed: the limit follows the last price.
@@ -592,14 +779,15 @@ describe('The order book (node + database)', () => {
     /** The days worked out here from the trades themselves. */
     async function daysFromTrades(): Promise<Day[]> {
       const rows = await db.query<
-        Array<{ price: string; quantity: string; traded_at: Date }>
+        Array<{ price: string; quantity: string; paid_at: Date }>
       >(
-        'SELECT price, quantity, traded_at FROM trades WHERE product_code = $1 ORDER BY id',
+        `SELECT price, quantity, paid_at FROM trades
+          WHERE product_code = $1 AND status = 'paid' ORDER BY paid_at, id`,
         [product],
       );
       const days = new Map<string, Day>();
       for (const r of rows) {
-        const key = bdDate(r.traded_at);
+        const key = bdDate(r.paid_at);
         const price = Number(r.price);
         const taka = (n: number) => (n / 100).toFixed(2);
         const d = days.get(key);
@@ -643,8 +831,15 @@ describe('The order book (node + database)', () => {
       const receipt = await m.receipt({ quantity: 200 });
       const end = await day(7);
       await ask(t.seller, receipt, 100, '29.80', end).expect(201);
-      await bid(t.buyer, 200, '29.90', end).expect(201);
+      const twoDays = (await bid(t.buyer, 200, '29.90', end).expect(201)).body
+        .data as Order;
       await ask(t.seller, receipt, 100, '29.90', end).expect(201);
+      // Waiting for payment, they don't count; once paid, they do.
+      expect(
+        (await http.get(`/api/products/${product}/book`).expect(200)).body.data
+          .day.trades,
+      ).toBe(0);
+      await pay(twoDays.id);
 
       const close = poisha(start.referencePrice);
       const book = (await http.get(`/api/products/${product}/book`).expect(200))
@@ -701,9 +896,11 @@ describe('The order book (node + database)', () => {
   });
 
   describe('the ledger', () => {
-    it('agrees with every order', async () => {
+    it('agrees with every order and trade', async () => {
       expect(
-        (await ledgerDisagreements(chain)).filter((f) => f.type === 'order'),
+        (await ledgerDisagreements(chain)).filter(
+          (f) => f.type === 'order' || f.type === 'trade',
+        ),
       ).toEqual([]);
     });
 

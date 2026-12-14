@@ -11,7 +11,7 @@ import type {
   QueueDto,
   TrendsDto,
 } from './dto/dashboard.dto';
-import { ITEM_MONEY, type QueueDef, queuesFor } from './dashboard-queues';
+import { itemParams, type QueueDef, queuesFor } from './dashboard-queues';
 
 /** Figures and trends are sums over whole tables: computed at most this often. */
 const FIGURES_TTL_MS = 60_000;
@@ -121,7 +121,8 @@ export class DashboardService {
     const [[totals], roles, traded, receipts] = await Promise.all([
       this.dataSource.query<Array<Record<'traded' | 'stored', string>>>(
         `SELECT
-           (SELECT COALESCE(SUM(total), 0) FROM trades)::text AS traded,
+           (SELECT COALESCE(SUM(total), 0) FROM trades
+             WHERE status = 'paid')::text AS traded,
            (SELECT COUNT(*) FROM warehouse_receipts
              WHERE status = 'issued')::text AS stored`,
       ),
@@ -132,8 +133,9 @@ export class DashboardService {
           WHERE u.status = 'verified' AND u.role <> 'super_admin' GROUP BY r.role`,
       ),
       series(
-        `SELECT ${month('traded_at')} AS m, SUM(total)::text AS v
-           FROM trades WHERE traded_at >= $1 AND traded_at < $2 GROUP BY 1`,
+        `SELECT ${month('paid_at')} AS m, SUM(total)::text AS v
+           FROM trades WHERE status = 'paid' AND paid_at >= $1 AND paid_at < $2
+          GROUP BY 1`,
       ),
       series(
         `SELECT ${month('issued_at')} AS m, COUNT(*)::text AS v FROM warehouse_receipts
@@ -180,16 +182,4 @@ export function lastMonths(last: string, count: number): string[] {
 export function monthAfter(month: string): string {
   const [y, m] = month.split('-').map(Number);
   return new Date(Date.UTC(y, m, 1)).toISOString().slice(0, 7);
-}
-
-/** An item's values as sent: money in taka, everything else as stored. */
-function itemParams(
-  params: QueueRow['params'],
-): Record<string, string | number | boolean | null> {
-  return Object.fromEntries(
-    Object.entries(params ?? {}).map(([k, v]) => [
-      k,
-      ITEM_MONEY.has(k) && typeof v === 'string' ? poishaToTaka(BigInt(v)) : v,
-    ]),
-  );
 }

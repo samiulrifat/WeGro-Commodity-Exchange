@@ -12,6 +12,7 @@ import { OrdersService } from '../orders/orders.service';
 import { Role } from '../users/roles';
 import { ListReceiptsQueryDto } from '../warehouse/dto/warehouse.dto';
 import { WarehouseService } from '../warehouse/warehouse.service';
+import { itemParams } from './dashboard-queues';
 import type { QueueDto } from './dto/dashboard.dto';
 import type {
   MyDashboardDto,
@@ -102,7 +103,7 @@ export class MyDashboardService {
         id: r.id.trim(),
         title: r.title,
         detail: r.detail,
-        params: r.params ?? {},
+        params: itemParams(r.params),
         person: null,
         since: r.since,
       })),

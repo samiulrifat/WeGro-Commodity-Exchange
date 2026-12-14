@@ -9,7 +9,13 @@ import { Button } from '@/components/ui/button';
 import { useFormat } from '@/i18n/use-format';
 import { StepDialog } from '@/components/step-dialog';
 import { useOrdersCancelMutation } from './api';
-import { ORDER_TONE, useKg, useNamed, usePrice } from './exchange-utils';
+import {
+  ORDER_TONE,
+  TRADE_TONE,
+  useKg,
+  useNamed,
+  usePrice,
+} from './exchange-utils';
 
 /**
  * One order: what it buys or sells, at what price, how much has traded, and
@@ -117,8 +123,8 @@ export function OrderCard({
 }
 
 /**
- * One trade in a list: what traded at what price, and for a trader, their
- * side and what it came to after the fee; for the office, both sides.
+ * One trade in a list: what traded at what price and for how much, and
+ * whether the buyer has paid WeGro yet.
  */
 export function TradeRow({ trade: x }: { trade: TradeDto }) {
   const { t } = useTranslation();
@@ -142,6 +148,16 @@ export function TradeRow({ trade: x }: { trade: TradeDto }) {
         </Link>
         <span className="text-sm text-muted-foreground">
           {price(x.price, x)} · {fmt.dateTime(x.tradedAt)}
+        </span>
+        <span className="flex flex-wrap items-center gap-2 text-sm">
+          <StatusPill tone={TRADE_TONE[x.status]} appearance="soft">
+            {t(`exchange.tradeStatus.${x.status}`)}
+          </StatusPill>
+          {x.status === 'awaiting_payment' && (
+            <span className="text-muted-foreground">
+              {t('exchange.payBy', { when: fmt.dateTime(x.dueAt) })}
+            </span>
+          )}
         </span>
       </div>
       <div className="grid justify-items-end gap-0.5 text-right">

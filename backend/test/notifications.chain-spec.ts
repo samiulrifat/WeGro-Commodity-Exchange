@@ -170,9 +170,30 @@ describe('Notifications (node + database)', () => {
     expect(await ofKind(t.buyer, 'order.filled')).toMatchObject([
       { category: 'outcome', subject: { type: 'order', id: bid } },
     ]);
+    // The buyer has to pay WeGro: no receipt of their own until they do.
+    const [toPay] = await ofKind(t.buyer, 'trade.to-pay');
+    expect(toPay).toMatchObject({
+      category: 'action',
+      subject: { type: 'trade' },
+      params: { quantity: '300', amount: '9000.00' },
+    });
+    expect(await ofKind(t.buyer, 'receipt.received')).toEqual([]);
+    const tradeId = (toPay!.subject as { id: string }).id;
+    await as(t.accounts)
+      .post(`/trades/${tradeId}/confirm-payment`, {
+        reference: `NOTE-${Date.now()}`,
+      })
+      .expect(200);
     expect(await ofKind(t.buyer, 'receipt.received')).toMatchObject([
       { category: 'outcome', params: { quantity: '300' } },
     ]);
+    // Buyer and seller hear the payment was confirmed; Accounts did it.
+    for (const token of [t.buyer, t.seller]) {
+      expect(await ofKind(token, 'trade.paid')).toMatchObject([
+        { category: 'outcome', subject: { type: 'trade', id: tradeId } },
+      ]);
+    }
+    expect(await ofKind(t.accounts, 'trade.paid')).toEqual([]);
     // The seller's ask met the bid: the market filled part of it, so they
     // are told too, with what still waits.
     expect(await ofKind(t.seller, 'order.part-filled')).toMatchObject([
