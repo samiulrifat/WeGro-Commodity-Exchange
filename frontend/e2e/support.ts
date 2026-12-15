@@ -268,10 +268,26 @@ export async function demoMarket(page: Page) {
     '/auth/me',
   );
   const seller = await apiAs(page, 'seller');
-  const me = await seller<{ phone: string; fullName: string }>(
+  const me = await seller<{ id: string; phone: string; fullName: string }>(
     'GET',
     '/auth/me',
   );
+  // Sellers are paid into a verified bank account: the demo seller's is
+  // entered and verified once.
+  const bank = await seller<{ verified: unknown; pending: unknown }>(
+    'GET',
+    '/me/bank-account',
+  );
+  if (!bank.verified) {
+    if (!bank.pending) {
+      await seller('PUT', '/me/bank-account', {
+        holderName: me.fullName,
+        accountNumber: '2001004050123',
+        routingNumber: '200100405',
+      });
+    }
+    await admin('POST', `/participants/${me.id}/bank-account/verify`);
+  }
   await page.context().clearCookies();
   return {
     product: product.code,

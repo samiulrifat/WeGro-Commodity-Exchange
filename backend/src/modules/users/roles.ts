@@ -2,7 +2,7 @@ import { id } from 'ethers';
 
 /**
  * The exchange's roles. `super_admin` is the platform operator (key index 0,
- * the contracts' DEFAULT_ADMIN_ROLE); the other seven are AccessRegistry roles.
+ * the contracts' DEFAULT_ADMIN_ROLE); the other eight are AccessRegistry roles.
  */
 export enum Role {
   SUPER_ADMIN = 'super_admin',
@@ -19,6 +19,12 @@ export enum Role {
    * the demo accounts' numbers and NIDs made before it stay the same.
    */
   INSPECTOR = 'inspector',
+  /**
+   * A partner bank's staff, registered by the super admin and placed at one
+   * bank for good (LoanBook): they decide that bank's loans. Last, as the
+   * inspector, so the demo numbers made before it stay the same.
+   */
+  LENDER = 'lender',
 }
 
 export type ParticipantRole = Exclude<Role, Role.SUPER_ADMIN>;
@@ -33,6 +39,7 @@ export const STAFF_ROLES: ReadonlySet<Role> = new Set([
   Role.ACCOUNTS,
   Role.AUDITOR,
   Role.INSPECTOR,
+  Role.LENDER,
 ]);
 
 export const isStaffRole = (role: Role) => STAFF_ROLES.has(role);
@@ -76,6 +83,7 @@ export const CHAIN_ROLE: Readonly<Record<ParticipantRole, string>> = {
   [Role.BUYER]: id('BUYER_ROLE'),
   [Role.SELLER]: id('SELLER_ROLE'),
   [Role.INSPECTOR]: id('INSPECTOR_ROLE'),
+  [Role.LENDER]: id('LENDER_ROLE'),
 };
 
 /** On-chain role id -> role, for decoding events in O(1). */

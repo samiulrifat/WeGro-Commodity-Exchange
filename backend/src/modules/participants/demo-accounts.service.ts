@@ -11,6 +11,8 @@ import { KeyService } from '../../blockchain/keys/key.service';
 import { PasswordHasher } from '../../common/crypto/password-hasher.service';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import type { AuthUser } from '../auth/auth-user';
+import { BankListService } from '../bank-list/bank-list.service';
+import { LendersService } from '../lenders/lenders.service';
 import { PersonalDetails } from '../users/entities/personal-details.entity';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PersonalDetailsCodec } from '../users/personal-details.codec';
@@ -23,6 +25,7 @@ const STAFF: ParticipantRole[] = [
   Role.ACCOUNTS,
   Role.AUDITOR,
   Role.INSPECTOR,
+  Role.LENDER,
 ];
 const OTHERS: ParticipantRole[] = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
 /** Whose demo number is which: roles added later go last, so none moves. */
@@ -34,7 +37,13 @@ const PHONE_ORDER: ParticipantRole[] = [
   Role.BUYER,
   Role.SELLER,
   Role.INSPECTOR,
+  Role.LENDER,
 ];
+/** The demo lender's staff work at this partner bank (its code on the bank list). */
+export const DEMO_BANK = {
+  bankCode: 35,
+  nameBn: 'বাংলাদেশ কৃষি ব্যাংক',
+} as const;
 
 const LABEL: Record<Role, string> = {
   [Role.SUPER_ADMIN]: 'Super Admin',
@@ -45,6 +54,7 @@ const LABEL: Record<Role, string> = {
   [Role.BUYER]: 'Buyer',
   [Role.SELLER]: 'Seller',
   [Role.INSPECTOR]: 'Quality Inspector',
+  [Role.LENDER]: 'Lender',
 };
 
 /**
@@ -65,6 +75,8 @@ export class DemoAccountsService implements OnApplicationBootstrap {
     private readonly codec: PersonalDetailsCodec,
     private readonly hasher: PasswordHasher,
     private readonly keys: KeyService,
+    private readonly lenders: LendersService,
+    private readonly bankList: BankListService,
   ) {
     this.enabled = config.get('DEMO_MODE', { infer: true });
   }
@@ -81,7 +93,16 @@ export class DemoAccountsService implements OnApplicationBootstrap {
 
   async ensureAll(): Promise<void> {
     const operator = asActor(await this.ensureSuperAdmin());
-    for (const role of STAFF) await this.ensure(role, operator, operator);
+    // The bank list may still be loading at startup.
+    await this.bankList.loadBundled();
+    const bankId = await this.lenders.ensureBank(
+      operator,
+      DEMO_BANK.bankCode,
+      DEMO_BANK.nameBn,
+    );
+    for (const role of STAFF) {
+      await this.ensure(role, operator, operator, bankId);
+    }
 
     const admin = asActor(await this.demoUser(Role.ADMIN));
     for (const role of OTHERS) await this.ensure(role, admin, admin);
@@ -123,6 +144,7 @@ export class DemoAccountsService implements OnApplicationBootstrap {
     role: ParticipantRole,
     registrar: AuthUser,
     manager: AuthUser,
+    bankId?: string,
   ): Promise<void> {
     const phone = demoPhone(PHONE_ORDER.indexOf(role) + 1);
     let user = await this.users.findOne({
@@ -144,6 +166,7 @@ export class DemoAccountsService implements OnApplicationBootstrap {
           dateOfBirth: '1990-01-15',
           district: 'BOGURA',
           address: 'Made-up demo address, Bogura Sadar',
+          lenderId: role === Role.LENDER ? bankId : undefined,
         },
         // Demo numbers belong to nobody: nothing to text.
         { text: false },
@@ -166,6 +189,10 @@ export class DemoAccountsService implements OnApplicationBootstrap {
     }
     if (user.status !== ParticipantStatus.VERIFIED) {
       await this.participants.verify(manager, user.id, true);
+    }
+    // Not placed if the ledger had not confirmed the registration in time.
+    if (role === Role.LENDER && !user.lenderId && bankId) {
+      await this.lenders.placeStaff(manager, bankId, user.id);
     }
   }
 

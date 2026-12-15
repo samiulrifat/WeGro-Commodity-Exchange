@@ -35,3 +35,13 @@ export enum StorageType {
 
 /** Receipts are bytes32 on the ledger: 0x + 64 hex. */
 export const RECEIPT_ID = /^0x[0-9a-f]{64}$/;
+
+/** The price an Expected Payable was worked out from. */
+export enum ExpectedBasis {
+  /** The product's 7-day average price of paid trades, weighted by kg */
+  AVERAGE = 'average',
+  /** The product's last close */
+  LAST = 'last',
+  /** Its reference (opening) price, before any trade */
+  REFERENCE = 'reference',
+}

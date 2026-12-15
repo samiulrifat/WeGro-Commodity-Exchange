@@ -108,6 +108,14 @@ export class User extends BaseEntity {
   @Column({ type: 'char', length: 42 })
   account: string;
 
+  /**
+   * The lender a lender's staff member works for, placed by the super admin
+   * for good (as on the ledger, LoanBook); null for everyone else.
+   */
+  @Index('ix_users_lender')
+  @Column({ type: 'uuid', nullable: true })
+  lenderId: string | null;
+
   @Index('ix_users_registered_by')
   @Column({ type: 'uuid', nullable: true })
   registeredById: string | null;

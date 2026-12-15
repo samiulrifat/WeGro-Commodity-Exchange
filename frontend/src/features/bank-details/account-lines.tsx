@@ -9,21 +9,24 @@ export function AccountLines({ account }: { account: BankAccountDto }) {
     .filter(Boolean)
     .join(', ');
   return (
-    <dl className="grid gap-3 sm:grid-cols-2">
-      <Line label={t('bank.bank')}>{account.bankName}</Line>
-      <Line label={t('bank.branch')}>{where}</Line>
-      <Line label={t('bank.account')}>
-        <span className="font-mono tracking-wider">
-          {account.accountNumber}
-        </span>
-      </Line>
-      <Line label={t('bank.routing')}>
-        <span className="font-mono tracking-wider">
-          {account.routingNumber}
-        </span>
-      </Line>
-      <Line label={t('bank.holder')}>{account.holderName}</Line>
-      <div className="grid gap-0.5 text-sm text-muted-foreground sm:col-span-2">
+    <div className="grid gap-3">
+      <dl className="grid gap-3 sm:grid-cols-2">
+        <Line label={t('bank.bank')}>{account.bankName}</Line>
+        <Line label={t('bank.branch')}>{where}</Line>
+        <Line label={t('bank.account')}>
+          <span className="font-mono tracking-wider">
+            {account.accountNumber}
+          </span>
+        </Line>
+        <Line label={t('bank.routing')}>
+          <span className="font-mono tracking-wider">
+            {account.routingNumber}
+          </span>
+        </Line>
+        <Line label={t('bank.holder')}>{account.holderName}</Line>
+      </dl>
+      {/* Who entered and decided them: beside the list, not in it. */}
+      <div className="grid gap-0.5 text-sm text-muted-foreground">
         <p>
           {t('bank.entered', {
             name: account.enteredBy.name,
@@ -41,7 +44,7 @@ export function AccountLines({ account }: { account: BankAccountDto }) {
           </p>
         )}
       </div>
-    </dl>
+    </div>
   );
 }
 

@@ -85,6 +85,7 @@ describe('OrderBookSync', () => {
       tradeId: '1',
       newReceiptId: ID(6),
       paymentRefHash: ID(7),
+      commissionBps: '100',
       confirmedBy: ID(8),
     });
     await sync.apply(ev, m as never);
@@ -101,6 +102,8 @@ describe('OrderBookSync', () => {
       ID(6),
       ID(7),
       '88888888-8888-8888-8888-888888888888',
+      // The commission rate the trade is realized at.
+      100,
     ]);
   });
 
@@ -112,6 +115,24 @@ describe('OrderBookSync', () => {
     >;
     expect(sql).toContain(`"status" = 'expired'`);
     expect(params).toEqual([3, new Date('2026-12-03T06:00:00Z')]);
+  });
+
+  it('keeps the time left while the clock stands, and the new deadline when it runs on', async () => {
+    const m = fakeRepo();
+    await sync.apply(
+      event('TradeClockPaused', { tradeId: '3', remaining: 3600n }),
+      m as never,
+    );
+    await sync.apply(
+      event('TradeClockResumed', { tradeId: '3', dueAt: 1797000000n }),
+      m as never,
+    );
+    const [[paused, pausedWith], [resumed, resumedWith]] = m.query.mock
+      .calls as unknown as Array<[string, unknown[]]>;
+    expect(paused).toContain('"paused_remaining" = $2');
+    expect(pausedWith).toEqual([3, 3600]);
+    expect(resumed).toContain('"paused_remaining" = NULL');
+    expect(resumedWith).toEqual([3, new Date(1797000000 * 1000)]);
   });
 
   it('names why an order stopped, and that a filled one has nothing left', async () => {

@@ -115,6 +115,17 @@ export class OpenWorkDto {
   items: OpenWorkItemDto[];
 }
 
+export class StaffLenderDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty()
+  name: string;
+
+  @ApiProperty()
+  nameBn: string;
+}
+
 /** Full record. Personal fields (phone included) are masked for roles that do not need them (auditor). */
 export class ParticipantDetailDto extends ParticipantSummaryDto {
   @ApiPropertyOptional({
@@ -175,6 +186,14 @@ export class ParticipantDetailDto extends ParticipantSummaryDto {
     description: 'Why and when their access was revoked (while it is)',
   })
   revocation: RevocationDto | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: StaffLenderDto,
+    description:
+      'For a lender’s staff: the bank they work for, once placed there',
+  })
+  lender: StaffLenderDto | null;
 }
 
 export class RegisteredParticipantDto {

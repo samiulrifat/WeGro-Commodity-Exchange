@@ -17,6 +17,12 @@ async function landedOn(page: Page, pattern: RegExp): Promise<string> {
   return new URL(page.url()).pathname;
 }
 
+/** A 1×1 PNG: the photo of the buyer's deposit slip. */
+const SLIP = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
+
 /** Latin digits for Bengali ones, as a person typing them would. */
 const latin = (text: string) =>
   text.replace(/[০-৯]/g, (d) => String(d.charCodeAt(0) - 0x09e6));
@@ -25,8 +31,8 @@ const latin = (text: string) =>
  * Crop through the whole exchange, every step on the screens: the site's
  * inspector checks a seller's crop and issues a QC, in Bengali; the
  * operator takes the crop in against it; the seller chooses For Sale and
- * sells it; a buyer, in Bengali, buys it and is told to pay WeGro;
- * Accounts confirms the payment; the buyer asks to collect from the
+ * sells it; a buyer, in Bengali, buys it, pays WeGro and sends proof;
+ * Accounts accepts it on Buyer Payments; the buyer asks to collect from the
  * receipt the paid trade gave them; the operator hands
  * it over at the gate with their code. Each dialog and the pages around it
  * pass axe (and on the phone, 44 px targets), the Bengali ones show no
@@ -171,16 +177,53 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
     main.getByRole('link', { name: bn.exchange.theReceipt.buy, exact: true }),
   ).toHaveCount(0);
   await check('the trade, bought and waiting for payment', true);
+  // The buyer pays the whole price in cash and sends a photo of the slip:
+  // the deadline stands still while Accounts checks it.
+  await main
+    .getByRole('button', { name: bn.payments.paidInto })
+    .first()
+    .click();
+  const proof = page.getByRole('dialog');
+  await proof
+    .getByRole('button', { name: bn.booking.method.cash, exact: true })
+    .click();
+  await proof
+    .getByLabel(bn.booking.amount)
+    .fill(String(KG * Number(market.price)));
+  await proof.getByLabel(bn.booking.proof).setInputFiles({
+    name: 'slip.png',
+    mimeType: 'image/png',
+    buffer: SLIP,
+  });
+  await check('payment proof dialog', true);
+  await proof.getByRole('button', { name: bn.booking.submit }).click();
+  await expect(proof).toBeHidden({ timeout: 30_000 });
+  await expect(
+    main.getByRole('heading', { name: bn.tradePay.proofs }),
+  ).toBeVisible();
+  await expect(
+    main.getByText(bn.tradePay.status.pending).first(),
+  ).toBeVisible();
   await signOut(page);
 
-  // Accounts sees the buyer paid WeGro and confirms it with the bank's reference.
+  // Accounts finds the proof on Buyer Payments and accepts it with the
+  // statement's reference: it covers the price, so the trade is paid.
   await signInAs(page, 'accounts');
+  await go(page, '/payments/buyer-payments');
+  await main
+    .getByPlaceholder('Buyer’s mobile number, NID or name')
+    .fill(market.buyerName);
+  await main.getByRole('button', { name: 'Find', exact: true }).click();
+  const card = main
+    .locator('article')
+    .filter({ has: page.locator(`a[href="${tradePath}"]`) });
+  await card.getByRole('button', { name: 'Accept', exact: true }).click();
+  const accept = page.getByRole('dialog');
+  await accept.getByLabel('Bank Reference').fill(`E2E-PAY-${RUN}`);
+  await check('accept buyer payment dialog');
+  await accept.getByRole('button', { name: 'Accept', exact: true }).click();
+  await expect(accept).toBeHidden({ timeout: 30_000 });
   await go(page, tradePath);
-  await page.getByRole('button', { name: 'Confirm Payment' }).click();
-  const confirm = page.getByRole('dialog');
-  await confirm.getByLabel('Bank Reference').fill(`E2E-PAY-${RUN}`);
-  await check('confirm payment dialog');
-  await confirm.getByRole('button', { name: 'Confirm Payment' }).click();
   await expect(main.getByText('Paid', { exact: true }).first()).toBeVisible({
     timeout: 30_000,
   });
@@ -240,6 +283,40 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   await landedOn(page, /\/exchange\/trades\/\d+$/);
   await expect(main.getByRole('heading', { level: 1 })).toContainText('sold');
   await expect(main).not.toContainText(market.buyerName);
+  // What they are owed: the price less WeGro's 1%, still to pay.
+  const payout = main.locator('article').filter({ hasText: 'Seller Payout' });
+  await expect(payout.getByText('To Pay', { exact: true })).toBeVisible();
+  const soldPath = new URL(page.url()).pathname;
+  await signOut(page);
+
+  // Accounts pays the seller into their verified bank account, from
+  // Payments > Seller Payouts, with the transfer's reference.
+  await signInAs(page, 'accounts');
+  await go(page, '/payments/seller-payouts');
+  await main
+    .getByPlaceholder('Seller’s mobile number, NID or name')
+    .fill(market.sellerPhone);
+  await main.getByRole('button', { name: 'Find', exact: true }).click();
+  const toPay = main
+    .locator('article')
+    .filter({ has: page.locator(`a[href="${soldPath}"]`) });
+  await toPay.getByRole('button', { name: 'Pay Seller', exact: true }).click();
+  const paying = page.getByRole('dialog');
+  await paying.getByLabel('Bank Reference').fill(`E2E-OUT-${RUN}`);
+  await check('pay seller dialog');
+  await paying.getByRole('button', { name: 'Pay Seller', exact: true }).click();
+  await expect(paying).toBeHidden({ timeout: 30_000 });
+  await signOut(page);
+
+  // The seller sees it paid.
+  await signInAs(page, 'seller');
+  await go(page, soldPath);
+  await expect(
+    main
+      .locator('article')
+      .filter({ hasText: 'Seller Payout' })
+      .getByText('Paid', { exact: true }),
+  ).toBeVisible({ timeout: 30_000 });
 
   expect(problems).toEqual([]);
 });

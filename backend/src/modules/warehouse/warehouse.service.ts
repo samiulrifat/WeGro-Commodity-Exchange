@@ -22,6 +22,8 @@ import { ChainClock } from '../../blockchain/chain-clock';
 import { ContractsRegistry } from '../../blockchain/contracts.registry';
 import { ContractRevertException } from '../../blockchain/errors/contract-errors';
 import type { WarehouseReceipt as ReceiptContract } from '../../blockchain/generated';
+import { poishaToTaka } from '../../blockchain/utils/money';
+import { shareOf } from '../payouts/expected-payable';
 import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import { TransactionService } from '../../blockchain/tx/transaction.service';
 import { fingerprint } from '../../blockchain/utils/fingerprint';
@@ -50,6 +52,7 @@ import { PersonSearch } from '../users/person-search';
 import { holdsRole, ParticipantStatus, Role } from '../users/roles';
 import type {
   CreateSiteDto,
+  ExpectedPayableDto,
   IssueReceiptDto,
   ListLotsQueryDto,
   ListReceiptsQueryDto,
@@ -1371,6 +1374,7 @@ export class WarehouseService {
         expired: isPastDay(r.expiresOn, now),
         issuedAt: r.issuedAt,
         collectedAt: r.collectedAt,
+        expected: expectedOf(r),
         detailsHash: r.detailsHash,
         verifyUrl: this.verifyUrl(r.id),
       };
@@ -1379,6 +1383,28 @@ export class WarehouseService {
 }
 
 const ZERO_UUID = '00000000-0000-0000-0000-000000000000';
+
+/** A For Sale receipt's Expected Payable, with the commission off too. */
+function expectedOf(r: WarehouseReceipt): ExpectedPayableDto | null {
+  if (
+    r.purpose !== ReceiptPurpose.FOR_SALE ||
+    r.expectedPayable === null ||
+    !r.expectedBasis ||
+    !r.expectedAt
+  ) {
+    return null;
+  }
+  const bps = r.expectedCommissionBps ?? 0;
+  const commission = shareOf(r.expectedPayable, bps);
+  return {
+    payable: poishaToTaka(r.expectedPayable),
+    basis: r.expectedBasis,
+    commissionBps: bps,
+    commission: poishaToTaka(commission),
+    afterCommission: poishaToTaka(r.expectedPayable - commission),
+    at: r.expectedAt,
+  };
+}
 
 /** A receipt's QC, as its intake shows it. */
 function qcRef(

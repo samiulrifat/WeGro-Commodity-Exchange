@@ -24,11 +24,23 @@ import { MarketService } from '../../modules/orders/market.service';
 import { OrdersService } from '../../modules/orders/orders.service';
 import { PAYMENT_DAYS } from '../../modules/orders/orders.enums';
 import { TradePaymentsService } from '../../modules/orders/trade-payments.service';
+import { TradeProofsService } from '../../modules/orders/trade-proofs.service';
+import { PaymentMethod } from '../../modules/payment-proofs/payment-proof.enums';
+import { PayoutsService } from '../../modules/payouts/payouts.service';
 import { ProductsService } from '../../modules/products/products.service';
 import { ReleasesService } from '../../modules/releases/releases.service';
+import { BankListService } from '../../modules/bank-list/bank-list.service';
+import { LendersService } from '../../modules/lenders/lenders.service';
+import { ParticipantsService } from '../../modules/participants/participants.service';
+import { Role } from '../../modules/users/roles';
 import { ImportRecord } from '../entities/import-record.entity';
 import { type Credential, Importer } from '../import/importer';
-import { buildDataset, type Dataset, type DatasetDeposit } from './dataset';
+import {
+  buildDataset,
+  type Dataset,
+  type DatasetDeposit,
+  SAMPLE_BANK,
+} from './dataset';
 import {
   addDays,
   type HistoryProduct,
@@ -188,6 +200,16 @@ const COLLECTION_DAYS = [20, 45, 70];
 const MINUTE_MS = 60_000;
 /** Every this many trades in the market's past, one is never paid. */
 const UNPAID_EVERY = 25;
+/** Accounts pays a seller out this many days after the buyer's payment. */
+const PAYOUT_LAG_DAYS = 2;
+/** Every this many payouts, an Other Cost comes off first. */
+const COST_EVERY = 8;
+
+/** A 1×1 PNG: the photo of a deposit slip the sample proofs carry. */
+const SLIP = Buffer.from(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+  'base64',
+);
 
 /** What the sample intakes measured: within each product's limits. */
 const READINGS: Record<
@@ -224,6 +246,7 @@ export class Seeder {
   private ids = new Map<string, string>();
   private sites: string[] = [];
   private refCount = 0;
+  private payoutCount = 0;
   /**
    * In every payment reference: the ledger keeps used references for good,
    * so a reseed onto the same contracts must not repeat them.
@@ -303,6 +326,9 @@ export class Seeder {
         r.internalId,
       ]),
     );
+
+    // The partner bank, with its staff member.
+    credentials.push(await this.addLender(data));
 
     // 2. The warehouses, each with its operator, and the inspector at both;
     // the standard products traded there; the exchange's bank accounts.
@@ -416,9 +442,14 @@ export class Seeder {
         return;
       case 'part-sold':
         // Two tonnes asked; a bid takes 800 kg, the rest waits. The 800 kg
-        // wait for the buyer's payment.
+        // wait for the buyer's payment: they paid half and sent proof, which
+        // Accounts has still to check, so the trade's clock stands still.
         await ask(2000, 500, price);
-        await bid(800, price);
+        {
+          const placed = await bid(800, price);
+          const [id] = await this.tradesOf([placed.id]);
+          await this.sendProof(id!, await this.today());
+        }
         {
           // Half a tonne of the rest asked for; the site disputes it.
           const asked = await releases.request(seller, {
@@ -449,8 +480,10 @@ export class Seeder {
    * bid meeting it, Accounts confirming the buyer paid), with now and then a
    * trader collecting crop. Every UNPAID_EVERY-th trade, before the last
    * PAYMENT_DAYS days, is never paid: once the clock is brought up to real
-   * time, those go back to their sellers. Returns the trades made, and how
-   * many were never paid.
+   * time, those go back to their sellers. Each day ends with Accounts
+   * paying sellers out for trades paid PAYOUT_LAG_DAYS before, now and then
+   * less an Other Cost; the last days' stay to pay, one with a cost already.
+   * Returns the trades made, and how many were never paid.
    */
   private async history(
     data: Dataset,
@@ -466,7 +499,7 @@ export class Seeder {
       Date.parse(`${addDays(first, day)}T04:00:00Z`) + minute * MINUTE_MS;
 
     this.opts.log(`The market's past: ${days} days from ${first}`);
-    for (const id of farmers) await this.bankDetails(data, id);
+    for (const id of [...farmers, ...traders]) await this.bankDetails(data, id);
     for (const h of HARVESTS.filter((x) => x.day < 0)) {
       await this.harvest(data, farmers[h.farmer]!, h);
     }
@@ -521,15 +554,25 @@ export class Seeder {
         made++;
         if (made % UNPAID_EVERY === 0 && day < days - PAYMENT_DAYS - 1) {
           unpaid.push(placed.id);
+          // The first never paid in full: half was paid and accepted, so
+          // once it lapses that half is owed back to the buyer.
+          if (unpaid.length === 1) {
+            const [id] = await this.tradesOf([placed.id]);
+            const proof = await this.sendProof(id!, this.day(first, day));
+            await this.get(TradeProofsService).accept(
+              await this.accountant(data),
+              proof,
+              this.ref('PROOF'),
+            );
+          }
         } else await this.pay(data, placed.id);
       }
       if (COLLECTION_DAYS.includes(day)) {
         await this.moveTo(time(day, 430));
-        await this.collect(
-          data,
-          traders[COLLECTION_DAYS.indexOf(day) % traders.length]!,
-        );
+        await this.collect(data, traders, COLLECTION_DAYS.indexOf(day));
       }
+      await this.moveTo(time(day, 440));
+      await this.payOut(data, time(day - PAYOUT_LAG_DAYS + 1, -240));
     }
     // Today, by the wall clock (never back: a clock ahead stays). Trades
     // never paid are past their deadline: the crop goes back.
@@ -537,6 +580,21 @@ export class Seeder {
     const payments = this.get(TradePaymentsService);
     for (const id of await this.tradesOf(unpaid)) {
       await this.get(ReceiptApplier).apply(await payments.expire(id));
+    }
+    // One seller still to be paid already has a cost waiting to come off.
+    const [due]: Array<{ id: number }> = await this.ds.query(
+      `SELECT id FROM trades WHERE status = 'paid' AND paid_out_at IS NULL
+        ORDER BY paid_at, id LIMIT 1`,
+    );
+    if (due) {
+      await this.get(PayoutsService).addCost(
+        await this.accountant(data),
+        due.id,
+        {
+          description: 'Bags replaced at the warehouse',
+          amount: '350.00',
+        },
+      );
     }
     this.opts.log(`The market's past: ${made} trades`);
     return { trades: made, unpaid: unpaid.length };
@@ -587,16 +645,26 @@ export class Seeder {
     return { ...row, quantity: Number(row.quantity) };
   }
 
-  /** A trader collects 300 kg of their largest receipt at its site. */
-  private async collect(data: Dataset, trader: string) {
-    const rows: Array<{ id: string; siteId: string }> = await this.ds.query(
-      `SELECT id, site_id AS "siteId" FROM warehouse_receipts r
-        WHERE owner_id = $1 AND status = 'issued' AND purpose = 'for_sale'
-          AND quantity - COALESCE((SELECT SUM(t.quantity) FROM trades t
-                WHERE t.receipt_id = r.id AND t.status = 'awaiting_payment'), 0) >= 300
-        ORDER BY quantity DESC, id LIMIT 1`,
-      [this.id(trader)],
-    );
+  /**
+   * A trader collects 300 kg of their largest receipt at its site: the
+   * `turn`-th trader, or the next one holding that much free. Receipt ids
+   * are random, so which receipts the past sells varies from run to run;
+   * trying each trader in turn keeps the collection happening.
+   */
+  private async collect(data: Dataset, traders: string[], turn: number) {
+    let trader = '';
+    let rows: Array<{ id: string; siteId: string }> = [];
+    for (let i = 0; i < traders.length && !rows.length; i++) {
+      trader = traders[(turn + i) % traders.length]!;
+      rows = await this.ds.query(
+        `SELECT id, site_id AS "siteId" FROM warehouse_receipts r
+          WHERE owner_id = $1 AND status = 'issued' AND purpose = 'for_sale'
+            AND quantity - COALESCE((SELECT SUM(t.quantity) FROM trades t
+                  WHERE t.receipt_id = r.id AND t.status = 'awaiting_payment'), 0) >= 300
+          ORDER BY quantity DESC, id LIMIT 1`,
+        [this.id(trader)],
+      );
+    }
     if (!rows.length) return;
     const releases = this.get(ReleasesService);
     const asked = await releases.request(await this.as(trader), {
@@ -628,6 +696,57 @@ export class Seeder {
     for (const id of await this.tradesOf([bidId])) {
       await payments.confirm(accounts, id, this.ref('TRADE'));
     }
+  }
+
+  /**
+   * Accounts pays sellers out, into their verified bank accounts, for the
+   * trades paid before `before` (ms): every COST_EVERY-th less an Other Cost.
+   */
+  private async payOut(data: Dataset, before: number): Promise<void> {
+    const rows: Array<{ id: number }> = await this.ds.query(
+      `SELECT id FROM trades WHERE status = 'paid' AND paid_out_at IS NULL
+          AND paid_at < $1 ORDER BY paid_at, id`,
+      [new Date(before)],
+    );
+    const accounts = await this.accountant(data);
+    const payouts = this.get(PayoutsService);
+    for (const { id } of rows) {
+      if (++this.payoutCount % COST_EVERY === 0) {
+        await payouts.addCost(accounts, id, {
+          description: 'Transport from the farm to the warehouse',
+          amount: '500.00',
+        });
+      }
+      await payouts.pay(accounts, id, this.ref('PAYOUT'));
+    }
+  }
+
+  /**
+   * The trade's buyer paid half into WeGro's buyers' account and sent a
+   * photo of the slip, under review: returns the proof's id.
+   */
+  private async sendProof(tradeId: number, on: string): Promise<string> {
+    const [t]: Array<{ buyer_id: string; total: string }> = await this.ds.query(
+      'SELECT buyer_id, total FROM trades WHERE id = $1',
+      [tradeId],
+    );
+    const [account]: Array<{ id: string }> = await this.ds.query(
+      `SELECT id FROM payment_accounts WHERE holds_balances AND active
+        ORDER BY sort_order, id LIMIT 1`,
+    );
+    const proof = await this.get(TradeProofsService).submit(
+      await this.asId(t!.buyer_id),
+      tradeId,
+      {
+        paymentAccountId: account!.id,
+        amount: poishaToTaka(BigInt(t!.total) / 2n),
+        transferredOn: on,
+        method: PaymentMethod.CASH,
+        note: 'Paid in cash at the bank counter',
+      },
+      [SLIP],
+    );
+    return proof.id;
   }
 
   /** The ledger's market price: its last paid trade's, else the opening price. */
@@ -918,6 +1037,51 @@ export class Seeder {
 
   private ref(kind: string): string {
     return `SEED-${kind}-${this.tag}-${String(++this.refCount).padStart(5, '0')}`;
+  }
+
+  /**
+   * The sample partner bank, added by the super admin from the bank list,
+   * and its staff member registered there.
+   */
+  private async addLender(data: Dataset): Promise<Credential> {
+    const operator = await this.asId(
+      (
+        await this.ds
+          .getRepository(User)
+          .findOneByOrFail({ role: Role.SUPER_ADMIN })
+      ).id,
+    );
+    await this.get(BankListService).loadBundled();
+    const bankId = await this.get(LendersService).ensureBank(
+      operator,
+      SAMPLE_BANK.bankCode,
+      SAMPLE_BANK.nameBn,
+    );
+    const [id, role, fullName, phone, nid, dateOfBirth, district, address] =
+      data.lenderStaff;
+    const participants = this.get(ParticipantsService);
+    const res = await participants.register(
+      operator,
+      {
+        role: role as Role.LENDER,
+        fullName,
+        phone,
+        nid,
+        dateOfBirth,
+        district,
+        address,
+        lenderId: bankId,
+      },
+      { text: false },
+    );
+    await participants.verify(operator, res.participant.id, true);
+    return {
+      id,
+      role,
+      fullName,
+      phone,
+      temporaryPassword: res.temporaryPassword,
+    };
   }
 
   private id(external: string): string {

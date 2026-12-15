@@ -13,6 +13,8 @@ import type { EnvironmentVariables } from '../config/env.validation';
 import {
   type AccessRegistry,
   AccessRegistry__factory,
+  type LoanBook,
+  LoanBook__factory,
   type OrderBook,
   OrderBook__factory,
   type ProductRegistry,
@@ -27,6 +29,7 @@ export interface PlatformContracts {
   WarehouseReceipt: WarehouseReceipt;
   ProductRegistry: ProductRegistry;
   OrderBook: OrderBook;
+  LoanBook: LoanBook;
 }
 
 export type ContractName = keyof PlatformContracts;
@@ -41,6 +44,7 @@ export const FACTORIES: {
   WarehouseReceipt: WarehouseReceipt__factory,
   ProductRegistry: ProductRegistry__factory,
   OrderBook: OrderBook__factory,
+  LoanBook: LoanBook__factory,
 };
 
 export const CONTRACT_NAMES = Object.keys(FACTORIES) as ContractName[];

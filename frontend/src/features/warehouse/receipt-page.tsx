@@ -64,6 +64,7 @@ import { MEASURE_UNIT } from '@/features/products/product-utils';
 import { ReadingFields } from './readings';
 import { CollectDialog } from './collect-dialog';
 import { PurposeCard } from './purpose-card';
+import { ExpectedCard } from './expected-card';
 import { UNIT_KG } from './release-utils';
 
 const RECHECKABLE = new Set(['issued']);
@@ -112,6 +113,7 @@ export function ReceiptPage({ id }: { id: string }) {
         </div>
         <div className="grid gap-6">
           <PurposeCard receipt={r} />
+          <ExpectedCard receipt={r} />
           <Inspection receipt={r} />
           <Collect receipt={r} />
           <Moves receipt={r} />

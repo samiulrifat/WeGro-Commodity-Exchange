@@ -2,8 +2,10 @@ import type { QueueDto, QueueItemDto } from '@/api/generated/dashboard';
 
 /** Every queue a dashboard may list, in the backend's order. */
 export const QUEUE_KEYS = [
-  'trades.awaiting-payment',
   'participants.pending',
+  'trade-proofs.pending',
+  'trade-proofs.refund-due',
+  'payouts.to-pay',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -39,10 +41,12 @@ export interface Target {
 
 /** Where each queue's whole list is worked. */
 export const QUEUE_LIST: Record<QueueKey, Target> = {
-  'trades.awaiting-payment': {
-    to: '/exchange/trades',
-    search: { tab: 'awaiting' },
+  'trade-proofs.pending': { to: '/payments/buyer-payments' },
+  'trade-proofs.refund-due': {
+    to: '/payments/buyer-payments',
+    search: { tab: 'refund-due' },
   },
+  'payouts.to-pay': { to: '/payments/seller-payouts' },
   'my-trades.to-pay': { to: '/exchange/trades', search: { tab: 'awaiting' } },
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
@@ -69,9 +73,14 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
 /** The page of one waiting item, where it is acted on. */
 export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
   switch (key) {
-    case 'trades.awaiting-payment':
     case 'my-trades.to-pay':
       return `/exchange/trades/${item.id}`;
+    // A proof is worked on its trade's page.
+    case 'trade-proofs.pending':
+    case 'trade-proofs.refund-due':
+    // A payout is made on its trade's page.
+    case 'payouts.to-pay':
+      return `/exchange/trades/${String(item.params.tradeId)}`;
     case 'participants.pending':
     case 'bank-accounts.pending':
       return item.person ? `/people/${item.person.id}` : null;

@@ -265,6 +265,18 @@ export class OrderDto {
 }
 
 /** One side of a trade: which, its order and receipt. */
+/** What the buyer's proofs add up to, against the trade's total. */
+export class TradePaymentDto {
+  @ApiProperty({ example: '10000.00', description: 'Accepted by Accounts' })
+  paid: string;
+
+  @ApiProperty({ example: '5000.00', description: 'Sent, still under review' })
+  underReview: string;
+
+  @ApiProperty({ example: '2700.00', description: 'Still to send' })
+  remaining: string;
+}
+
 export class TradeSideDto {
   @ApiProperty({ format: 'uuid' })
   orderId: string;
@@ -343,6 +355,24 @@ export class TradeDto {
     description: 'When it went back to the seller, unpaid',
   })
   expiredAt: Date | null;
+
+  @ApiProperty({
+    description: 'The payment clock stands still while a proof is under review',
+  })
+  onHold: boolean;
+
+  @ApiProperty({
+    type: Number,
+    nullable: true,
+    description: 'Seconds left to pay, kept while the clock stands still',
+  })
+  pausedRemainingSeconds: number | null;
+
+  @ApiPropertyOptional({
+    type: () => TradePaymentDto,
+    description: 'For the buyer and the office only',
+  })
+  payment?: TradePaymentDto;
 
   @ApiProperty()
   txHash: string;

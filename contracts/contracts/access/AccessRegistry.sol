@@ -16,6 +16,7 @@ contract AccessRegistry is AccessControl {
     bytes32 public constant ACCOUNTS_ROLE = Roles.ACCOUNTS;
     bytes32 public constant AUDITOR_ROLE = Roles.AUDITOR;
     bytes32 public constant INSPECTOR_ROLE = Roles.INSPECTOR;
+    bytes32 public constant LENDER_ROLE = Roles.LENDER;
     bytes32 public constant WAREHOUSE_ROLE = Roles.WAREHOUSE;
     bytes32 public constant BUYER_ROLE = Roles.BUYER;
     bytes32 public constant SELLER_ROLE = Roles.SELLER;
@@ -105,7 +106,8 @@ contract AccessRegistry is AccessControl {
 
     /// @notice Staff roles, managed only by the super admin.
     function isStaffRole(bytes32 role) public pure returns (bool) {
-        return role == ADMIN_ROLE || role == ACCOUNTS_ROLE || role == AUDITOR_ROLE || role == INSPECTOR_ROLE;
+        return role == ADMIN_ROLE || role == ACCOUNTS_ROLE || role == AUDITOR_ROLE || role == INSPECTOR_ROLE
+            || role == LENDER_ROLE;
     }
 
     /// @dev Platform roles follow participant status; only DEFAULT_ADMIN_ROLE is set directly.

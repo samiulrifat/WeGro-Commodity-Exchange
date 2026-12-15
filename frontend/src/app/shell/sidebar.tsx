@@ -2,7 +2,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Logo } from '@/components/logo';
-import { AREAS, type Area, type NavItem } from '../navigation';
+import { type Area, areaOf, type NavItem } from '../navigation';
 import { NavEntry } from './nav-entry';
 import { SectionEntry } from './section-entry';
 
@@ -14,10 +14,8 @@ import { SectionEntry } from './section-entry';
 export function Sidebar({ items }: { items: readonly NavItem[] }) {
   const { t } = useTranslation();
   const { pathname } = useLocation();
-  const here = items.find(({ area }) => {
-    const to: string = AREAS[area].to;
-    return pathname === to || pathname.startsWith(`${to}/`);
-  })?.area;
+  const at = areaOf(pathname);
+  const here = items.find(({ area }) => area === at)?.area;
   // The reader's choice holds while they stay in the same section.
   const [choice, setChoice] = useState<{ at?: Area; open: Area | null }>({
     open: null,

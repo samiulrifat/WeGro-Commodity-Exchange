@@ -29,7 +29,9 @@ describe('queues by role', () => {
     const all = keys(Role.SUPER_ADMIN);
     expect(all).toEqual([
       'participants.pending',
-      'trades.awaiting-payment',
+      'trade-proofs.pending',
+      'trade-proofs.refund-due',
+      'payouts.to-pay',
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
@@ -38,8 +40,12 @@ describe('queues by role', () => {
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
 
-  it('gives Accounts the trades waiting for the buyer’s payment', () => {
-    expect(keys(Role.ACCOUNTS)).toEqual(['trades.awaiting-payment']);
+  it('gives Accounts the buyer payments to check and refund, and the sellers to pay', () => {
+    expect(keys(Role.ACCOUNTS)).toEqual([
+      'trade-proofs.pending',
+      'trade-proofs.refund-due',
+      'payouts.to-pay',
+    ]);
   });
 
   it('shows an admin only the non-staff registrations they can verify', () => {

@@ -34,6 +34,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
 
   // The thing referred to does not exist.
   ParticipantNotFound: HttpStatus.NOT_FOUND,
+  LenderNotFound: HttpStatus.NOT_FOUND,
   ProductNotFound: HttpStatus.NOT_FOUND,
   ReceiptNotFound: HttpStatus.NOT_FOUND,
   SiteNotFound: HttpStatus.NOT_FOUND,
@@ -74,10 +75,18 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   PaymentRefAlreadyUsed: HttpStatus.CONFLICT,
   ClockPaused: HttpStatus.CONFLICT,
   ClockNotPaused: HttpStatus.CONFLICT,
+  TradeNotPaid: HttpStatus.CONFLICT,
+  SellerAlreadyPaid: HttpStatus.CONFLICT,
+  LenderExists: HttpStatus.CONFLICT,
+  LenderUnchanged: HttpStatus.CONFLICT,
+  StaffAlreadyPlaced: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,
   OutsidePriceLimit: HttpStatus.UNPROCESSABLE_ENTITY,
+  InvalidCommissionRate: HttpStatus.UNPROCESSABLE_ENTITY,
+  NotAPartnerBank: HttpStatus.UNPROCESSABLE_ENTITY,
+  NotLenderStaff: HttpStatus.UNPROCESSABLE_ENTITY,
   OffTick: HttpStatus.UNPROCESSABLE_ENTITY,
   InvalidMinimum: HttpStatus.UNPROCESSABLE_ENTITY,
   ZeroTotal: HttpStatus.UNPROCESSABLE_ENTITY,

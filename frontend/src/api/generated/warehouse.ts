@@ -627,6 +627,19 @@ export type IntakeDto = {
   intakeDate: string;
   notes?: string | null;
 };
+export type ExpectedBasis = 'average' | 'last' | 'reference';
+export type ExpectedPayableDto = {
+  /** The kg at the price worked out, in taka */
+  payable: string;
+  /** The price used: the 7-day average of paid trades weighted by kg, else the last close, else the product's reference price */
+  basis: ExpectedBasis;
+  /** The commission rate then */
+  commissionBps: number;
+  commission: string;
+  /** With the commission off */
+  afterCommission: string;
+  at: string;
+};
 export type RecheckViewDto = {
   checkedOn: string;
   newExpiresOn: string;
@@ -676,6 +689,8 @@ export type ReceiptDetailDto = {
   expired: boolean;
   issuedAt?: string | null;
   collectedAt?: string | null;
+  /** For Sale crop: what the seller can expect, worked out when it was put up */
+  expected?: ExpectedPayableDto | null;
   detailsHash: string;
   verifyUrl: string;
   rechecks: RecheckViewDto[];
@@ -726,6 +741,8 @@ export type ReceiptDto = {
   expired: boolean;
   issuedAt?: string | null;
   collectedAt?: string | null;
+  /** For Sale crop: what the seller can expect, worked out when it was put up */
+  expected?: ExpectedPayableDto | null;
   detailsHash: string;
   verifyUrl: string;
 };

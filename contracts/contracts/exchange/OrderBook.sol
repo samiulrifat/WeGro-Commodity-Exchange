@@ -28,6 +28,9 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 /// buyer, and the trade's price counts as the product's last. Unpaid past its
 /// deadline, anyone ends the trade and the kilograms go back to the seller,
 /// free to sell again. While a payment is under review the clock is paused.
+/// Each paid trade keeps WeGro's commission rate at the time (set by the
+/// super admin); once Accounts pays the seller outside the ledger, the
+/// payout is recorded only as a fingerprint of its amount and reference.
 /// A trader's orders never meet each other: an order that
 /// would cross the trader's own on the other side is refused. At most
 /// `maxMatches` waiting orders are met per transaction; past that, the order
@@ -118,6 +121,8 @@ contract OrderBook is AccessGuarded {
     /// @notice The time a buyer has to pay for a trade.
     uint64 public constant PAYMENT_PERIOD = 5 days;
     uint32 public constant MAX_MATCHES_CAP = 100;
+    /// @notice The highest commission rate, in basis points: 10%.
+    uint16 public constant MAX_COMMISSION_BPS = 1_000;
     /// @notice Days run on Dhaka time (UTC+6).
     uint256 private constant DAY_OFFSET = 6 hours;
     uint256 private constant BPS = 10_000;
@@ -146,6 +151,14 @@ contract OrderBook is AccessGuarded {
     mapping(uint256 tradeId => uint64) public pausedRemaining;
     /// @notice Payment references already used, by fingerprint.
     mapping(bytes32 refHash => bool) public paymentRefUsed;
+    /// @notice WeGro's commission on a trade, in basis points of its total:
+    /// 1% to start.
+    uint16 public commissionBps = 100;
+    /// @notice The commission rate each paid trade was realized at.
+    mapping(uint256 tradeId => uint16) public tradeCommissionBps;
+    /// @notice Each paid trade's payout to its seller, as a keyed fingerprint
+    /// of the amount and reference; zero until the seller is paid.
+    mapping(uint256 tradeId => bytes32) public payoutHash;
 
     event OrderPlaced(
         bytes32 indexed orderId,
@@ -182,7 +195,11 @@ contract OrderBook is AccessGuarded {
     );
     /// @notice Accounts confirmed the buyer's payment: `newReceiptId` is the
     /// buyer's receipt for the trade.
-    event TradePaid(uint256 indexed tradeId, bytes32 newReceiptId, bytes32 paymentRefHash, bytes32 confirmedBy);
+    event TradePaid(
+        uint256 indexed tradeId, bytes32 newReceiptId, bytes32 paymentRefHash, uint16 commissionBps, bytes32 confirmedBy
+    );
+    event SellerPaid(uint256 indexed tradeId, bytes32 payoutHash, bytes32 refHash, bytes32 paidBy);
+    event CommissionRateSet(uint16 commissionBps, bytes32 setBy);
     /// @notice Unpaid past its deadline: the kilograms went back to the seller.
     event TradeExpired(uint256 indexed tradeId);
     event TradeClockPaused(uint256 indexed tradeId, uint64 remaining, bytes32 pausedBy);
@@ -220,6 +237,9 @@ contract OrderBook is AccessGuarded {
     error ClockPaused(uint256 tradeId);
     error ClockNotPaused(uint256 tradeId);
     error PaymentRefAlreadyUsed(bytes32 refHash);
+    error InvalidCommissionRate(uint16 commissionBps);
+    error TradeNotPaid(uint256 tradeId);
+    error SellerAlreadyPaid(uint256 tradeId);
 
     constructor(AccessRegistry registry_, WarehouseReceipt warehouse_, ProductRegistry products_)
         AccessGuarded(registry_)
@@ -240,6 +260,14 @@ contract OrderBook is AccessGuarded {
         if (m.traded) revert AlreadyTraded(productId);
         m.lastPrice = price;
         emit OpeningPriceSet(productId, price, _callerId());
+    }
+
+    /// @notice The super admin sets WeGro's commission rate for trades paid
+    /// from now on; each paid trade keeps the rate it was realized at.
+    function setCommissionRate(uint16 bps) external onlyRole(registry.DEFAULT_ADMIN_ROLE()) {
+        if (bps > MAX_COMMISSION_BPS) revert InvalidCommissionRate(bps);
+        commissionBps = bps;
+        emit CommissionRateSet(bps, _callerId());
     }
 
     /// @notice An admin sets how many waiting orders one transaction meets.
@@ -373,8 +401,21 @@ contract OrderBook is AccessGuarded {
         t.status = TradeStatus.Paid;
         t.paymentRefHash = paymentRefHash;
         t.newReceiptId = warehouse.transferLocked(t.receiptId, t.quantity, t.buyer);
+        tradeCommissionBps[tradeId] = commissionBps;
         _recordPrice(t.productId, t.price);
-        emit TradePaid(tradeId, t.newReceiptId, paymentRefHash, _callerId());
+        emit TradePaid(tradeId, t.newReceiptId, paymentRefHash, commissionBps, _callerId());
+    }
+
+    /// @notice Accounts paid a paid trade's seller (outside the ledger), once:
+    /// the reference is used once, the amount kept only in the fingerprint.
+    function recordPayout(uint256 tradeId, bytes32 refHash, bytes32 payout) external onlyRole(Roles.ACCOUNTS) {
+        if (_trades[tradeId].status != TradeStatus.Paid) revert TradeNotPaid(tradeId);
+        if (payoutHash[tradeId] != bytes32(0)) revert SellerAlreadyPaid(tradeId);
+        if (refHash == bytes32(0) || payout == bytes32(0)) revert ZeroValue();
+        if (paymentRefUsed[refHash]) revert PaymentRefAlreadyUsed(refHash);
+        paymentRefUsed[refHash] = true;
+        payoutHash[tradeId] = payout;
+        emit SellerPaid(tradeId, payout, refHash, _callerId());
     }
 
     /// @notice The buyer, for their own trade, or Accounts stops the clock

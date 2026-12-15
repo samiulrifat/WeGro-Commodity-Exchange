@@ -239,6 +239,6 @@ export class OrdersController {
     @Param('id', tradeNumber) id: number,
     @Body() dto: ConfirmTradePaymentDto,
   ): Promise<TradeDto> {
-    return this.payments.confirm(actor, id, dto.reference);
+    return this.payments.confirmDirect(actor, id, dto.reference);
   }
 }

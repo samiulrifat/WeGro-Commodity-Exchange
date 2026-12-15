@@ -25,6 +25,9 @@ import {
 import { Order } from '../../orders/entities/order.entity';
 import { Trade } from '../../orders/entities/trade.entity';
 import { Release } from '../../releases/entities/release.entity';
+import { Lender } from '../../lenders/entities/lender.entity';
+import { lenderHash } from '../../lenders/lenders.service';
+import { User } from '../../users/entities/user.entity';
 import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
 import {
   collectorFingerprint,
@@ -66,6 +69,7 @@ export const VERIFY_TYPES = [
   'order',
   'trade',
   'release',
+  'lender',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -108,7 +112,34 @@ export class VerifyService {
         return this.trade(tradeNumber(id));
       case 'release':
         return this.release(uuid(id));
+      case 'lender':
+        return this.lender(uuid(id));
     }
+  }
+
+  // --- Lending ---
+
+  /** A lender: its fingerprint, whether it lends, and where its staff work. */
+  private async lender(id: string): Promise<Verification> {
+    const l = await this.row(Lender, { id });
+    const book = this.c('LoanBook');
+    const c = await book.getLender(uuidToBytes32(id));
+    if (c.addedAt === 0n) return missing();
+    const m = new Mismatches();
+    m.fingerprint(lenderHash(l), l.detailsHash, c.detailsHash);
+    m.check('active', l.active, c.active);
+    const staff = await this.dataSource
+      .getRepository(User)
+      .find({ where: { lenderId: id }, select: { id: true } });
+    const placed = await Promise.all(
+      staff.map((s) => book.lenderOf(uuidToBytes32(s.id))),
+    );
+    m.check(
+      'staff',
+      true,
+      placed.every((p) => p.toLowerCase() === uuidToBytes32(id).toLowerCase()),
+    );
+    return m.done();
   }
 
   // --- Catalog ---

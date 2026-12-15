@@ -100,10 +100,14 @@ describe('Seeder, the market past', () => {
     expect(await steps.holding('MAIZE-BOG', 300, ['u1'], () => 0)).toBeNull();
   });
 
-  it('collects nothing when the trader holds no 300 kg', async () => {
-    query.mockResolvedValueOnce([]);
-    await steps.collect({ people: {} }, 'T1');
-    expect(query).toHaveBeenCalledTimes(1);
+  it('collects nothing when no trader holds 300 kg, asking each in turn', async () => {
+    query.mockResolvedValueOnce([]).mockResolvedValueOnce([]);
+    await steps.collect({ people: {} }, ['T1', 'T2'], 1);
+    // The second trader's turn first, then the first's.
+    expect(query.mock.calls.map((c) => (c[1] as string[])[0])).toEqual([
+      'u2',
+      'u1',
+    ]);
   });
 
   it('leaves a clock already past the time alone', async () => {

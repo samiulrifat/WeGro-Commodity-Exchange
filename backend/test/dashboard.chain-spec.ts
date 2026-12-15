@@ -29,7 +29,9 @@ interface Queue {
 
 const ALL_QUEUES = [
   'participants.pending',
-  'trades.awaiting-payment',
+  'trade-proofs.pending',
+  'trade-proofs.refund-due',
+  'payouts.to-pay',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -154,33 +156,60 @@ describe('Dashboard (node + database)', () => {
       .expect(201);
     expect(placed.body.data.status).toBe('filled');
 
-    // The trade waits for the buyer's payment: on Accounts' dashboard,
-    // and the buyer's own.
-    const waiting = queue(
-      await dashboard(t.accounts),
-      'trades.awaiting-payment',
-    );
-    expect(waiting).toMatchObject({
-      count: 1,
-      oldest: [
-        {
-          person: { id: user.buyer.id, name: 'Demo Buyer' },
-          params: { quantity: 100, amount: '3000.00' },
-        },
-      ],
-    });
+    // The trade waits for the buyer's payment, on their own dashboard.
     const toPay = queue(
       (await as(t.buyer).get('/dashboard/mine').expect(200)).body.data,
       'my-trades.to-pay',
     );
     expect(toPay).toMatchObject({
       count: 1,
-      oldest: [{ id: waiting.oldest[0]!.id, params: { amount: '3000.00' } }],
+      oldest: [{ params: { quantity: 100, amount: '3000.00' } }],
     });
-    expect(toPay.oldest[0]!.since).toBe(waiting.oldest[0]!.since);
+    const tradeId = toPay.oldest[0]!.id;
+    // They pay WeGro and send proof: it waits on Accounts' dashboard.
+    const account = (
+      await as(t.accounts)
+        .post('/payment-accounts', {
+          routingNumber: '200100405',
+          accountName: 'WEGRO EXCHANGE',
+          accountNumber: `55${Date.now() % 1e8}`,
+          holdsBalances: true,
+        })
+        .expect(201)
+    ).body.data.id as string;
+    const proof = (
+      await http
+        .post(`/api/trades/${tradeId}/proofs`)
+        .auth(t.buyer, { type: 'bearer' })
+        .field('paymentAccountId', account)
+        .field('amount', '3000')
+        .field('transferredOn', bdDate(new Date()))
+        .field('method', 'cash')
+        .attach('files', Buffer.from('89504e470d0a1a0a', 'hex'), {
+          filename: 'slip.png',
+          contentType: 'image/png',
+        })
+        .expect(201)
+    ).body.data.id as string;
+    expect(
+      queue(await dashboard(t.accounts), 'trade-proofs.pending'),
+    ).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          id: proof,
+          person: { id: user.buyer.id, name: 'Demo Buyer' },
+          params: {
+            tradeId: Number(tradeId),
+            quantity: 100,
+            amount: '3000.00',
+          },
+        },
+      ],
+    });
     await as(t.accounts)
-      .post(`/trades/${waiting.oldest[0]!.id}/confirm-payment`, {
-        reference: `DASH-${Date.now()}`,
+      .post(`/trade-proofs/${proof}/accept`, {
+        paymentReference: `DASH-${Date.now()}`,
       })
       .expect(200);
     // The figures worked out above are a minute old at most.
@@ -196,7 +225,10 @@ describe('Dashboard (node + database)', () => {
     // Every queue but the auditors' surveillance alerts.
     expect(d.queues.map((q: Queue) => q.key)).toEqual(
       ALL_QUEUES.filter(
-        (k) => k !== 'surveillance.open' && k !== 'trades.awaiting-payment',
+        (k) =>
+          k !== 'surveillance.open' &&
+          !k.startsWith('trade-proofs.') &&
+          !k.startsWith('payouts.'),
       ),
     );
     const people = queue(d, 'participants.pending');
@@ -231,10 +263,15 @@ describe('Dashboard (node + database)', () => {
   it('tailors the queues to each role', async () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
-    // Accounts confirms buyers' payments; none waits now.
-    expect(await keys(t.accounts)).toEqual(['trades.awaiting-payment']);
+    // Accounts checks buyers' payments and refunds, and pays sellers out;
+    // no payment waits now.
+    expect(await keys(t.accounts)).toEqual([
+      'trade-proofs.pending',
+      'trade-proofs.refund-due',
+      'payouts.to-pay',
+    ]);
     expect(
-      queue(await dashboard(t.accounts), 'trades.awaiting-payment').count,
+      queue(await dashboard(t.accounts), 'trade-proofs.pending').count,
     ).toBe(0);
     expect(await keys(t.auditor)).toEqual(ALL_QUEUES);
     expect(await keys(t.super_admin)).toEqual(ALL_QUEUES);

@@ -1,6 +1,9 @@
 import { Module } from '@nestjs/common';
 import { TypeOrmModule } from '@nestjs/typeorm';
 import { AuthModule } from '../auth/auth.module';
+import { BankListModule } from '../bank-list/bank-list.module';
+import { Lender } from '../lenders/entities/lender.entity';
+import { LendersModule } from '../lenders/lenders.module';
 import { NotificationsModule } from '../notifications/notifications.module';
 import { UsersModule } from '../users/users.module';
 import { DemoAccountsService } from './demo-accounts.service';
@@ -19,7 +22,9 @@ import { SignUpRetryJob } from './sign-up-retry.job';
     UsersModule,
     AuthModule,
     NotificationsModule,
-    TypeOrmModule.forFeature([DetailChangeRequest]),
+    LendersModule,
+    BankListModule,
+    TypeOrmModule.forFeature([DetailChangeRequest, Lender]),
   ],
   controllers: [
     ParticipantsController,

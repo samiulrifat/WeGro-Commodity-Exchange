@@ -66,6 +66,14 @@ describe('buildDataset', () => {
     const b = buildDataset(1);
     expect(a.files).toEqual(b.files);
     expect(a.deposits).toEqual(b.deposits);
+    expect(a.lenderStaff).toEqual(b.lenderStaff);
+  });
+
+  it('keeps the partner bank’s staff member out of the import, for the seed to register at the bank', () => {
+    const data = buildDataset(1);
+    expect(data.lenderStaff.slice(0, 2)).toEqual(['S-LENDER-001', 'lender']);
+    expect(data.people.lender).toEqual(['S-LENDER-001']);
+    expect(data.files['people.csv']).not.toContain('S-LENDER-001');
   });
 
   it.each([1, 5])(

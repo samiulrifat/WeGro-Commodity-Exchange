@@ -13,11 +13,15 @@ import type { Role } from '@/app/navigation';
 import { applyLanguage } from '@/i18n';
 import {
   fakeServer,
+  recordForms,
   type Reply,
   renderPage,
   type Sent,
   signedInAs,
 } from '@/test/render';
+import { ordersApi } from '@/api/generated/orders';
+import { store } from '@/store/store';
+import './api';
 import { BookPage } from './book-page';
 import { addDays, wholeUnits } from './exchange-utils';
 import { MarketsPage } from './markets-page';
@@ -933,6 +937,38 @@ describe('trades', () => {
     ).toBe('/exchange/trades');
   });
 
+  it('shows the seller what they are paid for a paid trade; never the buyer', async () => {
+    const payout = {
+      tradeId: 18,
+      product: maize,
+      quantity: 600,
+      seller: { id: 'me', fullName: 'Me' },
+      realizedAt: '2026-12-04T06:00:00Z',
+      realized: '17700.00',
+      commissionBps: 100,
+      commission: '177.00',
+      costs: [],
+      costsTotal: '0.00',
+      finalPayable: '17523.00',
+      status: 'to_pay',
+      bankAccount: null,
+    };
+    await serve('seller', {
+      '/api/trades/18': () => ({ body: { data: sold } }),
+      '/api/trades/18/payout': () => ({ body: { data: payout } }),
+    });
+    await renderPage(<TradePage id="18" />, '/exchange/trades/18');
+    expect(await screen.findByText('Seller Payout')).toBeTruthy();
+    expect(screen.getByText(/^৳\s?17,523$/)).toBeTruthy();
+    cleanup();
+    await serve('buyer', {
+      '/api/trades/17': () => ({ body: { data: trade() } }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(await screen.findByText('Buy Side')).toBeTruthy();
+    expect(screen.queryByText('Seller Payout')).toBeNull();
+  });
+
   it('shows the seller the total and the receipt sold from', async () => {
     await serve('seller', {
       '/api/trades/18': () => ({ body: { data: sold } }),
@@ -976,8 +1012,41 @@ describe('trades', () => {
       status: 'awaiting_payment',
       paidAt: null,
       buy: { orderId: 'o1', receiptId: null },
+      onHold: false,
+      pausedRemainingSeconds: null,
+      payment: { paid: '0.00', underReview: '0.00', remaining: '17700.00' },
       ...over,
     });
+  const proof = (over: object = {}) => ({
+    id: 'p1',
+    tradeId: 17,
+    product: maize,
+    quantity: 600,
+    buyer: { id: 'u-buyer', fullName: 'Rahim Uddin' },
+    paymentAccount: {
+      id: 'a1',
+      bankName: 'SONALI BANK LTD.',
+      accountNumber: '0123456789',
+    },
+    amount: '8850.00',
+    tradeTotal: '17700.00',
+    tradeStatus: 'awaiting_payment',
+    transferredOn: '2026-12-03',
+    method: 'cash',
+    files: [
+      {
+        id: 'f1',
+        url: '/api/trade-proofs/files/f1',
+        mimeType: 'image/png',
+        sizeBytes: 3,
+      },
+    ],
+    status: 'pending',
+    submittedAt: '2026-12-03T08:00:00Z',
+    decided: {},
+    refund: 'none',
+    ...over,
+  });
   const accounts = () => ({
     body: {
       data: [
@@ -1037,21 +1106,137 @@ describe('trades', () => {
     expect(await screen.findByText('No Lapsed Trades')).toBeTruthy();
   });
 
-  it('shows a buyer what to pay, where and by when, before the receipt exists', async () => {
-    await serve('buyer', {
-      '/api/trades/17': () => ({ body: { data: waiting() } }),
-      '/api/payment-accounts/in-use': accounts,
-      '/api/payment-accounts': accounts,
-    });
+  it('shows a buyer what to pay, where and by when, and takes their proof', async () => {
+    const forms = recordForms();
+    let sent: Sent | undefined;
+    await serve(
+      'buyer',
+      {
+        '/api/trades/17': () => ({ body: { data: waiting() } }),
+        '/api/trades/17/proofs': () => ({ body: { data: [] } }),
+        '/api/payment-accounts/in-use': accounts,
+        '/api/payment-accounts': accounts,
+      },
+      (s) => {
+        sent = s;
+        return { body: { data: proof() } };
+      },
+    );
     await renderPage(<TradePage id="17" />, '/exchange/trades/17');
     expect(await screen.findByText(/^Pay WeGro ৳\s?17,700 by /)).toBeTruthy();
     expect(await screen.findByText('0123456789')).toBeTruthy();
-    // No proof to send yet, and no receipt until the payment is confirmed.
-    expect(screen.queryByRole('button', { name: /Paid Into/i })).toBeNull();
+    expect(screen.getByText('Left to Pay')).toBeTruthy();
+    // No receipt until the payment is confirmed, and no proofs yet.
     expect(screen.queryByRole('link', { name: 'New receipt' })).toBeNull();
+    expect(screen.queryByText('Payment Proofs')).toBeNull();
     expect(
       screen.queryByRole('button', { name: 'Confirm Payment' }),
     ).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'I Paid Into This Account' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    await userEvent.click(within(dialog).getByRole('button', { name: 'Cash' }));
+    await userEvent.type(
+      within(dialog).getByLabelText('Amount Transferred'),
+      '8850',
+    );
+    await userEvent.upload(
+      within(dialog).getByLabelText('Payment Proof'),
+      new File(['png'], 'slip.png', { type: 'image/png' }),
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: /Submit for Review/ }),
+    );
+    await waitFor(() => expect(sent).toBeDefined());
+    expect(sent!.method).toBe('POST');
+    expect(sent!.url.pathname).toBe('/api/trades/17/proofs');
+    expect(forms.at(-1)).toEqual(
+      expect.arrayContaining([
+        ['paymentAccountId', 'a1'],
+        ['amount', '8850'],
+        ['method', 'cash'],
+        ['files', 'slip.png'],
+      ]),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+  });
+
+  it('sends a proof’s branch, reference and note with its files', async () => {
+    const forms = recordForms();
+    let sent: Sent | undefined;
+    await serve('buyer', {}, (s) => {
+      sent = s;
+      return { body: { data: proof() } };
+    });
+    await store
+      .dispatch(
+        ordersApi.endpoints.tradeProofsSubmit.initiate({
+          id: 17,
+          body: {
+            paymentAccountId: 'a1',
+            amount: '8850',
+            transferredOn: '2026-12-03',
+            method: 'bank_deposit',
+            routingNumber: '200100405',
+            reference: 'DEP-1',
+            note: 'From the farm account',
+            files: [new File(['png'], 'slip.png', { type: 'image/png' })],
+          },
+        }),
+      )
+      .unwrap();
+    expect(sent!.url.pathname).toBe('/api/trades/17/proofs');
+    expect(forms.at(-1)).toEqual([
+      ['paymentAccountId', 'a1'],
+      ['amount', '8850'],
+      ['transferredOn', '2026-12-03'],
+      ['method', 'bank_deposit'],
+      ['routingNumber', '200100405'],
+      ['reference', 'DEP-1'],
+      ['note', 'From the farm account'],
+      ['files', 'slip.png'],
+    ]);
+  });
+
+  it('tells the buyer the deadline is on hold, and lists what they sent', async () => {
+    await serve('buyer', {
+      '/api/trades/17': () => ({
+        body: {
+          data: waiting({
+            onHold: true,
+            pausedRemainingSeconds: 3 * 86_400 + 5 * 3600 + 59,
+            payment: {
+              paid: '0.00',
+              underReview: '17700.00',
+              remaining: '0.00',
+            },
+          }),
+        },
+      }),
+      '/api/trades/17/proofs': () => ({
+        body: {
+          data: [
+            proof({ amount: '17700.00', reference: 'CASH-1', note: 'Counter' }),
+          ],
+        },
+      }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(
+      await screen.findByText(
+        'Deadline on hold while Accounts checks a proof: 3 d 5 h left',
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText('Payment Proofs')).toBeTruthy();
+    expect(screen.getByText(/^Payment of ৳\s?17,700/)).toBeTruthy();
+    expect(
+      screen.getByText('Into SONALI BANK LTD., account 0123456789'),
+    ).toBeTruthy();
+    expect(screen.getByText('CASH-1')).toBeTruthy();
+    // Everything is sent: nothing more to pay into, and nothing to decide.
+    expect(screen.queryByText(/^Pay WeGro/)).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Accept' })).toBeNull();
   });
 
   it('tells the seller their crop is held for the buyer', async () => {
@@ -1102,6 +1287,29 @@ describe('trades', () => {
     expect(sent!.url.pathname).toBe('/api/trades/17/confirm-payment');
     expect(sent!.body).toEqual({ reference: 'TRX-9' });
     expect(await screen.findByText(/^Paid /)).toBeTruthy();
+  });
+
+  it('leaves a trade with proofs to the proofs: Accounts decides those instead', async () => {
+    await serve('accounts', {
+      '/api/trades/17': () => ({
+        body: {
+          data: waiting({
+            mySide: undefined,
+            payment: {
+              paid: '0.00',
+              underReview: '8850.00',
+              remaining: '8850.00',
+            },
+          }),
+        },
+      }),
+      '/api/trades/17/proofs': () => ({ body: { data: [proof()] } }),
+    });
+    await renderPage(<TradePage id="17" />, '/exchange/trades/17');
+    expect(await screen.findByRole('button', { name: 'Accept' })).toBeTruthy();
+    expect(
+      screen.queryByRole('button', { name: 'Confirm Payment' }),
+    ).toBeNull();
   });
 
   it('says when a trade lapsed unpaid', async () => {

@@ -8,9 +8,12 @@ import {
   type TradeSideDto,
   useOrdersTradeQuery,
   useOrdersTradesQuery,
+  useTradeProofsForTradeQuery,
 } from '@/api/generated/orders';
-import { actsAs, isStaff } from '@/app/navigation';
+import type { PaymentAccountDto } from '@/api/generated/payment-accounts';
+import { actsAs, hasOfficeDashboard, isStaff } from '@/app/navigation';
 import { Amount, PayTo } from '@/components/payments/payment-parts';
+import { ProofDialog } from '@/components/payments/proof-dialog';
 import { PageHeader } from '@/components/page-header';
 import { Pager } from '@/components/pager';
 import { SearchBox } from '@/components/search-box';
@@ -21,7 +24,13 @@ import { Button } from '@/components/ui/button';
 import { type ListSearch, tabOf } from '@/lib/list-search';
 import { useFormat } from '@/i18n/use-format';
 import { useAppSelector } from '@/store/hooks';
-import { useOrdersConfirmPaymentMutation } from './api';
+import { TradeProofCard } from '@/features/buyer-payments/trade-proof-card';
+import { PayoutCard } from '@/features/seller-payouts/payout-card';
+import { usePayoutsForTradeQuery } from '@/api/generated/payouts';
+import {
+  useOrdersConfirmPaymentMutation,
+  useTradeProofsSubmitMutation,
+} from './api';
 import { TradeRow } from './exchange-parts';
 import {
   TRADE_TABS,
@@ -156,32 +165,44 @@ export function TradePage({ id }: { id: string }) {
         (() => {
           const x = query.data.data;
           return (
-            <article className="grid gap-4 rounded-2xl border bg-card p-4">
-              <div className="grid gap-0.5">
-                <h1 className="text-xl font-bold">
-                  {t(`exchange.tradeTitle.${x.mySide ?? 'office'}`, {
-                    id: x.id,
-                    quantity: x.quantity,
-                    product: named(x.product),
-                  })}
-                </h1>
-                <span className="text-sm text-muted-foreground">
-                  {fmt.dateTime(x.tradedAt)}
-                </span>
-              </div>
-              <Payment trade={x} accounts={actsAs(role, 'accounts')} />
-              <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                <Amount label={t('exchange.quantity')} value={kg(x.quantity)} />
-                <Amount label={t('exchange.price')} value={price(x.price, x)} />
-                <Amount label={t('exchange.total')} value={fmt.taka(x.total)} />
-              </dl>
-              {x.buy && <Side kind="buy" side={x.buy} />}
-              {x.sell && <Side kind="sell" side={x.sell} />}
-              <p className="text-sm text-muted-foreground">
-                {t('exchange.txHash')}:{' '}
-                <span className="font-mono break-all">{x.txHash}</span>
-              </p>
-            </article>
+            <>
+              <article className="grid gap-4 rounded-2xl border bg-card p-4">
+                <div className="grid gap-0.5">
+                  <h1 className="text-xl font-bold">
+                    {t(`exchange.tradeTitle.${x.mySide ?? 'office'}`, {
+                      id: x.id,
+                      quantity: x.quantity,
+                      product: named(x.product),
+                    })}
+                  </h1>
+                  <span className="text-sm text-muted-foreground">
+                    {fmt.dateTime(x.tradedAt)}
+                  </span>
+                </div>
+                <Payment trade={x} accounts={actsAs(role, 'accounts')} />
+                <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                  <Amount
+                    label={t('exchange.quantity')}
+                    value={kg(x.quantity)}
+                  />
+                  <Amount
+                    label={t('exchange.price')}
+                    value={price(x.price, x)}
+                  />
+                  <Amount
+                    label={t('exchange.total')}
+                    value={fmt.taka(x.total)}
+                  />
+                </dl>
+                {x.buy && <Side kind="buy" side={x.buy} />}
+                {x.sell && <Side kind="sell" side={x.sell} />}
+                <p className="text-sm text-muted-foreground">
+                  {t('exchange.txHash')}:{' '}
+                  <span className="font-mono break-all">{x.txHash}</span>
+                </p>
+              </article>
+              <SellerPayout trade={x} />
+            </>
           );
         })()
       )}
@@ -190,9 +211,26 @@ export function TradePage({ id }: { id: string }) {
 }
 
 /**
- * Where the trade's payment stands: paid when, lapsed when, or due by when.
- * While it waits, the buyer sees WeGro's accounts and Accounts can confirm
- * the payment with the bank's reference.
+ * Once the buyer's payment is confirmed, what the seller is owed and is
+ * paid: for the seller and the office, never the buyer.
+ */
+function SellerPayout({ trade: x }: { trade: TradeDto }) {
+  const role = useAppSelector((s) => s.session.user!.role);
+  const shown =
+    x.status === 'paid' && (x.mySide === 'sold' || hasOfficeDashboard(role));
+  const query = usePayoutsForTradeQuery({ id: x.id }, { skip: !shown });
+  if (!shown || !query.data) return null;
+  return <PayoutCard payout={query.data.data} office={false} />;
+}
+
+/**
+ * Where the trade's payment stands: paid when, lapsed when, or due by when,
+ * with how much Accounts accepted and how much is under review. While it
+ * waits, the buyer sees WeGro's accounts and sends proof of each payment
+ * (in parts if they like), which puts the deadline on hold until Accounts
+ * checks it. The buyer and the office see the proofs; Accounts decides
+ * them here, or, while nothing was sent, confirms the whole payment at
+ * once with the bank's reference.
  */
 function Payment({
   trade: x,
@@ -204,8 +242,19 @@ function Payment({
   const { t } = useTranslation();
   const fmt = useFormat();
   const [confirming, setConfirming] = useState(false);
+  const [into, setInto] = useState<PaymentAccountDto | null>(null);
   const [confirm] = useOrdersConfirmPaymentMutation();
+  const [submit] = useTradeProofsSubmitMutation();
+  // The seller never sees the buyer's payments.
+  const proofs = useTradeProofsForTradeQuery({ id: x.id }, { skip: !x.payment })
+    .data?.data;
   const waiting = x.status === 'awaiting_payment';
+  const held = waiting && x.onHold && x.pausedRemainingSeconds !== null;
+  const toSend = x.payment && Number(x.payment.remaining) > 0;
+  // Paid without a proof in the app; once there are proofs, they decide it.
+  const nothingSent =
+    !x.payment ||
+    (Number(x.payment.paid) === 0 && Number(x.payment.underReview) === 0);
   return (
     <>
       <div className="flex flex-wrap items-center gap-2 text-sm">
@@ -217,29 +266,79 @@ function Payment({
             ? t('exchange.paidOn', { when: fmt.dateTime(x.paidAt) })
             : x.expiredAt
               ? t('exchange.lapsedOn', { when: fmt.dateTime(x.expiredAt) })
-              : t('exchange.payBy', { when: fmt.dateTime(x.dueAt) })}
+              : held
+                ? t('tradePay.onHold', {
+                    left: t('tradePay.left', {
+                      days: fmt.number(
+                        Math.floor(x.pausedRemainingSeconds! / 86_400),
+                      ),
+                      hours: fmt.number(
+                        Math.floor((x.pausedRemainingSeconds! % 86_400) / 3600),
+                      ),
+                    }),
+                  })
+                : t('exchange.payBy', { when: fmt.dateTime(x.dueAt) })}
         </span>
       </div>
-      {waiting && x.mySide === 'bought' && (
+      {x.payment && (
+        <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <Amount
+            label={t('tradePay.paid')}
+            value={fmt.taka(x.payment.paid)}
+            tone="text-brand"
+          />
+          <Amount
+            label={t('tradePay.underReview')}
+            value={fmt.taka(x.payment.underReview)}
+          />
+          {waiting && (
+            <Amount
+              label={t('tradePay.remaining')}
+              value={fmt.taka(x.payment.remaining)}
+            />
+          )}
+        </dl>
+      )}
+      {waiting && x.mySide === 'bought' && toSend && (
         <>
           <p className="text-sm">
             {t('exchange.payWeGro', {
-              amount: fmt.taka(x.total),
+              amount: fmt.taka(x.payment!.remaining),
               when: fmt.dateTime(x.dueAt),
             })}
           </p>
-          <PayTo />
+          <PayTo onPaid={setInto} />
         </>
       )}
       {waiting && x.mySide === 'sold' && (
         <p className="text-sm">{t('exchange.sellerWaits')}</p>
       )}
-      {waiting && accounts && (
+      {waiting && accounts && nothingSent && (
         <div className="flex flex-wrap gap-2">
           <Button className="min-h-11" onClick={() => setConfirming(true)}>
             <BadgeCheck /> {t('exchange.confirmPayment')}
           </Button>
         </div>
+      )}
+      {proofs && proofs.length > 0 && (
+        <section className="grid gap-3">
+          <h2 className="font-semibold">{t('tradePay.proofs')}</h2>
+          {proofs.map((p) => (
+            <TradeProofCard key={p.id} proof={p} office={false} />
+          ))}
+        </section>
+      )}
+      {into && (
+        <ProofDialog
+          text={t('tradePay.sendText')}
+          onSubmit={(body) =>
+            submit({
+              id: x.id,
+              body: { ...body, paymentAccountId: into.id },
+            }).unwrap()
+          }
+          onClose={() => setInto(null)}
+        />
       )}
       {confirming && (
         <StepDialog

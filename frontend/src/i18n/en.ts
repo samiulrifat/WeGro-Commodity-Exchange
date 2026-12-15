@@ -122,6 +122,7 @@ export const en = {
     cancelled: 'cancelled',
     active: 'active',
     rejected: 'rejected',
+    accepted: 'accepted',
     refused: 'Refused',
     requested: 'Asked For',
     approved: 'approved',
@@ -263,6 +264,18 @@ export const en = {
       ORDER_RECEIPT_SHORT:
         'Only {{free, number}} kg of this receipt is free to sell.',
       TRADE_NOT_FOUND: 'This trade could not be found.',
+      TRADE_PROOFS_TO_REVIEW:
+        'This trade has payment proofs: review them on Buyer Payments instead.',
+      TRADE_COST_NOT_FOUND: 'This cost could not be found.',
+      PAYOUT_ALREADY_PAID: 'The seller is already paid for this trade.',
+      PAYOUT_COSTS_TOO_HIGH:
+        'Other Costs must leave something to pay: at most {{most, taka}} more.',
+      PAYOUT_NOT_DUE:
+        'The buyer’s payment is not confirmed yet: nothing is due to the seller.',
+      PAYOUT_RECORDING:
+        'This seller’s payout is already being recorded. Refresh in a moment.',
+      SELLER_NO_BANK_ACCOUNT:
+        'The seller has no verified bank account to pay into yet.',
       TRADE_NOT_AWAITING_PAYMENT:
         'This trade no longer waits for payment: it is already paid or has lapsed.',
       TRADE_CONFIRMING:
@@ -271,6 +284,20 @@ export const en = {
         'The payment deadline for this trade has passed: it is being cancelled.',
       PAYMENT_REF_ALREADY_USED:
         'This payment reference was already used for another payment.',
+      PAYMENT_REF_INVALID: 'A payment reference must be 1 to 128 characters.',
+      NOT_A_BUYER_PAYMENT_ACCOUNT:
+        'Pay into one of WeGro’s accounts taking buyers’ payments.',
+      PROOF_NOT_FOUND: 'This payment proof could not be found.',
+      PROOF_ALREADY_DECIDED: 'This proof is already {{status, word}}.',
+      PROOF_ALREADY_REFUNDED: 'This money was already refunded.',
+      PROOF_NOT_REFUNDABLE:
+        'Only money accepted for a trade that lapsed unpaid is refunded.',
+      PROOF_AMOUNT_INVALID:
+        'The amount must be above zero and at most {{remaining, taka}}, what is left to pay.',
+      PROOF_BANK_REQUIRED: 'Choose the bank branch the money was paid from.',
+      PROOF_DATE_FUTURE: 'The transfer date cannot be in the future.',
+      PROOF_FILE_ALTERED:
+        'This file no longer matches the one that was sent, so it is not shown. The admins have been told.',
       PROOF_FILE_COUNT: 'Attach 1 to {{max, number}} files.',
       PROOF_FILE_MISSING: 'The file is missing.',
       PROOF_FILE_SIZE: 'Each file must be at most {{maxMb, number}} MB.',
@@ -493,6 +520,39 @@ export const en = {
         body: 'The crop went back to the seller’s receipt.',
       },
     },
+    'trade-proof': {
+      submitted: {
+        title:
+          'A payment proof of {{amount, taka}} for trade #{{tradeId}} waits to be checked against the bank statement',
+      },
+      accepted: {
+        title:
+          'Your payment of {{amount, taka}} for trade #{{tradeId}} is accepted',
+      },
+      rejected: {
+        title: 'Your payment proof for trade #{{tradeId}} was not accepted',
+        body: '{{reason}}',
+      },
+      refunded: {
+        title: '{{amount, taka}} you sent for trade #{{tradeId}} was refunded',
+      },
+    },
+    payout: {
+      paid: {
+        title: 'WeGro paid you {{amount, taka}} for trade #{{tradeId}}',
+      },
+      'cost-added': {
+        title:
+          'A cost of {{amount, taka}} comes off your payout for trade #{{tradeId}}',
+        body: '{{description}}',
+      },
+    },
+    commission: {
+      'rate-set': {
+        title:
+          'WeGro’s commission is now {{percent, number}}% of each trade paid from now on',
+      },
+    },
     surveillance: {
       alert: {
         title: 'New surveillance alert: {{rule, alertRule}}',
@@ -583,6 +643,11 @@ export const en = {
       },
     },
     system: {
+      'trade-proof-file-altered': {
+        title:
+          'A payment proof file for trade #{{tradeId}} no longer matches the one sent',
+        body: 'It is not shown to anyone. Check the server’s files.',
+      },
       'node-unreachable': {
         title: 'The blockchain node cannot be reached',
         body: '{{error}}',
@@ -622,6 +687,8 @@ export const en = {
       units: 'Units',
       produce: 'Produce',
       products: 'Products',
+      buyerPayments: 'Buyer Payments',
+      sellerPayouts: 'Seller Payouts',
       paymentAccounts: 'Payment Accounts',
       allReceipts: 'Receipts',
       qualityChecks: 'Quality Checks',
@@ -1108,6 +1175,63 @@ export const en = {
     refRequired: 'Enter the reference.',
     paidInto: 'I Paid Into This Account',
   },
+  tradePay: {
+    intro:
+      'Proofs buyers sent of paying WeGro for their trades. Check each against the bank statement: accept it with the statement’s reference, or reject it with a reason. Once accepted proofs cover a trade, it is confirmed and the crop is the buyer’s.',
+    tabs: 'Proofs by Decision',
+    tab: {
+      pending: 'Under Review',
+      accepted: 'Accepted',
+      rejected: 'Rejected',
+      'refund-due': 'Refund Due',
+      refunded: 'Refunded',
+    },
+    none: {
+      pending: 'No proofs waiting for review',
+      accepted: 'No accepted proofs yet',
+      rejected: 'No rejected proofs',
+      'refund-due': 'No refunds due',
+      refunded: 'No refunds yet',
+    },
+    noMatch: 'No proofs match the search',
+    search: 'Buyer’s mobile number, NID or name',
+    status: {
+      pending: 'Under Review',
+      accepted: 'Accepted',
+      rejected: 'Rejected',
+    },
+    forTrade: 'Trade #{{id}}: {{quantity}} kg of {{product}}, {{total}} in all',
+    paymentOf: 'Payment of {{amount}}',
+    into: 'Into {{bank}}, account {{account}}',
+    amount: 'Amount Sent',
+    acceptedBy: 'accepted by {{name}}, {{at, datetime}}',
+    accept: 'Accept',
+    acceptTitle: 'Accept This Payment',
+    acceptText:
+      'Check the bank statement for {{amount}} and enter the reference it came in under. Once accepted proofs cover the trade’s total, the trade is confirmed and the crop is the buyer’s.',
+    accepted: 'Payment accepted.',
+    rejectTitle: 'Reject This Payment',
+    rejectText:
+      'The buyer reads the reason and may send a new proof. With no other proof under review, the trade’s deadline runs on.',
+    rejected: 'Payment rejected.',
+    refundDue:
+      'Refund due: the trade lapsed unpaid, so this money goes back to the buyer.',
+    refundedOn: 'Refunded {{at, datetime}}',
+    refundRef: 'Refund Reference',
+    recordRefund: 'Record Refund',
+    refundTitle: 'Record the Refund',
+    refundText:
+      'Send {{amount}} back to the buyer’s bank account, then enter the reference of the transfer.',
+    refunded: 'Refund recorded.',
+    paid: 'Accepted',
+    underReview: 'Under Review',
+    remaining: 'Left to Pay',
+    onHold: 'Deadline on hold while Accounts checks a proof: {{left}} left',
+    left: '{{days}} d {{hours}} h',
+    proofs: 'Payment Proofs',
+    sendText:
+      'Accounts checks it against the bank statement. While it is under review, your deadline is on hold.',
+  },
   paymentAccounts: {
     intro:
       'WeGro’s bank accounts: those buyers pay their trades into, and the exchange’s own. Buyers see those taking trade payments that are in use.',
@@ -1127,6 +1251,69 @@ export const en = {
     forBalances: 'Buyers’ trade payments',
     forOther: 'The exchange’s own',
     saved: 'Payment account saved.',
+  },
+  payouts: {
+    intro:
+      'Sellers paid for their paid trades: each trade’s price (the Realized Payable) less WeGro’s commission at the rate it was realized at and any Other Costs, paid into the seller’s verified bank account. Add Other Costs before paying; once paid, the payout is final.',
+    tabs: 'Payouts by Status',
+    tab: { 'to-pay': 'To Pay', paid: 'Paid' },
+    none: {
+      'to-pay': 'No sellers waiting to be paid',
+      paid: 'No sellers paid yet',
+    },
+    noMatch: 'No payouts match the search',
+    search: 'Seller’s mobile number, NID or name',
+    status: { to_pay: 'To Pay', paid: 'Paid' },
+    card: 'Seller Payout',
+    forTrade: 'Trade #{{id}}: {{quantity}} kg of {{product}}',
+    realizedOn: 'Buyer’s payment confirmed {{at, datetime}}',
+    realized: 'Realized Payable',
+    commissionAt: 'Commission ({{rate}})',
+    otherCosts: 'Other Costs',
+    finalPayable: 'Final Payable',
+    addedBy: 'added by {{name}}, {{at, datetime}}',
+    removeCost: 'Remove the cost “{{description}}”',
+    payInto:
+      'To be paid into {{holder}}’s account {{account}}, {{bank}}, {{branch}}',
+    paidInto:
+      'Paid into {{holder}}’s account {{account}}, {{bank}}, {{branch}}',
+    noAccount:
+      'The seller has no verified bank account yet: the payout waits until an admin verifies one.',
+    paidBy: 'Paid by {{name}}, {{at, datetime}}',
+    paidOn: 'Paid {{at, datetime}}',
+    reference: 'Transfer Reference',
+    pay: 'Pay Seller',
+    payTitle: 'Pay the Seller',
+    payText:
+      'Transfer {{amount}} to {{holder}}’s account {{account}} at {{bank}}, then enter the reference of the transfer. Once recorded, the payout is final.',
+    paid: 'Seller payout recorded.',
+    addCost: 'Add Other Cost',
+    costTitle: 'Add an Other Cost',
+    costText:
+      'It comes off the seller’s payout, and the seller is told. Together the costs must come to less than {{most}}.',
+    costDescription: 'What It Was For',
+    costAdded: 'Other Cost added.',
+    commission: 'WeGro’s Commission',
+    commissionText:
+      'Taken from each trade’s price when the buyer’s payment is confirmed. A trade keeps the rate it was realized at.',
+    changeRate: 'Change Rate',
+    rateTitle: 'Change the Commission Rate',
+    rateText:
+      'The new rate applies to trades whose payment is confirmed from now on: 10% at most, to two decimal places.',
+    ratePercent: 'Rate (%)',
+    rateSet: 'Commission rate changed.',
+    expected: {
+      card: 'Expected Payable',
+      payable: 'Expected Payable',
+      afterCommission: 'After Commission',
+      basis: {
+        average:
+          'At the product’s average price of trades paid in the 7 days before, weighted by kg.',
+        last: 'At the product’s last close: no trade was paid in the 7 days before.',
+        reference: 'At the product’s reference price: it has not traded yet.',
+      },
+      at: 'Worked out {{at, datetime}}; what is paid comes from each trade’s own price.',
+    },
   },
   step: {
     amount: 'Amount',
@@ -1173,7 +1360,7 @@ export const en = {
     paidOn: 'Paid {{when}}',
     lapsedOn: 'Lapsed unpaid {{when}}: the crop went back to the seller',
     payWeGro:
-      'Pay WeGro {{amount}} by {{when}} into one of the accounts below. The crop becomes yours once Accounts confirms the payment; unpaid by then, the trade is cancelled.',
+      'Pay WeGro {{amount}} by {{when}} into one of the accounts below, then send proof; you may pay in parts. While Accounts checks a proof, the deadline is on hold. The crop becomes yours once Accounts confirms the whole payment; unpaid by the deadline, the trade is cancelled.',
     sellerWaits:
       'The buyer has until the deadline to pay WeGro. Your crop is held for them until then; unpaid, it comes back to your receipt.',
     confirmPayment: 'Confirm Payment',
@@ -2308,7 +2495,11 @@ export const en = {
     nothingWaiting: 'Nothing is waiting. Every queue is clear.',
     allClear: 'All Clear:',
     queue: {
-      trades: { 'awaiting-payment': 'Trades Waiting for the Buyer’s Payment' },
+      'trade-proofs': {
+        pending: 'Buyer Payments to Check',
+        'refund-due': 'Payments to Refund to Buyers',
+      },
+      payouts: { 'to-pay': 'Seller Payouts to Pay' },
       'my-trades': { 'to-pay': 'Your Trades to Pay WeGro For' },
       participants: { pending: 'Registrations Awaiting Verification' },
       'bank-accounts': { pending: 'Bank Details Awaiting Verification' },

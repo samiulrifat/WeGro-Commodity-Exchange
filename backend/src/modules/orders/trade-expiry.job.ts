@@ -1,6 +1,6 @@
 import { Injectable } from '@nestjs/common';
 import { InjectRepository } from '@nestjs/typeorm';
-import { LessThanOrEqual, Repository } from 'typeorm';
+import { IsNull, LessThanOrEqual, Repository } from 'typeorm';
 import { ChainClock } from '../../blockchain/chain-clock';
 import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import type { TxResult } from '../../blockchain/tx/transaction.service';
@@ -33,6 +33,8 @@ export class TradeExpiryJob extends ExpiryJob<number> {
       where: {
         status: TradeStatus.AWAITING_PAYMENT,
         dueAt: LessThanOrEqual(chainNow),
+        // A clock stopped for a proof under review does not run out.
+        pausedRemaining: IsNull(),
       },
       select: { id: true },
       order: { dueAt: 'ASC' },

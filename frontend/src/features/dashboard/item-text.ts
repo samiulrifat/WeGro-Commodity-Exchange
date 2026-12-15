@@ -55,8 +55,11 @@ export function useItemText() {
           : str(p, 'product');
         return product ? t('dashboard.item.alertOn', { rule, product }) : rule;
       }
-      // A trade waiting for payment: how much of what, for how much.
-      case 'trades.awaiting-payment':
+      // A trade waiting for payment, a payment for one, or the seller's
+      // payout of one: how much of what, for how much.
+      case 'trade-proofs.pending':
+      case 'trade-proofs.refund-due':
+      case 'payouts.to-pay':
       case 'my-trades.to-pay':
         return t('dashboard.item.trade', {
           quantity: t('collect.kg', {

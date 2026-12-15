@@ -129,6 +129,20 @@ export enum ErrorCode {
   JOB_RUNNING = 'JOB_RUNNING',
   /** A key replacement is already in progress */
   KEY_REPLACEMENT_PENDING = 'KEY_REPLACEMENT_PENDING',
+  /** This bank is already a lender */
+  LENDER_BANK_TAKEN = 'LENDER_BANK_TAKEN',
+  /** This bank is not on the bank list */
+  LENDER_BANK_UNKNOWN = 'LENDER_BANK_UNKNOWN',
+  /** WeGro's place as a lender is fixed: only partner banks change */
+  LENDER_NOT_A_BANK = 'LENDER_NOT_A_BANK',
+  /** This lender could not be found */
+  LENDER_NOT_FOUND = 'LENDER_NOT_FOUND',
+  /** A lender's staff member works for a partner bank: choose which */
+  LENDER_STAFF_NEEDS_BANK = 'LENDER_STAFF_NEEDS_BANK',
+  /** Only someone registered as a lender's staff can be placed at a bank */
+  LENDER_STAFF_ONLY = 'LENDER_STAFF_ONLY',
+  /** This staff member already works for a bank */
+  LENDER_STAFF_PLACED = 'LENDER_STAFF_PLACED',
   /** Blockchain transaction failed */
   LEDGER_FAILED = 'LEDGER_FAILED',
   /** The ledger record does not match this person */
@@ -157,6 +171,8 @@ export enum ErrorCode {
   NID_ALREADY_REGISTERED = 'NID_ALREADY_REGISTERED',
   /** Notification not found */
   NOTIFICATION_NOT_FOUND = 'NOTIFICATION_NOT_FOUND',
+  /** Pay into one of WeGro’s accounts that take buyers’ payments */
+  NOT_A_BUYER_PAYMENT_ACCOUNT = 'NOT_A_BUYER_PAYMENT_ACCOUNT',
   /** Only buyers and sellers have bank details here */
   NOT_A_PAYEE = 'NOT_A_PAYEE',
   /** Only a verified buyer or seller holds money here */
@@ -221,6 +237,16 @@ export enum ErrorCode {
   PAYMENT_OVERDUE = 'PAYMENT_OVERDUE',
   /** This payment reference was already used */
   PAYMENT_REF_ALREADY_USED = 'PAYMENT_REF_ALREADY_USED',
+  /** A payment reference must be 1-128 characters */
+  PAYMENT_REF_INVALID = 'PAYMENT_REF_INVALID',
+  /** The seller is already paid for this trade */
+  PAYOUT_ALREADY_PAID = 'PAYOUT_ALREADY_PAID',
+  /** Other Costs must leave something to pay: at most {most} more */
+  PAYOUT_COSTS_TOO_HIGH = 'PAYOUT_COSTS_TOO_HIGH',
+  /** The buyer’s payment is not confirmed yet: nothing is due to the seller */
+  PAYOUT_NOT_DUE = 'PAYOUT_NOT_DUE',
+  /** This seller's payout is already being recorded */
+  PAYOUT_RECORDING = 'PAYOUT_RECORDING',
   /** This phone number is already registered */
   PHONE_ALREADY_REGISTERED = 'PHONE_ALREADY_REGISTERED',
   /** Enter a Bangladeshi mobile number */
@@ -237,6 +263,18 @@ export enum ErrorCode {
   PRODUCT_NOT_AT_SITE = 'PRODUCT_NOT_AT_SITE',
   /** Product not found */
   PRODUCT_NOT_FOUND = 'PRODUCT_NOT_FOUND',
+  /** This proof is already {status} */
+  PROOF_ALREADY_DECIDED = 'PROOF_ALREADY_DECIDED',
+  /** This payment is already refunded */
+  PROOF_ALREADY_REFUNDED = 'PROOF_ALREADY_REFUNDED',
+  /** The amount must be above zero and at most {remaining}, what is left to pay */
+  PROOF_AMOUNT_INVALID = 'PROOF_AMOUNT_INVALID',
+  /** Choose the bank, district and branch the money was paid from */
+  PROOF_BANK_REQUIRED = 'PROOF_BANK_REQUIRED',
+  /** The transfer date cannot be in the future */
+  PROOF_DATE_FUTURE = 'PROOF_DATE_FUTURE',
+  /** The file no longer matches the one that was sent, so it is not shown */
+  PROOF_FILE_ALTERED = 'PROOF_FILE_ALTERED',
   /** Attach 1 to {max} files */
   PROOF_FILE_COUNT = 'PROOF_FILE_COUNT',
   /** The file is missing */
@@ -245,12 +283,16 @@ export enum ErrorCode {
   PROOF_FILE_SIZE = 'PROOF_FILE_SIZE',
   /** Proofs must be photos (JPEG, PNG, WebP) or PDFs */
   PROOF_FILE_TYPE = 'PROOF_FILE_TYPE',
-  /** Part of this receipt is held for sell orders or set aside for collection: free it first */
-  PURPOSE_PARTS_HELD = 'PURPOSE_PARTS_HELD',
-  /** This receipt can't go from {from} to {to} */
-  PURPOSE_NOT_ALLOWED = 'PURPOSE_NOT_ALLOWED',
+  /** Payment proof not found */
+  PROOF_NOT_FOUND = 'PROOF_NOT_FOUND',
+  /** Only money accepted for a trade that lapsed unpaid is refunded */
+  PROOF_NOT_REFUNDABLE = 'PROOF_NOT_REFUNDABLE',
   /** Only a verified seller can pledge crop for a loan */
   PURPOSE_LOAN_SELLERS_ONLY = 'PURPOSE_LOAN_SELLERS_ONLY',
+  /** This receipt can't go from {from} to {to} */
+  PURPOSE_NOT_ALLOWED = 'PURPOSE_NOT_ALLOWED',
+  /** Part of this receipt is held for sell orders or set aside for collection: free it first */
+  PURPOSE_PARTS_HELD = 'PURPOSE_PARTS_HELD',
   /** This QC could be taken in until {validUntil} */
   QC_EXPIRED = 'QC_EXPIRED',
   /** QC not found */
@@ -317,6 +359,8 @@ export enum ErrorCode {
   SAME_PERSON = 'SAME_PERSON',
   /** No verified seller matches: receipts go only to verified sellers */
   SELLER_NOT_FOUND = 'SELLER_NOT_FOUND',
+  /** The seller has no verified bank account to pay into yet */
+  SELLER_NO_BANK_ACCOUNT = 'SELLER_NO_BANK_ACCOUNT',
   /** Something went wrong */
   SERVER_ERROR = 'SERVER_ERROR',
   /** A service the platform needs is unavailable */
@@ -345,10 +389,14 @@ export enum ErrorCode {
   TOO_MANY_REQUESTS = 'TOO_MANY_REQUESTS',
   /** This trade's payment is already being confirmed */
   TRADE_CONFIRMING = 'TRADE_CONFIRMING',
-  /** Trade not found */
-  TRADE_NOT_FOUND = 'TRADE_NOT_FOUND',
+  /** This cost could not be found */
+  TRADE_COST_NOT_FOUND = 'TRADE_COST_NOT_FOUND',
   /** This trade is {status}: it no longer waits for payment */
   TRADE_NOT_AWAITING_PAYMENT = 'TRADE_NOT_AWAITING_PAYMENT',
+  /** Trade not found */
+  TRADE_NOT_FOUND = 'TRADE_NOT_FOUND',
+  /** This trade has payment proofs: review them instead */
+  TRADE_PROOFS_TO_REVIEW = 'TRADE_PROOFS_TO_REVIEW',
   /** Unit {unit} is used by active entries: {entries} */
   UNIT_IN_USE = 'UNIT_IN_USE',
   /** Unknown record type */

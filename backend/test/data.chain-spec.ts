@@ -497,6 +497,14 @@ describe('Data tools (node + database)', () => {
           [past],
         ),
       ).toEqual([{ n: 0 }]);
+      // The partner bank, on the ledger, with its staff member placed there.
+      expect(
+        await db.query(
+          `SELECT l.name, l.on_ledger AS "onLedger", COUNT(u.id)::int AS staff
+             FROM lenders l LEFT JOIN users u ON u.lender_id = l.id
+            WHERE l.kind = 'bank' GROUP BY l.id`,
+        ),
+      ).toEqual([{ name: 'BANGLADESH KRISHI BANK', onLedger: true, staff: 1 }]);
       // Everyone can sign in: one one-time password per sample person.
       expect(summary.credentials).toHaveLength(summary.people);
       expect(
@@ -556,6 +564,25 @@ describe('Data tools (node + database)', () => {
         { status: 'awaiting_payment', n: 1 },
         { status: 'expired', n: unpaid },
         { status: 'paid', n: 1 + made - unpaid },
+      ]);
+      // The part-sold trade's buyer sent proof of half, still to check (its
+      // clock stands); the first trade never paid had half accepted, now
+      // owed back to its buyer.
+      expect(
+        await db.query(
+          `SELECT pp.status, t.status AS trade, (t.paused_remaining IS NOT NULL) AS held,
+                  pp.amount * 2 = t.total AS half
+             FROM trade_proofs pp JOIN trades t ON t.id = pp.trade_id
+            ORDER BY pp.status`,
+        ),
+      ).toEqual([
+        { status: 'accepted', trade: 'expired', held: false, half: true },
+        {
+          status: 'pending',
+          trade: 'awaiting_payment',
+          held: true,
+          half: true,
+        },
       ]);
       // Collections: one waiting at the gate, one collected, one disputed.
       // The past: on day 20 a trader collected 300 kg of what they bought.

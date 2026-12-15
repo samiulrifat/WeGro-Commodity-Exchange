@@ -141,6 +141,14 @@ export type OpenOrdersDto = {
   latest: OrderDto[];
 };
 export type TradeStatus = 'awaiting_payment' | 'paid' | 'expired';
+export type TradePaymentDto = {
+  /** Accepted by Accounts */
+  paid: string;
+  /** Sent, still under review */
+  underReview: string;
+  /** Still to send */
+  remaining: string;
+};
 export type TradeSideDto = {
   orderId: string;
   /** The receipt: the seller's the kg came from, or the buyer's new one (none until paid) */
@@ -173,6 +181,12 @@ export type TradeDto = {
   paidAt: string | null;
   /** When it went back to the seller, unpaid */
   expiredAt: string | null;
+  /** The payment clock stands still while a proof is under review */
+  onHold: boolean;
+  /** Seconds left to pay, kept while the clock stands still */
+  pausedRemainingSeconds: number | null;
+  /** For the buyer and the office only */
+  payment?: TradePaymentDto;
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
@@ -246,6 +260,19 @@ export type IntakeDto = {
   intakeDate: string;
   notes?: string | null;
 };
+export type ExpectedBasis = 'average' | 'last' | 'reference';
+export type ExpectedPayableDto = {
+  /** The kg at the price worked out, in taka */
+  payable: string;
+  /** The price used: the 7-day average of paid trades weighted by kg, else the last close, else the product's reference price */
+  basis: ExpectedBasis;
+  /** The commission rate then */
+  commissionBps: number;
+  commission: string;
+  /** With the commission off */
+  afterCommission: string;
+  at: string;
+};
 export type ReceiptDto = {
   /** Ledger id; what the QR encodes */
   id: string;
@@ -280,6 +307,8 @@ export type ReceiptDto = {
   expired: boolean;
   issuedAt?: string | null;
   collectedAt?: string | null;
+  /** For Sale crop: what the seller can expect, worked out when it was put up */
+  expected?: ExpectedPayableDto | null;
   detailsHash: string;
   verifyUrl: string;
 };

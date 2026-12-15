@@ -6,9 +6,16 @@ import {
   Index,
   PrimaryColumn,
 } from 'typeorm';
-import { numericBigintTransformer } from '../../../database/transformers';
+import {
+  bigintTransformer,
+  numericBigintTransformer,
+} from '../../../database/transformers';
 import type { QualityMeasure } from '../../products/product.enums';
-import { ReceiptPurpose, ReceiptStatus } from '../warehouse.enums';
+import {
+  type ExpectedBasis,
+  ReceiptPurpose,
+  ReceiptStatus,
+} from '../warehouse.enums';
 
 /** One quality measure as found at intake, in canonical text. */
 export interface QualityReading {
@@ -45,6 +52,10 @@ export interface LotPlacement {
 @Check(
   'ck_warehouse_receipts_purpose',
   `"purpose" IN ('not_chosen', 'for_sale', 'new_loan', 'loan_settlement')`,
+)
+@Check(
+  'ck_warehouse_receipts_expected_basis',
+  `"expected_basis" IS NULL OR "expected_basis" IN ('average', 'last', 'reference')`,
 )
 @Index('ix_warehouse_receipts_expiring', ['expiresOn'], {
   where: `"status" = 'issued'`,
@@ -91,6 +102,29 @@ export class WarehouseReceipt {
   /** What the holder keeps the crop for, as on the ledger; a part bought starts for sale. */
   @Column({ type: 'varchar', length: 16, default: ReceiptPurpose.NOT_CHOSEN })
   purpose: ReceiptPurpose;
+
+  /**
+   * What the crop was expected to fetch when it was put up for sale (poisha):
+   * its kg at the product's 7-day average price of paid trades, else the
+   * last close, else the reference price.
+   */
+  @Column({
+    type: 'bigint',
+    transformer: bigintTransformer,
+    nullable: true,
+  })
+  expectedPayable: bigint | null;
+
+  /** Which price it was worked out from: 'average', 'last' or 'reference'. */
+  @Column({ type: 'varchar', length: 10, nullable: true })
+  expectedBasis: ExpectedBasis | null;
+
+  /** The commission rate then, to show it with the commission off. */
+  @Column({ type: 'smallint', nullable: true })
+  expectedCommissionBps: number | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  expectedAt: Date | null;
 
   /** The QC it was taken in against; a part sold off carries its parent's. */
   @Column({ type: 'char', length: 66, nullable: true })

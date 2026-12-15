@@ -1,6 +1,7 @@
 import { getMetadataArgsStorage } from 'typeorm';
 import { AuditLog } from '../modules/audit/entities/audit-log.entity';
 import { Product } from '../modules/products/entities/product.entity';
+import { QualityCheck } from '../modules/warehouse/entities/quality-check.entity';
 import { ReceiptRecheck } from '../modules/warehouse/entities/receipt-recheck.entity';
 import { WarehouseReceipt } from '../modules/warehouse/entities/warehouse-receipt.entity';
 
@@ -31,5 +32,6 @@ describe('column defaults', () => {
       placements: "'[]'",
     });
     expect(defaults(ReceiptRecheck)).toEqual({ readings: "'[]'" });
+    expect(defaults(QualityCheck)).toEqual({ readings: "'[]'" });
   });
 });

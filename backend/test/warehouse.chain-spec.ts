@@ -366,6 +366,8 @@ describe('Warehouse (node + database)', () => {
       // The seller has it to show; the site's operators are told it comes.
       await as(t.seller).get(`/quality-checks/${id}`).expect(200);
       await as(t.buyer).get(`/quality-checks/${id}`).expect(403);
+      // A malformed number is never looked up.
+      await as(t.seller).get('/quality-checks/0x12').expect(404);
       expect(
         (await notesOf(t.seller, 'qc.issued')).map((n) => n.subject?.id),
       ).toContain(id);

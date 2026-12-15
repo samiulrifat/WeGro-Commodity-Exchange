@@ -10,7 +10,7 @@ import {
   SheetTrigger,
 } from '@/components/ui/sheet';
 import { cn } from '@/lib/utils';
-import { AREAS, type NavItem } from '../navigation';
+import { AREAS, areaOf, type NavItem } from '../navigation';
 import { NavEntry } from './nav-entry';
 
 /** Up to five places on a phone; with more, four and a "More" sheet. */
@@ -27,7 +27,7 @@ export function BottomBar({ items }: { items: readonly NavItem[] }) {
   const crowded = items.length > BAR_SLOTS;
   const shown = crowded ? items.slice(0, BAR_SLOTS - 1) : items;
   const rest = crowded ? items.slice(BAR_SLOTS - 1) : [];
-  const inRest = rest.some(({ area }) => pathname.startsWith(AREAS[area].to));
+  const inRest = rest.some(({ area }) => area === areaOf(pathname));
   const columns = shown.length + (crowded ? 1 : 0);
 
   return (

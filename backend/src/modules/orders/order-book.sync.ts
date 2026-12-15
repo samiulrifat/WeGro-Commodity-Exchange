@@ -15,6 +15,10 @@ const EVENTS = [
   'Traded',
   'TradePaid',
   'TradeExpired',
+  'TradeClockPaused',
+  'TradeClockResumed',
+  'SellerPaid',
+  'CommissionRateSet',
   'MatchingPaused',
   'OpeningPriceSet',
 ] as const;
@@ -50,6 +54,10 @@ export class OrderBookSync implements OnModuleInit {
     this.handlers.onReset(async (m) => {
       await m.query('UPDATE "trades" SET "status" = NULL');
       await m.query('DELETE FROM "product_markets"');
+      // The ledger's starting rate; each change is replayed.
+      await m.query(
+        'UPDATE "exchange_settings" SET "commission_bps" = 100 WHERE "id" = 1',
+      );
       await m.query(
         `UPDATE "orders" SET "status" = 'submitted', "remaining" = "quantity",
                 "stop_reason" = NULL, "needs_matching" = false, "placed_at" = NULL, "closed_at" = NULL
@@ -84,6 +92,50 @@ export class OrderBookSync implements OnModuleInit {
           `UPDATE "trades" SET "status" = 'expired', "expired_at" = $2
             WHERE "id" = $1 AND "status" = 'awaiting_payment'`,
           [Number(a.tradeId), when],
+        );
+        return;
+
+      case 'TradeClockPaused':
+        // A payment is under review: the time left is kept, the clock stopped.
+        await m.query(
+          `UPDATE "trades" SET "paused_remaining" = $2
+            WHERE "id" = $1 AND "status" = 'awaiting_payment'`,
+          [Number(a.tradeId), Number(a.remaining)],
+        );
+        return;
+
+      case 'TradeClockResumed':
+        // Nothing left under review: the deadline moves on by the time it stood.
+        await m.query(
+          `UPDATE "trades" SET "paused_remaining" = NULL, "due_at" = $2
+            WHERE "id" = $1 AND "status" = 'awaiting_payment'`,
+          [Number(a.tradeId), new Date(Number(a.dueAt) * 1000)],
+        );
+        return;
+
+      case 'SellerPaid':
+        // Accounts paid the seller: the payout's fingerprint, once.
+        await m.query(
+          `UPDATE "trades"
+              SET "payout_hash" = $2, "paid_out_at" = COALESCE("paid_out_at", $3),
+                  "paid_out_by_id" = COALESCE("paid_out_by_id", $4),
+                  "payout_ref_hash" = COALESCE("payout_ref_hash", $5)
+            WHERE "id" = $1 AND "payout_hash" IS NULL`,
+          [
+            Number(a.tradeId),
+            String(a.payoutHash),
+            when,
+            bytes32ToUuidOrNull(a.paidBy),
+            String(a.refHash),
+          ],
+        );
+        return;
+
+      case 'CommissionRateSet':
+        // For trades paid from now on.
+        await m.query(
+          'UPDATE "exchange_settings" SET "commission_bps" = $1, "updated_at" = now() WHERE "id" = 1',
+          [Number(a.commissionBps)],
         );
         return;
 
@@ -153,7 +205,7 @@ export class OrderBookSync implements OnModuleInit {
              "total" = EXCLUDED."total", "status" = 'awaiting_payment',
              "due_at" = EXCLUDED."due_at", "traded_at" = EXCLUDED."traded_at",
              "tx_hash" = EXCLUDED."tx_hash", "new_receipt_id" = NULL,
-             "paid_at" = NULL, "expired_at" = NULL
+             "paid_at" = NULL, "expired_at" = NULL, "paused_remaining" = NULL
          WHERE "trades"."status" IS NULL
        RETURNING "id"`,
       [
@@ -191,6 +243,7 @@ export class OrderBookSync implements OnModuleInit {
     const [[trade]]: [Array<{ product_code: string; price: string }>, number] =
       await m.query(
         `UPDATE "trades" SET "status" = 'paid', "paid_at" = $2, "new_receipt_id" = $3,
+                "paused_remaining" = NULL, "commission_bps" = $6,
                 "payment_ref_hash" = COALESCE("payment_ref_hash", $4),
                 "paid_confirmed_by_id" = COALESCE("paid_confirmed_by_id", $5)
           WHERE "id" = $1 AND "status" = 'awaiting_payment'
@@ -201,6 +254,7 @@ export class OrderBookSync implements OnModuleInit {
           String(a.newReceiptId),
           String(a.paymentRefHash),
           bytes32ToUuidOrNull(a.confirmedBy),
+          Number(a.commissionBps),
         ],
       );
     if (!trade) return;

@@ -2,7 +2,7 @@ import { Link, useLocation } from '@tanstack/react-router';
 import { useTranslation } from 'react-i18next';
 import { cn } from '@/lib/utils';
 import { useAppSelector } from '@/store/hooks';
-import { AREAS, currentPage, navFor } from '../navigation';
+import { areaOf, currentPage, navFor } from '../navigation';
 
 /**
  * On phones, the pages of the section you are in, as tabs under the page
@@ -14,10 +14,7 @@ export function SectionTabs({ className }: { className?: string }) {
   const { pathname } = useLocation();
   const user = useAppSelector((s) => s.session.user);
   const section = user
-    ? navFor(user).find((n) => {
-        const to: string = AREAS[n.area].to;
-        return pathname === to || pathname.startsWith(`${to}/`);
-      })
+    ? navFor(user).find((n) => n.area === areaOf(pathname))
     : undefined;
   if (!section?.pages || section.pages.length < 2) return null;
   const current = currentPage(section.pages, pathname);

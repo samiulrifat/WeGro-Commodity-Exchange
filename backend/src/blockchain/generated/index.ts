@@ -7,3 +7,5 @@ export type { ProductRegistry } from './catalog/ProductRegistry.js';
 export { ProductRegistry__factory } from './factories/catalog/ProductRegistry__factory.js';
 export type { OrderBook } from './exchange/OrderBook.js';
 export { OrderBook__factory } from './factories/exchange/OrderBook__factory.js';
+export type { LoanBook } from './lending/LoanBook.js';
+export { LoanBook__factory } from './factories/lending/LoanBook__factory.js';

@@ -752,7 +752,7 @@ contract OrderBookTest is Test {
         bytes32 child = keccak256(abi.encode(R1, uint256(1)));
         bytes32 ref = keccak256("BRAC-778812");
         vm.expectEmit(address(book));
-        emit OrderBook.TradePaid(1, child, ref, keccak256("STAFF-ACCOUNTS"));
+        emit OrderBook.TradePaid(1, child, ref, 100, keccak256("STAFF-ACCOUNTS"));
         vm.prank(asha);
         book.confirmPayment(1, ref);
         t = book.getTrade(1);
@@ -1097,6 +1097,67 @@ contract OrderBookTest is Test {
         vm.prank(asha);
         vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentRefAlreadyUsed.selector, ref));
         book.confirmPayment(2, ref);
+    }
+
+    function test_TheSuperAdminSetsTheCommissionAndEachTradeKeepsItsOwn() public {
+        assertEq(book.commissionBps(), 100);
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, bytes32(0)));
+        book.setCommissionRate(200);
+        vm.startPrank(superAdmin);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.InvalidCommissionRate.selector, 1_001));
+        book.setCommissionRate(1_001);
+        vm.expectEmit(address(book));
+        emit OrderBook.CommissionRateSet(250, Roles.SUPER_ADMIN_ID);
+        book.setCommissionRate(250);
+        vm.stopPrank();
+        _waitingTrade();
+        // Not realized until paid.
+        assertEq(book.tradeCommissionBps(1), 0);
+        vm.prank(asha);
+        book.confirmPayment(1, keccak256("REF-1"));
+        assertEq(book.tradeCommissionBps(1), 250);
+        // A new rate is for trades paid from now on.
+        vm.prank(superAdmin);
+        book.setCommissionRate(0);
+        _askMin(rahim, A2, R1, 1_000, 100, 30_00);
+        _bid(mitu, B2, 1_000, 30_00);
+        vm.prank(asha);
+        book.confirmPayment(2, keccak256("REF-2"));
+        assertEq(book.tradeCommissionBps(1), 250);
+        assertEq(book.tradeCommissionBps(2), 0);
+    }
+
+    function test_AccountsRecordsTheSellersPayoutOnce() public {
+        _waitingTrade();
+        bytes32 ref = keccak256("PAYOUT-1");
+        bytes32 payout = keccak256("TK 29,700 TO RAHIM");
+        // Only once the buyer's payment is confirmed.
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.TradeNotPaid.selector, 1));
+        book.recordPayout(1, ref, payout);
+        vm.prank(asha);
+        book.confirmPayment(1, keccak256("REF-1"));
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, rahim, Roles.ACCOUNTS));
+        book.recordPayout(1, ref, payout);
+        vm.startPrank(asha);
+        vm.expectRevert(OrderBook.ZeroValue.selector);
+        book.recordPayout(1, bytes32(0), payout);
+        vm.expectRevert(OrderBook.ZeroValue.selector);
+        book.recordPayout(1, ref, bytes32(0));
+        // A reference already used for a payment in.
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.PaymentRefAlreadyUsed.selector, keccak256("REF-1")));
+        book.recordPayout(1, keccak256("REF-1"), payout);
+        vm.expectEmit(address(book));
+        emit OrderBook.SellerPaid(1, payout, ref, keccak256("STAFF-ACCOUNTS"));
+        book.recordPayout(1, ref, payout);
+        assertEq(book.payoutHash(1), payout);
+        assertTrue(book.paymentRefUsed(ref));
+        // Paid once only.
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.SellerAlreadyPaid.selector, 1));
+        book.recordPayout(1, keccak256("PAYOUT-2"), payout);
+        vm.stopPrank();
     }
 
     function test_AnUnpaidTradeGoesBackToTheSeller() public {

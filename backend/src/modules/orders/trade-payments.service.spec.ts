@@ -38,6 +38,7 @@ function setup(
               id: 7,
               status: TradeStatus.AWAITING_PAYMENT,
               dueAt: new Date(NOW.getTime() + 2 * 86_400_000),
+              pausedRemaining: null,
               ...over.trade,
             },
       ),
@@ -62,6 +63,22 @@ function setup(
 
 describe('TradePaymentsService', () => {
   const accounts = actor(Role.ACCOUNTS);
+
+  it('confirms directly only a trade with no proofs to decide', async () => {
+    const { service, trades, applier } = setup();
+    trades.query.mockResolvedValueOnce([{ '?column?': 1 }]);
+    await expect(
+      service.confirmDirect(accounts, 7, 'REF'),
+    ).rejects.toMatchObject({ response: { code: 'TRADE_PROOFS_TO_REVIEW' } });
+    expect(applier.apply).not.toHaveBeenCalled();
+    trades.query.mockResolvedValueOnce([]);
+    await service.confirmDirect(accounts, 7, 'REF');
+    expect(trades.query).toHaveBeenLastCalledWith(
+      expect.stringContaining('trade_proofs'),
+      [7],
+    );
+    expect(applier.apply).toHaveBeenCalled();
+  });
 
   it('saves the reference encrypted, sends its keyed hash to the ledger, and shows the trade', async () => {
     const { service, qb, tx, applier, orders } = setup();
@@ -113,6 +130,24 @@ describe('TradePaymentsService', () => {
       response: { code: 'PAYMENT_OVERDUE' },
     });
     expect(tx.sent).toHaveLength(0);
+  });
+
+  it('confirms past the deadline while the clock stands for a proof under review', async () => {
+    const { service, tx } = setup({
+      trade: { dueAt: NOW, pausedRemaining: 3600 },
+    });
+    await service.confirm(accounts, 7, 'REF');
+    expect(tx.sent).toHaveLength(1);
+  });
+
+  it('stops and restarts the clock on the ledger, signed by who asks', async () => {
+    const { service, tx } = setup();
+    await service.pause({ ...accounts, keyIndex: 9 }, 7);
+    await service.resume(accounts, 7);
+    expect(tx.sent.map((c) => [c.signer, c.method, c.args])).toEqual([
+      [9, 'pausePaymentClock', [7]],
+      [accounts.keyIndex, 'resumePaymentClock', [7]],
+    ]);
   });
 
   it('refuses a second confirmation in flight, and a reference used before', async () => {

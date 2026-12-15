@@ -139,17 +139,29 @@ describe('where a waiting item opens', () => {
       to: '/warehouse',
       search: { tab: 'to-choose' },
     });
-    // A trade waiting for payment opens on its own page, for both sides.
+    // A trade the buyer is to pay opens on its own page.
+    expect(itemPath('my-trades.to-pay', item())).toBe('/exchange/trades/x1');
+    expect(QUEUE_LIST['my-trades.to-pay']).toEqual({
+      to: '/exchange/trades',
+      search: { tab: 'awaiting' },
+    });
+    // A buyer's payment to check or refund opens on its trade's page; the
+    // lists are Buyer Payments' tabs.
     for (const key of [
-      'trades.awaiting-payment',
-      'my-trades.to-pay',
+      'trade-proofs.pending',
+      'trade-proofs.refund-due',
     ] as const) {
-      expect(itemPath(key, item())).toBe('/exchange/trades/x1');
-      expect(QUEUE_LIST[key]).toEqual({
-        to: '/exchange/trades',
-        search: { tab: 'awaiting' },
-      });
+      expect(itemPath(key, item({ params: { tradeId: 7 } }))).toBe(
+        '/exchange/trades/7',
+      );
     }
+    expect(QUEUE_LIST['trade-proofs.pending']).toEqual({
+      to: '/payments/buyer-payments',
+    });
+    expect(QUEUE_LIST['trade-proofs.refund-due']).toEqual({
+      to: '/payments/buyer-payments',
+      search: { tab: 'refund-due' },
+    });
   });
 });
 

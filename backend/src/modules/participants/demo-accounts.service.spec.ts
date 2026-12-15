@@ -8,7 +8,13 @@ import {
 import type { User } from '../users/entities/user.entity';
 import { DemoAccountsService } from './demo-accounts.service';
 
-const STAFF = [Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR, Role.INSPECTOR];
+const STAFF = [
+  Role.ADMIN,
+  Role.ACCOUNTS,
+  Role.AUDITOR,
+  Role.INSPECTOR,
+  Role.LENDER,
+];
 const OTHERS = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
 
 /** Users in memory; registering adds a pending one, verifying verifies it. */
@@ -56,27 +62,51 @@ function world(existing: Partial<User>[] = []) {
       return Promise.resolve({ affected: 1 });
     }),
   });
-  const registered: Array<{ role: Role; by: Role }> = [];
+  const registered: Array<{ role: Role; by: Role; lenderId?: string }> = [];
   const participants = {
-    register: jest.fn((by: { role: Role }, dto: { role: Role }) => {
-      const id = `${dto.role}-id`;
-      users.push({
-        id,
-        role: dto.role,
-        status: ParticipantStatus.PENDING,
-        chainState: ChainState.CONFIRMED,
-        keyIndex: users.length + 10,
-      } as User);
-      registered.push({ role: dto.role, by: by.role });
-      return Promise.resolve({ participant: { id } });
-    }),
+    register: jest.fn(
+      (by: { role: Role }, dto: { role: Role; lenderId?: string }) => {
+        const id = `${dto.role}-id`;
+        users.push({
+          id,
+          role: dto.role,
+          status: ParticipantStatus.PENDING,
+          chainState: ChainState.CONFIRMED,
+          keyIndex: users.length + 10,
+          // Placed at once: the ledger answered in time.
+          lenderId: dto.lenderId ?? null,
+        } as User);
+        registered.push({
+          role: dto.role,
+          by: by.role,
+          ...(dto.lenderId && { lenderId: dto.lenderId }),
+        });
+        return Promise.resolve({ participant: { id } });
+      },
+    ),
     verify: jest.fn((_by: unknown, id: string) => {
       find({ id })!.status = ParticipantStatus.VERIFIED;
       return Promise.resolve();
     }),
     syncWithLedger: jest.fn(() => Promise.resolve()),
   };
-  return { users, repo, manager, participants, registered };
+  const lenders = {
+    ensureBank: jest.fn(() => Promise.resolve('bank-1')),
+    placeStaff: jest.fn((_by: unknown, lenderId: string, id: string) => {
+      find({ id })!.lenderId = lenderId;
+      return Promise.resolve();
+    }),
+  };
+  const bankList = { loadBundled: jest.fn(() => Promise.resolve(false)) };
+  return {
+    users,
+    repo,
+    manager,
+    participants,
+    registered,
+    lenders,
+    bankList,
+  };
 }
 
 describe('DemoAccountsService', () => {
@@ -91,6 +121,8 @@ describe('DemoAccountsService', () => {
       } as never,
       { hash: () => Promise.resolve('unusable') } as never,
       { operatorAddress: () => '0xoperator' } as never,
+      w.lenders as never,
+      w.bankList as never,
     );
     return service;
   };
@@ -114,6 +146,35 @@ describe('DemoAccountsService', () => {
       chainState: ChainState.OPERATOR,
       keyIndex: 0,
     });
+  });
+
+  it('puts the demo lender at the demo partner bank, added once the bank list is in', async () => {
+    const w = world();
+    await build(w).ensureAll();
+    expect(w.bankList.loadBundled).toHaveBeenCalled();
+    expect(w.lenders.ensureBank).toHaveBeenCalledWith(
+      expect.objectContaining({ role: Role.SUPER_ADMIN }),
+      35,
+      'বাংলাদেশ কৃষি ব্যাংক',
+    );
+    expect(w.registered.filter((r) => r.lenderId)).toEqual([
+      { role: Role.LENDER, by: Role.SUPER_ADMIN, lenderId: 'bank-1' },
+    ]);
+    expect(w.lenders.placeStaff).not.toHaveBeenCalled();
+  });
+
+  it('places the demo lender again after a chain reset', async () => {
+    const all = [Role.SUPER_ADMIN, ...STAFF, ...OTHERS].map((role) => ({
+      role,
+      isDemo: role !== Role.SUPER_ADMIN,
+      lenderId: null,
+    }));
+    const w = world(all);
+    await build(w).ensureAll();
+    expect(w.lenders.placeStaff).toHaveBeenCalledTimes(1);
+    expect(w.users.find((u) => u.role === Role.LENDER)?.lenderId).toBe(
+      'bank-1',
+    );
   });
 
   it('keeps a real super admin and brings existing demo accounts back onto the ledger', async () => {

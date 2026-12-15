@@ -1,3 +1,4 @@
+import { workOutExpected } from '../payouts/expected-payable';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { In, IsNull, Not, type EntityManager } from 'typeorm';
 import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
@@ -225,7 +226,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
            ON CONFLICT DO NOTHING`,
             [row.id],
           );
-        return this.patch(m, event, {
+        await this.patch(m, event, {
           status: ReceiptStatus.ISSUED,
           ...owner(a.owner),
           quantity: Number(a.quantity),
@@ -233,11 +234,13 @@ export class WarehouseLedgerSync implements OnModuleInit {
           issuedById: bytes32ToUuidOrNull(a.issuedBy),
           issuedAt: when,
         });
+        return;
       }
 
       case 'ReceiptTransferred':
         // Sent with each split: the buyer's receipt, already theirs.
-        return this.patch(m, event, owner(a.to));
+        await this.patch(m, event, owner(a.to));
+        return;
 
       case 'RecheckRecorded':
         await m.update(
@@ -273,19 +276,35 @@ export class WarehouseLedgerSync implements OnModuleInit {
             decidedAt: when,
           },
         );
-        return this.patch(m, event, {
+        await this.patch(m, event, {
           expiresOn: bdLastDay(Number(a.newExpiresAt)),
         });
+        return;
 
       case 'PartTransferred':
         // A receipt of its own for its new holder, to trade again or collect.
         return this.split(m, event, a.to);
 
-      case 'PurposeChosen':
-        return this.patch(m, event, {
-          purpose:
-            PURPOSE_ORDER[Number(a.purpose)] ?? ReceiptPurpose.NOT_CHOSEN,
+      case 'PurposeChosen': {
+        const purpose =
+          PURPOSE_ORDER[Number(a.purpose)] ?? ReceiptPurpose.NOT_CHOSEN;
+        // Put up for sale: what it is expected to fetch, worked out now.
+        // Held for a loan instead, it no longer has one.
+        const forSale = purpose === ReceiptPurpose.FOR_SALE;
+        const changed = await this.patch(m, event, {
+          purpose,
+          ...(!forSale && {
+            expectedPayable: null,
+            expectedBasis: null,
+            expectedCommissionBps: null,
+            expectedAt: null,
+          }),
         });
+        if (changed && forSale) {
+          await workOutExpected(m, String(a.receiptId), when);
+        }
+        return;
+      }
     }
   }
 
@@ -330,6 +349,8 @@ export class WarehouseLedgerSync implements OnModuleInit {
       ],
     );
     if (inserted.length !== 1) return;
+    // A part bought starts for sale: what it is expected to fetch.
+    await workOutExpected(m, String(a.childId), when);
     // The parent also records this event's position (only ever moving
     // forward), so an older event replayed later cannot undo the split.
     await m.query(
@@ -377,12 +398,13 @@ export class WarehouseLedgerSync implements OnModuleInit {
   }
 
   /** One guarded primary-key update: never overwrites a newer ledger event. */
+  /** A receipt's guarded update: whether it applied (never over a newer event). */
   private async patch(
     m: EntityManager,
     event: ChainEvent,
     values: Partial<WarehouseReceipt>,
-  ): Promise<void> {
-    await m
+  ): Promise<boolean> {
+    const result = await m
       .createQueryBuilder()
       .update(WarehouseReceipt)
       .set({
@@ -396,6 +418,7 @@ export class WarehouseLedgerSync implements OnModuleInit {
         l: event.logIndex,
       })
       .execute();
+    return (result.affected ?? 0) > 0;
   }
 }
 

@@ -58,6 +58,13 @@ const TITLES: Readonly<Record<string, string>> = {
   TradeClockResumed: 'Payment clock restarted',
   MatchingPaused: 'Matching paused at the limit, to carry on',
   MaxMatchesSet: 'Matches per transaction changed',
+  SellerPaid: 'Seller paid out by Accounts',
+  CommissionRateSet: 'Commission rate changed',
+  // LoanBook
+  LenderAdded: 'Lender added',
+  LenderUpdated: 'Lender details changed',
+  LenderActiveSet: 'Lender taken off or back on for new loans',
+  LenderStaffSet: 'Staff member placed at a lender',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */

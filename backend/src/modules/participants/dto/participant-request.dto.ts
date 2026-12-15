@@ -6,6 +6,7 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -76,6 +77,15 @@ export class RegisterParticipantDto {
   @IsOptional()
   @IsEnum(Language)
   language?: Language;
+
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The partner bank a lender’s staff member works for; required for the lender role, for good once placed',
+  })
+  @IsOptional()
+  @IsUUID()
+  lenderId?: string;
 }
 
 export class VerifyParticipantDto {

@@ -20,7 +20,16 @@ export interface HistoryType {
 export const HISTORY_TYPES = {
   participant: {
     kind: 'uuid',
-    sources: [{ contract: 'AccessRegistry', keys: ['participantId'] }],
+    sources: [
+      { contract: 'AccessRegistry', keys: ['participantId'] },
+      // Where a lender's staff member works.
+      { contract: 'LoanBook', keys: ['staffId'] },
+    ],
+  },
+  /** WeGro or a partner bank, by its lender id. */
+  lender: {
+    kind: 'uuid',
+    sources: [{ contract: 'LoanBook', keys: ['lenderId'] }],
   },
   /** An order on the book, by its id: its own events, and the trades it made. */
   order: {

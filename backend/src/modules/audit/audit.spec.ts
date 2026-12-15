@@ -3,6 +3,7 @@ import type { ExecutionContext } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import {
   AccessRegistry__factory,
+  LoanBook__factory,
   OrderBook__factory,
   ProductRegistry__factory,
   WarehouseReceipt__factory,
@@ -23,6 +24,7 @@ const ABIS = {
   WarehouseReceipt: WarehouseReceipt__factory.abi,
   ProductRegistry: ProductRegistry__factory.abi,
   OrderBook: OrderBook__factory.abi,
+  LoanBook: LoanBook__factory.abi,
 } as const;
 
 type AbiItem = {

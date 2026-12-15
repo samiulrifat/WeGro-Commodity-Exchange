@@ -364,6 +364,44 @@ export class BankAccountsService {
     }
   }
 
+  /**
+   * A payee's verified bank account, where they are paid, or null: the
+   * numbers in full for the payee and those who pay or check them, the
+   * account number masked for anyone else.
+   */
+  async verifiedOf(
+    actor: AuthUser,
+    userId: string,
+  ): Promise<(BankDetails & { id: string }) | null> {
+    const row = await this.accounts.findOneBy({
+      userId,
+      status: BankAccountStatus.VERIFIED,
+    });
+    return row ? this.shown(actor, row) : null;
+  }
+
+  /** One version of a payee's details by its id (a payout's, even if replaced since), as `verifiedOf` shows it. */
+  async accountById(
+    actor: AuthUser,
+    id: string,
+  ): Promise<(BankDetails & { id: string }) | null> {
+    const row = await this.accounts.findOneBy({ id });
+    return row ? this.shown(actor, row) : null;
+  }
+
+  private shown(
+    actor: AuthUser,
+    row: BankAccount,
+  ): BankDetails & { id: string } {
+    const d = this.open(row);
+    const full = SEES_FULL.has(actor.role) || row.userId === actor.id;
+    return {
+      id: row.id,
+      ...d,
+      accountNumber: full ? d.accountNumber : mask(d.accountNumber),
+    };
+  }
+
   private async pendingOf(userId: string): Promise<BankAccount> {
     await this.requirePayee(userId);
     const pending = await this.accounts.findOneBy({

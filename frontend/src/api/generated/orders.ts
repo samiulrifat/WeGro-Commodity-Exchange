@@ -132,6 +132,82 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Orders'],
       }),
+      tradeProofsSubmit: build.mutation<
+        TradeProofsSubmitApiResponse,
+        TradeProofsSubmitApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trades/${queryArg.id}/proofs`,
+          method: 'POST',
+          body: queryArg.body,
+        }),
+        invalidatesTags: ['Orders'],
+      }),
+      tradeProofsForTrade: build.query<
+        TradeProofsForTradeApiResponse,
+        TradeProofsForTradeApiArg
+      >({
+        query: (queryArg) => ({ url: `/api/trades/${queryArg.id}/proofs` }),
+        providesTags: ['Orders'],
+      }),
+      tradeProofsList: build.query<
+        TradeProofsListApiResponse,
+        TradeProofsListApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trade-proofs`,
+          params: {
+            page: queryArg.page,
+            limit: queryArg.limit,
+            status: queryArg.status,
+            refund: queryArg.refund,
+            q: queryArg.q,
+          },
+        }),
+        providesTags: ['Orders'],
+      }),
+      tradeProofsAccept: build.mutation<
+        TradeProofsAcceptApiResponse,
+        TradeProofsAcceptApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trade-proofs/${queryArg.id}/accept`,
+          method: 'POST',
+          body: queryArg.acceptProofDto,
+        }),
+        invalidatesTags: ['Orders'],
+      }),
+      tradeProofsReject: build.mutation<
+        TradeProofsRejectApiResponse,
+        TradeProofsRejectApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trade-proofs/${queryArg.id}/reject`,
+          method: 'POST',
+          body: queryArg.rejectProofDto,
+        }),
+        invalidatesTags: ['Orders'],
+      }),
+      tradeProofsRefund: build.mutation<
+        TradeProofsRefundApiResponse,
+        TradeProofsRefundApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trade-proofs/${queryArg.id}/refund`,
+          method: 'POST',
+          body: queryArg.proofRefundDto,
+        }),
+        invalidatesTags: ['Orders'],
+      }),
+      tradeProofsFile: build.query<
+        TradeProofsFileApiResponse,
+        TradeProofsFileApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/trade-proofs/files/${queryArg.fileId}`,
+        }),
+        providesTags: ['Orders'],
+      }),
     }),
     overrideExisting: false,
   });
@@ -244,6 +320,72 @@ export type OrdersConfirmPaymentApiResponse =
 export type OrdersConfirmPaymentApiArg = {
   id: number;
   confirmTradePaymentDto: ConfirmTradePaymentDto;
+};
+export type TradeProofsSubmitApiResponse =
+  /** status 201 Under review; the trade’s clock stops until Accounts decides */ {
+    data: TradeProofDto;
+  };
+export type TradeProofsSubmitApiArg = {
+  id: number;
+  body: {
+    /** 1 to 3 photos or PDFs, up to 10 MB each */
+    files: Blob[];
+    paymentAccountId: string;
+    amount: string;
+    transferredOn: string;
+    method: 'bank_deposit' | 'cash' | 'cheque';
+    /** The branch paid from (deposit or cheque) */
+    routingNumber?: string;
+    reference?: string;
+    note?: string;
+  };
+};
+export type TradeProofsForTradeApiResponse = /** status 200 Newest first */ {
+  data: TradeProofDto[];
+};
+export type TradeProofsForTradeApiArg = {
+  id: number;
+};
+export type TradeProofsListApiResponse =
+  /** status 200 Waiting ones oldest first; or refunds */ {
+    data: TradeProofDto[];
+    meta: PageMetaDto;
+  };
+export type TradeProofsListApiArg = {
+  page?: number;
+  limit?: number;
+  status?: ProofStatus;
+  /** Money accepted for a payment that ended unconfirmed */
+  refund?: 'due' | 'refunded';
+  /** Whose: a mobile number, an NID, or whole words of their name */
+  q?: string;
+};
+export type TradeProofsAcceptApiResponse =
+  /** status 200 When accepted proofs cover the trade’s total, the trade is confirmed on the ledger */ {
+    data: TradeProofDto;
+  };
+export type TradeProofsAcceptApiArg = {
+  id: string;
+  acceptProofDto: AcceptProofDto;
+};
+export type TradeProofsRejectApiResponse = /** status 200  */ {
+  data: TradeProofDto;
+};
+export type TradeProofsRejectApiArg = {
+  id: string;
+  rejectProofDto: RejectProofDto;
+};
+export type TradeProofsRefundApiResponse =
+  /** status 200 Money accepted for a trade that lapsed unpaid, paid back */ {
+    data: TradeProofDto;
+  };
+export type TradeProofsRefundApiArg = {
+  id: string;
+  proofRefundDto: ProofRefundDto;
+};
+export type TradeProofsFileApiResponse = unknown;
+export type TradeProofsFileApiArg = {
+  fileId: string;
 };
 export type NamedCodeDto = {
   code: string;
@@ -429,6 +571,14 @@ export type PlaceAskDto = {
 };
 export type OrderListStatus = 'open' | 'closed';
 export type TradeStatus = 'awaiting_payment' | 'paid' | 'expired';
+export type TradePaymentDto = {
+  /** Accepted by Accounts */
+  paid: string;
+  /** Sent, still under review */
+  underReview: string;
+  /** Still to send */
+  remaining: string;
+};
 export type TradeSideDto = {
   orderId: string;
   /** The receipt: the seller's the kg came from, or the buyer's new one (none until paid) */
@@ -461,6 +611,12 @@ export type TradeDto = {
   paidAt: string | null;
   /** When it went back to the seller, unpaid */
   expiredAt: string | null;
+  /** The payment clock stands still while a proof is under review */
+  onHold: boolean;
+  /** Seconds left to pay, kept while the clock stands still */
+  pausedRemainingSeconds: number | null;
+  /** For the buyer and the office only */
+  payment?: TradePaymentDto;
   txHash: string;
   /** A trader's side of it. The other side is the exchange: never who */
   mySide?: 'bought' | 'sold';
@@ -471,6 +627,68 @@ export type TradeDto = {
 export type ConfirmTradePaymentDto = {
   /** The bank's reference for the buyer's payment; kept encrypted, only its fingerprint goes on the ledger */
   reference: string;
+};
+export type ProofAccountDto = {
+  id: string;
+  bankName: string;
+  accountNumber: string;
+};
+export type PaymentMethod = 'bank_deposit' | 'cash' | 'cheque';
+export type ProofFileDto = {
+  id: string;
+  mimeType: string;
+  sizeBytes: number;
+  url: string;
+};
+export type ProofStatus = 'pending' | 'accepted' | 'rejected';
+export type ProofDecisionDto = {
+  by?: PersonRefDto | null;
+  at?: string | null;
+};
+export type TradeProofDto = {
+  id: string;
+  tradeId: number;
+  product: NamedCodeDto;
+  quantity: number;
+  buyer: PersonRefDto;
+  paymentAccount: ProofAccountDto;
+  amount: string;
+  /** What the buyer pays in all */
+  tradeTotal: string;
+  tradeStatus: TradeStatus;
+  transferredOn: string;
+  method: PaymentMethod;
+  bankName?: string | null;
+  branchName?: string | null;
+  districtName?: string | null;
+  routingNumber?: string | null;
+  /** As the buyer typed it */
+  reference?: string | null;
+  note?: string | null;
+  files: ProofFileDto[];
+  status: ProofStatus;
+  submittedAt: string;
+  decided: ProofDecisionDto;
+  rejectionReason?: string | null;
+  /** The statement reference Accounts verified (the office only) */
+  verifiedReference?: string | null;
+  /** Accepted money for a trade that lapsed unpaid is refunded */
+  refund: 'none' | 'due' | 'refunded';
+  /** The office only */
+  refundReference?: string | null;
+  refundedAt?: string | null;
+};
+export type AcceptProofDto = {
+  /** The reference on the bank statement; used once */
+  paymentReference: string;
+};
+export type RejectProofDto = {
+  /** The payer reads this */
+  reason: string;
+};
+export type ProofRefundDto = {
+  /** The reference of the transfer back */
+  paymentReference: string;
 };
 export const {
   useOrdersMarketsQuery,
@@ -494,4 +712,14 @@ export const {
   useOrdersTradeQuery,
   useLazyOrdersTradeQuery,
   useOrdersConfirmPaymentMutation,
+  useTradeProofsSubmitMutation,
+  useTradeProofsForTradeQuery,
+  useLazyTradeProofsForTradeQuery,
+  useTradeProofsListQuery,
+  useLazyTradeProofsListQuery,
+  useTradeProofsAcceptMutation,
+  useTradeProofsRejectMutation,
+  useTradeProofsRefundMutation,
+  useTradeProofsFileQuery,
+  useLazyTradeProofsFileQuery,
 } = injectedRtkApi;

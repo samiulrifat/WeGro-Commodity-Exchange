@@ -23,7 +23,12 @@ import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { DISTRICT_CODES } from '../../../common/reference/bd-districts';
 import { CODE_PATTERN } from '../../catalog/catalog.enums';
 import { QualityMeasure } from '../../products/product.enums';
-import { ReceiptPurpose, ReceiptStatus, StorageType } from '../warehouse.enums';
+import {
+  ExpectedBasis,
+  ReceiptPurpose,
+  ReceiptStatus,
+  StorageType,
+} from '../warehouse.enums';
 
 const Text = () =>
   Transform(({ value }: { value: unknown }) =>
@@ -502,6 +507,35 @@ export class RecheckViewDto {
   rejectionReason: string | null;
 }
 
+/** What the seller can expect for crop put up For Sale, worked out then. */
+export class ExpectedPayableDto {
+  @ApiProperty({
+    example: '29700.00',
+    description: 'The kg at the price worked out, in taka',
+  })
+  payable: string;
+
+  @ApiProperty({
+    enum: ExpectedBasis,
+    enumName: 'ExpectedBasis',
+    description:
+      "The price used: the 7-day average of paid trades weighted by kg, else the last close, else the product's reference price",
+  })
+  basis: ExpectedBasis;
+
+  @ApiProperty({ example: 100, description: 'The commission rate then' })
+  commissionBps: number;
+
+  @ApiProperty({ example: '297.00' })
+  commission: string;
+
+  @ApiProperty({ example: '29403.00', description: 'With the commission off' })
+  afterCommission: string;
+
+  @ApiProperty()
+  at: Date;
+}
+
 export class ReceiptDto {
   @ApiProperty({
     example: '0x…',
@@ -597,6 +631,14 @@ export class ReceiptDto {
 
   @ApiPropertyOptional({ nullable: true, type: Date })
   collectedAt: Date | null;
+
+  @ApiPropertyOptional({
+    type: ExpectedPayableDto,
+    nullable: true,
+    description:
+      'For Sale crop: what the seller can expect, worked out when it was put up',
+  })
+  expected: ExpectedPayableDto | null;
 
   @ApiProperty()
   detailsHash: string;

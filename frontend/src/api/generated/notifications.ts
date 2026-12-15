@@ -105,6 +105,13 @@ export type NotificationKind =
   | 'trade.to-pay'
   | 'trade.paid'
   | 'trade.expired'
+  | 'trade-proof.submitted'
+  | 'trade-proof.accepted'
+  | 'trade-proof.rejected'
+  | 'trade-proof.refunded'
+  | 'payout.paid'
+  | 'payout.cost-added'
+  | 'commission.rate-set'
   | 'surveillance.alert'
   | 'bank-account.submitted'
   | 'bank-account.verified'
@@ -115,7 +122,8 @@ export type NotificationKind =
   | 'system.node-unreachable'
   | 'system.indexer-behind'
   | 'system.indexer-failing'
-  | 'system.resolved';
+  | 'system.resolved'
+  | 'system.trade-proof-file-altered';
 export type RecordLinkDto = {
   type: string;
   id: string;

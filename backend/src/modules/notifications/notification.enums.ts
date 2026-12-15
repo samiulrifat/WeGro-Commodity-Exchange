@@ -76,6 +76,20 @@ export enum NotificationKind {
   TRADE_PAID = 'trade.paid',
   /** To buyer and seller: unpaid past its deadline, the crop went back to the seller. */
   TRADE_EXPIRED = 'trade.expired',
+  /** To Accounts: a buyer sent proof of a payment for a trade. */
+  TRADE_PROOF_SUBMITTED = 'trade-proof.submitted',
+  /** To the buyer: Accounts accepted their payment against the statement. */
+  TRADE_PROOF_ACCEPTED = 'trade-proof.accepted',
+  /** To the buyer: Accounts did not accept their proof, with the reason. */
+  TRADE_PROOF_REJECTED = 'trade-proof.rejected',
+  /** To the buyer: money accepted for a trade that lapsed was paid back. */
+  TRADE_PROOF_REFUNDED = 'trade-proof.refunded',
+  /** To the seller: Accounts paid their Final Payable for a trade. */
+  PAYOUT_PAID = 'payout.paid',
+  /** To the seller: Accounts added an Other Cost to a trade's payout. */
+  PAYOUT_COST_ADDED = 'payout.cost-added',
+  /** To Accounts and admins: the super admin changed WeGro's commission rate. */
+  COMMISSION_RATE_SET = 'commission.rate-set',
   /** To auditors: a market surveillance rule raised an alert to review. */
   SURVEILLANCE_ALERT = 'surveillance.alert',
   BANK_ACCOUNT_SUBMITTED = 'bank-account.submitted',
@@ -88,4 +102,6 @@ export enum NotificationKind {
   SYSTEM_INDEXER_BEHIND = 'system.indexer-behind',
   SYSTEM_INDEXER_FAILING = 'system.indexer-failing',
   SYSTEM_RESOLVED = 'system.resolved',
+  /** To the super admin and admins: a proof file no longer matches the one sent. */
+  SYSTEM_TRADE_PROOF_FILE_ALTERED = 'system.trade-proof-file-altered',
 }

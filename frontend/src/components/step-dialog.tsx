@@ -82,6 +82,7 @@ export function StepDialog({
   fields = [],
   initial = {},
   maxAmount,
+  labels = {},
   confirm,
   destructive,
   done,
@@ -94,6 +95,8 @@ export function StepDialog({
   initial?: StepValues;
   /** The most the amount may be, in taka. */
   maxAmount?: string;
+  /** What the amount and the reason are called here, if not that. */
+  labels?: { amount?: string; reason?: string };
   confirm: string;
   destructive?: boolean;
   /** Said once it is done. */
@@ -155,7 +158,9 @@ export function StepDialog({
         >
           {asks('amount') && (
             <Field data-invalid={show('amount') || undefined}>
-              <FieldLabel htmlFor="step-amount">{t('step.amount')}</FieldLabel>
+              <FieldLabel htmlFor="step-amount">
+                {labels.amount ?? t('step.amount')}
+              </FieldLabel>
               <Input
                 id="step-amount"
                 inputMode="decimal"
@@ -190,7 +195,9 @@ export function StepDialog({
           )}
           {asks('reason') && (
             <Field data-invalid={show('reason') || undefined}>
-              <FieldLabel htmlFor="step-reason">{t('step.reason')}</FieldLabel>
+              <FieldLabel htmlFor="step-reason">
+                {labels.reason ?? t('step.reason')}
+              </FieldLabel>
               <Textarea
                 id="step-reason"
                 rows={3}

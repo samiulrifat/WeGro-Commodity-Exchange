@@ -67,21 +67,40 @@ export const roleNames = (user: WithRoles, t: TFunction): string =>
     .map((r) => t(`roles.${r}`))
     .join(', ');
 
-/** Each area of the app: where it lives and its icon. */
+/**
+ * Each area of the app: where it starts, its icon and, when its start is
+ * one of its pages, the root its pages live under.
+ */
 export const AREAS = {
   dashboard: { to: '/dashboard', icon: LayoutDashboard },
   people: { to: '/people', icon: Users },
   warehouse: { to: '/warehouse', icon: Warehouse },
   exchange: { to: '/exchange', icon: ChartCandlestick },
-  payments: { to: '/payments/accounts', icon: Landmark },
+  payments: {
+    to: '/payments/buyer-payments',
+    root: '/payments',
+    icon: Landmark,
+  },
   catalog: { to: '/catalog', icon: BookOpen },
   surveillance: { to: '/surveillance', icon: ShieldAlert },
   audit: { to: '/audit', icon: History },
   system: { to: '/system', icon: Activity },
   status: { to: '/status', icon: Hourglass },
-} as const satisfies Record<string, { to: string; icon: LucideIcon }>;
+} as const satisfies Record<
+  string,
+  { to: string; root?: string; icon: LucideIcon }
+>;
 
 export type Area = keyof typeof AREAS;
+
+/** The area `path` is in, if any. */
+export function areaOf(path: string): Area | undefined {
+  return (Object.keys(AREAS) as Area[]).find((a) => {
+    const area = AREAS[a];
+    const root: string = 'root' in area ? area.root : area.to;
+    return path === root || path.startsWith(`${root}/`);
+  });
+}
 
 /** The words for each menu entry (nav.<label> in the translations). */
 export type NavLabel =
@@ -122,6 +141,8 @@ export type SubLabel =
   | 'myOrders'
   | 'trades'
   | 'myTrades'
+  | 'buyerPayments'
+  | 'sellerPayouts'
   | 'paymentAccounts'
   | 'alerts'
   | 'surveillanceRules'
@@ -149,6 +170,8 @@ export type SubPath =
   | '/exchange'
   | '/exchange/orders'
   | '/exchange/trades'
+  | '/payments/buyer-payments'
+  | '/payments/seller-payouts'
   | '/payments/accounts'
   | '/surveillance'
   | '/surveillance/rules'
@@ -220,8 +243,14 @@ const SELLER_WAREHOUSE = item('warehouse', 'myReceipts', [
   sub('/warehouse/quality-checks', 'myQualityChecks'),
   sub('/warehouse/collections', 'myCollections'),
 ]);
-/** WeGro's own accounts buyers pay into: kept by Accounts and the super admin. */
+/**
+ * Buyers' proofs of paying for their trades, checked by Accounts; sellers
+ * paid out for their paid trades; and WeGro's own accounts buyers pay
+ * into: Accounts' and the super admin's.
+ */
 const PAYMENTS = item('payments', 'payments', [
+  sub('/payments/buyer-payments', 'buyerPayments'),
+  sub('/payments/seller-payouts', 'sellerPayouts'),
   sub('/payments/accounts', 'paymentAccounts'),
 ]);
 /**
@@ -448,10 +477,7 @@ export function currentPage(
  * record of a list). Links on shared screens use it to skip dead ends.
  */
 export function mayOpen(user: User, path: string): boolean {
-  const area = (Object.keys(AREAS) as Area[]).find((a) => {
-    const to: string = AREAS[a].to;
-    return path === to || path.startsWith(`${to}/`);
-  });
+  const area = areaOf(path);
   const section = area && navFor(user).find((n) => n.area === area);
   if (!area || !section) return false;
   // A section page (of any role) needs the role to have that page, as the
@@ -480,10 +506,7 @@ const ALL_PAGES: readonly SubPage[] = [
 export function landingFor(user: User, target: string | undefined): string {
   if (!target) return homeOf(user);
   const path = target.split(/[?#]/)[0] ?? target;
-  const area = (Object.keys(AREAS) as Area[]).find((a) => {
-    const to: string = AREAS[a].to;
-    return path === to || path.startsWith(`${to}/`);
-  });
+  const area = areaOf(path);
   return area && !navFor(user).some((n) => n.area === area)
     ? homeOf(user)
     : target;

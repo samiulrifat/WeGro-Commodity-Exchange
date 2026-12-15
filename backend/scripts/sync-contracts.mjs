@@ -15,6 +15,7 @@ const CONTRACTS = [
   ['warehouse', 'WarehouseReceipt'],
   ['catalog', 'ProductRegistry'],
   ['exchange', 'OrderBook'],
+  ['lending', 'LoanBook'],
 ];
 
 if (!existsSync(source)) {

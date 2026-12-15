@@ -79,6 +79,8 @@ import { openWorkOf } from './open-work';
 import { RevocationReason } from './revocation';
 import { temporaryPasswordText } from './temporary-password-sms';
 import { ErrorCode } from '../../common/errors/error-code';
+import { Lender } from '../lenders/entities/lender.entity';
+import { LendersService } from '../lenders/lenders.service';
 
 /** Which unique index a duplicate hit, and what to tell the caller. */
 const DUPLICATES: Record<string, { code: ErrorCode; message: string }> = {
@@ -114,6 +116,8 @@ export class ParticipantsService {
     private readonly codes: VerificationCodeService,
     private readonly names: NameIndexService,
     private readonly search: PersonSearch,
+    private readonly lenders: LendersService,
+    @InjectRepository(Lender) private readonly lenderRows: Repository<Lender>,
   ) {}
 
   // --- Registration ---
@@ -129,6 +133,7 @@ export class ParticipantsService {
     { text = true }: { text?: boolean } = {},
   ): Promise<RegisteredParticipantDto> {
     assertCanRegister(actor, dto.role);
+    await this.assertLender(dto);
 
     const report = runIdCheck(dto);
     if (report.outcome === 'failed' || !report.details) {
@@ -190,7 +195,7 @@ export class ParticipantsService {
 
     // Unconfirmed, they are saved as `submitted` all the same: the indexer
     // or sync confirms them, and the password must still reach them.
-    await this.submitRegistration(
+    const confirmed = await this.submitRegistration(
       actor,
       id,
       [dto.role as ParticipantRole],
@@ -198,6 +203,15 @@ export class ParticipantsService {
       detailsHash,
       true,
     );
+    if (confirmed && dto.lenderId) {
+      // Registered all the same if this fails: the super admin places them
+      // from their page.
+      try {
+        await this.lenders.placeStaff(actor, dto.lenderId, id);
+      } catch (error) {
+        this.logger.warn(`Staff ${id} not placed at a bank: ${String(error)}`);
+      }
+    }
     const smsSent =
       text &&
       (await this.textPassword(
@@ -211,6 +225,27 @@ export class ParticipantsService {
       temporaryPassword,
       smsSent,
     };
+  }
+
+  /** A lender's staff member names the partner bank they work for; nobody else does. */
+  private async assertLender(dto: RegisterParticipantDto): Promise<void> {
+    if (dto.role !== Role.LENDER) {
+      if (dto.lenderId) {
+        throw new UnprocessableEntityException({
+          message: 'Only a lender’s staff member works for a bank',
+          code: ErrorCode.LENDER_STAFF_ONLY,
+        });
+      }
+      return;
+    }
+    if (!dto.lenderId) {
+      throw new UnprocessableEntityException({
+        message:
+          'A lender’s staff member works for a partner bank: choose which',
+        code: ErrorCode.LENDER_STAFF_NEEDS_BANK,
+      });
+    }
+    await this.lenders.bank(dto.lenderId);
   }
 
   /** Signing up, step 1: a code to the number, unless it is registered. */
@@ -824,6 +859,9 @@ export class ParticipantsService {
     const person = (pid: string | null) =>
       pid === null ? null : { id: pid, name: names.get(pid) ?? '' };
     const email = this.codec.openEmail(details);
+    const lender = user.lenderId
+      ? await this.lenderRows.findOneBy({ id: user.lenderId })
+      : null;
     return Object.assign(this.summary(user, details, plain), {
       phone: visibility === 'full' ? plain.phone : maskPhone(plain.phone),
       nid: visibility === 'full' ? plain.nid : maskTail(plain.nid, 4),
@@ -847,6 +885,11 @@ export class ParticipantsService {
             by: person(user.accessRevokedById),
           }
         : null,
+      lender: lender && {
+        id: lender.id,
+        name: lender.name,
+        nameBn: lender.nameBn,
+      },
     });
   }
 

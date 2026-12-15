@@ -36,6 +36,17 @@ import { TradeStatus } from '../orders.enums';
 @Index('ix_trades_paid', ['productCode', 'paidAt'], {
   where: `"status" = 'paid'`,
 })
+@Index('ix_trades_to_pay_out', ['paidAt'], {
+  where: `"status" = 'paid' AND "paid_out_at" IS NULL`,
+})
+@Index('uq_trades_payout_ref', ['payoutRefHash'], {
+  unique: true,
+  where: '"payout_ref_hash" IS NOT NULL',
+})
+@Check(
+  'ck_trades_commission',
+  '"commission_bps" IS NULL OR "commission_bps" BETWEEN 0 AND 1000',
+)
 @Index('uq_trades_payment_ref', ['paymentRefHash'], {
   unique: true,
   where: '"payment_ref_hash" IS NOT NULL',
@@ -85,6 +96,13 @@ export class Trade {
   @Column({ type: 'timestamptz' })
   dueAt: Date;
 
+  /**
+   * Seconds of the payment period left when the clock stopped for a proof
+   * under review; null while it runs. On resume the deadline moves on.
+   */
+  @Column({ type: 'int', nullable: true })
+  pausedRemaining: number | null;
+
   /** When Accounts confirmed the payment: the price counts from then. */
   @Column({ type: 'timestamptz', nullable: true })
   paidAt: Date | null;
@@ -119,4 +137,39 @@ export class Trade {
 
   @Column({ type: 'char', length: 66 })
   txHash: string;
+
+  // --- The seller's payout ---
+
+  /** WeGro's commission rate the trade was realized at, as the ledger kept it (basis points). */
+  @Column({ type: 'smallint', nullable: true })
+  commissionBps: number | null;
+
+  /** The Final Payable paid to the seller (poisha); on the ledger only in the payout fingerprint. */
+  @Column({
+    type: 'bigint',
+    transformer: bigintTransformer,
+    nullable: true,
+  })
+  payoutAmount: bigint | null;
+
+  /** The seller's verified bank account it went to. */
+  @Column({ type: 'uuid', nullable: true })
+  payoutBankAccountId: string | null;
+
+  /** The transfer's reference, encrypted; used once. */
+  @Column({ type: 'text', nullable: true })
+  payoutRefEnc: string | null;
+
+  @Column({ type: 'char', length: 66, nullable: true })
+  payoutRefHash: string | null;
+
+  /** The payout's fingerprint, as on the ledger (SellerPaid). */
+  @Column({ type: 'char', length: 66, nullable: true })
+  payoutHash: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  paidOutById: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  paidOutAt: Date | null;
 }

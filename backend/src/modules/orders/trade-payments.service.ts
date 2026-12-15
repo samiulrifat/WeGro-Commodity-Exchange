@@ -30,10 +30,11 @@ import { OrdersService } from './orders.service';
 /**
  * Paying for trades. A match is a trade waiting for the buyer's payment,
  * its kilograms held on the seller's receipt: the buyer pays WeGro within
- * 5 days, and Accounts confirms it with the bank's reference. Only then
- * does the buyer get a receipt of their own, and the trade's price count.
- * Unpaid past the deadline, the job ends it and the kilograms go back to
- * the seller.
+ * 5 days, and Accounts confirms it with the bank's reference (directly, or
+ * by accepting the buyer's proofs). Only then does the buyer get a receipt
+ * of their own, and the trade's price count. While a proof is under review
+ * the clock stands still. Unpaid past the deadline, the job ends it and
+ * the kilograms go back to the seller.
  */
 @Injectable()
 export class TradePaymentsService {
@@ -52,7 +53,32 @@ export class TradePaymentsService {
   }
 
   /**
-   * Accounts saw the buyer pay, before the deadline. The reference is saved
+   * Accounts' own confirmation from the bank statement, for a buyer who
+   * sent no proof in the app: once there are proofs (under review or
+   * accepted), they decide the payment instead.
+   */
+  async confirmDirect(
+    actor: AuthUser,
+    id: number,
+    reference: string,
+  ): Promise<TradeDto> {
+    const proofs: unknown[] = await this.trades.query(
+      `SELECT 1 FROM trade_proofs
+        WHERE trade_id = $1 AND status IN ('pending', 'accepted') LIMIT 1`,
+      [id],
+    );
+    if (proofs.length) {
+      throw new ConflictException({
+        message: 'This trade has payment proofs: review them instead',
+        code: ErrorCode.TRADE_PROOFS_TO_REVIEW,
+      });
+    }
+    return this.confirm(actor, id, reference);
+  }
+
+  /**
+   * Accounts saw the buyer pay, before the deadline (or at any time while
+   * the clock stands for a proof under review). The reference is saved
    * encrypted first, with only one confirmation in flight per trade; the
    * ledger gets its keyed hash and refuses to accept one twice.
    */
@@ -77,7 +103,10 @@ export class TradePaymentsService {
         details: { status: trade.status },
       });
     }
-    if (trade.dueAt <= (await this.clock.now())) {
+    if (
+      trade.pausedRemaining === null &&
+      trade.dueAt <= (await this.clock.now())
+    ) {
       throw new ConflictException({
         message: 'The payment deadline for this trade has passed',
         code: ErrorCode.PAYMENT_OVERDUE,
@@ -138,6 +167,22 @@ export class TradePaymentsService {
       throw error;
     }
     return this.orders.trade(actor, id);
+  }
+
+  /** Stops the trade's clock while a proof is under review, signed by `actor`. */
+  async pause(actor: AuthUser, id: number): Promise<void> {
+    const result = await this.tx.send(actor.keyIndex, 'OrderBook', (c) =>
+      c.pausePaymentClock.populateTransaction(id),
+    );
+    await this.applier.apply(result);
+  }
+
+  /** Accounts runs the clock on once nothing is under review. */
+  async resume(actor: AuthUser, id: number): Promise<void> {
+    const result = await this.tx.send(actor.keyIndex, 'OrderBook', (c) =>
+      c.resumePaymentClock.populateTransaction(id),
+    );
+    await this.applier.apply(result);
   }
 
   /** Ends a trade left unpaid past its deadline, as the platform (anyone may). */

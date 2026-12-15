@@ -12,6 +12,7 @@ const AREAS = {
   'Bank list': 'bank-list',
   'Payment accounts': 'payment-accounts',
   Orders: 'orders',
+  Payouts: 'payouts',
   Catalog: 'catalog',
   Products: 'products',
   Warehouse: 'warehouse',

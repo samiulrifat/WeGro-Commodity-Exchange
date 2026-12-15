@@ -187,6 +187,31 @@ function world() {
       query: jest.fn(() => Promise.resolve([{ count: 0 }])),
     },
   };
+  // One partner bank, 'bank-1'; placing puts the person there.
+  const lenders = {
+    bank: jest.fn((id: string) =>
+      id === 'bank-1'
+        ? Promise.resolve({ id })
+        : Promise.reject(new UnprocessableEntityException('not a bank')),
+    ),
+    placeStaff: jest.fn((_by: unknown, lenderId: string, id: string) => {
+      find(id)!.lenderId = lenderId;
+      return Promise.resolve();
+    }),
+  };
+  const lenderRows = fakeRepo({
+    findOneBy: jest.fn(({ id }: { id: string }) =>
+      Promise.resolve(
+        id === 'bank-1'
+          ? {
+              id,
+              name: 'BANGLADESH KRISHI BANK',
+              nameBn: 'বাংলাদেশ কৃষি ব্যাংক',
+            }
+          : null,
+      ),
+    ),
+  });
   const service = new ParticipantsService(
     dataSource as never,
     usersRepo as never,
@@ -202,8 +227,10 @@ function world() {
     codes as never,
     { write: jest.fn(() => Promise.resolve()) } as never,
     { apply: (qb: unknown) => qb } as never,
+    lenders as never,
+    lenderRows as never,
   );
-  jest
+  const warn = jest
     .spyOn(
       (service as unknown as { logger: { warn: () => void } }).logger,
       'warn',
@@ -221,6 +248,8 @@ function world() {
     sms,
     manager,
     dataSource,
+    lenders,
+    warn,
   };
 }
 
@@ -356,6 +385,70 @@ describe('ParticipantsService', () => {
       } as never);
       expect(res.smsSent).toBe(false);
       expect(res.participant.id).toBeTruthy();
+    });
+  });
+
+  describe('registering a lender’s staff', () => {
+    const lender = { role: Role.LENDER, ...person };
+
+    it('places them at the partner bank chosen, shown on their record', async () => {
+      const w = world();
+      const res = await w.service.register(superAdmin, {
+        ...lender,
+        lenderId: 'bank-1',
+      } as never);
+      expect(w.lenders.placeStaff).toHaveBeenCalledWith(
+        superAdmin,
+        'bank-1',
+        res.participant.id,
+      );
+      expect(res.participant.lender).toEqual({
+        id: 'bank-1',
+        name: 'BANGLADESH KRISHI BANK',
+        nameBn: 'বাংলাদেশ কৃষি ব্যাংক',
+      });
+    });
+
+    it('needs a bank, and only a lender’s staff names one', async () => {
+      const w = world();
+      await expect(
+        w.service.register(superAdmin, lender as never),
+      ).rejects.toMatchObject({
+        response: { code: 'LENDER_STAFF_NEEDS_BANK' },
+      });
+      await expect(
+        w.service.register(admin, {
+          role: Role.SELLER,
+          ...person,
+          lenderId: 'bank-1',
+        } as never),
+      ).rejects.toMatchObject({ response: { code: 'LENDER_STAFF_ONLY' } });
+      await expect(
+        w.service.register(superAdmin, {
+          ...lender,
+          lenderId: 'nowhere',
+        } as never),
+      ).rejects.toThrow(UnprocessableEntityException);
+      expect(w.users).toEqual([]);
+    });
+
+    it('registers them anyway when placing fails, or waits while the ledger has not confirmed them', async () => {
+      const w = world();
+      w.lenders.placeStaff.mockRejectedValueOnce(new Error('node down'));
+      const res = await w.service.register(superAdmin, {
+        ...lender,
+        lenderId: 'bank-1',
+      } as never);
+      expect(res.participant.lender).toBeNull();
+      expect(w.warn).toHaveBeenCalled();
+
+      const slow = world();
+      slow.chain.fail(new Error('timeout'));
+      await slow.service.register(superAdmin, {
+        ...lender,
+        lenderId: 'bank-1',
+      } as never);
+      expect(slow.lenders.placeStaff).not.toHaveBeenCalled();
     });
   });
 

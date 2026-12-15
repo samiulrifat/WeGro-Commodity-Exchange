@@ -633,17 +633,45 @@ export class OrdersService {
   }
 
   /**
+   * Money the buyers' proofs add up to, per trade: accepted by Accounts,
+   * and still under review.
+   */
+  async payments(
+    ids: readonly number[],
+  ): Promise<Map<number, { paid: bigint; underReview: bigint }>> {
+    if (ids.length === 0) return new Map();
+    const rows: Array<{ trade_id: number; paid: string; review: string }> =
+      await this.trades.query(
+        `SELECT trade_id,
+                COALESCE(sum(amount) FILTER (WHERE status = 'accepted'), 0)::text AS paid,
+                COALESCE(sum(amount) FILTER (WHERE status = 'pending'), 0)::text AS review
+           FROM trade_proofs WHERE trade_id = ANY($1::int[]) GROUP BY trade_id`,
+        [ids],
+      );
+    return new Map(
+      rows.map((r) => [
+        Number(r.trade_id),
+        { paid: BigInt(r.paid), underReview: BigInt(r.review) },
+      ]),
+    );
+  }
+
+  /**
    * Trades as the reader may see them: the office sees both sides, with
-   * who; a trader sees only their own side, against the exchange.
+   * who; a trader sees only their own side, against the exchange. The
+   * buyer and the office also see what the buyer's proofs add up to.
    */
   private async tradeDtos(actor: AuthUser, rows: Trade[]): Promise<TradeDto[]> {
     if (rows.length === 0) return [];
     const office = OFFICE.has(actor.role);
-    const [products, names] = await Promise.all([
+    const [products, names, paidOf] = await Promise.all([
       this.productsOf(rows.map((t) => t.productCode)),
       office
         ? this.people.names(rows.flatMap((t) => [t.buyerId, t.sellerId]))
         : Promise.resolve(new Map<string, string>()),
+      this.payments(
+        rows.filter((t) => office || t.buyerId === actor.id).map((t) => t.id),
+      ),
     ]);
     const person = (id: string) => ({ id, fullName: names.get(id) ?? '' });
     return rows.map((t) => {
@@ -666,17 +694,30 @@ export class OrdersService {
         dueAt: t.dueAt,
         paidAt: t.paidAt,
         expiredAt: t.expiredAt,
+        onHold: t.pausedRemaining !== null,
+        pausedRemainingSeconds: t.pausedRemaining,
         txHash: t.txHash.trim(),
+      };
+      const { paid, underReview } = paidOf.get(t.id) ?? {
+        paid: 0n,
+        underReview: 0n,
+      };
+      const left = t.total - paid - underReview;
+      const payment = {
+        paid: poishaToTaka(paid),
+        underReview: poishaToTaka(underReview),
+        remaining: poishaToTaka(left > 0n ? left : 0n),
       };
       if (office) {
         return {
           ...base,
+          payment,
           buy: { ...buy, person: person(t.buyerId) },
           sell: { ...sell, person: person(t.sellerId) },
         };
       }
       return t.buyerId === actor.id
-        ? { ...base, mySide: 'bought' as const, buy }
+        ? { ...base, mySide: 'bought' as const, buy, payment }
         : { ...base, mySide: 'sold' as const, sell };
     });
   }

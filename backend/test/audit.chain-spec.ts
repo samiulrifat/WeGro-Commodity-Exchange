@@ -425,6 +425,8 @@ describe('Audit (node + database)', () => {
       }
       await as(t.seller).get(`/audit/verify/order/${bid}`).expect(403);
       await as(t.auditor).get('/audit/verify/order/nope').expect(404);
+      // Trades are numbered from 1.
+      await as(t.auditor).get('/audit/verify/trade/0').expect(404);
     });
 
     it('says exactly what was changed behind the ledger', async () => {

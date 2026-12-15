@@ -37,7 +37,18 @@ export interface Dataset {
    * `farmer` (sellers) and `trader` (buyers).
    */
   people: Record<string, string[]>;
+  /**
+   * The partner bank's staff member, in the people file's columns: the
+   * seed registers them at the bank itself, as the import has no bank.
+   */
+  lenderStaff: string[];
 }
+
+/** The sample partner bank, by its code on the bank list (Bangladesh Krishi Bank). */
+export const SAMPLE_BANK = {
+  bankCode: 35,
+  nameBn: 'বাংলাদেশ কৃষি ব্যাংক',
+} as const;
 
 const FIRST = [
   'Rahim',
@@ -168,6 +179,9 @@ export function buildDataset(scale: number): Dataset {
   // past, farmers who bring crop in and traders who buy and sell it on.
   for (let i = 0; i < MARKET_FARMERS; i++) person('seller', 'farmer');
   for (let i = 0; i < MARKET_TRADERS; i++) person('buyer', 'trader');
+  // After them all, for the same reason: the partner bank's staff member.
+  person('lender');
+  const lenderStaff = people.pop()!;
 
   // One deposit per depositing seller, the stories in turn; each bid by a
   // buyer of its own.
@@ -207,5 +221,6 @@ export function buildDataset(scale: number): Dataset {
     },
     deposits,
     people: byRole,
+    lenderStaff,
   };
 }

@@ -332,6 +332,16 @@ describe('which links lead somewhere', () => {
     expect(mayOpen(user('super_admin'), '/payments/accounts')).toBe(true);
     expect(mayOpen(user('admin'), '/payments/accounts')).toBe(false);
     expect(mayOpen(user('buyer'), '/payments/accounts')).toBe(false);
+    // Buyers' payments are checked by Accounts (and the super admin).
+    expect(mayOpen(user('accounts'), '/payments/buyer-payments')).toBe(true);
+    expect(mayOpen(user('super_admin'), '/payments/buyer-payments')).toBe(true);
+    expect(mayOpen(user('admin'), '/payments/buyer-payments')).toBe(false);
+    expect(mayOpen(user('buyer'), '/payments/buyer-payments')).toBe(false);
+    // Sellers are paid out by Accounts (and the super admin).
+    expect(mayOpen(user('accounts'), '/payments/seller-payouts')).toBe(true);
+    expect(mayOpen(user('super_admin'), '/payments/seller-payouts')).toBe(true);
+    expect(mayOpen(user('admin'), '/payments/seller-payouts')).toBe(false);
+    expect(mayOpen(user('seller'), '/payments/seller-payouts')).toBe(false);
     expect(mayOpen(user('buyer'), '/people')).toBe(false);
     expect(mayOpen(user('buyer'), '/nowhere')).toBe(false);
   });

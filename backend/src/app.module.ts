@@ -27,6 +27,8 @@ import { UsersModule } from './modules/users/users.module';
 import { WarehouseModule } from './modules/warehouse/warehouse.module';
 import { ProductsModule } from './modules/products/products.module';
 import { OrdersModule } from './modules/orders/orders.module';
+import { PayoutsModule } from './modules/payouts/payouts.module';
+import { LendersModule } from './modules/lenders/lenders.module';
 import { ReleasesModule } from './modules/releases/releases.module';
 import { SurveillanceModule } from './modules/surveillance/surveillance.module';
 
@@ -53,6 +55,8 @@ import { SurveillanceModule } from './modules/surveillance/surveillance.module';
     WarehouseModule,
     ProductsModule,
     OrdersModule,
+    PayoutsModule,
+    LendersModule,
     ReleasesModule,
     SurveillanceModule,
     BankListModule,

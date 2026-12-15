@@ -133,8 +133,11 @@ const TO_RECHECK = `r.status = 'issued' AND ${AT_SITES} AND r.expires_on <= $2::
   AND NOT EXISTS (SELECT 1 FROM receipt_rechecks c
                    WHERE c.receipt_id = r.id AND c.status = 'pending')`;
 
-/** A buyer's trades waiting for their payment, nearest deadline first. */
-const TO_PAY = `t.buyer_id = $1::uuid AND t.status = 'awaiting_payment'`;
+/**
+ * A buyer's trades waiting for their payment, nearest deadline first; not
+ * while a proof of theirs is under review (the clock stands still).
+ */
+const TO_PAY = `t.buyer_id = $1::uuid AND t.status = 'awaiting_payment' AND t.paused_remaining IS NULL`;
 
 const QUEUES: Record<Who, PersonalQueueDef[]> = {
   trader: [

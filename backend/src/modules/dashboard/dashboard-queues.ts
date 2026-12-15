@@ -49,6 +49,20 @@ export function itemParams(params: ItemParams | null): ItemParams {
 export const TRADE_PARAMS = `json_build_object('quantity', t.quantity, 'product', p.name,
   'productBn', p.name_bn, 'amount', t.total::text, 'dueAt', t.due_at)`;
 
+/** A buyer's payment proof: how much, for which trade of what. */
+const PROOF_PARAMS = `json_build_object('tradeId', t.id, 'quantity', t.quantity,
+  'product', p.name, 'productBn', p.name_bn, 'amount', pp.amount::text)`;
+
+/** Paid by the buyer, and the seller not yet paid out (ix_trades_to_pay_out). */
+const TO_PAY_OUT = `t.status = 'paid' AND t.paid_out_at IS NULL`;
+
+/** A payout's Final Payable: the trade's total less its commission and Other Costs. */
+const FINAL_PAYABLE = `t.total - (t.total * COALESCE(t.commission_bps, 0) + 5000) / 10000
+  - COALESCE((SELECT SUM(c.amount) FROM trade_costs c WHERE c.trade_id = t.id), 0)`;
+
+/** Accepted for a trade that lapsed, and not yet paid back. */
+const REFUND_DUE = `pp.status = 'accepted' AND pp.refunded_at IS NULL AND t.status = 'expired'`;
+
 const ADMIN = [Role.ADMIN];
 const ACCOUNTS = [Role.ACCOUNTS];
 
@@ -91,16 +105,45 @@ const NO_INSPECTOR = `s.status = 'registered' AND NOT s.closed AND NOT EXISTS (
 
 const QUEUES: QueueDef[] = [
   {
-    // Nearest deadline first: unpaid past it, the crop goes back to the seller.
-    key: 'trades.awaiting-payment',
-    title: 'Trades waiting for the buyer’s payment',
-    actionBy: 'accounts (confirm once the money is in)',
+    // Oldest first: the trade's clock stands still until Accounts decides.
+    key: 'trade-proofs.pending',
+    title: 'Buyer payments to check against the bank statement',
+    actionBy: 'accounts',
     roles: ACCOUNTS,
-    count: `SELECT COUNT(*) AS n FROM trades WHERE status = 'awaiting_payment'`,
+    count: `SELECT COUNT(*) AS n FROM trade_proofs WHERE status = 'pending'`,
+    items: `SELECT pp.id::text AS id, p.name AS title, NULL AS detail,
+                   pp.buyer_id AS person_id, pp.created_at AS since, ${PROOF_PARAMS} AS params
+              FROM trade_proofs pp JOIN trades t ON t.id = pp.trade_id
+              JOIN products p ON p.code = t.product_code
+             WHERE pp.status = 'pending' ORDER BY pp.created_at, pp.id LIMIT 5`,
+  },
+  {
+    // Money accepted for a trade that then lapsed unpaid: owed back.
+    key: 'trade-proofs.refund-due',
+    title: 'Buyer payments to refund (their trade lapsed)',
+    actionBy: 'accounts',
+    roles: ACCOUNTS,
+    count: `SELECT COUNT(*) AS n FROM trade_proofs pp JOIN trades t ON t.id = pp.trade_id
+             WHERE ${REFUND_DUE}`,
+    items: `SELECT pp.id::text AS id, p.name AS title, NULL AS detail,
+                   pp.buyer_id AS person_id, t.expired_at AS since, ${PROOF_PARAMS} AS params
+              FROM trade_proofs pp JOIN trades t ON t.id = pp.trade_id
+              JOIN products p ON p.code = t.product_code
+             WHERE ${REFUND_DUE} ORDER BY t.expired_at, pp.id LIMIT 5`,
+  },
+  {
+    // Oldest first: the seller has waited longest since the buyer paid.
+    key: 'payouts.to-pay',
+    title: 'Seller Payouts to Pay',
+    actionBy: 'accounts',
+    roles: ACCOUNTS,
+    count: `SELECT COUNT(*) AS n FROM trades t WHERE ${TO_PAY_OUT}`,
     items: `SELECT t.id::text AS id, p.name AS title, NULL AS detail,
-                   t.buyer_id AS person_id, t.due_at AS since, ${TRADE_PARAMS} AS params
+                   t.seller_id AS person_id, t.paid_at AS since,
+                   json_build_object('tradeId', t.id, 'quantity', t.quantity, 'product', p.name,
+                     'productBn', p.name_bn, 'amount', (${FINAL_PAYABLE})::text) AS params
               FROM trades t JOIN products p ON p.code = t.product_code
-             WHERE t.status = 'awaiting_payment' ORDER BY t.due_at, t.id LIMIT 5`,
+             WHERE ${TO_PAY_OUT} ORDER BY t.paid_at, t.id LIMIT 5`,
   },
   {
     key: 'bank-accounts.pending',
