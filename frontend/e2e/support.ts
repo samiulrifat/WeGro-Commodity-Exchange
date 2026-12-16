@@ -12,7 +12,8 @@ export type Role =
   | 'buyer'
   | 'seller'
   | 'warehouse'
-  | 'inspector';
+  | 'inspector'
+  | 'lender';
 
 /** How each demo account's button reads (its role, in English). */
 const ROLE_NAMES: Record<Role, string> = {
@@ -24,6 +25,7 @@ const ROLE_NAMES: Record<Role, string> = {
   seller: 'Seller',
   warehouse: 'Warehouse Operator',
   inspector: 'Quality Inspector',
+  lender: 'Lender',
 };
 
 /**
@@ -202,7 +204,11 @@ async function bookOf(trader: Api, admin: Api, code: string): Promise<Book> {
  * operator's site and issues a QC, and the operator takes it in. Gives the receipt's id, the product, and
  * the API calls of the seller and the admin for what the story sets up next.
  */
-async function demoSellerReceipt(page: Page, quantity: number) {
+async function demoSellerReceipt(
+  page: Page,
+  quantity: number,
+  purpose: 'for_sale' | 'new_loan' = 'for_sale',
+) {
   const { products, operator, inspector, admin, siteId } = await demoSite(page);
   const product = products[0]!;
   const code = product.code;
@@ -231,9 +237,10 @@ async function demoSellerReceipt(page: Page, quantity: number) {
       expiresOn: bdDay(365),
     },
   );
-  // Put up for sale: only such crop can be sold or collected.
+  // Put up for sale (only such crop can be sold or collected), or kept for
+  // a loan.
   await seller('POST', `/warehouse-receipts/${receipt.id}/purpose`, {
-    purpose: 'for_sale',
+    purpose,
   });
   return { receipt: receipt.id, product: code, seller, admin };
 }
@@ -338,6 +345,19 @@ export async function demoSellerStock(page: Page): Promise<string> {
   await page.context().clearCookies();
   return receipt;
 }
+
+/**
+ * A fresh 200 kg receipt of the demo seller's, kept for a New Loan, for a
+ * story that borrows against it. Gives the receipt's id.
+ */
+export async function demoSellerLoanReceipt(page: Page): Promise<string> {
+  const { receipt } = await demoSellerReceipt(page, 200, 'new_loan');
+  await page.context().clearCookies();
+  return receipt;
+}
+
+/** A Bangladesh calendar day, `offset` days from today, as YYYY-MM-DD. */
+export { bdDay };
 
 /** Signs out through the account menu, as a person would, in either language. */
 export async function signOut(page: Page) {

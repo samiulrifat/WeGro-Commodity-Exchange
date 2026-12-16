@@ -139,6 +139,9 @@ const TO_RECHECK = `r.status = 'issued' AND ${AT_SITES} AND r.expires_on <= $2::
  */
 const TO_PAY = `t.buyer_id = $1::uuid AND t.status = 'awaiting_payment' AND t.paused_remaining IS NULL`;
 
+/** A seller's running loans due by the last day counted as soon. */
+const LOANS_DUE = `l.borrower_id = $1::uuid AND l.status = 'active' AND l.due_on <= $2::date`;
+
 const QUEUES: Record<Who, PersonalQueueDef[]> = {
   trader: [
     {
@@ -172,6 +175,23 @@ const QUEUES: Record<Who, PersonalQueueDef[]> = {
       `r.owner_id = $1::uuid AND r.status = 'issued' AND r.expires_on <= $2::date`,
       true,
     ),
+    {
+      key: 'my-loans.due',
+      title: 'Your loans due soon',
+      actionBy: 'you (repay the lender by the due date)',
+      deadline: true,
+      count: `SELECT COUNT(*) AS n FROM loans l WHERE ${LOANS_DUE}`,
+      items: `SELECT l.id::text AS id, p.name AS title, k.name AS detail,
+                     NULL::uuid AS person_id, l.due_on::timestamptz AS since,
+                     json_build_object('quantity', r.quantity, 'product', p.name,
+                       'productBn', p.name_bn, 'lender', k.name, 'lenderBn', k.name_bn,
+                       'amount', l.amount::text, 'dueOn', l.due_on) AS params
+                FROM loans l
+                JOIN lenders k ON k.id = l.lender_id
+                JOIN warehouse_receipts r ON r.id = l.receipt_id
+                JOIN products p ON p.code = r.product_code
+               WHERE ${LOANS_DUE} ORDER BY l.due_on, l.id LIMIT 5`,
+    },
     qcs(
       'my-qcs.to-bring',
       'Your QCs to take to the warehouse',

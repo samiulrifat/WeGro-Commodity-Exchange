@@ -30,6 +30,7 @@ import { cn } from '@/lib/utils';
 import { useAppSelector } from '@/store/hooks';
 import { IdCheckList } from './id-check';
 import { problemsOf } from './id-check-text';
+import { StaffBankPicker } from '@/features/lenders/staff-bank';
 import { registrableRoles } from './permissions';
 import {
   DETAIL_FIELDS,
@@ -57,6 +58,10 @@ export function RegisterPerson() {
   const roles = registrableRoles(viewer) as readonly Registrable[];
   const [step, setStep] = useState<Step>('role');
   const [role, setRole] = useState<Registrable | null>(null);
+  // A lender's staff member works for one partner bank, for good.
+  const [lenderId, setLenderId] = useState<string | null>(null);
+  const [roleTried, setRoleTried] = useState(false);
+  const needsBank = role === 'lender';
   const [person, setPerson] = useState<PersonDraft>(EMPTY_PERSON);
   const [language, setLanguage] = useState<Language>('bn');
   const [tried, setTried] = useState(false);
@@ -73,6 +78,7 @@ export function RegisterPerson() {
     ...personRequest(person),
     role: role!,
     language,
+    ...(needsBank && lenderId && { lenderId }),
   });
 
   async function runCheck(event: FormEvent) {
@@ -116,6 +122,8 @@ export function RegisterPerson() {
     setTried(false);
     setError(null);
     setRole(null);
+    setLenderId(null);
+    setRoleTried(false);
     setStep('role');
   }
 
@@ -163,10 +171,20 @@ export function RegisterPerson() {
                 ))}
               </div>
             </fieldset>
+            {needsBank && (
+              <StaffBankPicker
+                value={lenderId}
+                onChange={setLenderId}
+                invalid={roleTried && lenderId === null}
+              />
+            )}
             <div className="flex justify-end border-t pt-5">
               <Button
                 disabled={!role}
-                onClick={() => setStep('details')}
+                onClick={() => {
+                  setRoleTried(true);
+                  if (!needsBank || lenderId) setStep('details');
+                }}
                 className="min-w-32"
               >
                 {t('signUp.next')}

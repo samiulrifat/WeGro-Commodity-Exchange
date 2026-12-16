@@ -1,7 +1,9 @@
 import {
   Activity,
   BookOpen,
+  Building2,
   ChartCandlestick,
+  HandCoins,
   History,
   Landmark,
   Hourglass,
@@ -24,6 +26,7 @@ const STAFF: ReadonlySet<Role> = new Set<Role>([
   'accounts',
   'auditor',
   'inspector',
+  'lender',
 ]);
 export const isStaff = (role: Role) => STAFF.has(role);
 
@@ -86,6 +89,8 @@ export const AREAS = {
   audit: { to: '/audit', icon: History },
   system: { to: '/system', icon: Activity },
   status: { to: '/status', icon: Hourglass },
+  bank: { to: '/bank', icon: Building2 },
+  loans: { to: '/loans', icon: HandCoins },
 } as const satisfies Record<
   string,
   { to: string; root?: string; icon: LucideIcon }
@@ -115,7 +120,10 @@ export type NavLabel =
   | 'surveillance'
   | 'audit'
   | 'system'
-  | 'status';
+  | 'status'
+  | 'myBank'
+  | 'loans'
+  | 'myLoans';
 
 /** A page inside a section with several (nav.sub.<label>). */
 export type SubLabel =
@@ -124,6 +132,7 @@ export type SubLabel =
   | 'registerPerson'
   | 'detailChanges'
   | 'bankDetails'
+  | 'lenders'
   | 'units'
   | 'produce'
   | 'products'
@@ -159,6 +168,7 @@ export type SubPath =
   | '/people/new'
   | '/people/changes'
   | '/people/bank-details'
+  | '/people/lenders'
   | '/catalog/units'
   | '/catalog/produce'
   | '/catalog/products'
@@ -284,6 +294,12 @@ const SYSTEM = item('system', 'system', [
   sub('/system/jobs', 'scheduledJobs'),
 ]);
 
+/** WeGro and the partner banks that lend against receipts. */
+const LENDERS = sub('/people/lenders', 'lenders');
+
+/** Loans against receipts: the office sees all, Accounts decides WeGro's. */
+const LOANS = item('loans', 'loans');
+
 const OFFICE: NavItem[] = [
   item('dashboard', 'dashboard'),
   item('people', 'people', [
@@ -292,9 +308,11 @@ const OFFICE: NavItem[] = [
     sub('/people/new', 'registerPerson'),
     sub('/people/changes', 'detailChanges'),
     sub('/people/bank-details', 'bankDetails'),
+    LENDERS,
   ]),
   WAREHOUSE_OFFICE,
   EXCHANGE,
+  LOANS,
   WHOLE_CATALOG,
   SURVEILLANCE_RULES,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
@@ -328,6 +346,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   accounts: [
     item('dashboard', 'dashboard'),
     PAYMENTS,
+    LOANS,
     EXCHANGE,
     WAREHOUSE,
     PRODUCE_ONLY,
@@ -337,9 +356,10 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('dashboard', 'dashboard'),
     SURVEILLANCE,
     item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS, REQUEST_LOG]),
-    item('people', 'people'),
+    item('people', 'people', [sub('/people', 'allPeople'), LENDERS]),
     WAREHOUSE_OFFICE,
     EXCHANGE,
+    LOANS,
     WHOLE_CATALOG,
     SYSTEM,
   ],
@@ -365,6 +385,9 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     ]),
     PRODUCE_ONLY,
   ],
+  // A lender's staff member: their bank's applications and loans, the bank,
+  // its staff and the crop it holds.
+  lender: [item('dashboard', 'dashboard'), LOANS, item('bank', 'myBank')],
   // Traders land on their own dashboard; their stored produce is on receipts.
   buyer: [
     item('dashboard', 'dashboard'),
@@ -376,6 +399,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('dashboard', 'dashboard'),
     MY_EXCHANGE,
     SELLER_WAREHOUSE,
+    item('loans', 'myLoans'),
     PRODUCE_ONLY,
   ],
 };
@@ -432,6 +456,16 @@ export function homeOf(user: User): (typeof AREAS)[Area]['to'] | SubPath {
   return first?.pages?.[0]?.to ?? AREAS[first?.area ?? 'status'].to;
 }
 
+/**
+ * Whether a role's `section` of `area` has `page`. A section with pages
+ * opens only those, its start too: an admin has Surveillance's rules, not
+ * its alerts at /surveillance. A section of one page opens only its start.
+ */
+export function onPage(section: NavItem, area: Area, page: SubPath): boolean {
+  if (!section.pages) return page === AREAS[area].to;
+  return section.pages.some((p) => p.to === page);
+}
+
 export type Access = 'ok' | 'sign-in' | 'change-password' | 'no-access';
 
 /**
@@ -452,10 +486,7 @@ export function access(
   const section = navFor(user).find((n) => n.area === area);
   if (!section) return 'no-access';
   if (!page) return 'ok';
-  // A section with pages opens only those, its start too: an admin has
-  // Surveillance's rules, not its alerts at /surveillance.
-  if (!section.pages) return page === AREAS[area].to ? 'ok' : 'no-access';
-  return section.pages.some((p) => p.to === page) ? 'ok' : 'no-access';
+  return onPage(section, area, page) ? 'ok' : 'no-access';
 }
 
 /**
@@ -485,8 +516,7 @@ export function mayOpen(user: User, path: string): boolean {
   // page checks.
   const page = ALL_PAGES.find((p) => p.to === path);
   if (!page) return true;
-  if (!section.pages) return page.to === AREAS[area].to;
-  return section.pages.some((p) => p.to === page.to);
+  return onPage(section, area, page.to);
 }
 
 /** Every section page of every role, once. */

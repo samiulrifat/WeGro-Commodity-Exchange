@@ -33,6 +33,7 @@ import { useFormat } from '@/i18n/use-format';
 import { PersonBankAccountCard } from '@/features/bank-details/bank-account-card';
 import { useAppSelector } from '@/store/hooks';
 import { IdCheckList } from './id-check';
+import { StaffBankCard } from '@/features/lenders/staff-bank';
 import { canManage } from './permissions';
 import { type IdCheck, localPhone } from './person';
 import { PersonActions, SyncButton } from './person-actions';
@@ -143,6 +144,7 @@ export function PersonPage({ id }: { id: string }) {
         <DetailsCard person={person} />
         <IdCheckCard person={person} />
         <RegistrationCard person={person} />
+        {person.role === 'lender' && <StaffBankCard person={person} />}
         <LedgerCard person={person} />
         {allRoles(person).some((r) => PAYEES.has(r)) &&
           BANK_READERS.has(viewer) && (
@@ -238,9 +240,14 @@ function IdCheckCard({ person }: { person: ParticipantDetailDto }) {
 function RegistrationCard({ person }: { person: ParticipantDetailDto }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const by = person.selfRegistered
-    ? t('people.selfRegistered')
-    : (person.registeredBy?.name ?? t('roles.super_admin'));
+  // A registrar's own name is theirs: never translated.
+  const by = person.selfRegistered ? (
+    t('people.selfRegistered')
+  ) : person.registeredBy ? (
+    <span translate="no">{person.registeredBy.name}</span>
+  ) : (
+    t('roles.super_admin')
+  );
   return (
     <Card>
       <CardHeader>

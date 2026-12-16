@@ -30,11 +30,14 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotABuyer: HttpStatus.FORBIDDEN,
   NotSiteOperator: HttpStatus.FORBIDDEN,
   NotHolder: HttpStatus.FORBIDDEN,
+  NotBorrower: HttpStatus.FORBIDDEN,
+  NotLenderSide: HttpStatus.FORBIDDEN,
   RoleManagedByRegistry: HttpStatus.FORBIDDEN,
 
   // The thing referred to does not exist.
   ParticipantNotFound: HttpStatus.NOT_FOUND,
   LenderNotFound: HttpStatus.NOT_FOUND,
+  LoanNotFound: HttpStatus.NOT_FOUND,
   ProductNotFound: HttpStatus.NOT_FOUND,
   ReceiptNotFound: HttpStatus.NOT_FOUND,
   SiteNotFound: HttpStatus.NOT_FOUND,
@@ -80,6 +83,12 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   LenderExists: HttpStatus.CONFLICT,
   LenderUnchanged: HttpStatus.CONFLICT,
   StaffAlreadyPlaced: HttpStatus.CONFLICT,
+  LenderInactive: HttpStatus.CONFLICT,
+  LoanExists: HttpStatus.CONFLICT,
+  WrongLoanStatus: HttpStatus.CONFLICT,
+  NotDueYet: HttpStatus.CONFLICT,
+  ReceiptPledged: HttpStatus.CONFLICT,
+  NotPledged: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,

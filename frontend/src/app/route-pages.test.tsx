@@ -28,6 +28,8 @@ const ROLES: readonly Role[] = [
   'buyer',
   'seller',
   'warehouse',
+  'inspector',
+  'lender',
 ];
 
 /** Where a page belongs: who may open it (see navigation.ts). */

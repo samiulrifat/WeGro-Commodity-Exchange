@@ -32,6 +32,7 @@ describe('queues by role', () => {
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
+      'loans.wegro-waiting',
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
@@ -40,11 +41,12 @@ describe('queues by role', () => {
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
 
-  it('gives Accounts the buyer payments to check and refund, and the sellers to pay', () => {
+  it('gives Accounts the buyer payments to check and refund, the sellers to pay and WeGro’s loan applications', () => {
     expect(keys(Role.ACCOUNTS)).toEqual([
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
+      'loans.wegro-waiting',
     ]);
   });
 

@@ -49,6 +49,9 @@ describe('who manages and registers whom', () => {
     expect(registrableRoles('super_admin')).toContain('inspector');
     expect(registrableRoles('admin')).not.toContain('inspector');
     expect(canManage('admin', 'inspector')).toBe(false);
+    expect(registrableRoles('super_admin')).toContain('lender');
+    expect(registrableRoles('admin')).not.toContain('lender');
+    expect(canManage('admin', 'lender')).toBe(false);
     expect(registrableRoles('super_admin')).toContain('seller');
     expect(registrableRoles('auditor')).toEqual([]);
   });

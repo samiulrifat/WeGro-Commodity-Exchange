@@ -31,6 +31,8 @@ import { ProductsService } from '../../modules/products/products.service';
 import { ReleasesService } from '../../modules/releases/releases.service';
 import { BankListService } from '../../modules/bank-list/bank-list.service';
 import { LendersService } from '../../modules/lenders/lenders.service';
+import { WEGRO_LENDER_ID } from '../../modules/lenders/entities/lender.entity';
+import { LoansService } from '../../modules/loans/loans.service';
 import { ParticipantsService } from '../../modules/participants/participants.service';
 import { Role } from '../../modules/users/roles';
 import { ImportRecord } from '../entities/import-record.entity';
@@ -246,6 +248,8 @@ export class Seeder {
   private ids = new Map<string, string>();
   private sites: string[] = [];
   private refCount = 0;
+  /** The sample partner bank's lender id. */
+  private bankId = '';
   private payoutCount = 0;
   /**
    * In every payment reference: the ledger keeps used references for good,
@@ -920,9 +924,50 @@ export class Seeder {
         ReceiptPurpose.LOAN_SETTLEMENT,
       ],
     ];
+    const pledged: string[] = [];
     for (const [d, purpose] of loans) {
       if (d)
-        await this.deposit(data, { ...d, quantity: 600 }, 180, true, purpose);
+        pledged.push(
+          await this.deposit(data, { ...d, quantity: 600 }, 180, true, purpose),
+        );
+    }
+    const loansService = this.get(LoansService);
+    const rechecked = loans[0][0];
+    if (rechecked) {
+      // Its New Loan crop: an application waiting for the partner bank.
+      await loansService.apply(await this.as(rechecked.sellerId), {
+        receiptId: pledged[0],
+        lenderId: this.bankId,
+        amount: '15000',
+        termMonths: 6,
+        note: 'For seed and fertiliser',
+      });
+    }
+    if (stored) {
+      // And a WeGro loan Accounts approved, running for three months.
+      const receiptId = await this.deposit(
+        data,
+        { ...stored, quantity: 400 },
+        180,
+        true,
+        ReceiptPurpose.NEW_LOAN,
+      );
+      const loan = await loansService.apply(await this.as(stored.sellerId), {
+        receiptId,
+        lenderId: WEGRO_LENDER_ID,
+        amount: '10000',
+        termMonths: 3,
+      });
+      await loansService.approve(
+        await this.as(data.people.accounts[0]),
+        loan.id,
+        {
+          amount: '10000',
+          ratePercent: '9',
+          dueDate: this.day(await this.today(), 90),
+          paymentReference: `SEED-LOAN-${randomBytes(4).toString('hex').toUpperCase()}`,
+        },
+      );
     }
     if (open) {
       const today = await this.today();
@@ -1052,11 +1097,11 @@ export class Seeder {
       ).id,
     );
     await this.get(BankListService).loadBundled();
-    const bankId = await this.get(LendersService).ensureBank(
+    const bankId = (this.bankId = await this.get(LendersService).ensureBank(
       operator,
       SAMPLE_BANK.bankCode,
       SAMPLE_BANK.nameBn,
-    );
+    ));
     const [id, role, fullName, phone, nid, dateOfBirth, district, address] =
       data.lenderStaff;
     const participants = this.get(ParticipantsService);

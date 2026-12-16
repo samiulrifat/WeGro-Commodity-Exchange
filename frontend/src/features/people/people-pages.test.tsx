@@ -276,6 +276,68 @@ describe('registering a person', () => {
     expect(screen.getByText('Give them this password in person.')).toBeTruthy();
   });
 
+  it('registers a lender’s staff member at the partner bank chosen', async () => {
+    await signedInAs('super_admin');
+    const sent = fakeServer(({ method, url }) => {
+      if (method === 'GET' && url.pathname === '/api/lenders') {
+        return {
+          body: {
+            data: [
+              { id: 'wegro', kind: 'wegro', name: 'WeGro', nameBn: 'WeGro' },
+              {
+                id: 'bank-1',
+                kind: 'bank',
+                name: 'BANGLADESH KRISHI BANK',
+                nameBn: 'বাংলাদেশ কৃষি ব্যাংক',
+              },
+            ],
+            meta: { page: 1, limit: 100, total: 2, totalPages: 1 },
+          },
+        };
+      }
+      if (method === 'POST' && url.pathname === '/api/participants/check') {
+        return {
+          body: {
+            data: {
+              outcome: 'passed',
+              phoneTaken: false,
+              nidTaken: false,
+              checks: [],
+            },
+          },
+        };
+      }
+      return undefined;
+    });
+    await renderPage(<RegisterPerson />, '/people/new');
+    await userEvent.click(screen.getByRole('button', { name: 'Lender' }));
+    // A bank first: WeGro has no staff of its own.
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    expect(screen.getByText('Choose the bank they work for.')).toBeTruthy();
+    const box = screen.getByLabelText('Works At', { selector: 'input' });
+    await waitFor(() => expect(box.hasAttribute('disabled')).toBe(false));
+    await userEvent.type(box, 'we');
+    expect(screen.queryByRole('option', { name: 'WeGro' })).toBeNull();
+    await userEvent.clear(box);
+    await userEvent.type(box, 'krishi');
+    await userEvent.click(
+      await screen.findByRole('option', { name: 'BANGLADESH KRISHI BANK' }),
+    );
+    await userEvent.click(screen.getByRole('button', { name: 'Next' }));
+    await fillIn();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Check Details' }),
+    );
+    await waitFor(() =>
+      expect(
+        sent.find((x) => x.url.pathname === '/api/participants/check'),
+      ).toBeTruthy(),
+    );
+    expect(
+      sent.find((x) => x.url.pathname === '/api/participants/check')!.body,
+    ).toMatchObject({ role: 'lender', lenderId: 'bank-1' });
+  });
+
   it('stops at taken details, saying which', async () => {
     await signedInAs('admin');
     fakeServer(() => ({

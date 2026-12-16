@@ -3,6 +3,7 @@ import { dashboardApi } from '@/api/generated/dashboard';
 import { hasOfficeDashboard } from '@/app/navigation';
 import { DashboardPage } from '@/features/dashboard/dashboard-page';
 import { MyDashboardPage } from '@/features/dashboard/my-dashboard-page';
+import { LenderDashboardPage } from '@/features/lenders/my-bank';
 import { useAppSelector } from '@/store/hooks';
 
 export const Route = createFileRoute('/_app/dashboard/')({
@@ -11,7 +12,8 @@ export const Route = createFileRoute('/_app/dashboard/')({
   // page's code loads: everyone's home page opens a round trip sooner.
   loader: ({ context: { store } }) => {
     const role = store.getState().session.user?.role;
-    if (!role) return;
+    // A lender's staff see their bank, not the market's queues.
+    if (!role || role === 'lender') return;
     store.dispatch(
       hasOfficeDashboard(role)
         ? dashboardApi.util.prefetch('dashboardGet', undefined, {})
@@ -20,6 +22,7 @@ export const Route = createFileRoute('/_app/dashboard/')({
   },
   component: function Dashboard() {
     const role = useAppSelector((s) => s.session.user!.role);
+    if (role === 'lender') return <LenderDashboardPage />;
     return hasOfficeDashboard(role) ? <DashboardPage /> : <MyDashboardPage />;
   },
 });

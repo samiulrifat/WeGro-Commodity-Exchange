@@ -74,6 +74,18 @@ describe('waiting items in words', () => {
       'Two Accounts Trading Together',
     );
     expect(say('surveillance.open', { rule: 'new-rule' })).toBe('new-rule');
+    // A loan application: how much is asked against how much of what.
+    expect(
+      say('loans.wegro-waiting', {
+        amount: '15000.00',
+        quantity: 400,
+        product: 'Maize, Bogura',
+      }),
+    ).toBe('৳ 15,000 against 400 kg of Maize, Bogura');
+    // A running loan: how much, from whom.
+    expect(say('my-loans.due', { amount: '10000.00', lender: 'WeGro' })).toBe(
+      '৳ 10,000 from WeGro',
+    );
   });
 
   it('uses Bengali words and digits', async () => {
@@ -103,6 +115,32 @@ describe('waiting items in words', () => {
         product: 'Maize, Bogura',
       }),
     ).toContain('Maize, Bogura');
+    // Loans use the Bengali product and lender names, or their own.
+    expect(
+      result.current('loans.wegro-waiting', {
+        amount: '1',
+        quantity: 1,
+        product: 'Maize, Bogura',
+        productBn: 'ভুট্টা, বগুড়া',
+      }),
+    ).toContain('ভুট্টা, বগুড়া');
+    expect(
+      result.current('loans.wegro-waiting', {
+        amount: '1',
+        quantity: 1,
+        product: 'Maize, Bogura',
+      }),
+    ).toContain('Maize, Bogura');
+    expect(
+      result.current('my-loans.due', {
+        amount: '1',
+        lender: 'Krishi Bank',
+        lenderBn: 'কৃষি ব্যাংক',
+      }),
+    ).toContain('কৃষি ব্যাংক');
+    expect(
+      result.current('my-loans.due', { amount: '1', lender: 'Krishi Bank' }),
+    ).toContain('Krishi Bank');
     await applyLanguage('en');
   });
 });
@@ -161,6 +199,14 @@ describe('where a waiting item opens', () => {
     expect(QUEUE_LIST['trade-proofs.refund-due']).toEqual({
       to: '/payments/buyer-payments',
       search: { tab: 'refund-due' },
+    });
+    // Loans open on their own page; a seller's list is the Active tab.
+    expect(itemPath('loans.wegro-waiting', item())).toBe('/loans/x1');
+    expect(itemPath('my-loans.due', item())).toBe('/loans/x1');
+    expect(QUEUE_LIST['loans.wegro-waiting']).toEqual({ to: '/loans' });
+    expect(QUEUE_LIST['my-loans.due']).toEqual({
+      to: '/loans',
+      search: { tab: 'active' },
     });
   });
 });

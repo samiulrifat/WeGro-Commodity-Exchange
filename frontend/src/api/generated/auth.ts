@@ -264,7 +264,8 @@ export type SessionUserDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
@@ -275,6 +276,7 @@ export type SessionUserDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
+    | 'lender'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   /** The language the person chose; null until chosen (English) */
@@ -310,7 +312,8 @@ export type MeResponseDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
@@ -321,6 +324,7 @@ export type MeResponseDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
+    | 'lender'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   fullName: string;
@@ -378,7 +382,8 @@ export type DemoAccountDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   fullName: string;
 };
 export type DemoLoginDto = {
@@ -390,7 +395,8 @@ export type DemoLoginDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
 };
 export type SignUpCodeRequestDto = {
   phone: string;
@@ -473,6 +479,8 @@ export type SignUpDto = {
   address: string;
   /** The language WeGro writes to them in (SMS, the app); English if not given */
   language?: Language;
+  /** The partner bank a lender’s staff member works for; required for the lender role, for good once placed */
+  lenderId?: string;
   roles: ('buyer' | 'seller')[];
   /** The 6 digits from the SMS */
   phoneCode: string;

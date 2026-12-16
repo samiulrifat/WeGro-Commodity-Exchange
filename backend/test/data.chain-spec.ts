@@ -604,13 +604,13 @@ describe('Data tools (node + database)', () => {
         { status: 'disputed', quantity: 500, handed_over: null },
         { status: 'requested', quantity: 1000, handed_over: null },
       ]);
-      // Five deposits, the farmers' seven (one on day 30), and three more:
-      // one waiting for its seller's choice and two pledged for loans.
+      // Five deposits, the farmers' seven (one on day 30), and four more:
+      // one waiting for its seller's choice and three pledged for loans.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
         ),
-      ).toBe(15);
+      ).toBe(16);
       // What each holder chose: every bought part is for sale.
       expect(
         await db.query(
@@ -620,8 +620,19 @@ describe('Data tools (node + database)', () => {
       ).toEqual([
         { purpose: 'for_sale', n: 12 },
         { purpose: 'loan_settlement', n: 1 },
-        { purpose: 'new_loan', n: 1 },
+        { purpose: 'new_loan', n: 2 },
         { purpose: 'not_chosen', n: 1 },
+      ]);
+      // Loans against two of them: an application waiting for the partner
+      // bank, and a WeGro loan Accounts approved, due in three months.
+      expect(
+        await db.query(
+          `SELECT k.kind, l.status, l.amount_asked::int AS asked, l.rate_bps AS "rateBps"
+             FROM loans l JOIN lenders k ON k.id = l.lender_id ORDER BY k.kind`,
+        ),
+      ).toEqual([
+        { kind: 'bank', status: 'applied', asked: 1_500_000, rateBps: null },
+        { kind: 'wegro', status: 'active', asked: 1_000_000, rateBps: 900 },
       ]);
       expect(
         await count(

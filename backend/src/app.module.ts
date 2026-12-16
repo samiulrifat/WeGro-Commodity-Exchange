@@ -29,6 +29,7 @@ import { ProductsModule } from './modules/products/products.module';
 import { OrdersModule } from './modules/orders/orders.module';
 import { PayoutsModule } from './modules/payouts/payouts.module';
 import { LendersModule } from './modules/lenders/lenders.module';
+import { LoansModule } from './modules/loans/loans.module';
 import { ReleasesModule } from './modules/releases/releases.module';
 import { SurveillanceModule } from './modules/surveillance/surveillance.module';
 
@@ -57,6 +58,7 @@ import { SurveillanceModule } from './modules/surveillance/surveillance.module';
     OrdersModule,
     PayoutsModule,
     LendersModule,
+    LoansModule,
     ReleasesModule,
     SurveillanceModule,
     BankListModule,

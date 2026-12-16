@@ -37,6 +37,7 @@ export function recordLink(
           trade: [`/exchange/trades/${s.id}`],
           release: [`/warehouse/collections/${s.id}`],
           'surveillance-alert': [`/surveillance/${s.id}`],
+          loan: [`/loans/${s.id}`],
         } as Record<string, string[]>
       )[s.type] ?? []);
   return places.find((p) => OPEN.has(p) || mayOpen(user, p)) ?? null;

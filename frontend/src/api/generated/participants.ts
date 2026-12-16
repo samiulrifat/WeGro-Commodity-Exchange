@@ -241,7 +241,8 @@ export type ParticipantsListApiArg = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   status?: 'pending' | 'verified' | 'rejected';
   chainState?: 'submitted' | 'confirmed';
   district?: District;
@@ -434,6 +435,11 @@ export type RevocationDto = {
   at: string;
   by?: PersonNameDto | null;
 };
+export type StaffLenderDto = {
+  id: string;
+  name: string;
+  nameBn: string;
+};
 export type ParticipantDetailDto = {
   id: string;
   role:
@@ -444,7 +450,8 @@ export type ParticipantDetailDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -455,6 +462,7 @@ export type ParticipantDetailDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
+    | 'lender'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -484,6 +492,8 @@ export type ParticipantDetailDto = {
   idCheck?: IdCheckDto | null;
   /** Why and when their access was revoked (while it is) */
   revocation?: RevocationDto | null;
+  /** For a lender’s staff: the bank they work for, once placed there */
+  lender?: StaffLenderDto | null;
 };
 export type RegisteredParticipantDto = {
   participant: ParticipantDetailDto;
@@ -566,7 +576,8 @@ export type RegisterParticipantDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   fullName: string;
   phone: string;
   /** 10-digit smart card NID, or the old 13- or 17-digit NID */
@@ -577,6 +588,8 @@ export type RegisterParticipantDto = {
   address: string;
   /** The language WeGro writes to them in (SMS, the app); English if not given */
   language?: Language;
+  /** The partner bank a lender’s staff member works for; required for the lender role, for good once placed */
+  lenderId?: string;
 };
 export type ParticipantSummaryDto = {
   id: string;
@@ -588,7 +601,8 @@ export type ParticipantSummaryDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -599,6 +613,7 @@ export type ParticipantSummaryDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
+    | 'lender'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -671,6 +686,7 @@ export type LedgerParticipantDto = {
         | 'buyer'
         | 'seller'
         | 'inspector'
+        | 'lender'
       )
     | null;
   extraRoles: (
@@ -682,6 +698,7 @@ export type LedgerParticipantDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
+    | 'lender'
   )[];
   account?: string | null;
   detailsHash?: string | null;
@@ -758,7 +775,8 @@ export type DetailChangeSummaryDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */
@@ -777,7 +795,8 @@ export type DetailChangeReviewDto = {
     | 'warehouse'
     | 'buyer'
     | 'seller'
-    | 'inspector';
+    | 'inspector'
+    | 'lender';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */

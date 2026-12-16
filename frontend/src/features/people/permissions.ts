@@ -18,6 +18,7 @@ export function registrableRoles(viewer: Role): readonly Role[] {
         'accounts',
         'auditor',
         'inspector',
+        'lender',
         ...registrableRoles('admin'),
       ];
     case 'admin':

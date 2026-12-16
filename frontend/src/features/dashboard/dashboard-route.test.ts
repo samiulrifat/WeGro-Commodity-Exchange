@@ -21,6 +21,13 @@ describe('the home page’s loader', () => {
     expect(dispatch).not.toHaveBeenCalled();
   });
 
+  it('asks for nothing for a lender’s staff, whose page asks for their bank', async () => {
+    await signedInAs('lender');
+    const dispatch = vi.spyOn(store, 'dispatch');
+    load();
+    expect(dispatch).not.toHaveBeenCalled();
+  });
+
   it('asks for the office’s figures or the person’s own, by role', async () => {
     vi.stubGlobal(
       'fetch',

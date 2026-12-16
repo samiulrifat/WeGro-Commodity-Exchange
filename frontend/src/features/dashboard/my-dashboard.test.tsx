@@ -161,7 +161,7 @@ describe('a trader’s own dashboard', () => {
       'seller',
       mine({
         trading: trading(),
-        deadlines: ['my-receipts.ending', 'my-qcs.to-bring'],
+        deadlines: ['my-receipts.ending', 'my-qcs.to-bring', 'my-loans.due'],
         queues: [
           queue({
             count: 1,
@@ -207,6 +207,18 @@ describe('a trader’s own dashboard', () => {
                 product: 'Maize, Bogura',
                 amount: '17700.00',
                 dueAt: '2026-12-13T06:00:00Z',
+              }),
+            ],
+          }),
+          queue({
+            key: 'my-loans.due',
+            count: 1,
+            oldest: [
+              item('l1', {
+                amount: '10000.00',
+                lender: 'WeGro',
+                lenderBn: 'WeGro',
+                dueOn: '2027-06-30',
               }),
             ],
           }),
@@ -259,6 +271,13 @@ describe('a trader’s own dashboard', () => {
         .getAttribute('href'),
     ).toBe('/exchange/trades/17');
     expect(within(waiting).getByText(/^pay by 13 Dec 2026/)).toBeTruthy();
+    // A running loan shows the amount, the lender and the day to repay by.
+    expect(
+      within(waiting)
+        .getByRole('link', { name: /^৳\s?10,000 from WeGro$/ })
+        .getAttribute('href'),
+    ).toBe('/loans/l1');
+    expect(within(waiting).getByText('repay by 30 Jun 2027')).toBeTruthy();
     expect(within(waiting).getAllByText(/waiting since/)).toHaveLength(1);
     const lists = within(waiting)
       .getAllByRole('link', { name: /Open the List/ })
@@ -268,6 +287,7 @@ describe('a trader’s own dashboard', () => {
       '/warehouse?tab=expiring',
       '/warehouse/quality-checks',
       '/exchange/trades?tab=awaiting',
+      '/loans?tab=active',
     ]);
 
     // The open orders: the latest, and the rest in the list.

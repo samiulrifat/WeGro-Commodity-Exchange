@@ -5,6 +5,7 @@ import { DataSource } from 'typeorm';
 import { ContractsRegistry } from '../src/blockchain/contracts.registry';
 import { uuidToBytes32 } from '../src/blockchain/utils/ids';
 import { WEGRO_LENDER_ID } from '../src/modules/lenders/entities/lender.entity';
+import { LendersService } from '../src/modules/lenders/lenders.service';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Role } from '../src/modules/users/roles';
 import {
@@ -83,8 +84,8 @@ describe('Lenders (node + database)', () => {
   });
 
   it('starts with WeGro, whose place the ledger fixes, and the demo bank with the demo lender', async () => {
-    const list = (await as(t.accounts).get('/lenders').expect(200)).body.data
-      .items as LenderBody[];
+    const list = (await as(t.accounts).get('/lenders').expect(200)).body
+      .data as LenderBody[];
     expect(list[0]).toMatchObject({
       id: WEGRO_LENDER_ID,
       kind: 'wegro',
@@ -123,7 +124,7 @@ describe('Lenders (node + database)', () => {
     expect(added).toMatchObject({
       kind: 'bank',
       bankCode: 10,
-      name: 'AGRANI BANK LTD',
+      name: 'AGRANI BANK LTD.',
       onLedger: true,
       active: true,
     });
@@ -141,7 +142,7 @@ describe('Lenders (node + database)', () => {
         await as(t.auditor)
           .get(`/lenders?q=${encodeURIComponent(q)}`)
           .expect(200)
-      ).body.data.items as LenderBody[];
+      ).body.data as LenderBody[];
       expect(found.map((l) => l.id)).toEqual([added.id]);
     }
   });
@@ -191,7 +192,7 @@ describe('Lenders (node + database)', () => {
     };
     expect(staff.lender).toMatchObject({
       id: added.id,
-      name: 'AGRANI BANK LTD',
+      name: 'AGRANI BANK LTD.',
     });
     const bank = (await as(t.admin).get(`/lenders/${added.id}`).expect(200))
       .body.data as LenderBody;
@@ -209,6 +210,35 @@ describe('Lenders (node + database)', () => {
       .post(`/lenders/${added.id}/staff`, { staffId: seller.id })
       .expect(422)
       .expect((r) => expect(r.body.code).toBe('LENDER_STAFF_ONLY'));
+  });
+
+  it('lets the super admin place one the ledger was too slow to place at registration', async () => {
+    // Placing fails as the ledger would if it had not confirmed them yet.
+    const place = jest
+      .spyOn(chain.app.get(LendersService), 'placeStaff')
+      .mockRejectedValueOnce(new Error('not confirmed yet'));
+    const reg = await as(t.super_admin)
+      .post('/participants', staffMember({ lenderId: added.id }))
+      .expect(201);
+    place.mockRestore();
+    const staff = reg.body.data.participant as {
+      id: string;
+      lender: unknown;
+    };
+    expect(staff.lender).toBeNull();
+    await as(t.admin)
+      .post(`/lenders/${added.id}/staff`, { staffId: staff.id })
+      .expect(403);
+    const bank = (
+      await as(t.super_admin)
+        .post(`/lenders/${added.id}/staff`, { staffId: staff.id })
+        .expect(200)
+    ).body.data as LenderBody;
+    expect(bank.staff.map((s) => s.id)).toContain(staff.id);
+    const person = (
+      await as(t.super_admin).get(`/participants/${staff.id}`).expect(200)
+    ).body.data as { lender: { id: string } | null };
+    expect(person.lender?.id).toBe(added.id);
   });
 
   it('shows a lender’s staff their own bank only, and keeps everyone else out', async () => {
@@ -231,7 +261,7 @@ describe('Lenders (node + database)', () => {
       const v = (
         await as(t.auditor).get(`/audit/verify/lender/${id}`).expect(200)
       ).body.data as { onLedger: boolean; mismatches: string[] };
-      expect(v).toEqual({ onLedger: true, mismatches: [] });
+      expect(v).toMatchObject({ onLedger: true, mismatches: [] });
     }
     // A Bengali name changed behind the ledger is caught.
     await db.query(`UPDATE lenders SET name_bn = 'বদল' WHERE id = $1`, [

@@ -31,6 +31,11 @@ export const HISTORY_TYPES = {
     kind: 'uuid',
     sources: [{ contract: 'LoanBook', keys: ['lenderId'] }],
   },
+  /** A seller's loan application, and the loan once approved, by its id. */
+  loan: {
+    kind: 'uuid',
+    sources: [{ contract: 'LoanBook', keys: ['loanId'] }],
+  },
   /** An order on the book, by its id: its own events, and the trades it made. */
   order: {
     kind: 'uuid',
@@ -74,6 +79,8 @@ export const HISTORY_TYPES = {
         contract: 'WarehouseReceipt',
         keys: ['receiptId', 'parentId', 'childId'],
       },
+      // Loans against it.
+      { contract: 'LoanBook', keys: ['receiptId'] },
     ],
   },
 } as const satisfies Record<string, HistoryType>;

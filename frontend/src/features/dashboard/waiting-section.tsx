@@ -129,15 +129,17 @@ function QueueItem({
   // ends on one.
   const when = item.params.dueAt
     ? t('dashboard.payBy', { when: fmt.dateTime(String(item.params.dueAt)) })
-    : !deadline
-      ? t('dashboard.waitingWhen', { when: fmt.relative(item.since) })
-      : item.params.validUntil
-        ? t('dashboard.goodUntil', {
-            date: fmt.date(String(item.params.validUntil)),
-          })
-        : t('dashboard.endsOn', {
-            date: fmt.date(String(item.params.expiresOn)),
-          });
+    : item.params.dueOn
+      ? t('dashboard.repayBy', { date: fmt.date(String(item.params.dueOn)) })
+      : !deadline
+        ? t('dashboard.waitingWhen', { when: fmt.relative(item.since) })
+        : item.params.validUntil
+          ? t('dashboard.goodUntil', {
+              date: fmt.date(String(item.params.validUntil)),
+            })
+          : t('dashboard.endsOn', {
+              date: fmt.date(String(item.params.expiresOn)),
+            });
   return (
     <div className="grid gap-0.5 text-sm">
       {path && mayOpen(user, path) ? (

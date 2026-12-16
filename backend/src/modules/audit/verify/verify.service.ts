@@ -27,6 +27,13 @@ import { Trade } from '../../orders/entities/trade.entity';
 import { Release } from '../../releases/entities/release.entity';
 import { Lender } from '../../lenders/entities/lender.entity';
 import { lenderHash } from '../../lenders/lenders.service';
+import { Loan } from '../../loans/entities/loan.entity';
+import { LoanStatus } from '../../loans/loans.enums';
+import {
+  applicationFingerprint,
+  loanTermsFingerprint,
+} from '../../loans/loans.service';
+import { bdDayEnd } from '../../../common/time/bd-dates';
 import { User } from '../../users/entities/user.entity';
 import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
 import {
@@ -48,6 +55,16 @@ export interface Verification {
 const QC_STATUS = ['none', 'issued', 'used', 'withdrawn'];
 
 const RECEIPT_STATUS = ['none', 'issued', 'collected', 'sold_out'];
+/** LoanBook's LoanStatus, in the contract's order. */
+const LOAN_STATUS = [
+  'none',
+  'applied',
+  'withdrawn',
+  'declined',
+  'active',
+  'repaid',
+  'defaulted',
+];
 /** OrderBook's TradeStatus, in the contract's order. */
 const TRADE_STATUS = ['none', 'awaiting_payment', 'paid', 'expired'];
 
@@ -70,6 +87,7 @@ export const VERIFY_TYPES = [
   'trade',
   'release',
   'lender',
+  'loan',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -114,6 +132,8 @@ export class VerifyService {
         return this.release(uuid(id));
       case 'lender':
         return this.lender(uuid(id));
+      case 'loan':
+        return this.loan(uuid(id));
     }
   }
 
@@ -138,6 +158,40 @@ export class VerifyService {
       'staff',
       true,
       placed.every((p) => p.toLowerCase() === uuidToBytes32(id).toLowerCase()),
+    );
+    return m.done();
+  }
+
+  /**
+   * A loan: what was applied for and the terms (fingerprints), the figures
+   * and status the ledger keeps, and that the receipt is held while it is open.
+   */
+  private async loan(id: string): Promise<Verification> {
+    const l = await this.row(Loan, { id });
+    const c = await this.c('LoanBook').getLoan(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    m.fingerprint(applicationFingerprint(l), l.detailsHash, c.detailsHash);
+    m.check('status', l.status, LOAN_STATUS[Number(c.status)]);
+    m.check('receiptId', l.receiptId, c.receiptId);
+    m.check('borrower', uuidToBytes32(l.borrowerId), c.borrower);
+    m.check('lenderId', uuidToBytes32(l.lenderId), c.lenderId);
+    if (l.termsHash) {
+      m.fingerprint(
+        loanTermsFingerprint(l, l.paymentRefHash ?? ''),
+        l.termsHash,
+        c.termsHash,
+        'terms',
+      );
+      m.check('amount', l.amount ?? 0n, c.amount);
+      m.check('rateBps', BigInt(l.rateBps ?? 0), c.rateBps);
+      m.check('dueAt', BigInt(l.dueOn ? bdDayEnd(l.dueOn) : 0), c.dueAt);
+    }
+    const open = [LoanStatus.APPLIED, LoanStatus.ACTIVE].includes(l.status);
+    m.check(
+      'pledged',
+      open,
+      await this.c('WarehouseReceipt').pledged(l.receiptId),
     );
     return m.done();
   }
@@ -194,7 +248,17 @@ export class VerifyService {
     while (intake.parentId) {
       intake = await this.row(WarehouseReceipt, { id: intake.parentId });
     }
-    m.fingerprint(intakeFingerprint(intake), r.detailsHash, c.detailsHash);
+    // Deposited by the seller on its QC, whoever holds it now (a lender may, on default).
+    const qc = intake.qualityCheckId
+      ? await this.dataSource
+          .getRepository(QualityCheck)
+          .findOneBy({ id: intake.qualityCheckId })
+      : null;
+    m.fingerprint(
+      intakeFingerprint(intake, qc?.sellerId ?? intake.ownerId),
+      r.detailsHash,
+      c.detailsHash,
+    );
     m.check('status', r.status, RECEIPT_STATUS[Number(c.status)]);
     m.check('quantity', BigInt(r.quantity), c.quantity);
     m.check('owner', uuidToBytes32(r.ownerId), c.owner);

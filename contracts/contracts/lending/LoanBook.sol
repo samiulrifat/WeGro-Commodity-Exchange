@@ -4,6 +4,7 @@ pragma solidity ^0.8.28;
 import {AccessGuarded} from "../access/AccessGuarded.sol";
 import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
+import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 
 /// @title LoanBook
 /// @notice Who lends against warehouse receipts. WeGro is a lender from the
@@ -12,6 +13,14 @@ import {Roles} from "../access/Roles.sol";
 /// good. A lender's id is also its ledger account, which can hold crop it
 /// takes. A partner bank made inactive takes no new applications; what it
 /// already lent carries on.
+///
+/// A seller applies to a lender against a New Loan receipt, which is held
+/// (pledged) for it: one application or loan per receipt at a time. The
+/// seller may withdraw while it waits. The lender decides: Accounts for
+/// WeGro, a bank's own staff for that bank. Approving records the amount,
+/// the yearly rate and when it falls due; the money moves outside the
+/// exchange. Marked repaid, the receipt is For Sale again; not repaid by
+/// the due moment, the lender may claim the whole receipt.
 contract LoanBook is AccessGuarded {
     /// @notice WeGro's id as a lender: shaped as the platform's ids are (a
     /// uuid, 00000000-0000-4000-8000-000000000001, left-padded), so it can own
@@ -31,10 +40,61 @@ contract LoanBook is AccessGuarded {
     /// @notice The lender each lender staff member works for; zero = none.
     mapping(bytes32 staffId => bytes32 lenderId) public lenderOf;
 
+    enum LoanStatus {
+        None,
+        Applied,
+        Withdrawn,
+        Declined,
+        Active,
+        Repaid,
+        Defaulted
+    }
+
+    struct Loan {
+        bytes32 receiptId;
+        bytes32 borrower;
+        bytes32 lenderId;
+        /// @notice Fingerprint of the application (amount asked, term, note).
+        bytes32 detailsHash;
+        /// @notice Fingerprint of the approval (its terms and payment reference).
+        bytes32 termsHash;
+        /// @notice Lent, in poisha; 0 until approved.
+        uint128 amount;
+        /// @notice Yearly interest, in basis points.
+        uint32 rateBps;
+        /// @notice From this moment the loan is overdue and may be claimed.
+        uint64 dueAt;
+        LoanStatus status;
+    }
+
+    /// @notice The receipt contract loans are held against.
+    WarehouseReceipt public immutable receipts;
+    mapping(bytes32 loanId => Loan) private _loans;
+
     event LenderAdded(bytes32 indexed lenderId, bytes32 detailsHash, bytes32 addedBy);
     event LenderUpdated(bytes32 indexed lenderId, bytes32 detailsHash);
     event LenderActiveSet(bytes32 indexed lenderId, bool active);
     event LenderStaffSet(bytes32 indexed staffId, bytes32 indexed lenderId);
+    event LoanApplied(
+        bytes32 indexed loanId,
+        bytes32 indexed receiptId,
+        bytes32 indexed lenderId,
+        bytes32 borrower,
+        bytes32 detailsHash
+    );
+    event LoanWithdrawn(bytes32 indexed loanId, bytes32 indexed receiptId);
+    event LoanDeclined(bytes32 indexed loanId, bytes32 indexed receiptId, bytes32 reasonHash, bytes32 by);
+    event LoanApproved(
+        bytes32 indexed loanId,
+        bytes32 indexed receiptId,
+        uint128 amount,
+        uint32 rateBps,
+        uint64 dueAt,
+        bytes32 termsHash,
+        bytes32 by
+    );
+    event LoanRepaid(bytes32 indexed loanId, bytes32 indexed receiptId, bytes32 by);
+    event LoanDefaulted(bytes32 indexed loanId, bytes32 indexed receiptId, bytes32 indexed lenderId, bytes32 by);
 
     error ZeroValue();
     error LenderExists(bytes32 lenderId);
@@ -43,8 +103,18 @@ contract LoanBook is AccessGuarded {
     error LenderUnchanged(bytes32 lenderId);
     error NotLenderStaff(bytes32 staffId);
     error StaffAlreadyPlaced(bytes32 staffId, bytes32 lenderId);
+    error LenderInactive(bytes32 lenderId);
+    error LoanExists(bytes32 loanId);
+    error LoanNotFound(bytes32 loanId);
+    error WrongLoanStatus(bytes32 loanId, LoanStatus status);
+    error NotBorrower(address account);
+    error NotLenderSide(address account, bytes32 lenderId);
+    error InvalidTerms();
+    error NotDueYet(bytes32 loanId, uint64 dueAt);
 
-    constructor(AccessRegistry registry_) AccessGuarded(registry_) {
+    constructor(AccessRegistry registry_, WarehouseReceipt receipts_) AccessGuarded(registry_) {
+        if (address(receipts_) == address(0)) revert ZeroValue();
+        receipts = receipts_;
         _lenders[WEGRO] = Lender({detailsHash: keccak256("WeGro"), active: true, addedAt: uint64(block.timestamp)});
         emit LenderAdded(WEGRO, keccak256("WeGro"), Roles.SUPER_ADMIN_ID);
     }
@@ -85,6 +155,96 @@ contract LoanBook is AccessGuarded {
         emit LenderStaffSet(staffId, lenderId);
     }
 
+    // --- Loans ---
+
+    /// @notice The holder of a New Loan receipt, a verified seller, asks an
+    /// active lender for a loan against it.
+    function applyForLoan(bytes32 loanId, bytes32 receiptId, bytes32 lenderId, bytes32 detailsHash) external {
+        if (loanId == bytes32(0) || detailsHash == bytes32(0)) revert ZeroValue();
+        if (_loans[loanId].status != LoanStatus.None) revert LoanExists(loanId);
+        bytes32 borrower = registry.participantOf(msg.sender);
+        if (
+            borrower == bytes32(0) || receipts.getReceipt(receiptId).owner != borrower
+                || !registry.isVerifiedAs(borrower, Roles.SELLER)
+        ) revert NotBorrower(msg.sender);
+        Lender storage l = _lenders[lenderId];
+        if (l.addedAt == 0) revert LenderNotFound(lenderId);
+        if (!l.active) revert LenderInactive(lenderId);
+        receipts.pledge(receiptId);
+        _loans[loanId] = Loan({
+            receiptId: receiptId,
+            borrower: borrower,
+            lenderId: lenderId,
+            detailsHash: detailsHash,
+            termsHash: bytes32(0),
+            amount: 0,
+            rateBps: 0,
+            dueAt: 0,
+            status: LoanStatus.Applied
+        });
+        emit LoanApplied(loanId, receiptId, lenderId, borrower, detailsHash);
+    }
+
+    /// @notice The seller takes back an application still waiting.
+    function withdrawLoan(bytes32 loanId) external {
+        Loan storage loan = _inStatus(loanId, LoanStatus.Applied);
+        if (registry.participantOf(msg.sender) != loan.borrower) revert NotBorrower(msg.sender);
+        loan.status = LoanStatus.Withdrawn;
+        receipts.releasePledge(loan.receiptId, false);
+        emit LoanWithdrawn(loanId, loan.receiptId);
+    }
+
+    /// @notice The lender turns an application down, with a reason.
+    function declineLoan(bytes32 loanId, bytes32 reasonHash) external {
+        if (reasonHash == bytes32(0)) revert ZeroValue();
+        Loan storage loan = _inStatus(loanId, LoanStatus.Applied);
+        bytes32 by = _lenderSide(loan.lenderId);
+        loan.status = LoanStatus.Declined;
+        receipts.releasePledge(loan.receiptId, false);
+        emit LoanDeclined(loanId, loan.receiptId, reasonHash, by);
+    }
+
+    /// @notice The lender approves: the amount lent (poisha), the yearly rate
+    /// (basis points), when it falls due, and the approval's fingerprint.
+    function approveLoan(bytes32 loanId, uint128 amount, uint32 rateBps, uint64 dueAt, bytes32 termsHash)
+        external
+    {
+        Loan storage loan = _inStatus(loanId, LoanStatus.Applied);
+        bytes32 by = _lenderSide(loan.lenderId);
+        if (amount == 0 || rateBps > 10_000 || dueAt <= block.timestamp || termsHash == bytes32(0)) {
+            revert InvalidTerms();
+        }
+        loan.amount = amount;
+        loan.rateBps = rateBps;
+        loan.dueAt = dueAt;
+        loan.termsHash = termsHash;
+        loan.status = LoanStatus.Active;
+        emit LoanApproved(loanId, loan.receiptId, amount, rateBps, dueAt, termsHash, by);
+    }
+
+    /// @notice The lender says the loan is repaid: the receipt is For Sale again.
+    function markRepaid(bytes32 loanId) external {
+        Loan storage loan = _inStatus(loanId, LoanStatus.Active);
+        bytes32 by = _lenderSide(loan.lenderId);
+        loan.status = LoanStatus.Repaid;
+        receipts.releasePledge(loan.receiptId, true);
+        emit LoanRepaid(loanId, loan.receiptId, by);
+    }
+
+    /// @notice Not repaid by the due moment, the lender takes the whole receipt.
+    function claimDefault(bytes32 loanId) external {
+        Loan storage loan = _inStatus(loanId, LoanStatus.Active);
+        bytes32 by = _lenderSide(loan.lenderId);
+        if (block.timestamp < loan.dueAt) revert NotDueYet(loanId, loan.dueAt);
+        loan.status = LoanStatus.Defaulted;
+        receipts.seize(loan.receiptId, loan.lenderId);
+        emit LoanDefaulted(loanId, loan.receiptId, loan.lenderId, by);
+    }
+
+    function getLoan(bytes32 loanId) external view returns (Loan memory) {
+        return _loans[loanId];
+    }
+
     function getLender(bytes32 lenderId) external view returns (Lender memory) {
         return _lenders[lenderId];
     }
@@ -92,6 +252,26 @@ contract LoanBook is AccessGuarded {
     /// @notice Whether `id` is a lender's ledger account (WeGro or a partner bank).
     function isLender(bytes32 id) external view returns (bool) {
         return _lenders[id].addedAt != 0;
+    }
+
+    /// @dev A loan in `status`.
+    function _inStatus(bytes32 loanId, LoanStatus status) private view returns (Loan storage loan) {
+        loan = _loans[loanId];
+        if (loan.status == LoanStatus.None) revert LoanNotFound(loanId);
+        if (loan.status != status) revert WrongLoanStatus(loanId, loan.status);
+    }
+
+    /// @dev Who decides for `lenderId`: Accounts (or the super admin, who
+    /// holds every office power) for WeGro; a bank's own verified staff for it.
+    function _lenderSide(bytes32 lenderId) private view returns (bytes32 by) {
+        if (lenderId == WEGRO) {
+            if (!_hasRole(Roles.ACCOUNTS)) revert NotLenderSide(msg.sender, lenderId);
+            return _callerId();
+        }
+        by = registry.participantOf(msg.sender);
+        if (by == bytes32(0) || lenderOf[by] != lenderId || !registry.isVerifiedAs(by, Roles.LENDER)) {
+            revert NotLenderSide(msg.sender, lenderId);
+        }
     }
 
     /// @dev A partner bank: added, and not WeGro (whose terms the ledger fixes).

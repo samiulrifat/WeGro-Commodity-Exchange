@@ -121,8 +121,8 @@ describe('Blockchain layer (node + database)', () => {
   });
 
   describe('deployment', () => {
-    it('loaded and verified all four contracts on the configured chain', async () => {
-      expect(contracts.all()).toHaveLength(4);
+    it('loaded and verified all five contracts on the configured chain', async () => {
+      expect(contracts.all()).toHaveLength(5);
       const codes = await Promise.all(
         contracts.addresses().map((a) => contracts.provider.getCode(a)),
       );

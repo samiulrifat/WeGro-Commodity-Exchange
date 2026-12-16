@@ -9,12 +9,14 @@ export default buildModule("PlatformModule", (m) => {
   const productRegistry = m.contract("ProductRegistry", [registry, warehouseReceipt]);
   const orderBook = m.contract("OrderBook", [registry, warehouseReceipt, productRegistry]);
   // Who lends against receipts: WeGro, and the partner banks the super admin adds.
-  const loanBook = m.contract("LoanBook", [registry]);
+  const loanBook = m.contract("LoanBook", [registry, warehouseReceipt]);
 
   // Receipts are issued for standard products registered there.
   m.call(warehouseReceipt, "setProductRegistry", [productRegistry], { from: superAdmin });
   // The order book holds receipts' kilograms for asks and splits them on a trade.
-  m.call(warehouseReceipt, "setLinkedContract", [orderBook, true], { from: superAdmin });
+  m.call(warehouseReceipt, "setLinkedContract", [orderBook, true], { from: superAdmin, id: "linkOrderBook" });
+  // The loan book holds New Loan receipts for loans, and hands a defaulted one to its lender.
+  m.call(warehouseReceipt, "setLinkedContract", [loanBook, true], { from: superAdmin, id: "linkLoanBook" });
 
   return { registry, warehouseReceipt, productRegistry, orderBook, loanBook };
 });

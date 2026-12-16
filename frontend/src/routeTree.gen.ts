@@ -17,6 +17,7 @@ import { Route as RegisterRouteImport } from './routes/register'
 import { Route as SignInRouteImport } from './routes/sign-in'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppAccountRouteImport } from './routes/_app/account'
+import { Route as AppBankRouteImport } from './routes/_app/bank'
 import { Route as AppNotificationsRouteImport } from './routes/_app/notifications'
 import { Route as AppStatusRouteImport } from './routes/_app/status'
 import { Route as PricesIndexRouteImport } from './routes/prices/index'
@@ -26,6 +27,8 @@ import { Route as AppAuditLogRouteImport } from './routes/_app/audit/log'
 import { Route as AppCatalogIndexRouteImport } from './routes/_app/catalog/index'
 import { Route as AppDashboardIndexRouteImport } from './routes/_app/dashboard/index'
 import { Route as AppExchangeIndexRouteImport } from './routes/_app/exchange/index'
+import { Route as AppLoansIndexRouteImport } from './routes/_app/loans/index'
+import { Route as AppLoansLoanIdRouteImport } from './routes/_app/loans/$loanId'
 import { Route as AppPaymentsAccountsRouteImport } from './routes/_app/payments/accounts'
 import { Route as AppPaymentsBuyerPaymentsRouteImport } from './routes/_app/payments/buyer-payments'
 import { Route as AppPaymentsSellerPayoutsRouteImport } from './routes/_app/payments/seller-payouts'
@@ -57,6 +60,8 @@ import { Route as AppExchangeTradesIndexRouteImport } from './routes/_app/exchan
 import { Route as AppExchangeTradesTradeIdRouteImport } from './routes/_app/exchange/trades/$tradeId'
 import { Route as AppPeopleChangesIndexRouteImport } from './routes/_app/people/changes/index'
 import { Route as AppPeopleChangesChangeIdRouteImport } from './routes/_app/people/changes/$changeId'
+import { Route as AppPeopleLendersIndexRouteImport } from './routes/_app/people/lenders/index'
+import { Route as AppPeopleLendersLenderIdRouteImport } from './routes/_app/people/lenders/$lenderId'
 import { Route as AppSystemJobsIndexRouteImport } from './routes/_app/system/jobs/index'
 import { Route as AppSystemJobsNameRouteImport } from './routes/_app/system/jobs/$name'
 import { Route as AppWarehouseCollectionsIndexRouteImport } from './routes/_app/warehouse/collections/index'
@@ -105,6 +110,11 @@ const AppAccountRoute = AppAccountRouteImport.update({
   path: '/account',
   getParentRoute: () => AppRoute,
 } as any)
+const AppBankRoute = AppBankRouteImport.update({
+  id: '/bank',
+  path: '/bank',
+  getParentRoute: () => AppRoute,
+} as any)
 const AppNotificationsRoute = AppNotificationsRouteImport.update({
   id: '/notifications',
   path: '/notifications',
@@ -148,6 +158,16 @@ const AppDashboardIndexRoute = AppDashboardIndexRouteImport.update({
 const AppExchangeIndexRoute = AppExchangeIndexRouteImport.update({
   id: '/exchange/',
   path: '/exchange/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLoansIndexRoute = AppLoansIndexRouteImport.update({
+  id: '/loans/',
+  path: '/loans/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppLoansLoanIdRoute = AppLoansLoanIdRouteImport.update({
+  id: '/loans/$loanId',
+  path: '/loans/$loanId',
   getParentRoute: () => AppRoute,
 } as any)
 const AppPaymentsAccountsRoute = AppPaymentsAccountsRouteImport.update({
@@ -310,6 +330,17 @@ const AppPeopleChangesChangeIdRoute =
     path: '/people/changes/$changeId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppPeopleLendersIndexRoute = AppPeopleLendersIndexRouteImport.update({
+  id: '/people/lenders/',
+  path: '/people/lenders/',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppPeopleLendersLenderIdRoute =
+  AppPeopleLendersLenderIdRouteImport.update({
+    id: '/people/lenders/$lenderId',
+    path: '/people/lenders/$lenderId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppSystemJobsIndexRoute = AppSystemJobsIndexRouteImport.update({
   id: '/system/jobs/',
   path: '/system/jobs/',
@@ -364,11 +395,13 @@ export interface FileRoutesByFullPath {
   '/register': typeof RegisterRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AppAccountRoute
+  '/bank': typeof AppBankRoute
   '/notifications': typeof AppNotificationsRoute
   '/status': typeof AppStatusRoute
   '/prices/$code': typeof PricesCodeRoute
   '/prices/': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
+  '/loans/$loanId': typeof AppLoansLoanIdRoute
   '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
@@ -385,6 +418,7 @@ export interface FileRoutesByFullPath {
   '/catalog/': typeof AppCatalogIndexRoute
   '/dashboard/': typeof AppDashboardIndexRoute
   '/exchange/': typeof AppExchangeIndexRoute
+  '/loans/': typeof AppLoansIndexRoute
   '/people/': typeof AppPeopleIndexRoute
   '/surveillance/': typeof AppSurveillanceIndexRoute
   '/system/': typeof AppSystemIndexRoute
@@ -397,6 +431,7 @@ export interface FileRoutesByFullPath {
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
+  '/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
@@ -408,6 +443,7 @@ export interface FileRoutesByFullPath {
   '/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades/': typeof AppExchangeTradesIndexRoute
   '/people/changes/': typeof AppPeopleChangesIndexRoute
+  '/people/lenders/': typeof AppPeopleLendersIndexRoute
   '/system/jobs/': typeof AppSystemJobsIndexRoute
   '/warehouse/collections/': typeof AppWarehouseCollectionsIndexRoute
   '/warehouse/quality-checks/': typeof AppWarehouseQualityChecksIndexRoute
@@ -420,12 +456,14 @@ export interface FileRoutesByTo {
   '/register': typeof RegisterRoute
   '/sign-in': typeof SignInRoute
   '/account': typeof AppAccountRoute
+  '/bank': typeof AppBankRoute
   '/notifications': typeof AppNotificationsRoute
   '/status': typeof AppStatusRoute
   '/prices/$code': typeof PricesCodeRoute
   '/': typeof AppIndexRoute
   '/prices': typeof PricesIndexRoute
   '/audit/log': typeof AppAuditLogRoute
+  '/loans/$loanId': typeof AppLoansLoanIdRoute
   '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
@@ -442,6 +480,7 @@ export interface FileRoutesByTo {
   '/catalog': typeof AppCatalogIndexRoute
   '/dashboard': typeof AppDashboardIndexRoute
   '/exchange': typeof AppExchangeIndexRoute
+  '/loans': typeof AppLoansIndexRoute
   '/people': typeof AppPeopleIndexRoute
   '/surveillance': typeof AppSurveillanceIndexRoute
   '/system': typeof AppSystemIndexRoute
@@ -454,6 +493,7 @@ export interface FileRoutesByTo {
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
+  '/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
@@ -465,6 +505,7 @@ export interface FileRoutesByTo {
   '/exchange/orders': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades': typeof AppExchangeTradesIndexRoute
   '/people/changes': typeof AppPeopleChangesIndexRoute
+  '/people/lenders': typeof AppPeopleLendersIndexRoute
   '/system/jobs': typeof AppSystemJobsIndexRoute
   '/warehouse/collections': typeof AppWarehouseCollectionsIndexRoute
   '/warehouse/quality-checks': typeof AppWarehouseQualityChecksIndexRoute
@@ -479,12 +520,14 @@ export interface FileRoutesById {
   '/register': typeof RegisterRoute
   '/sign-in': typeof SignInRoute
   '/_app/account': typeof AppAccountRoute
+  '/_app/bank': typeof AppBankRoute
   '/_app/notifications': typeof AppNotificationsRoute
   '/_app/status': typeof AppStatusRoute
   '/prices/$code': typeof PricesCodeRoute
   '/_app/': typeof AppIndexRoute
   '/prices/': typeof PricesIndexRoute
   '/_app/audit/log': typeof AppAuditLogRoute
+  '/_app/loans/$loanId': typeof AppLoansLoanIdRoute
   '/_app/payments/accounts': typeof AppPaymentsAccountsRoute
   '/_app/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/_app/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
@@ -501,6 +544,7 @@ export interface FileRoutesById {
   '/_app/catalog/': typeof AppCatalogIndexRoute
   '/_app/dashboard/': typeof AppDashboardIndexRoute
   '/_app/exchange/': typeof AppExchangeIndexRoute
+  '/_app/loans/': typeof AppLoansIndexRoute
   '/_app/people/': typeof AppPeopleIndexRoute
   '/_app/surveillance/': typeof AppSurveillanceIndexRoute
   '/_app/system/': typeof AppSystemIndexRoute
@@ -513,6 +557,7 @@ export interface FileRoutesById {
   '/_app/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/_app/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
   '/_app/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
+  '/_app/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/_app/system/jobs/$name': typeof AppSystemJobsNameRoute
   '/_app/warehouse/collections/$releaseId': typeof AppWarehouseCollectionsReleaseIdRoute
   '/_app/warehouse/quality-checks/$qcId': typeof AppWarehouseQualityChecksQcIdRoute
@@ -524,6 +569,7 @@ export interface FileRoutesById {
   '/_app/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/_app/exchange/trades/': typeof AppExchangeTradesIndexRoute
   '/_app/people/changes/': typeof AppPeopleChangesIndexRoute
+  '/_app/people/lenders/': typeof AppPeopleLendersIndexRoute
   '/_app/system/jobs/': typeof AppSystemJobsIndexRoute
   '/_app/warehouse/collections/': typeof AppWarehouseCollectionsIndexRoute
   '/_app/warehouse/quality-checks/': typeof AppWarehouseQualityChecksIndexRoute
@@ -539,11 +585,13 @@ export interface FileRouteTypes {
     | '/register'
     | '/sign-in'
     | '/account'
+    | '/bank'
     | '/notifications'
     | '/status'
     | '/prices/$code'
     | '/prices/'
     | '/audit/log'
+    | '/loans/$loanId'
     | '/payments/accounts'
     | '/payments/buyer-payments'
     | '/payments/seller-payouts'
@@ -560,6 +608,7 @@ export interface FileRouteTypes {
     | '/catalog/'
     | '/dashboard/'
     | '/exchange/'
+    | '/loans/'
     | '/people/'
     | '/surveillance/'
     | '/system/'
@@ -572,6 +621,7 @@ export interface FileRouteTypes {
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
     | '/people/changes/$changeId'
+    | '/people/lenders/$lenderId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
     | '/warehouse/quality-checks/$qcId'
@@ -583,6 +633,7 @@ export interface FileRouteTypes {
     | '/exchange/orders/'
     | '/exchange/trades/'
     | '/people/changes/'
+    | '/people/lenders/'
     | '/system/jobs/'
     | '/warehouse/collections/'
     | '/warehouse/quality-checks/'
@@ -595,12 +646,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/sign-in'
     | '/account'
+    | '/bank'
     | '/notifications'
     | '/status'
     | '/prices/$code'
     | '/'
     | '/prices'
     | '/audit/log'
+    | '/loans/$loanId'
     | '/payments/accounts'
     | '/payments/buyer-payments'
     | '/payments/seller-payouts'
@@ -617,6 +670,7 @@ export interface FileRouteTypes {
     | '/catalog'
     | '/dashboard'
     | '/exchange'
+    | '/loans'
     | '/people'
     | '/surveillance'
     | '/system'
@@ -629,6 +683,7 @@ export interface FileRouteTypes {
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
     | '/people/changes/$changeId'
+    | '/people/lenders/$lenderId'
     | '/system/jobs/$name'
     | '/warehouse/collections/$releaseId'
     | '/warehouse/quality-checks/$qcId'
@@ -640,6 +695,7 @@ export interface FileRouteTypes {
     | '/exchange/orders'
     | '/exchange/trades'
     | '/people/changes'
+    | '/people/lenders'
     | '/system/jobs'
     | '/warehouse/collections'
     | '/warehouse/quality-checks'
@@ -653,12 +709,14 @@ export interface FileRouteTypes {
     | '/register'
     | '/sign-in'
     | '/_app/account'
+    | '/_app/bank'
     | '/_app/notifications'
     | '/_app/status'
     | '/prices/$code'
     | '/_app/'
     | '/prices/'
     | '/_app/audit/log'
+    | '/_app/loans/$loanId'
     | '/_app/payments/accounts'
     | '/_app/payments/buyer-payments'
     | '/_app/payments/seller-payouts'
@@ -675,6 +733,7 @@ export interface FileRouteTypes {
     | '/_app/catalog/'
     | '/_app/dashboard/'
     | '/_app/exchange/'
+    | '/_app/loans/'
     | '/_app/people/'
     | '/_app/surveillance/'
     | '/_app/system/'
@@ -687,6 +746,7 @@ export interface FileRouteTypes {
     | '/_app/exchange/products/$code'
     | '/_app/exchange/trades/$tradeId'
     | '/_app/people/changes/$changeId'
+    | '/_app/people/lenders/$lenderId'
     | '/_app/system/jobs/$name'
     | '/_app/warehouse/collections/$releaseId'
     | '/_app/warehouse/quality-checks/$qcId'
@@ -698,6 +758,7 @@ export interface FileRouteTypes {
     | '/_app/exchange/orders/'
     | '/_app/exchange/trades/'
     | '/_app/people/changes/'
+    | '/_app/people/lenders/'
     | '/_app/system/jobs/'
     | '/_app/warehouse/collections/'
     | '/_app/warehouse/quality-checks/'
@@ -774,6 +835,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppAccountRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/bank': {
+      id: '/_app/bank'
+      path: '/bank'
+      fullPath: '/bank'
+      preLoaderRoute: typeof AppBankRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/notifications': {
       id: '/_app/notifications'
       path: '/notifications'
@@ -835,6 +903,20 @@ declare module '@tanstack/react-router' {
       path: '/exchange'
       fullPath: '/exchange/'
       preLoaderRoute: typeof AppExchangeIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/loans/': {
+      id: '/_app/loans/'
+      path: '/loans'
+      fullPath: '/loans/'
+      preLoaderRoute: typeof AppLoansIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/loans/$loanId': {
+      id: '/_app/loans/$loanId'
+      path: '/loans/$loanId'
+      fullPath: '/loans/$loanId'
+      preLoaderRoute: typeof AppLoansLoanIdRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/payments/accounts': {
@@ -1054,6 +1136,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppPeopleChangesChangeIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/people/lenders/': {
+      id: '/_app/people/lenders/'
+      path: '/people/lenders'
+      fullPath: '/people/lenders/'
+      preLoaderRoute: typeof AppPeopleLendersIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/people/lenders/$lenderId': {
+      id: '/_app/people/lenders/$lenderId'
+      path: '/people/lenders/$lenderId'
+      fullPath: '/people/lenders/$lenderId'
+      preLoaderRoute: typeof AppPeopleLendersLenderIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/system/jobs/': {
       id: '/_app/system/jobs/'
       path: '/system/jobs'
@@ -1115,10 +1211,12 @@ declare module '@tanstack/react-router' {
 
 interface AppRouteChildren {
   AppAccountRoute: typeof AppAccountRoute
+  AppBankRoute: typeof AppBankRoute
   AppNotificationsRoute: typeof AppNotificationsRoute
   AppStatusRoute: typeof AppStatusRoute
   AppIndexRoute: typeof AppIndexRoute
   AppAuditLogRoute: typeof AppAuditLogRoute
+  AppLoansLoanIdRoute: typeof AppLoansLoanIdRoute
   AppPaymentsAccountsRoute: typeof AppPaymentsAccountsRoute
   AppPaymentsBuyerPaymentsRoute: typeof AppPaymentsBuyerPaymentsRoute
   AppPaymentsSellerPayoutsRoute: typeof AppPaymentsSellerPayoutsRoute
@@ -1134,6 +1232,7 @@ interface AppRouteChildren {
   AppCatalogIndexRoute: typeof AppCatalogIndexRoute
   AppDashboardIndexRoute: typeof AppDashboardIndexRoute
   AppExchangeIndexRoute: typeof AppExchangeIndexRoute
+  AppLoansIndexRoute: typeof AppLoansIndexRoute
   AppPeopleIndexRoute: typeof AppPeopleIndexRoute
   AppSurveillanceIndexRoute: typeof AppSurveillanceIndexRoute
   AppSystemIndexRoute: typeof AppSystemIndexRoute
@@ -1146,6 +1245,7 @@ interface AppRouteChildren {
   AppExchangeProductsCodeRoute: typeof AppExchangeProductsCodeRoute
   AppExchangeTradesTradeIdRoute: typeof AppExchangeTradesTradeIdRoute
   AppPeopleChangesChangeIdRoute: typeof AppPeopleChangesChangeIdRoute
+  AppPeopleLendersLenderIdRoute: typeof AppPeopleLendersLenderIdRoute
   AppSystemJobsNameRoute: typeof AppSystemJobsNameRoute
   AppWarehouseCollectionsReleaseIdRoute: typeof AppWarehouseCollectionsReleaseIdRoute
   AppWarehouseQualityChecksQcIdRoute: typeof AppWarehouseQualityChecksQcIdRoute
@@ -1157,6 +1257,7 @@ interface AppRouteChildren {
   AppExchangeOrdersIndexRoute: typeof AppExchangeOrdersIndexRoute
   AppExchangeTradesIndexRoute: typeof AppExchangeTradesIndexRoute
   AppPeopleChangesIndexRoute: typeof AppPeopleChangesIndexRoute
+  AppPeopleLendersIndexRoute: typeof AppPeopleLendersIndexRoute
   AppSystemJobsIndexRoute: typeof AppSystemJobsIndexRoute
   AppWarehouseCollectionsIndexRoute: typeof AppWarehouseCollectionsIndexRoute
   AppWarehouseQualityChecksIndexRoute: typeof AppWarehouseQualityChecksIndexRoute
@@ -1165,10 +1266,12 @@ interface AppRouteChildren {
 
 const AppRouteChildren: AppRouteChildren = {
   AppAccountRoute: AppAccountRoute,
+  AppBankRoute: AppBankRoute,
   AppNotificationsRoute: AppNotificationsRoute,
   AppStatusRoute: AppStatusRoute,
   AppIndexRoute: AppIndexRoute,
   AppAuditLogRoute: AppAuditLogRoute,
+  AppLoansLoanIdRoute: AppLoansLoanIdRoute,
   AppPaymentsAccountsRoute: AppPaymentsAccountsRoute,
   AppPaymentsBuyerPaymentsRoute: AppPaymentsBuyerPaymentsRoute,
   AppPaymentsSellerPayoutsRoute: AppPaymentsSellerPayoutsRoute,
@@ -1184,6 +1287,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCatalogIndexRoute: AppCatalogIndexRoute,
   AppDashboardIndexRoute: AppDashboardIndexRoute,
   AppExchangeIndexRoute: AppExchangeIndexRoute,
+  AppLoansIndexRoute: AppLoansIndexRoute,
   AppPeopleIndexRoute: AppPeopleIndexRoute,
   AppSurveillanceIndexRoute: AppSurveillanceIndexRoute,
   AppSystemIndexRoute: AppSystemIndexRoute,
@@ -1196,6 +1300,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExchangeProductsCodeRoute: AppExchangeProductsCodeRoute,
   AppExchangeTradesTradeIdRoute: AppExchangeTradesTradeIdRoute,
   AppPeopleChangesChangeIdRoute: AppPeopleChangesChangeIdRoute,
+  AppPeopleLendersLenderIdRoute: AppPeopleLendersLenderIdRoute,
   AppSystemJobsNameRoute: AppSystemJobsNameRoute,
   AppWarehouseCollectionsReleaseIdRoute: AppWarehouseCollectionsReleaseIdRoute,
   AppWarehouseQualityChecksQcIdRoute: AppWarehouseQualityChecksQcIdRoute,
@@ -1207,6 +1312,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExchangeOrdersIndexRoute: AppExchangeOrdersIndexRoute,
   AppExchangeTradesIndexRoute: AppExchangeTradesIndexRoute,
   AppPeopleChangesIndexRoute: AppPeopleChangesIndexRoute,
+  AppPeopleLendersIndexRoute: AppPeopleLendersIndexRoute,
   AppSystemJobsIndexRoute: AppSystemJobsIndexRoute,
   AppWarehouseCollectionsIndexRoute: AppWarehouseCollectionsIndexRoute,
   AppWarehouseQualityChecksIndexRoute: AppWarehouseQualityChecksIndexRoute,

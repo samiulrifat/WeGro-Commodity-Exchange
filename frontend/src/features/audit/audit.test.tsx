@@ -364,6 +364,8 @@ describe('audit helpers', () => {
       trade: '/exchange/trades/x',
       product: '/catalog/products/x',
       release: '/warehouse/collections/x',
+      lender: '/people/lenders/x',
+      loan: '/loans/x',
       unknown: null,
     };
     for (const [type, path] of Object.entries(pagesBy))

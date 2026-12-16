@@ -14,6 +14,7 @@ import {
   mayOpen,
   NAV,
   navFor,
+  onPage,
   type Role,
 } from './navigation';
 
@@ -50,6 +51,7 @@ describe('navigation', () => {
       inspector: '/dashboard',
       buyer: '/dashboard',
       seller: '/dashboard',
+      lender: '/dashboard',
     });
     for (const role of Object.keys(NAV) as Role[]) {
       expect(hasOfficeDashboard(role)).toBe(
@@ -64,6 +66,7 @@ describe('navigation', () => {
       'dashboard',
       'exchange',
       'myReceipts',
+      'myLoans',
       'catalog',
     ]);
     expect(labels('warehouse')).toEqual(['dashboard', 'receipts', 'catalog']);
@@ -119,6 +122,35 @@ describe('navigation', () => {
       expect(exchange(role)).toBeUndefined();
     }
     expect(labels('accounts')).not.toContain('people');
+    // A lender's staff see their bank's loans and their bank, nothing of the market.
+    expect(labels('lender')).toEqual(['dashboard', 'loans', 'myBank']);
+    // Loans: a seller's own; every one for the office; never a buyer's.
+    for (const role of [
+      'super_admin',
+      'admin',
+      'accounts',
+      'auditor',
+    ] as const) {
+      expect(labels(role)).toContain('loans');
+    }
+    for (const role of ['buyer', 'warehouse', 'inspector'] as const) {
+      expect(NAV[role].some((n) => n.area === 'loans')).toBe(false);
+    }
+    // The lenders are with the people, for the office and the auditors.
+    const people = (role: Role) =>
+      NAV[role].find((n) => n.area === 'people')?.pages?.map((page) => page.to);
+    for (const role of ['super_admin', 'admin', 'auditor'] as const) {
+      expect(people(role)).toContain('/people/lenders');
+    }
+    expect(people('auditor')).toEqual(['/people', '/people/lenders']);
+  });
+
+  it('opens only the start of a section of one page', () => {
+    const bank = NAV.lender.find((n) => n.area === 'bank')!;
+    expect(onPage(bank, 'bank', '/people/lenders')).toBe(false);
+    expect(
+      onPage({ area: 'people', label: 'people' }, 'people', '/people'),
+    ).toBe(true);
   });
 
   it('lists each area once per role, and uses every area somewhere', () => {
@@ -283,6 +315,7 @@ describe('market surveillance', () => {
       'seller',
       'warehouse',
       'inspector',
+      'lender',
     ] as const) {
       expect(pages(r)).toBeUndefined();
     }
@@ -367,6 +400,7 @@ describe('someone with several roles', () => {
       'dashboard',
       'exchange',
       'warehouse',
+      'loans',
       'catalog',
     ]);
     expect(new Set(areas(both)).size).toBe(areas(both).length);

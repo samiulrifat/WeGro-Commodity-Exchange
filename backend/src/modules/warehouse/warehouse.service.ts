@@ -846,6 +846,19 @@ export class WarehouseService {
         code: ErrorCode.PURPOSE_LOAN_SELLERS_ONLY,
       });
     }
+    const [loan] = await this.receipts.manager.query<unknown[]>(
+      `SELECT 1 FROM "loans"
+        WHERE "receipt_id" = $1 AND "status" IN ('submitted', 'applied', 'active')
+        LIMIT 1`,
+      [id],
+    );
+    if (loan) {
+      throw new ConflictException({
+        message:
+          'This receipt is held for a loan: it stays a New Loan until the loan is closed',
+        code: ErrorCode.LOAN_OPEN,
+      });
+    }
     const [held] = await this.receipts.manager.query<
       Array<{
         orders: string | null;
@@ -954,7 +967,12 @@ export class WarehouseService {
     const root = row.parentId
       ? await this.receipts.findOneBy({ id: row.parentId })
       : row;
-    if (!root || intakeFingerprint(root) !== onChain.detailsHash) return none;
+    if (
+      !root ||
+      intakeFingerprint(root, await this.depositorOf(root)) !==
+        onChain.detailsHash
+    )
+      return none;
 
     const [site, product] = await Promise.all([
       this.sites.findOneBy({ id: row.siteId }),
@@ -1135,6 +1153,14 @@ export class WarehouseService {
       });
     }
     return receipt;
+  }
+
+  /** Who brought the crop in: the seller on its QC (its holder may have changed). */
+  private async depositorOf(root: WarehouseReceipt): Promise<string> {
+    const qc = root.qualityCheckId
+      ? await this.qualityChecks.findOneBy({ id: root.qualityCheckId })
+      : null;
+    return qc?.sellerId ?? root.ownerId;
   }
 
   private async load(id: string): Promise<WarehouseReceipt> {
@@ -1468,12 +1494,14 @@ export function intakeFingerprint(
     | 'intakeDate'
     | 'notes'
   >,
+  /** Who deposited it, when that is no longer its holder (a lender that took it on default). */
+  depositorId: string = r.ownerId,
 ): string {
   return fingerprint('warehouse.intake', {
     v: 5,
     receiptId: r.id,
     qualityCheckId: r.qualityCheckId,
-    sellerId: r.ownerId,
+    sellerId: depositorId,
     siteId: r.siteId,
     produceCode: r.produceCode,
     productCode: r.productCode,

@@ -141,6 +141,9 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 releaseId => Release) private _releases;
     /// @notice What each receipt's crop is for, as its holder chose.
     mapping(bytes32 receiptId => Purpose) public purposeOf;
+    /// @notice New Loan receipts a linked contract (the loan book) holds for
+    /// a loan applied for or open: their holder can't change what they are for.
+    mapping(bytes32 receiptId => bool) public pledged;
 
     event SiteRegistered(bytes32 indexed siteId, bytes32 detailsHash);
     event SiteUpdated(bytes32 indexed siteId, bytes32 detailsHash);
@@ -230,6 +233,8 @@ contract WarehouseReceipt is AccessGuarded {
     error NotForSale(bytes32 receiptId, Purpose purpose);
     error PurposeNotAllowed(bytes32 receiptId, Purpose from, Purpose to);
     error PartsHeld(bytes32 receiptId, uint256 locked, uint256 releasing);
+    error ReceiptPledged(bytes32 receiptId);
+    error NotPledged(bytes32 receiptId);
 
     constructor(AccessRegistry registry_) AccessGuarded(registry_) {}
 
@@ -436,12 +441,53 @@ contract WarehouseReceipt is AccessGuarded {
             ? purpose != Purpose.NotChosen
             : from == Purpose.ForSale ? loan : from == Purpose.NewLoan && purpose == Purpose.ForSale;
         if (!allowed) revert PurposeNotAllowed(receiptId, from, purpose);
+        if (pledged[receiptId]) revert ReceiptPledged(receiptId);
         if (loan && !registry.isVerifiedAs(holder, Roles.SELLER)) revert NotASeller(holder);
         uint256 locked = lockedQuantity[receiptId];
         uint256 releasing = releasingQuantity[receiptId];
         if (locked != 0 || releasing != 0) revert PartsHeld(receiptId, locked, releasing);
         purposeOf[receiptId] = purpose;
         emit PurposeChosen(receiptId, holder, purpose);
+    }
+
+    // --- Loans ---
+
+    /// @notice A linked contract (the loan book) holds an issued New Loan
+    /// receipt for a loan, one loan at a time.
+    function pledge(bytes32 receiptId) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage r = _existing(receiptId);
+        if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
+        Purpose p = purposeOf[receiptId];
+        if (p != Purpose.NewLoan) revert PurposeNotAllowed(receiptId, p, Purpose.NewLoan);
+        if (pledged[receiptId]) revert ReceiptPledged(receiptId);
+        pledged[receiptId] = true;
+    }
+
+    /// @notice A linked contract lets a pledged receipt go: with the loan
+    /// repaid it is For Sale again; an application turned down or withdrawn
+    /// leaves it New Loan.
+    function releasePledge(bytes32 receiptId, bool backToSale) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        if (!pledged[receiptId]) revert NotPledged(receiptId);
+        pledged[receiptId] = false;
+        if (backToSale) {
+            purposeOf[receiptId] = Purpose.ForSale;
+            emit PurposeChosen(receiptId, _receipts[receiptId].owner, Purpose.ForSale);
+        }
+    }
+
+    /// @notice A linked contract hands a pledged receipt, all of it, to the
+    /// lender of a loan not repaid in time.
+    function seize(bytes32 receiptId, bytes32 to) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        if (!pledged[receiptId]) revert NotPledged(receiptId);
+        if (to == bytes32(0)) revert InvalidRecipient(to);
+        pledged[receiptId] = false;
+        Receipt storage r = _receipts[receiptId];
+        bytes32 from = r.owner;
+        r.owner = to;
+        emit ReceiptTransferred(receiptId, from, to, msg.sender);
     }
 
     // --- Transfers ---

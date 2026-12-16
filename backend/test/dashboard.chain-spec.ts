@@ -32,6 +32,7 @@ const ALL_QUEUES = [
   'trade-proofs.pending',
   'trade-proofs.refund-due',
   'payouts.to-pay',
+  'loans.wegro-waiting',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -222,13 +223,14 @@ describe('Dashboard (node + database)', () => {
 
   it('lists every queue the admin acts on, oldest first, with names', async () => {
     const d = await dashboard(t.admin);
-    // Every queue but the auditors' surveillance alerts.
+    // Every queue but the auditors' surveillance alerts and Accounts' own.
     expect(d.queues.map((q: Queue) => q.key)).toEqual(
       ALL_QUEUES.filter(
         (k) =>
           k !== 'surveillance.open' &&
           !k.startsWith('trade-proofs.') &&
-          !k.startsWith('payouts.'),
+          !k.startsWith('payouts.') &&
+          !k.startsWith('loans.'),
       ),
     );
     const people = queue(d, 'participants.pending');
@@ -263,12 +265,13 @@ describe('Dashboard (node + database)', () => {
   it('tailors the queues to each role', async () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
-    // Accounts checks buyers' payments and refunds, and pays sellers out;
-    // no payment waits now.
+    // Accounts checks buyers' payments and refunds, pays sellers out and
+    // decides WeGro's loan applications; no payment waits now.
     expect(await keys(t.accounts)).toEqual([
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
+      'loans.wegro-waiting',
     ]);
     expect(
       queue(await dashboard(t.accounts), 'trade-proofs.pending').count,
@@ -369,11 +372,13 @@ describe('Dashboard (node + database)', () => {
         'my-collections.at-gate',
         'my-receipts.to-choose',
         'my-receipts.ending',
+        'my-loans.due',
         'my-qcs.to-bring',
       ]);
       expect(d.deadlines).toEqual([
         'my-trades.to-pay',
         'my-receipts.ending',
+        'my-loans.due',
         'my-qcs.to-bring',
       ]);
       // Nothing of theirs to pay for.

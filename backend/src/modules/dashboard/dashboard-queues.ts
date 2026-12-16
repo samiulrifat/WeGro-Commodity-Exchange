@@ -1,4 +1,5 @@
 import { poishaToTaka } from '../../blockchain/utils/money';
+import { WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
 import { Role, STAFF_ROLES } from '../users/roles';
 
 /** Roles with a dashboard. */
@@ -62,6 +63,9 @@ const FINAL_PAYABLE = `t.total - (t.total * COALESCE(t.commission_bps, 0) + 5000
 
 /** Accepted for a trade that lapsed, and not yet paid back. */
 const REFUND_DUE = `pp.status = 'accepted' AND pp.refunded_at IS NULL AND t.status = 'expired'`;
+
+/** Applications to WeGro waiting for a decision (ix_loans_lender). */
+const WEGRO_WAITING = `l.lender_id = '${WEGRO_LENDER_ID}' AND l.status = 'applied'`;
 
 const ADMIN = [Role.ADMIN];
 const ACCOUNTS = [Role.ACCOUNTS];
@@ -144,6 +148,24 @@ const QUEUES: QueueDef[] = [
                      'productBn', p.name_bn, 'amount', (${FINAL_PAYABLE})::text) AS params
               FROM trades t JOIN products p ON p.code = t.product_code
              WHERE ${TO_PAY_OUT} ORDER BY t.paid_at, t.id LIMIT 5`,
+  },
+  {
+    // Oldest first: WeGro's applications waiting for Accounts to decide.
+    key: 'loans.wegro-waiting',
+    title: 'Loan Applications to WeGro',
+    actionBy: 'accounts',
+    roles: ACCOUNTS,
+    count: `SELECT COUNT(*) AS n FROM loans l WHERE ${WEGRO_WAITING}`,
+    items: `SELECT l.id::text AS id, p.name AS title, s.name AS detail,
+                   l.borrower_id AS person_id, l.created_at AS since,
+                   json_build_object('quantity', r.quantity, 'product', p.name,
+                     'productBn', p.name_bn, 'site', s.name, 'amount', l.amount_asked::text,
+                     'termMonths', l.term_months) AS params
+              FROM loans l
+              JOIN warehouse_receipts r ON r.id = l.receipt_id
+              JOIN products p ON p.code = r.product_code
+              JOIN warehouse_sites s ON s.id = r.site_id
+             WHERE ${WEGRO_WAITING} ORDER BY l.created_at, l.id LIMIT 5`,
   },
   {
     key: 'bank-accounts.pending',

@@ -65,6 +65,12 @@ const TITLES: Readonly<Record<string, string>> = {
   LenderUpdated: 'Lender details changed',
   LenderActiveSet: 'Lender taken off or back on for new loans',
   LenderStaffSet: 'Staff member placed at a lender',
+  LoanApplied: 'Seller applied for a loan: the receipt is held for it',
+  LoanWithdrawn: 'Seller withdrew the application: the receipt is free',
+  LoanDeclined: 'Lender declined the application: the receipt is free',
+  LoanApproved: 'Lender approved the loan',
+  LoanRepaid: 'Lender marked the loan repaid: the crop is For Sale again',
+  LoanDefaulted: 'Not repaid by the due date: the lender took the receipt',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */
@@ -74,7 +80,7 @@ export const SYSTEM_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /** Amounts in poisha, shown as taka. */
-const MONEY = new Set(['price', 'total']);
+const MONEY = new Set(['price', 'total', 'amount']);
 /** Ledger seconds, shown as ISO times. */
 const TIMES = new Set(['expiresAt', 'newExpiresAt', 'dueAt']);
 /** Short readable codes kept as bytes32. */
@@ -99,6 +105,7 @@ export const PARTY_KEYS: ReadonlySet<string> = new Set([
   'setBy',
   'pausedBy',
   'resumedBy',
+  'borrower',
 ]);
 
 /** OrderBook's enums, in the contract's order. */

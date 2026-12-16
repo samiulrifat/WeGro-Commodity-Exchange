@@ -70,6 +70,25 @@ export function useItemText() {
             : str(p, 'product'),
           amount: fmt.taka(str(p, 'amount')),
         });
+      // An application: how much is asked against how much of what.
+      case 'loans.wegro-waiting':
+        return t('dashboard.item.loan', {
+          amount: fmt.taka(str(p, 'amount')),
+          quantity: t('collect.kg', {
+            quantity: fmt.number(str(p, 'quantity')),
+          }),
+          product: bengali
+            ? str(p, 'productBn') || str(p, 'product')
+            : str(p, 'product'),
+        });
+      // A running loan: how much, from whom.
+      case 'my-loans.due':
+        return t('dashboard.item.loanDue', {
+          amount: fmt.taka(str(p, 'amount')),
+          lender: bengali
+            ? str(p, 'lenderBn') || str(p, 'lender')
+            : str(p, 'lender'),
+        });
       // Crop at a site: how much of which product, and where.
       default:
         return t('dashboard.item.crop', {

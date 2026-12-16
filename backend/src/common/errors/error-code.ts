@@ -149,6 +149,28 @@ export enum ErrorCode {
   LEDGER_MISMATCH = 'LEDGER_MISMATCH',
   /** Blockchain node unavailable */
   LEDGER_UNAVAILABLE = 'LEDGER_UNAVAILABLE',
+  /** Someone else is deciding this application */
+  LOAN_DECIDING = 'LOAN_DECIDING',
+  /** The due date must be after today */
+  LOAN_DUE_DATE_PAST = 'LOAN_DUE_DATE_PAST',
+  /** This lender is not taking new loan applications */
+  LOAN_LENDER_INACTIVE = 'LOAN_LENDER_INACTIVE',
+  /** Only the seller who applied can withdraw an application */
+  LOAN_NOT_BORROWER = 'LOAN_NOT_BORROWER',
+  /** A default can be claimed only after the due date has passed */
+  LOAN_NOT_DUE = 'LOAN_NOT_DUE',
+  /** This loan could not be found */
+  LOAN_NOT_FOUND = 'LOAN_NOT_FOUND',
+  /** Only the lender's own staff decide its loans */
+  LOAN_NOT_LENDER_SIDE = 'LOAN_NOT_LENDER_SIDE',
+  /** This receipt is held for a loan: it stays a New Loan until the loan is closed */
+  LOAN_OPEN = 'LOAN_OPEN',
+  /** Only an issued receipt chosen for a New Loan can be borrowed against */
+  LOAN_RECEIPT_NOT_NEW_LOAN = 'LOAN_RECEIPT_NOT_NEW_LOAN',
+  /** This receipt already has a loan or an application waiting */
+  LOAN_RECEIPT_TAKEN = 'LOAN_RECEIPT_TAKEN',
+  /** This loan is {status} */
+  LOAN_WRONG_STATUS = 'LOAN_WRONG_STATUS',
   /** Lot {highest} still holds crop: the site needs at least {highest} lots */
   LOTS_IN_USE = 'LOTS_IN_USE',
   /** A lot must be a whole number of price units */

@@ -40,6 +40,7 @@ export const en = {
     buyer: 'Buyer',
     auditor: 'Auditor',
     seller: 'Seller',
+    lender: 'Lender',
   },
   /** By the code the API uses. */
   districts: {
@@ -198,6 +199,33 @@ export const en = {
       DATABASE_UNAVAILABLE: 'The database cannot be reached right now.',
       LEDGER_UNAVAILABLE:
         'The ledger cannot be reached right now. Try again shortly.',
+      LENDER_BANK_TAKEN: 'This bank is already a lender.',
+      LENDER_BANK_UNKNOWN: 'This bank is not on the bank list.',
+      LENDER_NOT_A_BANK:
+        'WeGro’s place as a lender is fixed: only partner banks change.',
+      LENDER_NOT_FOUND: 'This lender could not be found.',
+      LENDER_STAFF_NEEDS_BANK:
+        'A lender’s staff member works for a partner bank: choose which.',
+      LENDER_STAFF_ONLY:
+        'Only someone registered as a lender’s staff member works for a bank.',
+      LENDER_STAFF_PLACED: 'This staff member already works for a bank.',
+      LOAN_DECIDING: 'Someone else is deciding this application.',
+      LOAN_DUE_DATE_PAST: 'The due date must be after today.',
+      LOAN_LENDER_INACTIVE: 'This lender is not taking new loan applications.',
+      LOAN_NOT_BORROWER:
+        'Only the seller who applied can withdraw an application.',
+      LOAN_NOT_DUE:
+        'A default can be claimed only after the due date has passed.',
+      LOAN_NOT_FOUND: 'This loan could not be found.',
+      LOAN_NOT_LENDER_SIDE: 'Only the lender’s own staff decide its loans.',
+      LOAN_OPEN:
+        'This receipt is held for a loan: it stays a New Loan until the loan is closed.',
+      LOAN_RECEIPT_NOT_NEW_LOAN:
+        'Only an issued receipt chosen for a New Loan can be borrowed against.',
+      LOAN_RECEIPT_TAKEN:
+        'This receipt already has a loan or an application waiting.',
+      LOAN_WRONG_STATUS:
+        'This loan has moved on: refresh to see where it stands.',
       LEDGER_FAILED: 'The ledger could not record this. Please try again.',
       READ_MODEL_UPDATE_FAILED:
         'Saved on the ledger; it will appear here shortly. Don’t do it again.',
@@ -547,6 +575,32 @@ export const en = {
         body: '{{description}}',
       },
     },
+    loan: {
+      applied: {
+        title: 'A seller applied for a loan of {{amount, taka}}',
+        body: 'For {{termMonths, number}} months',
+      },
+      withdrawn: {
+        title:
+          'The seller withdrew their application for {{amountAsked, taka}} to {{lender}}',
+      },
+      declined: {
+        title: '{{lender}} declined your application for {{amountAsked, taka}}',
+        body: '{{reason}}',
+      },
+      approved: {
+        title:
+          '{{lender}} approved a loan of {{amount, taka}}, due {{dueOn, date}}',
+      },
+      repaid: {
+        title:
+          'Your loan from {{lender}} was marked repaid: the crop is For Sale again',
+      },
+      defaulted: {
+        title:
+          'Your loan from {{lender}} was not repaid by its due date: the lender took the receipt',
+      },
+    },
     commission: {
       'rate-set': {
         title:
@@ -684,6 +738,7 @@ export const en = {
       registerPerson: 'New Registration',
       detailChanges: 'Detail Change Requests',
       bankDetails: 'Bank Details Verification',
+      lenders: 'Lenders',
       units: 'Units',
       produce: 'Produce',
       products: 'Products',
@@ -713,6 +768,9 @@ export const en = {
       scheduledJobs: 'Scheduled Jobs',
     },
     status: 'Registration Status',
+    myBank: 'My Bank',
+    loans: 'Loans',
+    myLoans: 'My Loans',
     account: 'My Account',
     notifications: 'Notifications',
   },
@@ -1231,6 +1289,169 @@ export const en = {
     proofs: 'Payment Proofs',
     sendText:
       'Accounts checks it against the bank statement. While it is under review, your deadline is on hold.',
+  },
+  lenders: {
+    intro:
+      'WeGro and the partner banks that lend against crop in store. Each bank’s staff work for that bank alone.',
+    search: 'Bank name, in English or Bengali',
+    noMatch: 'No lenders match.',
+    add: 'Add Bank',
+    addText:
+      'Pick the bank from the bank list: its name comes with it. Add the name people read in Bengali.',
+    added: 'Bank added as a lender.',
+    nameBn: 'Name in Bengali',
+    nameBnHint: 'Shown to those using the app in Bengali.',
+    nameBnNeeded: 'Write the bank’s name in Bengali.',
+    rename: 'Change Bengali Name',
+    renameTitle: 'Change the Bengali Name',
+    renameText: 'The English name stays as the bank list has it: {{name}}.',
+    renamed: 'Bengali name changed.',
+    active: 'Taking New Loans',
+    inactive: 'Not Taking New Loans',
+    deactivate: 'Stop New Loans',
+    activate: 'Take New Loans Again',
+    deactivateTitle: 'Stop new loans at {{name}}?',
+    deactivateText:
+      'The bank takes no new loan applications. Its loans already made carry on.',
+    activateTitle: 'Let {{name}} take new loans again?',
+    activateText: 'The bank takes new loan applications again.',
+    deactivated: 'The bank takes no new loans.',
+    activated: 'The bank takes new loans again.',
+    wegroText: 'WeGro’s own lending, run by Accounts.',
+    byAccounts: 'Accounts acts for WeGro',
+    holds: 'Crop Held',
+    holdings: '{{receipts, number}} receipts, {{kg, number}} kg',
+    staff: 'Staff',
+    staffCount_one: '{{count, number}} person',
+    staffCount_other: '{{count, number}} people',
+    back: 'All Lenders',
+    worksAt: 'Works At',
+    worksAtHint:
+      'A lender’s staff member works for one bank, for good, and decides only that bank’s loans.',
+    chooseBank: 'Choose a partner bank',
+    noBanks: 'No partner banks yet: add one under Lenders.',
+    bankNeeded: 'Choose the bank they work for.',
+    notPlacedYet: 'Not placed at a bank yet.',
+    place: 'Place at This Bank',
+    placeTitle: 'Place {{name}} at this bank?',
+    placeText: 'This is for good: they will work for this bank alone.',
+    placed: 'Placed at the bank.',
+    mineIntro: 'Your bank: its staff, and the crop it holds.',
+    dashboardIntro: 'Where you work, and what your bank holds.',
+    youWorkAt: 'You work at',
+    openMine: 'Open My Bank',
+    notPlaced: 'You are not placed at a bank yet',
+    notPlacedText: 'The super admin places you at the bank you work for.',
+  },
+  loans: {
+    intro: {
+      seller:
+        'Loans against your crop in store: apply to WeGro or a partner bank with a New Loan receipt. The receipt is held while the lender decides and while the loan runs; repaid, the crop is For Sale again.',
+      lender:
+        'Your bank’s loan applications and loans. You see each applicant’s ID details and crop; approve or decline, then mark the loan repaid or, after its due date, take the receipt.',
+      office:
+        'Every loan against receipts. Accounts decides WeGro’s; each partner bank’s staff decide that bank’s.',
+    },
+    tabs: 'Loans by Status',
+    tab: { waiting: 'Waiting', active: 'Running', closed: 'Closed' },
+    none: {
+      waiting: 'No applications waiting',
+      active: 'No loans running',
+      closed: 'No closed loans',
+    },
+    noMatch: 'No loans match.',
+    search: 'Borrower’s name, mobile number or NID; lender; crop',
+    searchMine: 'Lender or crop',
+    status: {
+      submitted: 'Being Recorded',
+      applied: 'Waiting',
+      withdrawn: 'Withdrawn',
+      declined: 'Declined',
+      active: 'Running',
+      repaid: 'Repaid',
+      defaulted: 'Defaulted',
+    },
+    against: '{{kg}} kg of {{product}} at {{site}}',
+    amountAsked: 'Amount Asked',
+    term: 'Term',
+    months_one: '{{count, number}} month',
+    months_other: '{{count, number}} months',
+    rate: 'Interest',
+    ratePerYear: '{{rate}}% a year',
+    amountDueOn: 'Due on {{date}}',
+    amountLent: 'Amount Lent',
+    interest: 'Interest to the Due Date',
+    dueGuide:
+      'Simple interest on the amount lent, from the day it was lent to the due date: a guide. The money is repaid outside the exchange.',
+    terms: 'Terms',
+    back: 'All Loans',
+    title: 'Loan from {{lender}}',
+    appliedOn: 'Applied on {{at}}',
+    application: 'Application',
+    receipt: 'Receipt {{number}}',
+    note: 'Note',
+    reason: 'Reason',
+    borrower: 'Borrower',
+    approvedBy: 'Approved by {{name}} on {{at}}',
+    declinedBy: 'Declined by {{name}} on {{at}}',
+    closed: {
+      withdrawn: 'Withdrawn by the seller on {{at}}',
+      repaid: 'Marked repaid by {{name}} on {{at}}',
+      defaulted: 'Taken on default by {{name}} on {{at}}',
+    },
+    next: 'What Happens Next',
+    withdraw: 'Withdraw Application',
+    withdrawTitle: 'Withdraw this application?',
+    withdrawText:
+      'The lender will not decide it. Your receipt is free again, still for a New Loan.',
+    withdrawn: 'Application withdrawn.',
+    approve: 'Approve Loan',
+    approveTitle: 'Approve the loan',
+    approveText:
+      'The seller asked for {{amount}} for {{months}} months. Pay them outside the exchange, then record what was lent and its reference here.',
+    approved: 'Loan approved.',
+    decline: 'Decline',
+    declineTitle: 'Decline this application?',
+    declineText: 'The seller is told the reason. Their receipt is free again.',
+    declined: 'Application declined.',
+    markRepaid: 'Mark Repaid',
+    repaidTitle: 'Was the loan repaid?',
+    repaidText:
+      'Mark it repaid once the seller has paid it back. Their crop goes back to For Sale.',
+    repaid: 'Loan marked repaid.',
+    claimDefault: 'Claim on Default',
+    defaultTitle: 'Take the receipt on default?',
+    defaultText:
+      'The loan was not repaid by its due date. Your bank takes the whole receipt: {{kg}} kg. This cannot be undone.',
+    defaulted: 'The receipt is now your bank’s.',
+    defaultFrom: 'If it is not repaid, a default may be claimed from {{date}}.',
+    lender: 'Lender',
+    lenderNeeded: 'Choose whom to apply to.',
+    termMonths: 'Term in Months',
+    monthsRule: 'Enter whole months, 1 to 60.',
+    monthsHint: 'How long you need the money for.',
+    ratePercent: 'Interest Rate (% a Year)',
+    rateRule: 'Enter a rate from 0 to 100, with at most two decimal places.',
+    rateHint: 'Simple interest a year, e.g. 12.',
+    dueDate: 'Due Date',
+    dueDateNeeded: 'Choose the due date.',
+    dueDateHint:
+      'Repaid by the end of this day; a default may be claimed from the next.',
+    paymentReference: 'Payment Reference',
+    referenceHint:
+      'The reference of the money paid to the seller; it can be used only once.',
+    apply: 'Apply for a Loan',
+    applyTitle: 'Apply for a loan against this receipt',
+    applyText:
+      'The receipt is held for your application until the lender decides or you withdraw it.',
+    applied: 'Application sent to the lender.',
+    card: 'Loan',
+    cardText: 'This crop is for a New Loan: apply to WeGro or a partner bank.',
+    held: 'This receipt is held for a loan.',
+    from: 'Loan from {{lender}}',
+    waitingTitle_one: '{{count, number}} Application Waiting',
+    waitingTitle_other: '{{count, number}} Applications Waiting',
+    openAll: 'Open All Loans',
   },
   paymentAccounts: {
     intro:
@@ -2063,6 +2284,8 @@ export const en = {
       order: 'Order',
       trade: 'Trade',
       release: 'Collection',
+      lender: 'Lender',
+      loan: 'Loan',
     },
     verify: {
       title: 'Ledger Check',
@@ -2512,6 +2735,8 @@ export const en = {
         ending: 'Your Receipts Whose Term Ends Soon',
       },
       'my-qcs': { 'to-bring': 'Your QCs to Take to the Warehouse' },
+      loans: { 'wegro-waiting': 'Loan Applications to WeGro' },
+      'my-loans': { due: 'Your Loans Due Soon' },
       'site-qcs': { 'to-take-in': 'QCs Waiting to Be Taken In' },
       'site-collections': { 'to-hand-over': 'Collections to Hand Over' },
       'site-receipts': {
@@ -2527,6 +2752,7 @@ export const en = {
     openAllMore_other: 'Open the List ({{n}} more)',
     waitingWhen: 'waiting since {{when}}',
     payBy: 'pay by {{when}}',
+    repayBy: 'repay by {{date}}',
     endsOn: 'term ends {{date}}',
     goodUntil: 'good until {{date}}',
     item: {
@@ -2538,6 +2764,8 @@ export const en = {
       releaseDisputed: '{{quantity}} at {{site}}',
       crop: '{{quantity}} of {{product}} at {{site}}',
       trade: '{{quantity}} of {{product}} for {{amount}}',
+      loan: '{{amount}} against {{quantity}} of {{product}}',
+      loanDue: '{{amount}} from {{lender}}',
     },
     my: {
       trades: 'Trades',

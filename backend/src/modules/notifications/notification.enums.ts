@@ -88,6 +88,18 @@ export enum NotificationKind {
   PAYOUT_PAID = 'payout.paid',
   /** To the seller: Accounts added an Other Cost to a trade's payout. */
   PAYOUT_COST_ADDED = 'payout.cost-added',
+  /** To the lender's side: a seller applied for a loan against a receipt. */
+  LOAN_APPLIED = 'loan.applied',
+  /** To the lender's side: the seller withdrew their application. */
+  LOAN_WITHDRAWN = 'loan.withdrawn',
+  /** To the seller (and the lender's side): the application was declined, with the reason. */
+  LOAN_DECLINED = 'loan.declined',
+  /** To the seller (and the lender's side): the loan was approved. */
+  LOAN_APPROVED = 'loan.approved',
+  /** To the seller (and the lender's side): the loan was marked repaid; the crop is For Sale again. */
+  LOAN_REPAID = 'loan.repaid',
+  /** To the seller (and the lender's side): the lender took the receipt on default. */
+  LOAN_DEFAULTED = 'loan.defaulted',
   /** To Accounts and admins: the super admin changed WeGro's commission rate. */
   COMMISSION_RATE_SET = 'commission.rate-set',
   /** To auditors: a market surveillance rule raised an alert to review. */

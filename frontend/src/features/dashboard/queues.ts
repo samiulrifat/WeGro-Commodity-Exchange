@@ -6,6 +6,7 @@ export const QUEUE_KEYS = [
   'trade-proofs.pending',
   'trade-proofs.refund-due',
   'payouts.to-pay',
+  'loans.wegro-waiting',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -15,6 +16,7 @@ export const QUEUE_KEYS = [
   'my-collections.at-gate',
   'my-receipts.to-choose',
   'my-receipts.ending',
+  'my-loans.due',
   'my-qcs.to-bring',
   // At an operator's site.
   'site-qcs.to-take-in',
@@ -47,6 +49,8 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
     search: { tab: 'refund-due' },
   },
   'payouts.to-pay': { to: '/payments/seller-payouts' },
+  'loans.wegro-waiting': { to: '/loans' },
+  'my-loans.due': { to: '/loans', search: { tab: 'active' } },
   'my-trades.to-pay': { to: '/exchange/trades', search: { tab: 'awaiting' } },
   'participants.pending': { to: '/people/pending' },
   'bank-accounts.pending': { to: '/people/bank-details' },
@@ -81,6 +85,9 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     // A payout is made on its trade's page.
     case 'payouts.to-pay':
       return `/exchange/trades/${String(item.params.tradeId)}`;
+    case 'loans.wegro-waiting':
+    case 'my-loans.due':
+      return `/loans/${item.id}`;
     case 'participants.pending':
     case 'bank-accounts.pending':
       return item.person ? `/people/${item.person.id}` : null;
