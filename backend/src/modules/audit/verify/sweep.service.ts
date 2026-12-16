@@ -56,6 +56,7 @@ const RECORDS: Readonly<Record<VerifyType, { sql: string; start: string }>> = {
   release: keyset('releases', 'id', 'uuid', `status <> 'submitted'`),
   lender: keyset('lenders', 'id', 'uuid', 'on_ledger'),
   loan: keyset('loans', 'id', 'uuid', `status <> 'submitted'`),
+  settlement: keyset('loan_settlements', 'id', 'uuid', `status <> 'submitted'`),
 };
 
 /**

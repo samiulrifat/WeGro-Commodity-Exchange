@@ -100,6 +100,10 @@ export enum NotificationKind {
   LOAN_REPAID = 'loan.repaid',
   /** To the seller (and the lender's side): the lender took the receipt on default. */
   LOAN_DEFAULTED = 'loan.defaulted',
+  /** To the seller: WeGro took crop to settle their loan, and what is still owed. */
+  LOAN_SETTLED = 'loan.settled',
+  /** To the seller: their Loan Settlement receipt was returned to them, with the reason. */
+  SETTLEMENT_RETURNED = 'loan.settlement-returned',
   /** To Accounts and admins: the super admin changed WeGro's commission rate. */
   COMMISSION_RATE_SET = 'commission.rate-set',
   /** To auditors: a market surveillance rule raised an alert to review. */

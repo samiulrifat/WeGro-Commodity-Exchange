@@ -15,12 +15,17 @@ export declare namespace LoanBook {
 
     export type LoanStructOutput = [receiptId: string, borrower: string, lenderId: string, detailsHash: string, termsHash: string, amount: bigint, rateBps: bigint, dueAt: bigint, status: bigint] & {receiptId: string, borrower: string, lenderId: string, detailsHash: string, termsHash: string, amount: bigint, rateBps: bigint, dueAt: bigint, status: bigint }
   
+
+    export type SettlementStruct = {receiptId: BytesLike, seller: BytesLike, takenReceiptId: BytesLike, termsHash: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, quantityTaken: BigNumberish, status: BigNumberish}
+
+    export type SettlementStructOutput = [receiptId: string, seller: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint] & {receiptId: string, seller: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint }
+  
     }
 
   export interface LoanBookInterface extends Interface {
-    getFunction(nameOrSignature: "WEGRO" | "addLender" | "applyForLoan" | "approveLoan" | "claimDefault" | "declineLoan" | "getLender" | "getLoan" | "isLender" | "lenderOf" | "markRepaid" | "placeStaff" | "receipts" | "registry" | "setLenderActive" | "updateLender" | "withdrawLoan"): FunctionFragment;
+    getFunction(nameOrSignature: "WEGRO" | "addLender" | "applyForLoan" | "approveLoan" | "claimDefault" | "declineLoan" | "getLender" | "getLoan" | "getSettlement" | "isLender" | "lenderOf" | "markRepaid" | "placeStaff" | "receipts" | "registry" | "returnSettlement" | "setLenderActive" | "settleWithCrop" | "updateLender" | "withdrawLoan"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "LenderActiveSet" | "LenderAdded" | "LenderStaffSet" | "LenderUpdated" | "LoanApplied" | "LoanApproved" | "LoanDeclined" | "LoanDefaulted" | "LoanRepaid" | "LoanWithdrawn"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "LenderActiveSet" | "LenderAdded" | "LenderStaffSet" | "LenderUpdated" | "LoanApplied" | "LoanApproved" | "LoanDeclined" | "LoanDefaulted" | "LoanRepaid" | "LoanSettled" | "LoanWithdrawn" | "SettlementReturned"): EventFragment;
 
     encodeFunctionData(functionFragment: 'WEGRO', values?: undefined): string;
 encodeFunctionData(functionFragment: 'addLender', values: [BytesLike, BytesLike]): string;
@@ -30,13 +35,16 @@ encodeFunctionData(functionFragment: 'claimDefault', values: [BytesLike]): strin
 encodeFunctionData(functionFragment: 'declineLoan', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'getLender', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'getLoan', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'getSettlement', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'isLender', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'lenderOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'markRepaid', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'placeStaff', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'receipts', values?: undefined): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
+encodeFunctionData(functionFragment: 'returnSettlement', values: [BytesLike, BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'setLenderActive', values: [BytesLike, boolean]): string;
+encodeFunctionData(functionFragment: 'settleWithCrop', values: [BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'updateLender', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'withdrawLoan', values: [BytesLike]): string;
 
@@ -48,13 +56,16 @@ decodeFunctionResult(functionFragment: 'claimDefault', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'declineLoan', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getLender', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'getLoan', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'getSettlement', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isLender', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'lenderOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'markRepaid', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'placeStaff', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'receipts', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'registry', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'returnSettlement', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setLenderActive', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'settleWithCrop', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'updateLender', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
   }
@@ -168,10 +179,34 @@ decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
 
   
 
+    export namespace LoanSettledEvent {
+      export type InputTuple = [settlementId: BytesLike, receiptId: BytesLike, seller: BytesLike, takenReceiptId: BytesLike, quantityTaken: BigNumberish, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, termsHash: BytesLike, by: BytesLike];
+      export type OutputTuple = [settlementId: string, receiptId: string, seller: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string];
+      export interface OutputObject {settlementId: string, receiptId: string, seller: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
     export namespace LoanWithdrawnEvent {
       export type InputTuple = [loanId: BytesLike, receiptId: BytesLike];
       export type OutputTuple = [loanId: string, receiptId: string];
       export interface OutputObject {loanId: string, receiptId: string };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace SettlementReturnedEvent {
+      export type InputTuple = [settlementId: BytesLike, receiptId: BytesLike, seller: BytesLike, reasonHash: BytesLike, by: BytesLike];
+      export type OutputTuple = [settlementId: string, receiptId: string, seller: string, reasonHash: string, by: string];
+      export interface OutputObject {settlementId: string, receiptId: string, seller: string, reasonHash: string, by: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -278,6 +313,14 @@ decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
     
 
     
+    getSettlement: TypedContractMethod<
+      [settlementId: BytesLike, ],
+      [LoanBook.SettlementStructOutput],
+      'view'
+    >
+    
+
+    
     isLender: TypedContractMethod<
       [id: BytesLike, ],
       [boolean],
@@ -326,8 +369,24 @@ decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
     
 
     
+    returnSettlement: TypedContractMethod<
+      [settlementId: BytesLike, receiptId: BytesLike, reasonHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
     setLenderActive: TypedContractMethod<
       [lenderId: BytesLike, active: boolean, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
+    settleWithCrop: TypedContractMethod<
+      [settlementId: BytesLike, receiptId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
       [void],
       'nonpayable'
     >
@@ -392,6 +451,11 @@ getFunction(nameOrSignature: 'getLoan'): TypedContractMethod<
       [LoanBook.LoanStructOutput],
       'view'
     >;
+getFunction(nameOrSignature: 'getSettlement'): TypedContractMethod<
+      [settlementId: BytesLike, ],
+      [LoanBook.SettlementStructOutput],
+      'view'
+    >;
 getFunction(nameOrSignature: 'isLender'): TypedContractMethod<
       [id: BytesLike, ],
       [boolean],
@@ -422,8 +486,18 @@ getFunction(nameOrSignature: 'registry'): TypedContractMethod<
       [string],
       'view'
     >;
+getFunction(nameOrSignature: 'returnSettlement'): TypedContractMethod<
+      [settlementId: BytesLike, receiptId: BytesLike, reasonHash: BytesLike, ],
+      [void],
+      'nonpayable'
+    >;
 getFunction(nameOrSignature: 'setLenderActive'): TypedContractMethod<
       [lenderId: BytesLike, active: boolean, ],
+      [void],
+      'nonpayable'
+    >;
+getFunction(nameOrSignature: 'settleWithCrop'): TypedContractMethod<
+      [settlementId: BytesLike, receiptId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
       [void],
       'nonpayable'
     >;
@@ -447,7 +521,9 @@ getEvent(key: 'LoanApproved'): TypedContractEvent<LoanApprovedEvent.InputTuple, 
 getEvent(key: 'LoanDeclined'): TypedContractEvent<LoanDeclinedEvent.InputTuple, LoanDeclinedEvent.OutputTuple, LoanDeclinedEvent.OutputObject>;
 getEvent(key: 'LoanDefaulted'): TypedContractEvent<LoanDefaultedEvent.InputTuple, LoanDefaultedEvent.OutputTuple, LoanDefaultedEvent.OutputObject>;
 getEvent(key: 'LoanRepaid'): TypedContractEvent<LoanRepaidEvent.InputTuple, LoanRepaidEvent.OutputTuple, LoanRepaidEvent.OutputObject>;
+getEvent(key: 'LoanSettled'): TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
 getEvent(key: 'LoanWithdrawn'): TypedContractEvent<LoanWithdrawnEvent.InputTuple, LoanWithdrawnEvent.OutputTuple, LoanWithdrawnEvent.OutputObject>;
+getEvent(key: 'SettlementReturned'): TypedContractEvent<SettlementReturnedEvent.InputTuple, SettlementReturnedEvent.OutputTuple, SettlementReturnedEvent.OutputObject>;
 
     filters: {
       
@@ -487,8 +563,16 @@ getEvent(key: 'LoanWithdrawn'): TypedContractEvent<LoanWithdrawnEvent.InputTuple
       LoanRepaid: TypedContractEvent<LoanRepaidEvent.InputTuple, LoanRepaidEvent.OutputTuple, LoanRepaidEvent.OutputObject>;
     
 
+      'LoanSettled(bytes32,bytes32,bytes32,bytes32,uint256,uint128,uint128,uint128,bytes32,bytes32)': TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
+      LoanSettled: TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
+    
+
       'LoanWithdrawn(bytes32,bytes32)': TypedContractEvent<LoanWithdrawnEvent.InputTuple, LoanWithdrawnEvent.OutputTuple, LoanWithdrawnEvent.OutputObject>;
       LoanWithdrawn: TypedContractEvent<LoanWithdrawnEvent.InputTuple, LoanWithdrawnEvent.OutputTuple, LoanWithdrawnEvent.OutputObject>;
+    
+
+      'SettlementReturned(bytes32,bytes32,bytes32,bytes32,bytes32)': TypedContractEvent<SettlementReturnedEvent.InputTuple, SettlementReturnedEvent.OutputTuple, SettlementReturnedEvent.OutputObject>;
+      SettlementReturned: TypedContractEvent<SettlementReturnedEvent.InputTuple, SettlementReturnedEvent.OutputTuple, SettlementReturnedEvent.OutputObject>;
     
     };
   }

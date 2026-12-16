@@ -71,6 +71,8 @@ const TITLES: Readonly<Record<string, string>> = {
   LoanApproved: 'Lender approved the loan',
   LoanRepaid: 'Lender marked the loan repaid: the crop is For Sale again',
   LoanDefaulted: 'Not repaid by the due date: the lender took the receipt',
+  LoanSettled: 'WeGro took crop to settle a loan',
+  SettlementReturned: 'Loan Settlement receipt returned to the seller',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */
@@ -80,7 +82,14 @@ export const SYSTEM_EVENTS: ReadonlySet<string> = new Set([
 ]);
 
 /** Amounts in poisha, shown as taka. */
-const MONEY = new Set(['price', 'total', 'amount']);
+const MONEY = new Set([
+  'price',
+  'total',
+  'amount',
+  'owed',
+  'pricePerKg',
+  'stillOwed',
+]);
 /** Ledger seconds, shown as ISO times. */
 const TIMES = new Set(['expiresAt', 'newExpiresAt', 'dueAt']);
 /** Short readable codes kept as bytes32. */

@@ -35,3 +35,17 @@ export const TAB_STATUSES: Record<LoanTab, readonly LoanStatus[]> = {
     LoanStatus.DEFAULTED,
   ],
 };
+
+/** Where a Loan Settlement stands; LoanBook.SettlementStatus with a step before the ledger. */
+export enum SettlementStatus {
+  /** Sent to the ledger, not yet confirmed. */
+  SUBMITTED = 'submitted',
+  /** WeGro took the crop the loan needed. */
+  SETTLED = 'settled',
+  /** The seller owes WeGro nothing: the receipt went back to them. */
+  RETURNED = 'returned',
+}
+
+/** Which settlements a list shows: receipts waiting, then what was done. */
+export const SETTLEMENT_TABS = ['to-settle', 'settled', 'returned'] as const;
+export type SettlementTab = (typeof SETTLEMENT_TABS)[number];

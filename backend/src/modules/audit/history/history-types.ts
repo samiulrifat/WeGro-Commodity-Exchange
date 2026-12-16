@@ -36,6 +36,11 @@ export const HISTORY_TYPES = {
     kind: 'uuid',
     sources: [{ contract: 'LoanBook', keys: ['loanId'] }],
   },
+  /** A WeGro loan settled with a seller's crop, or the receipt handed back. */
+  settlement: {
+    kind: 'uuid',
+    sources: [{ contract: 'LoanBook', keys: ['settlementId'] }],
+  },
   /** An order on the book, by its id: its own events, and the trades it made. */
   order: {
     kind: 'uuid',
@@ -79,8 +84,8 @@ export const HISTORY_TYPES = {
         contract: 'WarehouseReceipt',
         keys: ['receiptId', 'parentId', 'childId'],
       },
-      // Loans against it.
-      { contract: 'LoanBook', keys: ['receiptId'] },
+      // Loans against it, and loans settled with its crop.
+      { contract: 'LoanBook', keys: ['receiptId', 'takenReceiptId'] },
     ],
   },
 } as const satisfies Record<string, HistoryType>;

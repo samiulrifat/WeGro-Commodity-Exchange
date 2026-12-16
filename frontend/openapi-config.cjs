@@ -15,6 +15,7 @@ const AREAS = {
   Payouts: 'payouts',
   Lenders: 'lenders',
   Loans: 'loans',
+  'Loan Settlements': 'loan-settlements',
   Catalog: 'catalog',
   Products: 'products',
   Warehouse: 'warehouse',

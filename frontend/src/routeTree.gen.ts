@@ -58,6 +58,8 @@ import { Route as AppExchangeOrdersOrderIdRouteImport } from './routes/_app/exch
 import { Route as AppExchangeProductsCodeRouteImport } from './routes/_app/exchange/products/$code'
 import { Route as AppExchangeTradesIndexRouteImport } from './routes/_app/exchange/trades/index'
 import { Route as AppExchangeTradesTradeIdRouteImport } from './routes/_app/exchange/trades/$tradeId'
+import { Route as AppLoansSettlementsIndexRouteImport } from './routes/_app/loans/settlements/index'
+import { Route as AppLoansSettlementsSettlementIdRouteImport } from './routes/_app/loans/settlements/$settlementId'
 import { Route as AppPeopleChangesIndexRouteImport } from './routes/_app/people/changes/index'
 import { Route as AppPeopleChangesChangeIdRouteImport } from './routes/_app/people/changes/$changeId'
 import { Route as AppPeopleLendersIndexRouteImport } from './routes/_app/people/lenders/index'
@@ -319,6 +321,18 @@ const AppExchangeTradesTradeIdRoute =
     path: '/exchange/trades/$tradeId',
     getParentRoute: () => AppRoute,
   } as any)
+const AppLoansSettlementsIndexRoute =
+  AppLoansSettlementsIndexRouteImport.update({
+    id: '/loans/settlements/',
+    path: '/loans/settlements/',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppLoansSettlementsSettlementIdRoute =
+  AppLoansSettlementsSettlementIdRouteImport.update({
+    id: '/loans/settlements/$settlementId',
+    path: '/loans/settlements/$settlementId',
+    getParentRoute: () => AppRoute,
+  } as any)
 const AppPeopleChangesIndexRoute = AppPeopleChangesIndexRouteImport.update({
   id: '/people/changes/',
   path: '/people/changes/',
@@ -430,6 +444,7 @@ export interface FileRoutesByFullPath {
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
+  '/loans/settlements/$settlementId': typeof AppLoansSettlementsSettlementIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
@@ -442,6 +457,7 @@ export interface FileRoutesByFullPath {
   '/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades/': typeof AppExchangeTradesIndexRoute
+  '/loans/settlements/': typeof AppLoansSettlementsIndexRoute
   '/people/changes/': typeof AppPeopleChangesIndexRoute
   '/people/lenders/': typeof AppPeopleLendersIndexRoute
   '/system/jobs/': typeof AppSystemJobsIndexRoute
@@ -492,6 +508,7 @@ export interface FileRoutesByTo {
   '/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
+  '/loans/settlements/$settlementId': typeof AppLoansSettlementsSettlementIdRoute
   '/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/system/jobs/$name': typeof AppSystemJobsNameRoute
@@ -504,6 +521,7 @@ export interface FileRoutesByTo {
   '/catalog/units': typeof AppCatalogUnitsIndexRoute
   '/exchange/orders': typeof AppExchangeOrdersIndexRoute
   '/exchange/trades': typeof AppExchangeTradesIndexRoute
+  '/loans/settlements': typeof AppLoansSettlementsIndexRoute
   '/people/changes': typeof AppPeopleChangesIndexRoute
   '/people/lenders': typeof AppPeopleLendersIndexRoute
   '/system/jobs': typeof AppSystemJobsIndexRoute
@@ -556,6 +574,7 @@ export interface FileRoutesById {
   '/_app/exchange/orders/$orderId': typeof AppExchangeOrdersOrderIdRoute
   '/_app/exchange/products/$code': typeof AppExchangeProductsCodeRoute
   '/_app/exchange/trades/$tradeId': typeof AppExchangeTradesTradeIdRoute
+  '/_app/loans/settlements/$settlementId': typeof AppLoansSettlementsSettlementIdRoute
   '/_app/people/changes/$changeId': typeof AppPeopleChangesChangeIdRoute
   '/_app/people/lenders/$lenderId': typeof AppPeopleLendersLenderIdRoute
   '/_app/system/jobs/$name': typeof AppSystemJobsNameRoute
@@ -568,6 +587,7 @@ export interface FileRoutesById {
   '/_app/catalog/units/': typeof AppCatalogUnitsIndexRoute
   '/_app/exchange/orders/': typeof AppExchangeOrdersIndexRoute
   '/_app/exchange/trades/': typeof AppExchangeTradesIndexRoute
+  '/_app/loans/settlements/': typeof AppLoansSettlementsIndexRoute
   '/_app/people/changes/': typeof AppPeopleChangesIndexRoute
   '/_app/people/lenders/': typeof AppPeopleLendersIndexRoute
   '/_app/system/jobs/': typeof AppSystemJobsIndexRoute
@@ -620,6 +640,7 @@ export interface FileRouteTypes {
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
+    | '/loans/settlements/$settlementId'
     | '/people/changes/$changeId'
     | '/people/lenders/$lenderId'
     | '/system/jobs/$name'
@@ -632,6 +653,7 @@ export interface FileRouteTypes {
     | '/catalog/units/'
     | '/exchange/orders/'
     | '/exchange/trades/'
+    | '/loans/settlements/'
     | '/people/changes/'
     | '/people/lenders/'
     | '/system/jobs/'
@@ -682,6 +704,7 @@ export interface FileRouteTypes {
     | '/exchange/orders/$orderId'
     | '/exchange/products/$code'
     | '/exchange/trades/$tradeId'
+    | '/loans/settlements/$settlementId'
     | '/people/changes/$changeId'
     | '/people/lenders/$lenderId'
     | '/system/jobs/$name'
@@ -694,6 +717,7 @@ export interface FileRouteTypes {
     | '/catalog/units'
     | '/exchange/orders'
     | '/exchange/trades'
+    | '/loans/settlements'
     | '/people/changes'
     | '/people/lenders'
     | '/system/jobs'
@@ -745,6 +769,7 @@ export interface FileRouteTypes {
     | '/_app/exchange/orders/$orderId'
     | '/_app/exchange/products/$code'
     | '/_app/exchange/trades/$tradeId'
+    | '/_app/loans/settlements/$settlementId'
     | '/_app/people/changes/$changeId'
     | '/_app/people/lenders/$lenderId'
     | '/_app/system/jobs/$name'
@@ -757,6 +782,7 @@ export interface FileRouteTypes {
     | '/_app/catalog/units/'
     | '/_app/exchange/orders/'
     | '/_app/exchange/trades/'
+    | '/_app/loans/settlements/'
     | '/_app/people/changes/'
     | '/_app/people/lenders/'
     | '/_app/system/jobs/'
@@ -1122,6 +1148,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppExchangeTradesTradeIdRouteImport
       parentRoute: typeof AppRoute
     }
+    '/_app/loans/settlements/': {
+      id: '/_app/loans/settlements/'
+      path: '/loans/settlements'
+      fullPath: '/loans/settlements/'
+      preLoaderRoute: typeof AppLoansSettlementsIndexRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/loans/settlements/$settlementId': {
+      id: '/_app/loans/settlements/$settlementId'
+      path: '/loans/settlements/$settlementId'
+      fullPath: '/loans/settlements/$settlementId'
+      preLoaderRoute: typeof AppLoansSettlementsSettlementIdRouteImport
+      parentRoute: typeof AppRoute
+    }
     '/_app/people/changes/': {
       id: '/_app/people/changes/'
       path: '/people/changes'
@@ -1244,6 +1284,7 @@ interface AppRouteChildren {
   AppExchangeOrdersOrderIdRoute: typeof AppExchangeOrdersOrderIdRoute
   AppExchangeProductsCodeRoute: typeof AppExchangeProductsCodeRoute
   AppExchangeTradesTradeIdRoute: typeof AppExchangeTradesTradeIdRoute
+  AppLoansSettlementsSettlementIdRoute: typeof AppLoansSettlementsSettlementIdRoute
   AppPeopleChangesChangeIdRoute: typeof AppPeopleChangesChangeIdRoute
   AppPeopleLendersLenderIdRoute: typeof AppPeopleLendersLenderIdRoute
   AppSystemJobsNameRoute: typeof AppSystemJobsNameRoute
@@ -1256,6 +1297,7 @@ interface AppRouteChildren {
   AppCatalogUnitsIndexRoute: typeof AppCatalogUnitsIndexRoute
   AppExchangeOrdersIndexRoute: typeof AppExchangeOrdersIndexRoute
   AppExchangeTradesIndexRoute: typeof AppExchangeTradesIndexRoute
+  AppLoansSettlementsIndexRoute: typeof AppLoansSettlementsIndexRoute
   AppPeopleChangesIndexRoute: typeof AppPeopleChangesIndexRoute
   AppPeopleLendersIndexRoute: typeof AppPeopleLendersIndexRoute
   AppSystemJobsIndexRoute: typeof AppSystemJobsIndexRoute
@@ -1299,6 +1341,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppExchangeOrdersOrderIdRoute: AppExchangeOrdersOrderIdRoute,
   AppExchangeProductsCodeRoute: AppExchangeProductsCodeRoute,
   AppExchangeTradesTradeIdRoute: AppExchangeTradesTradeIdRoute,
+  AppLoansSettlementsSettlementIdRoute: AppLoansSettlementsSettlementIdRoute,
   AppPeopleChangesChangeIdRoute: AppPeopleChangesChangeIdRoute,
   AppPeopleLendersLenderIdRoute: AppPeopleLendersLenderIdRoute,
   AppSystemJobsNameRoute: AppSystemJobsNameRoute,
@@ -1311,6 +1354,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppCatalogUnitsIndexRoute: AppCatalogUnitsIndexRoute,
   AppExchangeOrdersIndexRoute: AppExchangeOrdersIndexRoute,
   AppExchangeTradesIndexRoute: AppExchangeTradesIndexRoute,
+  AppLoansSettlementsIndexRoute: AppLoansSettlementsIndexRoute,
   AppPeopleChangesIndexRoute: AppPeopleChangesIndexRoute,
   AppPeopleLendersIndexRoute: AppPeopleLendersIndexRoute,
   AppSystemJobsIndexRoute: AppSystemJobsIndexRoute,

@@ -105,6 +105,7 @@ export type AuditActivityApiArg = {
     | 'participant'
     | 'lender'
     | 'loan'
+    | 'settlement'
     | 'order'
     | 'trade'
     | 'warehouse-site'
@@ -125,6 +126,7 @@ export type AuditRecordHistoryApiArg = {
     | 'participant'
     | 'lender'
     | 'loan'
+    | 'settlement'
     | 'order'
     | 'trade'
     | 'warehouse-site'
@@ -152,7 +154,8 @@ export type AuditVerifyApiArg = {
     | 'trade'
     | 'release'
     | 'lender'
-    | 'loan';
+    | 'loan'
+    | 'settlement';
   id: string;
 };
 export type AuditStartSweepApiResponse =
@@ -211,6 +214,7 @@ export type RecordRefDto = {
     | 'participant'
     | 'lender'
     | 'loan'
+    | 'settlement'
     | 'order'
     | 'trade'
     | 'warehouse-site'

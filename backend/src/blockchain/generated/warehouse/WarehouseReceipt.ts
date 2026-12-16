@@ -28,7 +28,7 @@ export declare namespace WarehouseReceipt {
     }
 
   export interface WarehouseReceiptInterface extends Interface {
-    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "cancelRelease" | "choosePurpose" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getQualityCheck" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "issueQualityCheck" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "pledge" | "pledged" | "products" | "purposeOf" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectRecheck" | "releasePledge" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "seize" | "setInspector" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "transferLocked" | "transferPart" | "unlockUnits" | "updateSite" | "withdrawQualityCheck"): FunctionFragment;
+    getFunction(nameOrSignature: "UNIT_SIZE" | "assignOperator" | "cancelRelease" | "choosePurpose" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getQualityCheck" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "issueQualityCheck" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "pledge" | "pledged" | "products" | "purposeOf" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectRecheck" | "releasePledge" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "returnForChoice" | "seize" | "setInspector" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "takeForSettlement" | "transferLocked" | "transferPart" | "unlockUnits" | "updateSite" | "withdrawQualityCheck"): FunctionFragment;
 
     getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "HandoverRecorded" | "InspectorAssigned" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "PurposeChosen" | "QualityCheckIssued" | "QualityCheckUsed" | "QualityCheckWithdrawn" | "ReceiptIssued" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "ReleaseCancelled" | "ReleaseClosed" | "ReleaseDisputed" | "ReleaseRequested" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
 
@@ -64,6 +64,7 @@ encodeFunctionData(functionFragment: 'releasePledge', values: [BytesLike, boolea
 encodeFunctionData(functionFragment: 'releasingQuantity', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'requestRelease', values: [BytesLike, BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'resolveRelease', values: [BytesLike, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'returnForChoice', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'seize', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'setInspector', values: [BytesLike, BytesLike, boolean]): string;
 encodeFunctionData(functionFragment: 'setLinkedContract', values: [AddressLike, boolean]): string;
@@ -73,6 +74,7 @@ encodeFunctionData(functionFragment: 'siteClosed', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'siteDetails', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'siteOf', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'splitCount', values: [BytesLike]): string;
+encodeFunctionData(functionFragment: 'takeForSettlement', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'transferLocked', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'transferPart', values: [BytesLike, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'unlockUnits', values: [BytesLike, BigNumberish]): string;
@@ -111,6 +113,7 @@ decodeFunctionResult(functionFragment: 'releasePledge', data: BytesLike): Result
 decodeFunctionResult(functionFragment: 'releasingQuantity', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'requestRelease', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'resolveRelease', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'returnForChoice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'seize', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setInspector', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setLinkedContract', data: BytesLike): Result;
@@ -120,6 +123,7 @@ decodeFunctionResult(functionFragment: 'siteClosed', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'siteDetails', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'siteOf', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'splitCount', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'takeForSettlement', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'transferLocked', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'transferPart', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'unlockUnits', data: BytesLike): Result;
@@ -706,6 +710,14 @@ decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike):
     
 
     
+    returnForChoice: TypedContractMethod<
+      [receiptId: BytesLike, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
     seize: TypedContractMethod<
       [receiptId: BytesLike, to: BytesLike, ],
       [void],
@@ -774,6 +786,14 @@ decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike):
       [receiptId: BytesLike, ],
       [bigint],
       'view'
+    >
+    
+
+    
+    takeForSettlement: TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
+      [string],
+      'nonpayable'
     >
     
 
@@ -980,6 +1000,11 @@ getFunction(nameOrSignature: 'resolveRelease'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
+getFunction(nameOrSignature: 'returnForChoice'): TypedContractMethod<
+      [receiptId: BytesLike, ],
+      [void],
+      'nonpayable'
+    >;
 getFunction(nameOrSignature: 'seize'): TypedContractMethod<
       [receiptId: BytesLike, to: BytesLike, ],
       [void],
@@ -1024,6 +1049,11 @@ getFunction(nameOrSignature: 'splitCount'): TypedContractMethod<
       [receiptId: BytesLike, ],
       [bigint],
       'view'
+    >;
+getFunction(nameOrSignature: 'takeForSettlement'): TypedContractMethod<
+      [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],
+      [string],
+      'nonpayable'
     >;
 getFunction(nameOrSignature: 'transferLocked'): TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, to: BytesLike, ],

@@ -490,6 +490,65 @@ contract WarehouseReceipt is AccessGuarded {
         emit ReceiptTransferred(receiptId, from, to, msg.sender);
     }
 
+    // --- Loan settlements ---
+
+    /// @notice A linked contract (the loan book) takes `quantity` kg, in whole
+    /// units, of an issued Loan Settlement receipt for `to` (WeGro), settling
+    /// a loan its holder owes. All of it moves the receipt itself; a part
+    /// splits off as a new receipt held by `to`, and the rest stays the
+    /// holder's, For Sale. Either way what `to` holds stays Loan Settlement.
+    function takeForSettlement(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 takenId) {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage r = _settling(receiptId);
+        bytes32 from = r.owner;
+        if (to == bytes32(0) || to == from) revert InvalidRecipient(to);
+        if (quantity == 0 || quantity > r.quantity) revert InvalidQuantity(quantity, r.quantity);
+        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity == r.quantity) {
+            r.owner = to;
+            emit ReceiptTransferred(receiptId, from, to, msg.sender);
+            return receiptId;
+        }
+        takenId = keccak256(abi.encode(receiptId, ++splitCount[receiptId]));
+        _receipts[takenId] = Receipt({
+            siteId: r.siteId,
+            owner: to,
+            produceCode: r.produceCode,
+            quantity: quantity,
+            detailsHash: r.detailsHash,
+            issuedAt: uint64(block.timestamp),
+            expiresAt: r.expiresAt,
+            status: Status.Issued,
+            parentId: receiptId,
+            productId: r.productId
+        });
+        purposeOf[takenId] = Purpose.LoanSettlement;
+        r.quantity -= quantity;
+        purposeOf[receiptId] = Purpose.ForSale;
+        emit PartTransferred(receiptId, takenId, to, quantity);
+        emit ReceiptTransferred(takenId, from, to, msg.sender);
+        emit PurposeChosen(takenId, to, Purpose.LoanSettlement);
+        emit PurposeChosen(receiptId, from, Purpose.ForSale);
+    }
+
+    /// @notice A linked contract (the loan book) hands a Loan Settlement
+    /// receipt back to its holder, who owes WeGro nothing: Not Chosen, for
+    /// them to choose again.
+    function returnForChoice(bytes32 receiptId) external {
+        if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
+        Receipt storage r = _settling(receiptId);
+        purposeOf[receiptId] = Purpose.NotChosen;
+        emit PurposeChosen(receiptId, r.owner, Purpose.NotChosen);
+    }
+
+    /// @dev An issued receipt its holder chose for Loan Settlement.
+    function _settling(bytes32 receiptId) private view returns (Receipt storage r) {
+        r = _existing(receiptId);
+        if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
+        Purpose p = purposeOf[receiptId];
+        if (p != Purpose.LoanSettlement) revert PurposeNotAllowed(receiptId, p, Purpose.LoanSettlement);
+    }
+
     // --- Transfers ---
 
     /// @notice A linked contract (the order book) moves `quantity`, in whole units,

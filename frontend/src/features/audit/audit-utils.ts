@@ -14,6 +14,7 @@ export const HISTORY_TYPES = [
   'release',
   'lender',
   'loan',
+  'settlement',
 ] as const satisfies readonly HistoryType[];
 
 const KNOWN = new Set<string>(HISTORY_TYPES);
@@ -52,6 +53,8 @@ export function recordPage(type: string, id: string): string | null {
       return `/people/lenders/${id}`;
     case 'loan':
       return `/loans/${id}`;
+    case 'settlement':
+      return `/loans/settlements/${id}`;
     default:
       return null;
   }

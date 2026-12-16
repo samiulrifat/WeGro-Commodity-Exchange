@@ -184,14 +184,24 @@ function follow(placed) {
 /** Offers 100 kg from a receipt with some free, if there is one. */
 function sell(data) {
   if (Date.now() - receiptsAt > 30_000 || !receipts.length) {
-    const res = api('GET', '/warehouse-receipts?status=issued&limit=100');
+    const res = api(
+      'GET',
+      '/warehouse-receipts?status=issued&purpose=for_sale&limit=100',
+      null,
+      'GET /warehouse-receipts?status=issued&purpose=for_sale',
+    );
     receipts = res.status === 200 ? res.json('data') : [];
     receiptsAt = Date.now();
   }
   const free = receipts.filter(
     (r) =>
       !r.expired &&
-      r.quantity - (r.heldForOrders ?? 0) - (r.releasing ?? 0) >= 100,
+      r.purpose === 'for_sale' &&
+      r.quantity -
+        (r.heldForOrders ?? 0) -
+        (r.awaitingPayment ?? 0) -
+        (r.releasing ?? 0) >=
+        100,
   );
   if (!free.length) return false;
   const r = pick(free);

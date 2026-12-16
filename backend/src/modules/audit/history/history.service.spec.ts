@@ -89,8 +89,9 @@ describe('HistoryService', () => {
       'WHERE (contract = $2 AND args @> $1::jsonb) OR (contract = $4 AND args @> $3::jsonb)',
     );
     expect(sql).toContain('OR (contract = $6 AND args @> $5::jsonb)');
-    // Loans against it.
+    // Loans against it, and loans settled with its crop.
     expect(sql).toContain('OR (contract = $8 AND args @> $7::jsonb)');
+    expect(sql).toContain('OR (contract = $10 AND args @> $9::jsonb)');
     expect(sql).toContain('ORDER BY block_number ASC, log_index ASC');
     expect(params).toEqual([
       JSON.stringify({ receiptId: value }),
@@ -100,6 +101,8 @@ describe('HistoryService', () => {
       JSON.stringify({ childId: value }),
       'WarehouseReceipt',
       JSON.stringify({ receiptId: value }),
+      'LoanBook',
+      JSON.stringify({ takenReceiptId: value }),
       'LoanBook',
     ]);
   });

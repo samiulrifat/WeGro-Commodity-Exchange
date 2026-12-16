@@ -226,6 +226,11 @@ export const en = {
         'This receipt already has a loan or an application waiting.',
       LOAN_WRONG_STATUS:
         'This loan has moved on: refresh to see where it stands.',
+      SETTLEMENT_NOT_FOUND: 'This settlement could not be found.',
+      SETTLEMENT_RECEIPT_NOT_READY:
+        'Only an issued receipt a seller chose for Loan Settlement can be settled or returned.',
+      SETTLEMENT_SENDING:
+        'Someone is settling this receipt already: refresh to see it.',
       LEDGER_FAILED: 'The ledger could not record this. Please try again.',
       READ_MODEL_UPDATE_FAILED:
         'Saved on the ledger; it will appear here shortly. Don’t do it again.',
@@ -600,6 +605,16 @@ export const en = {
         title:
           'Your loan from {{lender}} was not repaid by its due date: the lender took the receipt',
       },
+      settled: {
+        title:
+          'WeGro took {{quantity, number}} kg of {{product}} to settle your loan of {{amountOwed, taka}}',
+        body: 'At {{pricePerKg, taka}} a kg; still owed: {{stillOwed, taka}}',
+      },
+      'settlement-returned': {
+        title:
+          'Your Loan Settlement crop of {{product}} was returned to you: choose what it is for',
+        body: '{{reason}}',
+      },
     },
     commission: {
       'rate-set': {
@@ -739,6 +754,8 @@ export const en = {
       detailChanges: 'Detail Change Requests',
       bankDetails: 'Bank Details Verification',
       lenders: 'Lenders',
+      allLoans: 'All Loans',
+      settlements: 'Loan Settlements',
       units: 'Units',
       produce: 'Produce',
       products: 'Products',
@@ -1452,6 +1469,68 @@ export const en = {
     waitingTitle_one: '{{count, number}} Application Waiting',
     waitingTitle_other: '{{count, number}} Applications Waiting',
     openAll: 'Open All Loans',
+  },
+  settlements: {
+    intro:
+      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the loan’s reference, what is owed and a price per kg: WeGro takes the whole 100 kg units the loan needs, and the rest stays the seller’s, For Sale. A seller who owes WeGro nothing gets the receipt back.',
+    tabs: 'Loan Settlements by Status',
+    tab: { 'to-settle': 'To Settle', settled: 'Settled', returned: 'Returned' },
+    none: {
+      'to-settle': 'No receipts waiting to be settled',
+      settled: 'No loans settled yet',
+      returned: 'No receipts returned',
+    },
+    noMatch: 'No settlements match.',
+    search: 'Seller’s name, mobile number or NID; crop',
+    status: {
+      submitted: 'Being Recorded',
+      settled: 'Settled',
+      returned: 'Returned',
+    },
+    issuedOn: 'Issued on {{date}}',
+    openReceipt: 'Open the Receipt',
+    title: 'Loan Settlement',
+    back: 'All Loan Settlements',
+    card: 'Loan Settlement',
+    sellerText:
+      'This crop is to settle your WeGro loan: Accounts takes what the loan needs, and the rest is For Sale again.',
+    officeText:
+      'The seller chose this crop to settle a WeGro loan. Settle it, or return the receipt if they owe WeGro nothing.',
+    settle: 'Settle Loan',
+    settleTitle: 'Settle the seller’s WeGro loan',
+    settleText:
+      'WeGro takes the whole 100 kg units the amount owed needs at this price, rounded up; the rest stays the seller’s, For Sale.',
+    loanReference: 'Loan Reference',
+    loanReferenceHint:
+      'The WeGro loan’s reference; the ledger keeps it only as a fingerprint.',
+    referenceNeeded: 'Enter the loan’s reference.',
+    amountOwed: 'Amount Owed',
+    pricePerKg: 'Price per Kilogram',
+    priceRule: 'Enter taka above zero, with at most two decimal places.',
+    guide: 'Market guide: {{price}} a kg, the {{basis}}.',
+    basis: { last: 'last trade’s price', reference: 'reference price' },
+    noGuide: 'No market price for this product yet.',
+    preview: 'WeGro takes {{kg}} kg, worth {{worth}}.',
+    previewLeft: '{{kg}} kg stays the seller’s, For Sale.',
+    previewAll: 'All of the crop is taken.',
+    previewOwed: 'Still owed after: {{amount}}.',
+    settled: 'Loan settled.',
+    return: 'Return to Seller',
+    returnTitle: 'Return this receipt to the seller?',
+    returnText:
+      'For a seller who owes WeGro nothing. The receipt goes back to them to choose again; they are told the reason.',
+    returned: 'Receipt returned to the seller.',
+    seller: 'Seller',
+    quantityTaken: 'Taken by WeGro',
+    worth: 'Worth at the Price',
+    stillOwed: 'Still Owed',
+    settledBy: 'Settled by {{name}} on {{at}}',
+    returnedBy: 'Returned by {{name}} on {{at}}',
+    sending: 'Being recorded on the ledger.',
+    takenReceipt: 'WeGro’s Receipt {{number}}',
+    allTaken: 'WeGro took the whole receipt.',
+    reason: 'Reason',
+    earlier: 'Settlements of This Crop',
   },
   paymentAccounts: {
     intro:
@@ -2286,6 +2365,7 @@ export const en = {
       release: 'Collection',
       lender: 'Lender',
       loan: 'Loan',
+      settlement: 'Loan Settlement',
     },
     verify: {
       title: 'Ledger Check',
@@ -2736,6 +2816,7 @@ export const en = {
       },
       'my-qcs': { 'to-bring': 'Your QCs to Take to the Warehouse' },
       loans: { 'wegro-waiting': 'Loan Applications to WeGro' },
+      settlements: { 'to-settle': 'Loan Settlements to Do' },
       'my-loans': { due: 'Your Loans Due Soon' },
       'site-qcs': { 'to-take-in': 'QCs Waiting to Be Taken In' },
       'site-collections': { 'to-hand-over': 'Collections to Hand Over' },

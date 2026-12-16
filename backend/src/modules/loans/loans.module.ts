@@ -6,25 +6,32 @@ import { Product } from '../products/entities/product.entity';
 import { UsersModule } from '../users/users.module';
 import { WarehouseReceipt } from '../warehouse/entities/warehouse-receipt.entity';
 import { WarehouseSite } from '../warehouse/entities/warehouse-site.entity';
+import { ProductMarket } from '../orders/entities/product-market.entity';
+import { LoanSettlement } from './entities/loan-settlement.entity';
 import { Loan } from './entities/loan.entity';
 import { LoansController } from './loans.controller';
 import { LoansService } from './loans.service';
 import { LoansSync } from './loans.sync';
+import { SettlementsController } from './settlements.controller';
+import { SettlementsService } from './settlements.service';
+import { SettlementsSync } from './settlements.sync';
 
-/** Sellers' loans against their receipts, from WeGro and partner banks. */
+/** Sellers' loans against their receipts, from WeGro and partner banks, and WeGro loans settled with crop. */
 @Module({
   imports: [
     TypeOrmModule.forFeature([
       Loan,
+      LoanSettlement,
       Lender,
       WarehouseReceipt,
       WarehouseSite,
       Product,
+      ProductMarket,
     ]),
     NotificationsModule,
     UsersModule,
   ],
-  controllers: [LoansController],
-  providers: [LoansService, LoansSync],
+  controllers: [LoansController, SettlementsController],
+  providers: [LoansService, LoansSync, SettlementsService, SettlementsSync],
 })
 export class LoansModule {}

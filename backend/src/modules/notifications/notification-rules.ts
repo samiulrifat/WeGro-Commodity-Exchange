@@ -307,6 +307,9 @@ export const RULES: Partial<Record<ContractName, Record<string, Rule>>> = {
       });
     },
     PartTransferred: async (e, _m, x) => {
+      // Crop a lender takes (WeGro settling a loan) tells no one here.
+      if (await x.one(`SELECT 1 FROM lenders WHERE id = $1`, [uuid(e.args.to)]))
+        return;
       const r = await x.one<{
         product: string | null;
         product_bn: string | null;

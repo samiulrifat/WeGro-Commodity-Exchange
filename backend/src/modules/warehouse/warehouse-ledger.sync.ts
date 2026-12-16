@@ -335,7 +335,10 @@ export class WarehouseLedgerSync implements OnModuleInit {
               NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
               p."expires_on", p."issued_by_id", $5, $6, $7
          FROM "warehouse_receipts" p
-        WHERE p."id" = $1 AND EXISTS (SELECT 1 FROM "users" WHERE "id" = $3)
+        WHERE p."id" = $1
+          AND (EXISTS (SELECT 1 FROM "users" WHERE "id" = $3)
+               -- A lender's own account: WeGro taking crop to settle a loan.
+               OR EXISTS (SELECT 1 FROM "lenders" WHERE "id" = $3))
        ON CONFLICT ("id") DO NOTHING
        RETURNING "id"`,
       [

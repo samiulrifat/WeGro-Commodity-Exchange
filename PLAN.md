@@ -1,10 +1,10 @@
 # Commodity Exchange: what we are building
 
-A blockchain-based exchange where crops are bought and sold through warehouse receipts. A seller stores crop in an approved warehouse and gets a receipt on the ledger. The receipt is what is traded: whoever holds it owns the crop and can collect it. Buyers and sellers post bids and asks, the exchange matches them automatically, and money and receipt swap in the same instant. Prices are public; who traded with whom is not.
+A blockchain-based exchange where crops are bought and sold through warehouse receipts. A seller brings crop to an approved warehouse. An inspector checks it and an operator takes it in, and the seller gets a receipt on the ledger. The receipt is what is traded: whoever holds it owns the crop and can collect it. Buyers and sellers post bids and asks, and the exchange matches them automatically. The buyer pays WeGro, and once Accounts confirms the payment the crop is theirs. WeGro then pays the seller, less its commission. A seller can also borrow against a receipt, from WeGro or a partner bank, or settle a WeGro loan with crop. Prices are public; who traded with whom is not.
 
-The first version is **spot trading**: buy now, pay now, collect when you like. The model is the Ethiopia Commodity Exchange.
+The first version is **spot trading**: buy now, pay within days, collect when you like. The model is the Ethiopia Commodity Exchange.
 
-This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (`/home/rifraff/commodity-platform`, which stays untouched), keeping the shared platform, catalog, warehouses and marketplace, and leaving project financing out. All nine steps of section 7 were done by 2026-12-09: the first version is complete, with a 90-day sample market, a load test and a reviewed Bengali text. Its overview for partners is [Commodity-Exchange-Platform-Overview.pdf](Commodity-Exchange-Platform-Overview.pdf).
+This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (`/home/rifraff/commodity-platform`, which stays untouched), keeping the shared platform, catalog, warehouses and marketplace, and leaving project financing out. All nine steps of section 7 were done by 2026-12-09. On 2026-12-12 the user's reviewers asked for corrections: quality checks before intake, the seller's choice of what crop is for, WeGro-style trade payments with a commission and seller payouts, and loans against receipts. Those were built by 2026-12-17 (step 10). Section 9 lists what they replaced. The overview for partners is [Commodity-Exchange-Platform-Overview.pdf](Commodity-Exchange-Platform-Overview.pdf).
 
 ---
 
@@ -12,16 +12,17 @@ This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (
 
 | Who | What they do here |
 |---|---|
-| **Seller** | Deposits crop at a warehouse, gets a receipt, posts asks, withdraws the money from sales. Signs up themselves (a farmer, a trader, a miller). |
-| **Buyer** | Pays money into their exchange account, posts bids, receives receipts, resells them or collects the crop. Signs up themselves. One account can be both buyer and seller. |
-| **Warehouse operator** | Works at one approved warehouse. Weighs and checks crop at intake, issues receipts, re-checks stored crop, hands crop over at collection. |
-| **Quality inspector** | Confirms each intake the operator records, so one person can never create a receipt alone. Who this is (an exchange employee, a government grader, a second operator) is open: section 6, question 3. |
-| **Accounts** | Records money arriving in and leaving the exchange's bank accounts, each in one step matched to the bank statement (two people at first; one since 2026-12-08), and reconciles the balances daily. |
-| **Admin** | Defines the standard products, approves warehouses and assigns operators, sets fees and price limits, handles disputes. |
+| **Seller** | Brings crop to a warehouse and gets a receipt, then chooses what it is for: for sale, a new loan, or settling a WeGro loan. Posts asks and is paid for each sale into their verified bank account. Signs up themselves (a farmer, a trader, a miller). |
+| **Buyer** | Posts bids, pays WeGro for each trade and uploads the proof, and then holds the receipt: they resell it or collect the crop. Signs up themselves. One account can be both buyer and seller. |
+| **Quality inspector** | Works at one or more warehouses. Checks the crop before it is taken in: weighs it, records a reading for each quality limit, and issues a QC (quality certificate) on the ledger. Re-checks stored crop. |
+| **Warehouse operator** | Works at one approved warehouse. Takes crop in against the seller's QC, placing it in lots, and issues the receipt. Hands crop over at collection. |
+| **Accounts** | Checks buyers' payment proofs against the bank statement, records refunds, and pays sellers their Final Payable. Acts for WeGro as a lender: decides WeGro's loan applications and settles WeGro loans with crop. |
+| **Lender** | A partner bank's staff, each at one bank. They decide their bank's loan applications, mark loans repaid, and claim crop on default. |
+| **Admin** | Defines the standard products, approves warehouses and assigns their staff, sets price limits, handles disputes. |
 | **Auditor** | Reads everything, checks records against the ledger, receives market surveillance alerts. |
-| **Super admin** | Creates staff, and holds every office power. Never acts as a buyer, seller or operator. |
+| **Super admin** | Creates staff, registers partner banks, sets the commission rate, and holds every office power. Never acts as a buyer, seller or operator. |
 
-WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer, bank, operations) have no job here and were removed on 2026-11-30 (TODO item 12). Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
+WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer, operations) have no job here and were removed on 2026-11-30 (TODO item 12). Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
 
 ---
 
@@ -34,7 +35,7 @@ Before anything is traded, an admin defines a **standard product** in the catalo
 > **Paddy BRRI-28, Bogura** — moisture at most 14%, foreign matter at most 1%, lot = 1 tonne, price quoted per kg, tick ৳ 0.10, deposited and collected at the Bogura warehouse.
 
 Each product sets:
-- the crop and variety, and the **quality limits** a deposit must meet (a different quality is a different product, never a grade field)
+- the crop and variety, and the **quality limits** crop must meet (a different quality is a different product, never a grade field)
 - the **unit** prices are quoted in. Every product's **lot** is 1 tonne, as in the warehouse (2.2); trading is in multiples of 100 kg (2.4)
 - the **tick** (smallest price step)
 - the **approved warehouses** where it can be deposited and collected
@@ -42,72 +43,81 @@ Each product sets:
 
 Only storable crops and spices are traded: perishable produce cannot sit in a warehouse, so it has no receipt and no place here.
 
-### 2.2 The seller deposits crop
+### 2.2 The seller brings crop in
 
 1. The seller brings crop to an approved warehouse.
-2. The **operator** weighs it, takes samples and records a reading for each of the product's quality limits, on the ledger as a pending intake. Crop that fails is either refused or recorded as a different product at that warehouse whose limits it meets. The operator also records which lots the crop goes into: partly filled lots of that product first, then empty ones.
-3. An **inspector** of that warehouse confirms the intake on the ledger, or rejects it with a reason. The same person can never record and confirm. Only then is **one receipt issued on the ledger** for the full weight, owned by the depositor: product, warehouse, kilograms, intake date, storage term, and a fingerprint of the intake record (readings and lot placements included).
+2. An **inspector** of that warehouse finds the seller by phone number, picks the product, weighs the crop and records a reading for each of the product's quality limits. Crop that passes gets a **QC** on the ledger: product, warehouse, weight and readings. The seller sees it with its number. Crop that fails gets no QC (or a QC for another product at that warehouse whose limits it meets). A QC is valid for 7 days and is used by one intake. The inspector may withdraw an unused QC with a reason.
+3. The site's **operator** finds the seller, picks their open QC and places the crop in lots: partly filled lots of that product first, then empty ones. **One receipt is issued on the ledger** at once, for the QC's weight and owned by the seller. It records the product, warehouse, kilograms, intake date, storage term, and a fingerprint of the intake record (QC and lot placements included). One person holds one staff role, so the inspector and the operator are always two people.
 4. The seller sees the receipt in their account. Anyone can check a receipt's status on the public receipt check page (carried over from WeGro), without seeing who owns it.
 
 The receipt is now the crop. The warehouse cannot release that crop to anyone but the receipt's holder.
 
 **Lots, units and the lot register.** Every warehouse is made of lots of 1 tonne, each split into 10 units of 100 kg; the admin gives a warehouse's size as its number of lots. A unit holds one owner's crop of one product, so one lot may hold several owners' crop and several products, unit by unit. Crop comes in only in multiples of 100 kg, and fills free units of partly used lots first, then empty lots; an intake that does not fit is refused. 5,300 kg of maize takes 53 units: five whole lots and 3 units of a sixth, whose other 7 units may hold, say, another depositor's 700 kg. Operators and inspectors keep a register of their warehouse's lots, showing which receipt each unit belongs to (staff see names). When part of a receipt is sold, nothing moves in the warehouse: the register moves those units to the buyer's new receipt. The register is kept by the backend; the ledger holds ownership, by receipt.
 
-### 2.3 The buyer pays money in
+### 2.3 The seller chooses what the crop is for
 
-Trading uses money already in the exchange, so a trade can never fail for lack of payment.
+A new receipt is **Not Chosen**: it cannot be sold or collected until its seller picks one of three purposes, on the ledger:
+- **For Sale**: it can be sold on the exchange (2.4) or collected (2.7). Crop bought on the exchange starts For Sale.
+- **New Loan**: the seller borrows against it from WeGro or a partner bank (2.9).
+- **Loan Settlement**: the seller has a WeGro loan from outside the exchange, and Accounts settles it with this crop (2.10).
 
-1. The buyer transfers money to one of the exchange's bank accounts and uploads the proof (bank, branch, reference, or cash), as WeGro's payment proofs work today.
-2. One Accounts person matches it to the bank statement and records it. No second person is needed.
-3. The buyer's **cash balance on the ledger** goes up by that amount, in poisha. The bank reference goes on the ledger only as a fingerprint.
+When crop is put up For Sale, the receipt shows its **Expected Payable**: kilograms × the product's 7-day average price of paid trades, weighted by kilograms. If there were none, it uses the last close, then the reference price. It is shown with the commission off too. For Sale crop can move to a loan purpose when nothing of it is held for orders or collection. New Loan crop goes back to For Sale once no loan is open.
 
 ### 2.4 Orders go into the order book
 
 - Amounts are in multiples of 100 kg (one warehouse unit).
-- A **bid** says "buy N kg of this product at up to this price". Placing it **locks** the money for it, plus the buyer's fee, in the buyer's balance.
-- An **ask** says "sell N kg at no less than this price, and no less than M kg to any one buyer". The seller chooses that **minimum** M, also a multiple of 100 kg. Placing it **locks** those kilograms of the seller's receipt. When what is left of an ask is below its minimum, a buyer may still take all of what is left.
+- A **bid** says "buy N kg of this product at up to this price". No money is needed to place it: the buyer pays after a match (2.5).
+- An **ask** says "sell N kg at no less than this price, and no less than M kg to any one buyer". The seller chooses that **minimum** M, also a multiple of 100 kg. Only For Sale crop can be offered, and placing an ask **locks** those kilograms of the seller's receipt. When what is left of an ask is below its minimum, a buyer may still take all of what is left.
 - Orders are **limit orders**, in multiples of 100 kg, at prices on the tick and within the day's price limit. Each stays until it is filled, cancelled or reaches the end date its owner chose. Cancelling unlocks what is left.
 - The **order book** for each product is visible to everyone: prices and quantities at each level, never names.
 
-### 2.5 Orders match, and the trade settles at once
+### 2.5 Orders match, and the buyer pays
 
-When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits. A bid filled from several sellers gives the buyer one receipt for each, never one mixed receipt.
+When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits. An order never matches another order of the same account. Both sides see the exchange as their counterparty, never each other.
 
-In **the same ledger transaction** as the match:
-- the buyer's locked money moves to the seller's balance, less the seller's fee
-- both fees go to the exchange
-- the sold kilograms split off the seller's receipt into a new receipt owned by the buyer
+A match is a **trade waiting for payment**. Its kilograms are held for the buyer on the seller's receipt, and the buyer has **5 days to pay**:
+1. The buyer pays into one of WeGro's payment accounts and uploads proof: bank, district and branch (with its routing number), or cash, with photos. Part payments are allowed.
+2. One Accounts person checks the proof against the bank statement and accepts it with the statement reference, or rejects it with a reason. The 5-day clock pauses on the ledger while a proof waits for review.
+3. When accepted proofs cover the trade's total, the payment is confirmed on the ledger. The sold kilograms split off the seller's receipt into a new receipt owned by the buyer, For Sale. A bid filled from several sellers gives the buyer one receipt for each, never one mixed receipt.
 
-Nobody approves the trade, and nobody can stop it half done: either everything moves or nothing does (delivery against payment). Both sides see the exchange as their counterparty, never each other. An order never matches another order of the same account.
+Unpaid past the deadline, the trade **lapses**: it is cancelled and the kilograms go back to the seller's receipt, free to sell again. Money already accepted for a lapsed trade becomes a **refund due**, and Accounts records the refund's reference. Bank references go on the ledger only as fingerprints, and each is used once across all payments in and out. Only paid trades count on the price board, the chart and the next day's price limit.
 
-Fees stay as WeGro's slabs: a fixed amount per trade chosen by its value, on both sides, set by the super admin, and each trade keeps the fee from when it happened.
+### 2.6 The seller is paid
 
-### 2.6 After the trade
+Each paid trade gets a **Realized Payable**, set from its price when its payment is confirmed. WeGro's **commission** is worked out from it automatically: 1% to start, at most 10%. Only the super admin changes the rate, and each trade keeps the rate in force when its payment was confirmed. Accounts may add **Other Costs** as line items. The **Final Payable** is the realized amount less commission and costs. Accounts pays it into the seller's verified bank account and records the reference; the ledger keeps the payout only as fingerprints of the amount and the reference. A seller without a verified bank account waits. The seller and the office see the payout; the buyer never does. Buyers pay only the price.
+
+### 2.7 After the trade
 
 The buyer now holds a receipt and can:
 - **sell it again** by posting an ask, as often as they like while the storage term lasts
 - **collect the crop**: request release of some or all of a receipt's kilograms, in whole 100 kg units. The kilograms are set aside at once and whoever collects (the holder or someone they name) gets a code by SMS. The site's operator enters the code at the gate with what was handed over (less than asked is allowed), which closes those kilograms on the ledger there and then. A disputed collection goes to an admin.
 
-Before a receipt's storage term ends, the operator re-checks the crop and extends the term, or the holder must collect. A receipt past its term cannot be traded.
+Before a receipt's storage term ends, the crop is re-checked and the term extended, or the holder must collect. A receipt past its term cannot be traded.
 
-### 2.7 The seller takes money out
+### 2.8 Lenders
 
-1. The seller asks to withdraw an amount to their verified bank account. The ledger locks that amount at once.
-2. One Accounts person pays it and records the payment reference. No second person is needed.
-3. The balance goes down on the ledger, with the reference stored as a fingerprint.
+WeGro is lender #1 on the ledger from the start; Accounts acts for it. The super admin adds **partner banks** from the bank list, gives each a Bengali name, and can stop or restart a bank's new loans. The super admin also registers each bank's staff (the Lender role), each placed at one bank for good. A lender has its own ledger account, which can hold crop it takes in a settlement or on a default.
 
-The total of everyone's balances on the ledger must always equal what the exchange holds in its bank accounts for traders. Accounts reconcile it daily, and the auditor can see the result.
+### 2.9 A new loan against a receipt
 
-### 2.8 Prices are public
+1. On a New Loan receipt, the seller applies to WeGro or a partner bank taking new loans: the amount asked, a term in months and a note. The receipt is held (pledged) on the ledger from then until the loan closes. One application or loan per receipt at a time.
+2. The bank's staff see their own applicants' full ID details, crop, kilograms and warehouse; Accounts decides WeGro's. One person decides at a time. **Approving** records the amount, the yearly rate and the due date. The money is paid outside the exchange, and its reference is kept only as a fingerprint, used once. **Declining** needs a reason. The seller may **withdraw** while it waits. Declined or withdrawn, the receipt stays New Loan.
+3. The app shows the amount due (simple interest from the day lent) as a guide. The lender marks the loan **repaid**, and the receipt is For Sale again. From the day after the due date, the lender may **claim on default** and take the whole receipt.
+
+### 2.10 A WeGro loan settled with crop
+
+On a Loan Settlement receipt, Accounts enters the WeGro loan's reference (kept only as a fingerprint), the amount owed and a price per kg; the market's last price is shown as a guide. WeGro takes the whole 100 kg units the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
+
+### 2.11 Prices are public
 
 A **price page, open without signing in**, shows for each product:
 - last price, change from the previous close, day's high and low, volume traded
 - best bid and best ask, and the top levels of the order book
 - price history by day (open, high, low, close, volume)
 
-Every price comes from trades on the ledger, so anyone can check it.
+Every price comes from paid trades on the ledger, so anyone can check it.
 
-### 2.9 The market is watched
+### 2.12 The market is watched
 
 Simple rules, each explainable in one sentence, raise **surveillance alerts** to the auditor:
 - a trade far from the recent market price
@@ -117,10 +127,10 @@ Simple rules, each explainable in one sentence, raise **surveillance alerts** to
 
 An alert is a flag for a person to look at, not an automatic block.
 
-### 2.10 Around all of it
+### 2.13 Around all of it
 
 Carried over from WeGro and kept working throughout:
-- **Notifications** for each step: receipt issued, order filled (fully or partly), order expired, money credited, withdrawal paid, collection ready, alert raised. The person who did the action is not notified, except of their own order filling: both sides of a trade are told.
+- **Notifications** for each step: QC issued, receipt issued, order filled (fully or partly), order expired, payment accepted or rejected, trade paid or lapsed, seller paid, loan decided or closed, loan settled, collection ready, alert raised. Everyone connected is told and the person who did the action is not, except of their own order filling: both sides of a trade are told.
 - **Dashboards** per role, **audit** history checked against the ledger, **system status**.
 - **English and বাংলা** everywhere, with Bengali digits and ৳ amounts.
 
@@ -128,14 +138,14 @@ Carried over from WeGro and kept working throughout:
 
 ## 3. Rules that hold everywhere
 
-- Everything that changes hands (receipts, orders, trades, money in and out) is on the ledger.
-- **No one person alone can create or release crop.** An intake needs an operator and a different inspector; crop leaves only against the code sent to whoever collects. Each money entry is matched to the bank statement by Accounts, and the balances are reconciled daily against the bank.
-- Money on the ledger is whole poisha. Bank and payment references are stored only as fingerprints.
-- Buyers and sellers never learn each other's identity, enforced in the API, not just on screen. Staff see names.
+- Everything that changes hands (QCs, receipts and their purposes, orders, trades and their payments, seller payouts, loans and settlements) is on the ledger.
+- **No one person alone can create or release crop.** An inspector's QC and an operator's intake are two people; crop leaves only against the code sent to whoever collects. Every payment in or out is matched to the bank statement by Accounts.
+- Money on the ledger is whole poisha. Bank, payment and loan references are stored only as fingerprints, and so are per-person payout amounts.
+- Buyers and sellers never learn each other's identity, even after payment, enforced in the API, not just on screen. Staff see names; a bank's staff see their own applicants'.
 - Each person has their own ledger key, held by the platform. Contracts identify people by participant id.
 - Quality is a separate product, never a grade field.
 - Errors and notifications travel as codes and are translated in the app.
-- The frontend keeps WeGro's look: same shell, components, brand, theme and language switch. New screens (order book, price page, balances) are built from those parts.
+- The frontend keeps WeGro's look: same shell, components, brand, theme and language switch. New screens (order book, price page, payments, loans) are built from those parts.
 - Every list has a search box with a Find button.
 
 ---
@@ -144,14 +154,15 @@ Carried over from WeGro and kept working throughout:
 
 | Area | What happens to it |
 |---|---|
-| Sign-in, people, roles, keys, consent, revoking access | Kept as it is. |
+| Sign-in, people, roles, keys, consent, revoking access | Kept, with the exchange's nine roles. |
 | Audit, notifications, dashboard, jobs, system status | Kept, with the project parts cut out. |
 | Catalog | Kept, extended with lot size, tick, quality limits, approved warehouses and price limits. Inputs, farm-update types and weather events go. |
-| Warehouses and receipts | Kept, but receipts are issued to whoever deposits (not a project's farmer), need an inspector's confirmation, can be traded again after a sale, and are released only with the holder's confirmation. Buy-back by WeGro goes. |
-| Bank accounts, bank list, payment accounts, payment proofs | Kept, used for paying money in and taking it out. |
-| Listings, offers, admin-approved deals, buyer requests, deal payments | **Replaced** by the order book, cash balances and settlement at match. Removed once the order book works. |
+| Warehouses and receipts | Kept, but crop is checked (a QC) before it is taken in, receipts are issued to whoever deposits (not a project's farmer), carry the seller's chosen purpose, can be traded again after a sale, can be pledged for a loan, and are released only against the collection code. Buy-back by WeGro goes. |
+| Bank accounts, bank list, payment accounts, payment proofs | Kept: buyers pay into WeGro's payment accounts with proofs, as WeGro's marketplace payments work, and sellers are paid into their verified bank accounts. The bank list also gives the partner banks. |
+| Listings, offers, admin-approved deals, buyer requests | **Replaced** by the order book; the old marketplace is gone. |
 | Listings without a receipt (perishables, outside sellers' goods) | Go: everything traded is in a warehouse. |
-| Fee slabs | Kept, charged per trade on both sides. |
+| Fee slabs | **Replaced** by a commission on the seller's side (2.6). Buyers pay only the price. |
+| Banks (as a role) | **Back as lenders**: partner banks lend against receipts (2.8, 2.9). |
 | Projects, vouchers, farm updates, insurance, settlement, track records | Not in this platform at all. ConsentRegistry, which only shares farmers' track records with banks, goes with them (to confirm). |
 
 ---
@@ -160,12 +171,13 @@ Carried over from WeGro and kept working throughout:
 
 **Never here** (it stays in WeGro): project funding and bookings, input vouchers, field officers' farm updates, crop insurance, profit split and payouts, track records, WeGro buying back crop.
 
-**Not in the first version**, only if decided later:
+**Not yet**, only if decided later:
 - forward and futures contracts, margin, daily settlement of positions
-- banks lending against receipts (pledging)
+- what a lender does with crop it takes (selling it on the exchange, for instance)
+- loan money paid through the exchange (today it is paid outside and recorded)
 - trading members or brokers acting for others
 - storage fees charged through the ledger
-- any link with WeGro's platform, such as WeGro's harvests sold here
+- any other link with WeGro's platform, such as WeGro's harvests sold here
 
 ---
 
@@ -177,35 +189,50 @@ Put to the user's senior on 2026-11-26. On 2026-11-28 the user adopted the "assu
 |---|---|---|---|
 | 1 | Spot only, or forwards and futures too? | Spot only. | Margin, positions and daily settlement get added later. |
 | 2 | Who trades: anyone directly, or only registered trading members? | Directly, as the copied sign-up already works. | A member role trades for clients; clients' accounts sit under a member. |
-| 3 | Which crops first, and who certifies warehouses and checks quality? | A few storable crops (paddy, wheat, maize, spices); the inspector role as above. | The intake confirmation step and who can hold the inspector role. |
+| 3 | Which crops first, and who certifies warehouses and checks quality? | A few storable crops (paddy, wheat, maize, spices); the inspector role as above. | Who can hold the inspector role and issue QCs. |
 | 4 | Licence from BSEC, or partner with an existing exchange? | Built as a prototype either way. | A partner may set its own rules for products, fees and settlement. |
-| 5 | WeGro's platform: separate, or feeding harvests in? | Separate. | A link where WeGro's receipts arrive here as deposits. |
+| 5 | WeGro's platform: separate, or feeding harvests in? | Separate, apart from WeGro as payment collector and lender. | A link where WeGro's receipts arrive here as deposits. |
 | 6 | One order book per product across all its warehouses, or the warehouse as part of the product? | The warehouse location is part of the product (like quality), so a buyer knows where they collect. | Buyers might receive crop at any approved warehouse. |
 
 ---
 
 ## 7. Order of work
 
-All nine steps are done (2026-12-09). One step at a time, each finished with tests at the coverage floors (100% lines, 90% branches), English and Bengali text, and sample data. [TODO.md](TODO.md) breaks these steps into numbered items to tick off.
+All ten steps are done (the first nine by 2026-12-09, the corrections by 2026-12-17). One step at a time, each finished with tests at the coverage floors (100% lines, 90% branches), English and Bengali text, and sample data. [TODO.md](TODO.md) breaks these steps into numbered items to tick off.
 
 1. **Cut the copy free of projects.** Remove every link to the left-out parts (find them with the TypeScript and Solidity compilers), take `projectId`, `saleIncome`, `buyBackIncome` and `openReceipts` out of the contracts, replace the old migrations with one fresh migration, and regenerate the contract bindings and API client. Done when it builds, runs and passes its tests with the marketplace working as in WeGro, minus projects.
 2. **Settle section 6** and write the step-by-step TODO.md for the steps below.
-3. **Standard products and receipts:** lot size, tick, quality limits, approved warehouses, price limits; receipts for any depositor, confirmed by an inspector, tradable again after a sale.
-4. **Cash balances:** paying in and taking out, each one Accounts step (two people at first; one since 2026-12-08), and the daily reconciliation.
+3. **Standard products and receipts:** lot size, tick, quality limits, approved warehouses, price limits; receipts for any depositor, tradable again after a sale.
+4. **Cash balances:** paying in and taking out, and the daily reconciliation. Replaced in step 10.
 5. **The order book, matching and settlement at match**, on the ledger. Then the old listings, offers, deals and buyer requests are removed.
-6. **Collection** with the holder's confirmation, re-checks and storage terms.
+6. **Collection** with the holder's code, re-checks and storage terms.
 7. **The public price page.**
 8. **Surveillance alerts.**
 9. **Sample data, load test and Bengali review** of the whole platform.
+10. **The reviewers' corrections** (TODO items 43–52): quality checks before intake, the seller's choice, cash balances removed, trades waiting for payment, buyer payment proofs, commission and seller payouts, lenders, new loans, loan settlement, and the wrap-up.
 
 ---
 
 ## 8. Working in this folder
 
-- `contracts/`: Hardhat 3, Solidity 0.8.34, evmVersion "paris". Tests: `npx hardhat test solidity`. After a contract change, run `npm run contracts:sync` in `backend`.
-- `backend/`: NestJS, TypeORM and Postgres, one folder per module. Tests: `npm test`, `npm run test:chain`, `npm run test:all:cov`. New migrations: `npm run migration:generate --name=X`, renamed to the next sequence number, then `npm run migration:run`.
+- `contracts/`: Hardhat 3, Solidity 0.8.34, evmVersion "paris". Tests: `npx hardhat test solidity`. After a contract change, run `npm run contracts:sync` in `backend`, then `npm run dev:reset` at the root.
+- `backend/`: NestJS, TypeORM and Postgres, one folder per module. Tests: `npm test`, `npm run test:chain`, `npm run test:all:cov`. New migrations: `npm run migration:generate --name=X`, then `npm run migration:run`.
 - `frontend/`: React 19, Vite, TanStack Router, Redux Toolkit and RTK Query (no Axios), oxlint and Prettier. Tests: vitest and Playwright. With the backend running, `npm run api:generate` refreshes the API client.
-- Root: `npm run dev`, `npm run dev:stop` and `npm run dev:reset`. The chain saves to `~/.local/state/commodity-exchange-dev/`.
+- Root: `npm run dev`, `npm run dev:stop` and `npm run dev:reset`. The chain saves to `~/.local/state/commodity-exchange-dev/`; stopping also clears Anvil's leftover temporary folders.
 - The database is `commodity_exchange_db`, never WeGro's `commodity_db`. It uses the same ports as WeGro (8545, 3000, 5173), so run one at a time.
 - Secrets stay in `backend/.env` and the root `.env.local`; never print them.
 - The user commits; nothing is committed or pushed for them.
+
+---
+
+## 9. Changed after review, 2026-12-12
+
+The user's reviewers looked at the first version and asked for the warehouse, payment and lending flow to match how WeGro and its partners really work. What was replaced, and why:
+
+| Before | Now | Why |
+|---|---|---|
+| The operator recorded the intake and an inspector confirmed it. | The inspector checks the crop first and issues a QC; the operator takes it in against the QC and issues the receipt at once. | Quality is settled before the crop is accepted, as at a real warehouse gate. |
+| A receipt could be sold as soon as it was issued. | The seller first chooses For Sale, New Loan or Loan Settlement. | Much stored crop is for borrowing against or for paying back a loan, not for selling. |
+| Buyers paid money in ahead; trades settled from cash balances on the ledger; sellers withdrew; Accounts reconciled balances daily. | No balances: a match waits up to 5 days for the buyer's payment to WeGro, checked by Accounts, then the receipt moves. | WeGro already collects payments this way; holding traders' money in exchange balances was a burden nobody asked for. |
+| A fixed fee by trade size on both sides. | A 1% commission (changeable) off the seller's Realized Payable, plus Other Costs; Accounts pays the Final Payable. | WeGro's business model: the seller pays a share, the buyer pays only the price. |
+| No lending. | Lenders (WeGro and partner banks), loans against pledged receipts, and WeGro loans settled with crop. | Warehouse-receipt financing is the main reason farmers store crop with WeGro. |

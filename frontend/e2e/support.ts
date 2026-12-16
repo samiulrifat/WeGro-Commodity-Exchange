@@ -110,7 +110,10 @@ async function apiAs(page: Page, role: Exclude<Role, 'super_admin'>) {
   const signedIn = await page.request.post('/api/auth/demo/login', {
     data: { role },
   });
-  expect(signedIn.ok()).toBe(true);
+  expect(
+    signedIn.ok(),
+    `${role}: ${signedIn.status()} ${await signedIn.text()}`,
+  ).toBe(true);
   const token = ((await signedIn.json()) as { data: { accessToken: string } })
     .data.accessToken;
   return async <T>(
@@ -207,7 +210,7 @@ async function bookOf(trader: Api, admin: Api, code: string): Promise<Book> {
 async function demoSellerReceipt(
   page: Page,
   quantity: number,
-  purpose: 'for_sale' | 'new_loan' = 'for_sale',
+  purpose: 'for_sale' | 'new_loan' | 'loan_settlement' = 'for_sale',
 ) {
   const { products, operator, inspector, admin, siteId } = await demoSite(page);
   const product = products[0]!;
@@ -347,11 +350,16 @@ export async function demoSellerStock(page: Page): Promise<string> {
 }
 
 /**
- * A fresh 200 kg receipt of the demo seller's, kept for a New Loan, for a
- * story that borrows against it. Gives the receipt's id.
+ * A fresh receipt of the demo seller's (200 kg unless said), kept for a New
+ * Loan or to settle a WeGro loan with, for a story about loans. Gives the
+ * receipt's id.
  */
-export async function demoSellerLoanReceipt(page: Page): Promise<string> {
-  const { receipt } = await demoSellerReceipt(page, 200, 'new_loan');
+export async function demoSellerLoanReceipt(
+  page: Page,
+  purpose: 'new_loan' | 'loan_settlement' = 'new_loan',
+  quantity = 200,
+): Promise<string> {
+  const { receipt } = await demoSellerReceipt(page, quantity, purpose);
   await page.context().clearCookies();
   return receipt;
 }

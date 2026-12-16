@@ -117,6 +117,8 @@ export type NotificationKind =
   | 'loan.approved'
   | 'loan.repaid'
   | 'loan.defaulted'
+  | 'loan.settled'
+  | 'loan.settlement-returned'
   | 'commission.rate-set'
   | 'surveillance.alert'
   | 'bank-account.submitted'

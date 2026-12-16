@@ -67,6 +67,11 @@ const REFUND_DUE = `pp.status = 'accepted' AND pp.refunded_at IS NULL AND t.stat
 /** Applications to WeGro waiting for a decision (ix_loans_lender). */
 const WEGRO_WAITING = `l.lender_id = '${WEGRO_LENDER_ID}' AND l.status = 'applied'`;
 
+/** Loan Settlement receipts held by sellers, nothing on its way to the ledger. */
+const TO_SETTLE = `r.status = 'issued' AND r.purpose = 'loan_settlement'
+  AND NOT EXISTS (SELECT 1 FROM lenders k WHERE k.id = r.owner_id)
+  AND NOT EXISTS (SELECT 1 FROM loan_settlements x WHERE x.receipt_id = r.id AND x.status = 'submitted')`;
+
 const ADMIN = [Role.ADMIN];
 const ACCOUNTS = [Role.ACCOUNTS];
 
@@ -166,6 +171,22 @@ const QUEUES: QueueDef[] = [
               JOIN products p ON p.code = r.product_code
               JOIN warehouse_sites s ON s.id = r.site_id
              WHERE ${WEGRO_WAITING} ORDER BY l.created_at, l.id LIMIT 5`,
+  },
+  {
+    // Oldest first: sellers' crop to settle their WeGro loans with.
+    key: 'settlements.to-settle',
+    title: 'Loan Settlements to Do',
+    actionBy: 'accounts',
+    roles: ACCOUNTS,
+    count: `SELECT COUNT(*) AS n FROM warehouse_receipts r WHERE ${TO_SETTLE}`,
+    items: `SELECT r.id AS id, p.name AS title, s.name AS detail,
+                   r.owner_id AS person_id, COALESCE(r.issued_at, r.created_at) AS since,
+                   json_build_object('quantity', r.quantity, 'product', p.name,
+                     'productBn', p.name_bn, 'site', s.name) AS params
+              FROM warehouse_receipts r
+              JOIN products p ON p.code = r.product_code
+              JOIN warehouse_sites s ON s.id = r.site_id
+             WHERE ${TO_SETTLE} ORDER BY COALESCE(r.issued_at, r.created_at), r.id LIMIT 5`,
   },
   {
     key: 'bank-accounts.pending',

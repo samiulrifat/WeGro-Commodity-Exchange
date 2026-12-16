@@ -33,6 +33,7 @@ import { BankListService } from '../../modules/bank-list/bank-list.service';
 import { LendersService } from '../../modules/lenders/lenders.service';
 import { WEGRO_LENDER_ID } from '../../modules/lenders/entities/lender.entity';
 import { LoansService } from '../../modules/loans/loans.service';
+import { SettlementsService } from '../../modules/loans/settlements.service';
 import { ParticipantsService } from '../../modules/participants/participants.service';
 import { Role } from '../../modules/users/roles';
 import { ImportRecord } from '../entities/import-record.entity';
@@ -966,6 +967,28 @@ export class Seeder {
           ratePercent: '9',
           dueDate: this.day(await this.today(), 90),
           paymentReference: `SEED-LOAN-${randomBytes(4).toString('hex').toUpperCase()}`,
+        },
+      );
+    }
+    const settling = loans[1][0];
+    if (settling) {
+      // Another of theirs already settled: WeGro took the 400 kg its loan
+      // needed at the opening price; the rest is For Sale again.
+      const receiptId = await this.deposit(
+        data,
+        { ...settling, quantity: 500 },
+        180,
+        true,
+        ReceiptPurpose.LOAN_SETTLEMENT,
+      );
+      const price = OPENING_PRICES[settling.productCode]!;
+      await this.get(SettlementsService).settle(
+        await this.as(data.people.accounts[0]),
+        {
+          receiptId,
+          loanReference: `SEED-WG-${randomBytes(4).toString('hex').toUpperCase()}`,
+          amountOwed: poishaToTaka(takaToPoisha(price) * 350n),
+          pricePerKg: price,
         },
       );
     }

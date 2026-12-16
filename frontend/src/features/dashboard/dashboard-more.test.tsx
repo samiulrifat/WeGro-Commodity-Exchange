@@ -204,6 +204,13 @@ describe('where a waiting item opens', () => {
     expect(itemPath('loans.wegro-waiting', item())).toBe('/loans/x1');
     expect(itemPath('my-loans.due', item())).toBe('/loans/x1');
     expect(QUEUE_LIST['loans.wegro-waiting']).toEqual({ to: '/loans' });
+    // A receipt to settle is settled on its own page.
+    expect(itemPath('settlements.to-settle', item())).toBe(
+      '/warehouse/receipts/x1',
+    );
+    expect(QUEUE_LIST['settlements.to-settle']).toEqual({
+      to: '/loans/settlements',
+    });
     expect(QUEUE_LIST['my-loans.due']).toEqual({
       to: '/loans',
       search: { tab: 'active' },

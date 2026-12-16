@@ -21,6 +21,13 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 /// the yearly rate and when it falls due; the money moves outside the
 /// exchange. Marked repaid, the receipt is For Sale again; not repaid by
 /// the due moment, the lender may claim the whole receipt.
+///
+/// A seller who owes WeGro a loan made outside the exchange may choose Loan
+/// Settlement for a receipt. Accounts then settles it with the crop: the
+/// amount owed and a price per kg decide how many whole 100 kg units WeGro
+/// takes (rounded up); the rest stays the seller's, For Sale. Crop worth
+/// less than the loan is all taken, and what is still owed is recorded. A
+/// seller who owes WeGro nothing gets the receipt back, to choose again.
 contract LoanBook is AccessGuarded {
     /// @notice WeGro's id as a lender: shaped as the platform's ids are (a
     /// uuid, 00000000-0000-4000-8000-000000000001, left-padded), so it can own
@@ -67,9 +74,35 @@ contract LoanBook is AccessGuarded {
         LoanStatus status;
     }
 
+    enum SettlementStatus {
+        None,
+        Settled,
+        Returned
+    }
+
+    struct Settlement {
+        bytes32 receiptId;
+        bytes32 seller;
+        /// @notice The receipt WeGro now holds: the same one when all was taken.
+        bytes32 takenReceiptId;
+        /// @notice Fingerprint of the settlement (the loan's reference among it),
+        /// or of the reason a receipt was returned.
+        bytes32 termsHash;
+        /// @notice Owed, in poisha.
+        uint128 owed;
+        /// @notice The price per kg it was settled at, in poisha.
+        uint128 pricePerKg;
+        /// @notice Owed still after the crop taken, in poisha.
+        uint128 stillOwed;
+        /// @notice Kilograms taken.
+        uint64 quantityTaken;
+        SettlementStatus status;
+    }
+
     /// @notice The receipt contract loans are held against.
     WarehouseReceipt public immutable receipts;
     mapping(bytes32 loanId => Loan) private _loans;
+    mapping(bytes32 settlementId => Settlement) private _settlements;
 
     event LenderAdded(bytes32 indexed lenderId, bytes32 detailsHash, bytes32 addedBy);
     event LenderUpdated(bytes32 indexed lenderId, bytes32 detailsHash);
@@ -95,6 +128,21 @@ contract LoanBook is AccessGuarded {
     );
     event LoanRepaid(bytes32 indexed loanId, bytes32 indexed receiptId, bytes32 by);
     event LoanDefaulted(bytes32 indexed loanId, bytes32 indexed receiptId, bytes32 indexed lenderId, bytes32 by);
+    event LoanSettled(
+        bytes32 indexed settlementId,
+        bytes32 indexed receiptId,
+        bytes32 indexed seller,
+        bytes32 takenReceiptId,
+        uint256 quantityTaken,
+        uint128 owed,
+        uint128 pricePerKg,
+        uint128 stillOwed,
+        bytes32 termsHash,
+        bytes32 by
+    );
+    event SettlementReturned(
+        bytes32 indexed settlementId, bytes32 indexed receiptId, bytes32 indexed seller, bytes32 reasonHash, bytes32 by
+    );
 
     error ZeroValue();
     error LenderExists(bytes32 lenderId);
@@ -111,6 +159,7 @@ contract LoanBook is AccessGuarded {
     error NotLenderSide(address account, bytes32 lenderId);
     error InvalidTerms();
     error NotDueYet(bytes32 loanId, uint64 dueAt);
+    error SettlementExists(bytes32 settlementId);
 
     constructor(AccessRegistry registry_, WarehouseReceipt receipts_) AccessGuarded(registry_) {
         if (address(receipts_) == address(0)) revert ZeroValue();
@@ -239,6 +288,91 @@ contract LoanBook is AccessGuarded {
         loan.status = LoanStatus.Defaulted;
         receipts.seize(loan.receiptId, loan.lenderId);
         emit LoanDefaulted(loanId, loan.receiptId, loan.lenderId, by);
+    }
+
+    // --- Settlements ---
+
+    /// @notice Accounts settles a seller's WeGro loan with the crop of their
+    /// Loan Settlement receipt: what is owed and the price per kg (both in
+    /// poisha), and the settlement's fingerprint.
+    function settleWithCrop(bytes32 settlementId, bytes32 receiptId, uint128 owed, uint128 pricePerKg, bytes32 termsHash)
+        external
+    {
+        if (settlementId == bytes32(0) || termsHash == bytes32(0)) revert ZeroValue();
+        if (_settlements[settlementId].status != SettlementStatus.None) revert SettlementExists(settlementId);
+        if (owed == 0 || pricePerKg == 0) revert InvalidTerms();
+        bytes32 by = _lenderSide(WEGRO);
+        WarehouseReceipt.Receipt memory r = receipts.getReceipt(receiptId);
+        (uint256 quantity, uint128 stillOwed) = _portion(owed, pricePerKg, r.quantity);
+        Settlement storage st = _settlements[settlementId];
+        st.receiptId = receiptId;
+        st.seller = r.owner;
+        st.takenReceiptId = receipts.takeForSettlement(receiptId, quantity, WEGRO);
+        st.termsHash = termsHash;
+        st.owed = owed;
+        st.pricePerKg = pricePerKg;
+        st.stillOwed = stillOwed;
+        st.quantityTaken = uint64(quantity);
+        st.status = SettlementStatus.Settled;
+        _emitSettled(settlementId, st, by);
+    }
+
+    /// @dev The whole units `owed` needs at `pricePerKg` (rounded up), at most
+    /// all `available`; and what the crop leaves owed.
+    function _portion(uint128 owed, uint128 pricePerKg, uint256 available)
+        private
+        view
+        returns (uint256 quantity, uint128 stillOwed)
+    {
+        uint256 unit = receipts.UNIT_SIZE();
+        uint256 unitValue = uint256(pricePerKg) * unit;
+        quantity = ((uint256(owed) + unitValue - 1) / unitValue) * unit;
+        if (quantity >= available) {
+            quantity = available;
+            uint256 worth = available * pricePerKg;
+            if (worth < owed) stillOwed = uint128(owed - worth);
+        }
+    }
+
+    function _emitSettled(bytes32 settlementId, Settlement storage st, bytes32 by) private {
+        emit LoanSettled(
+            settlementId,
+            st.receiptId,
+            st.seller,
+            st.takenReceiptId,
+            st.quantityTaken,
+            st.owed,
+            st.pricePerKg,
+            st.stillOwed,
+            st.termsHash,
+            by
+        );
+    }
+
+    /// @notice Accounts hands a Loan Settlement receipt back to a seller who
+    /// owes WeGro nothing, with the reason: Not Chosen, to choose again.
+    function returnSettlement(bytes32 settlementId, bytes32 receiptId, bytes32 reasonHash) external {
+        if (settlementId == bytes32(0) || reasonHash == bytes32(0)) revert ZeroValue();
+        if (_settlements[settlementId].status != SettlementStatus.None) revert SettlementExists(settlementId);
+        bytes32 by = _lenderSide(WEGRO);
+        receipts.returnForChoice(receiptId);
+        bytes32 seller = receipts.getReceipt(receiptId).owner;
+        _settlements[settlementId] = Settlement({
+            receiptId: receiptId,
+            seller: seller,
+            takenReceiptId: bytes32(0),
+            termsHash: reasonHash,
+            owed: 0,
+            pricePerKg: 0,
+            stillOwed: 0,
+            quantityTaken: 0,
+            status: SettlementStatus.Returned
+        });
+        emit SettlementReturned(settlementId, receiptId, seller, reasonHash, by);
+    }
+
+    function getSettlement(bytes32 settlementId) external view returns (Settlement memory) {
+        return _settlements[settlementId];
     }
 
     function getLoan(bytes32 loanId) external view returns (Loan memory) {

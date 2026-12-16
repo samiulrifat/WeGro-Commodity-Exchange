@@ -1955,6 +1955,19 @@ import type { NonPayableOverrides } from "../../common.js"
         "internalType": "bytes32",
         "name": "receiptId",
         "type": "bytes32"
+      }
+    ],
+    "name": "returnForChoice",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
       },
       {
         "internalType": "bytes32",
@@ -2113,6 +2126,35 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "stateMutability": "view",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
+        "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "uint256",
+        "name": "quantity",
+        "type": "uint256"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "to",
+        "type": "bytes32"
+      }
+    ],
+    "name": "takeForSettlement",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "takenId",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "nonpayable",
     "type": "function"
   },
   {

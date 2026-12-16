@@ -391,6 +391,12 @@ export enum ErrorCode {
   SESSION_ENDED = 'SESSION_ENDED',
   /** Session expired. Please sign in again. */
   SESSION_EXPIRED = 'SESSION_EXPIRED',
+  /** This settlement could not be found */
+  SETTLEMENT_NOT_FOUND = 'SETTLEMENT_NOT_FOUND',
+  /** Only an issued receipt a seller chose for Loan Settlement can be settled or returned */
+  SETTLEMENT_RECEIPT_NOT_READY = 'SETTLEMENT_RECEIPT_NOT_READY',
+  /** Someone is settling this receipt already */
+  SETTLEMENT_SENDING = 'SETTLEMENT_SENDING',
   /** Sign in required */
   SIGN_IN_REQUIRED = 'SIGN_IN_REQUIRED',
   /** This site is closed: it takes no new goods or operators */

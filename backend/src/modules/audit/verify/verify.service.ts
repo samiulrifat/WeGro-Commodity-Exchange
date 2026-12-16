@@ -27,12 +27,17 @@ import { Trade } from '../../orders/entities/trade.entity';
 import { Release } from '../../releases/entities/release.entity';
 import { Lender } from '../../lenders/entities/lender.entity';
 import { lenderHash } from '../../lenders/lenders.service';
+import { LoanSettlement } from '../../loans/entities/loan-settlement.entity';
 import { Loan } from '../../loans/entities/loan.entity';
-import { LoanStatus } from '../../loans/loans.enums';
+import { LoanStatus, SettlementStatus } from '../../loans/loans.enums';
 import {
   applicationFingerprint,
   loanTermsFingerprint,
 } from '../../loans/loans.service';
+import {
+  settlementFingerprint,
+  settlementReturnFingerprint,
+} from '../../loans/settlements.service';
 import { bdDayEnd } from '../../../common/time/bd-dates';
 import { User } from '../../users/entities/user.entity';
 import { CHAIN_RELEASE_STATUS } from '../../releases/releases.enums';
@@ -65,6 +70,8 @@ const LOAN_STATUS = [
   'repaid',
   'defaulted',
 ];
+/** LoanBook's SettlementStatus, in the contract's order. */
+const SETTLEMENT_STATUS = ['none', 'settled', 'returned'];
 /** OrderBook's TradeStatus, in the contract's order. */
 const TRADE_STATUS = ['none', 'awaiting_payment', 'paid', 'expired'];
 
@@ -88,6 +95,7 @@ export const VERIFY_TYPES = [
   'release',
   'lender',
   'loan',
+  'settlement',
 ] as const;
 export type VerifyType = (typeof VERIFY_TYPES)[number];
 
@@ -134,6 +142,8 @@ export class VerifyService {
         return this.lender(uuid(id));
       case 'loan':
         return this.loan(uuid(id));
+      case 'settlement':
+        return this.settlement(uuid(id));
     }
   }
 
@@ -193,6 +203,44 @@ export class VerifyService {
       open,
       await this.c('WarehouseReceipt').pledged(l.receiptId),
     );
+    return m.done();
+  }
+
+  /** A Loan Settlement: its fingerprint, and what the ledger took and left owed. */
+  private async settlement(id: string): Promise<Verification> {
+    const s = await this.row(LoanSettlement, { id });
+    const c = await this.c('LoanBook').getSettlement(uuidToBytes32(id));
+    if (Number(c.status) === 0) return missing();
+    const m = new Mismatches();
+    const returned = s.status === SettlementStatus.RETURNED;
+    m.fingerprint(
+      returned
+        ? settlementReturnFingerprint({
+            id: s.id,
+            receiptId: s.receiptId,
+            reason: s.returnReason ?? '',
+          })
+        : settlementFingerprint({
+            id: s.id,
+            receiptId: s.receiptId,
+            sellerId: s.sellerId,
+            amountOwed: s.amountOwed ?? 0n,
+            pricePerKg: s.pricePerKg ?? 0n,
+            loanRefHash: s.loanRefHash ?? '',
+          }),
+      s.termsHash,
+      c.termsHash,
+    );
+    m.check('status', s.status, SETTLEMENT_STATUS[Number(c.status)]);
+    m.check('receiptId', s.receiptId, c.receiptId);
+    m.check('seller', uuidToBytes32(s.sellerId), c.seller);
+    if (!returned) {
+      m.check('owed', s.amountOwed ?? 0n, c.owed);
+      m.check('pricePerKg', s.pricePerKg ?? 0n, c.pricePerKg);
+      m.check('quantityTaken', BigInt(s.quantityTaken ?? 0), c.quantityTaken);
+      m.check('stillOwed', s.stillOwed ?? 0n, c.stillOwed);
+      m.check('takenReceiptId', s.takenReceiptId, c.takenReceiptId);
+    }
     return m.done();
   }
 

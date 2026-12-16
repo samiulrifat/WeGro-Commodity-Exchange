@@ -406,6 +406,17 @@ describe('someone with several roles', () => {
     expect(new Set(areas(both)).size).toBe(areas(both).length);
   });
 
+  it('gives the office Loan Settlements under Loans, not sellers or lenders', () => {
+    const loans = (role: Role) =>
+      navFor(user(role))
+        .find((n) => n.area === 'loans')
+        ?.pages?.map((p) => p.to) ?? [];
+    for (const role of ['super_admin', 'admin', 'accounts', 'auditor'] as const)
+      expect(loans(role)).toEqual(['/loans', '/loans/settlements']);
+    expect(loans('seller')).toEqual([]);
+    expect(loans('lender')).toEqual([]);
+  });
+
   it('gets every page of a section they share, each once', () => {
     const both = person('buyer', ['seller']);
     expect(pages(both, 'exchange')).toEqual([

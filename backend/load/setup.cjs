@@ -3,9 +3,12 @@
  * sample data (run by run.sh, with its environment, after `nest build`):
  *
  * - every warehouse grown to LOAD_LOTS lots, so the crop fits;
- * - LOAD_SELLERS sellers (default 200), each holding a confirmed receipt of
- *   LOAD_SELLER_KG kg (default 1,000) of an active product, products in turn;
- * - LOAD_BUYERS buyers (default 200), who pay for trades outside the app;
+ * - LOAD_SELLERS sellers (default 200), each holding a receipt of
+ *   LOAD_SELLER_KG kg (default 1,000) of an active product, products in turn:
+ *   the inspector checks the crop and issues its QC, the site's operator takes
+ *   it in against the QC, and the seller puts it up For Sale;
+ * - LOAD_BUYERS buyers (default 200); their trades wait for a payment the
+ *   test does not make, as the day's trades would before Accounts confirms;
  * - one password for all of them, ready to sign in.
  *
  * Writes who they are to the file named on the command line, for day.js.
@@ -19,6 +22,9 @@ const dist = (p) => require(join(__dirname, '..', 'dist', p));
 const { appContext } = dist('scripts/app-context.js');
 const { Importer } = dist('data/import/importer.js');
 const { WarehouseService } = dist('modules/warehouse/warehouse.service.js');
+const { QualityChecksService } = dist(
+  'modules/warehouse/quality-checks.service.js',
+);
 const { ProductsService } = dist('modules/products/products.service.js');
 const { ListProductsQueryDto } = dist('modules/products/dto/product.dto.js');
 const { PasswordHasher } = dist('common/crypto/password-hasher.service.js');
@@ -164,7 +170,9 @@ async function main() {
     );
     const phoneOf = new Map(rows.map((r) => [r[0], r[3]]));
 
-    // Sellers' crop, recorded by the site's operator, confirmed by the inspector.
+    // Sellers' crop: checked by the inspector (a QC), taken in by the site's
+    // operator against it, then put up For Sale by the seller.
+    const qcs = get(QualityChecksService);
     const today = bdDate(await get(ChainClock).now());
     const ends = new Date(Date.parse(`${today}T00:00:00Z`) + 180 * 86_400_000)
       .toISOString()
@@ -172,18 +180,25 @@ async function main() {
     const sellers = [];
     for (const [i, ext] of sellerIds.entries()) {
       const product = products[i % products.length];
-      const receipt = await warehouse.issue(operators.get(product.site.id), {
-        sellerId: idOf.get(ext),
+      const sellerId = idOf.get(ext);
+      const qc = await qcs.issue(inspector, {
+        siteId: product.site.id,
+        sellerId,
         productCode: product.code,
         readings: product.qualityLimits.map((l) => ({
           measure: l.measure,
           value: '0',
         })),
         quantity: SELLER_KG,
+        checkedOn: today,
+        bagCount: Math.ceil(SELLER_KG / 50),
+      });
+      const receipt = await warehouse.issue(operators.get(product.site.id), {
+        qualityCheckId: qc.id,
         intakeDate: today,
         expiresOn: ends,
       });
-      await warehouse.confirm(inspector, receipt.id);
+      await warehouse.choosePurpose(await as(sellerId), receipt.id, 'for_sale');
       sellers.push({ phone: phoneOf.get(ext), product: product.code });
       if ((i + 1) % 25 === 0) log(`${i + 1}/${SELLERS} sellers hold a receipt`);
     }

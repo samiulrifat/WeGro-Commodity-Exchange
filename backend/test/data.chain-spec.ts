@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DataSource } from 'typeorm';
 import { Importer } from '../src/data/import/importer';
 import { Seeder } from '../src/data/seed/seeder';
+import { WEGRO_LENDER_ID } from '../src/modules/lenders/entities/lender.entity';
 import { ParticipantsService } from '../src/modules/participants/participants.service';
 import { ensureSuperAdmin } from '../src/scripts/super-admin';
 import {
@@ -604,13 +605,14 @@ describe('Data tools (node + database)', () => {
         { status: 'disputed', quantity: 500, handed_over: null },
         { status: 'requested', quantity: 1000, handed_over: null },
       ]);
-      // Five deposits, the farmers' seven (one on day 30), and four more:
-      // one waiting for its seller's choice and three pledged for loans.
+      // Five deposits, the farmers' seven (one on day 30), and five more:
+      // one waiting for its seller's choice, three pledged for loans and one
+      // whose WeGro loan Accounts settled.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NULL`,
         ),
-      ).toBe(16);
+      ).toBe(17);
       // What each holder chose: every bought part is for sale.
       expect(
         await db.query(
@@ -618,7 +620,7 @@ describe('Data tools (node + database)', () => {
             WHERE parent_id IS NULL GROUP BY purpose ORDER BY purpose`,
         ),
       ).toEqual([
-        { purpose: 'for_sale', n: 12 },
+        { purpose: 'for_sale', n: 13 },
         { purpose: 'loan_settlement', n: 1 },
         { purpose: 'new_loan', n: 2 },
         { purpose: 'not_chosen', n: 1 },
@@ -634,10 +636,31 @@ describe('Data tools (node + database)', () => {
         { kind: 'bank', status: 'applied', asked: 1_500_000, rateBps: null },
         { kind: 'wegro', status: 'active', asked: 1_000_000, rateBps: 900 },
       ]);
+      // The settlement: WeGro took the 400 kg the loan needed, 100 kg left For Sale.
+      expect(
+        await db.query(
+          `SELECT s.status, s.quantity_taken AS taken, s.still_owed::int AS "stillOwed",
+                  r.quantity::int AS kept, r.purpose, w.owner_id AS holder
+             FROM loan_settlements s
+             JOIN warehouse_receipts r ON r.id = s.receipt_id
+             JOIN warehouse_receipts w ON w.id = s.taken_receipt_id`,
+        ),
+      ).toEqual([
+        {
+          status: 'settled',
+          taken: 400,
+          stillOwed: 0,
+          kept: 100,
+          purpose: 'for_sale',
+          holder: WEGRO_LENDER_ID,
+        },
+      ]);
+      // Every part a trader bought is for sale.
       expect(
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts
-            WHERE parent_id IS NOT NULL AND purpose <> 'for_sale'`,
+            WHERE parent_id IS NOT NULL AND purpose <> 'for_sale'
+              AND owner_id NOT IN (SELECT id FROM lenders)`,
         ),
       ).toBe(0);
       // Work waiting at the sites: half a tonne checked by the inspector and
@@ -663,7 +686,7 @@ describe('Data tools (node + database)', () => {
         await count(
           `SELECT COUNT(*) AS n FROM warehouse_receipts WHERE parent_id IS NOT NULL`,
         ),
-      ).toBe(1 + made - unpaid);
+      ).toBe(1 + made - unpaid + 1);
 
       expect(await ledgerDisagreements(chain)).toEqual([]);
       await expect(seeder.run()).rejects.toThrow(/already loaded/);

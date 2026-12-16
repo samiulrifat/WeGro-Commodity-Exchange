@@ -133,6 +133,8 @@ export type SubLabel =
   | 'detailChanges'
   | 'bankDetails'
   | 'lenders'
+  | 'allLoans'
+  | 'settlements'
   | 'units'
   | 'produce'
   | 'products'
@@ -183,6 +185,8 @@ export type SubPath =
   | '/payments/buyer-payments'
   | '/payments/seller-payouts'
   | '/payments/accounts'
+  | '/loans'
+  | '/loans/settlements'
   | '/surveillance'
   | '/surveillance/rules'
   | '/audit'
@@ -297,8 +301,13 @@ const SYSTEM = item('system', 'system', [
 /** WeGro and the partner banks that lend against receipts. */
 const LENDERS = sub('/people/lenders', 'lenders');
 
-/** Loans against receipts: the office sees all, Accounts decides WeGro's. */
+/** Loans against receipts: a bank's staff see their bank's. */
 const LOANS = item('loans', 'loans');
+/** The office sees every loan, and the WeGro loans settled with crop (Accounts settles them). */
+const LOANS_OFFICE = item('loans', 'loans', [
+  sub('/loans', 'allLoans'),
+  sub('/loans/settlements', 'settlements'),
+]);
 
 const OFFICE: NavItem[] = [
   item('dashboard', 'dashboard'),
@@ -312,7 +321,7 @@ const OFFICE: NavItem[] = [
   ]),
   WAREHOUSE_OFFICE,
   EXCHANGE,
-  LOANS,
+  LOANS_OFFICE,
   WHOLE_CATALOG,
   SURVEILLANCE_RULES,
   item('audit', 'audit', [LEDGER_ACTIVITY, LEDGER_CHECKS]),
@@ -346,7 +355,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   accounts: [
     item('dashboard', 'dashboard'),
     PAYMENTS,
-    LOANS,
+    LOANS_OFFICE,
     EXCHANGE,
     WAREHOUSE,
     PRODUCE_ONLY,
@@ -359,7 +368,7 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     item('people', 'people', [sub('/people', 'allPeople'), LENDERS]),
     WAREHOUSE_OFFICE,
     EXCHANGE,
-    LOANS,
+    LOANS_OFFICE,
     WHOLE_CATALOG,
     SYSTEM,
   ],

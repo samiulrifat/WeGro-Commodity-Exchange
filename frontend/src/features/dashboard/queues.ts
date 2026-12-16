@@ -7,6 +7,7 @@ export const QUEUE_KEYS = [
   'trade-proofs.refund-due',
   'payouts.to-pay',
   'loans.wegro-waiting',
+  'settlements.to-settle',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -50,6 +51,7 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   },
   'payouts.to-pay': { to: '/payments/seller-payouts' },
   'loans.wegro-waiting': { to: '/loans' },
+  'settlements.to-settle': { to: '/loans/settlements' },
   'my-loans.due': { to: '/loans', search: { tab: 'active' } },
   'my-trades.to-pay': { to: '/exchange/trades', search: { tab: 'awaiting' } },
   'participants.pending': { to: '/people/pending' },
@@ -103,6 +105,8 @@ export function itemPath(key: QueueKey, item: QueueItemDto): string | null {
     case 'my-qcs.to-bring':
     case 'site-qcs.to-take-in':
       return `/warehouse/quality-checks/${item.id}`;
+    // A receipt to settle is settled on its own page.
+    case 'settlements.to-settle':
     case 'my-receipts.to-choose':
     case 'my-receipts.ending':
     case 'site-receipts.to-recheck':

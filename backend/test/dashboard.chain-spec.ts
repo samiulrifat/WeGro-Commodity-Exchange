@@ -33,6 +33,7 @@ const ALL_QUEUES = [
   'trade-proofs.refund-due',
   'payouts.to-pay',
   'loans.wegro-waiting',
+  'settlements.to-settle',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -230,7 +231,8 @@ describe('Dashboard (node + database)', () => {
           k !== 'surveillance.open' &&
           !k.startsWith('trade-proofs.') &&
           !k.startsWith('payouts.') &&
-          !k.startsWith('loans.'),
+          !k.startsWith('loans.') &&
+          !k.startsWith('settlements.'),
       ),
     );
     const people = queue(d, 'participants.pending');
@@ -272,6 +274,7 @@ describe('Dashboard (node + database)', () => {
       'trade-proofs.refund-due',
       'payouts.to-pay',
       'loans.wegro-waiting',
+      'settlements.to-settle',
     ]);
     expect(
       queue(await dashboard(t.accounts), 'trade-proofs.pending').count,

@@ -15,7 +15,8 @@ export enum Role {
   SELLER = 'seller',
   /**
    * Quality inspector: staff the super admin registers, assigned by admins to
-   * warehouse sites, who confirm what the operators record there. Last, so
+   * warehouse sites, who check crop and issue QCs there before the operators
+   * take it in, and confirm the operators' re-checks. Last, so
    * the demo accounts' numbers and NIDs made before it stay the same.
    */
   INSPECTOR = 'inspector',

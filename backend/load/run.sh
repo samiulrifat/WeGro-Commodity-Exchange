@@ -8,8 +8,8 @@
 # 1. A new Anvil chain on 8546 (as the dev chain runs: 15 s blocks, mixed
 #    mining), the contracts deployed on it.
 # 2. Its own schema (load_test) in the dev database, reset with the sample
-#    data, then LOAD_SELLERS sellers holding receipts and LOAD_BUYERS buyers
-#    paid in (setup.cjs).
+#    data, then LOAD_SELLERS sellers holding For Sale receipts (each crop
+#    checked, taken in and put up for sale) and LOAD_BUYERS buyers (setup.cjs).
 # 3. A second backend on 3100 from the build, with every rate limit raised:
 #    all the traffic comes from one address.
 # 4. k6 runs day.js while watch.mjs samples the machine every 5 s.

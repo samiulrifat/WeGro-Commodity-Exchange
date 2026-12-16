@@ -65,6 +65,7 @@ import { ReadingFields } from './readings';
 import { CollectDialog } from './collect-dialog';
 import { PurposeCard } from './purpose-card';
 import { ReceiptLoanCard } from '@/features/loans/receipt-loan';
+import { ReceiptSettlementCard } from '@/features/loans/receipt-settlement';
 import { ExpectedCard } from './expected-card';
 import { UNIT_KG } from './release-utils';
 
@@ -115,6 +116,7 @@ export function ReceiptPage({ id }: { id: string }) {
         <div className="grid gap-6">
           <PurposeCard receipt={r} />
           <ReceiptLoanCard receipt={r} />
+          <ReceiptSettlementCard receipt={r} />
           <ExpectedCard receipt={r} />
           <Inspection receipt={r} />
           <Collect receipt={r} />

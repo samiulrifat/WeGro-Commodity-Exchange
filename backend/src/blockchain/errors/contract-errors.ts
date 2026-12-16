@@ -89,6 +89,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotDueYet: HttpStatus.CONFLICT,
   ReceiptPledged: HttpStatus.CONFLICT,
   NotPledged: HttpStatus.CONFLICT,
+  SettlementExists: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,

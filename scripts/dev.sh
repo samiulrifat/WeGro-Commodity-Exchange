@@ -14,7 +14,8 @@
 #   SUPER_ADMIN_PASSWORD=...
 #
 #   npm run dev         start what is down (resetting the data only if needed)
-#   npm run dev:stop    stop all three (the chain saves its state first)
+#   npm run dev:stop    stop all three (the chain saves its state first) and
+#                       clear Anvil's leftover temporary folders
 #   npm run dev:reset   throw the saved chain and data away, start afresh
 set -euo pipefail
 
@@ -74,8 +75,19 @@ start_chain() {
 
 NEW_CHAIN=0
 
+# Anvil leaves a temporary folder of its state behind for every chain it has
+# run (gigabytes after the sample data). Once no Anvil is running at all (the
+# chain tests run their own), none of them is in use: clear them.
+ANVIL_TMP="$HOME/.foundry/anvil/tmp"
+clear_anvil_tmp() {
+  pgrep -x anvil >/dev/null && return 0
+  [ -d "$ANVIL_TMP" ] || return 0
+  find "$ANVIL_TMP" -mindepth 1 -maxdepth 1 -name 'anvil-state-*' -exec rm -rf {} +
+}
+
 stop_all() {
   for port in 5173 3000 8545; do stop_port "$port"; done
+  clear_anvil_tmp
 }
 
 case "${1:-}" in
@@ -115,6 +127,7 @@ if [ "$code" = "0x" ] || [ -z "$code" ]; then
   # unless this run just did (a saved chain's clock is already at today).
   if [ "$NEW_CHAIN" != 1 ]; then
     stop_port 8545
+    clear_anvil_tmp
     rm -f "$STATE"
     start_chain
   fi

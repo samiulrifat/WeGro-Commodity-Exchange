@@ -7,8 +7,9 @@
  *
  * Screenshots need the dev stack running with the sample data (`npm run dev`
  * at the root, DEMO_MODE on): the public price pages, and the demo seller's
- * sell order, dashboard and receipt, on a computer and, in Bangla, on a phone.
- * The demo seller is left in English, as the tests expect.
+ * sell order, dashboard and receipt, on a computer and, in Bangla, on a phone;
+ * and the sample partner bank's waiting loan application, as the demo lender
+ * sees it. The demo accounts are left in English, as the tests expect.
  */
 import { mkdirSync } from 'node:fs';
 import { dirname, join, resolve } from 'node:path';
@@ -90,13 +91,39 @@ async function screenshots() {
   await seller.goto(`${APP}/dashboard`);
   await settle(seller);
   await shot(seller, 'dashboard');
+  // The first For Sale receipt with crop free to collect (the end-to-end
+  // tests leave loan receipts and collections under way).
   await seller.goto(`${APP}/warehouse?tab=issued`);
-  await seller.locator('main a[href^="/warehouse/receipts/"]').first().click();
-  await settle(seller);
-  await seller.getByText('Whoever collects gets a code by SMS').scrollIntoViewIfNeeded();
+  await seller.locator('main a[href^="/warehouse/receipts/"]').first().waitFor();
+  const receipts = await seller
+    .locator('main a[href^="/warehouse/receipts/"]')
+    .evaluateAll((as) => [...new Set(as.map((a) => a.getAttribute('href')))]);
+  const collect = seller.getByText('Whoever collects gets a code by SMS');
+  for (const href of receipts) {
+    await seller.goto(`${APP}${href}`);
+    await settle(seller);
+    if (await collect.count()) break;
+  }
+  await collect.scrollIntoViewIfNeeded();
   await settle(seller);
   await shot(seller, 'receipt');
+
   await desktop.close();
+
+  // The demo lender, at the sample partner bank: its waiting application.
+  const bank = await browser.newContext({
+    viewport: { width: 1280, height: 800 },
+    deviceScaleFactor: 1.5,
+  });
+  const lender = await bank.newPage();
+  await signIn(lender, 'Lender');
+  await language(lender, 'en');
+  await lender.goto(`${APP}/loans`);
+  await lender.locator('main article a[href^="/loans/"]').first().click();
+  await lender.getByRole('button', { name: 'Approve Loan' }).first().waitFor();
+  await settle(lender);
+  await shot(lender, 'loan');
+  await bank.close();
 
   // A phone, in Bangla: the demo seller's dashboard.
   const phone = await browser.newContext({

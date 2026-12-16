@@ -211,6 +211,11 @@ export const bn: Translation = {
       LOAN_RECEIPT_TAKEN:
         'এই রসিদের বিপরীতে আগে থেকেই একটি ঋণ বা অপেক্ষমাণ আবেদন আছে।',
       LOAN_WRONG_STATUS: 'এই ঋণের অবস্থা বদলে গেছে: দেখতে রিফ্রেশ করুন।',
+      SETTLEMENT_NOT_FOUND: 'এই নিষ্পত্তি খুঁজে পাওয়া যায়নি।',
+      SETTLEMENT_RECEIPT_NOT_READY:
+        'কেবল বিক্রেতা ঋণ নিষ্পত্তির জন্য বেছে নিয়েছেন এমন ইস্যু করা রসিদই নিষ্পত্তি বা ফেরত দেওয়া যায়।',
+      SETTLEMENT_SENDING:
+        'অন্য কেউ এই রসিদের নিষ্পত্তি করছেন: দেখতে রিফ্রেশ করুন।',
       LEDGER_FAILED:
         'লেজারে এটি নথিভুক্ত করা যায়নি। অনুগ্রহ করে আবার চেষ্টা করুন।',
       READ_MODEL_UPDATE_FAILED:
@@ -282,7 +287,7 @@ export const bn: Translation = {
         'এই রসিদের মাত্র {{free, number}} কেজি বিক্রির জন্য খালি আছে।',
       TRADE_NOT_FOUND: 'লেনদেনটি খুঁজে পাওয়া যায়নি।',
       TRADE_PROOFS_TO_REVIEW:
-        'এই লেনদেনে পেমেন্টের প্রমাণ আছে: বরং ক্রেতার পেমেন্টে সেগুলো যাচাই করুন।',
+        'এই লেনদেনে পরিশোধের প্রমাণ আছে: বরং ক্রেতার পেমেন্টে সেগুলো যাচাই করুন।',
       TRADE_COST_NOT_FOUND: 'এই খরচটি খুঁজে পাওয়া যায়নি।',
       PAYOUT_ALREADY_PAID:
         'এই লেনদেনের জন্য বিক্রেতাকে আগেই পরিশোধ করা হয়েছে।',
@@ -305,7 +310,7 @@ export const bn: Translation = {
       PAYMENT_REF_INVALID: 'পেমেন্ট রেফারেন্স ১ থেকে ১২৮ অক্ষরের হতে হবে।',
       NOT_A_BUYER_PAYMENT_ACCOUNT:
         'ক্রেতাদের পেমেন্ট নেয় এমন WeGro-র কোনো অ্যাকাউন্টে পরিশোধ করুন।',
-      PROOF_NOT_FOUND: 'পেমেন্টের প্রমাণটি খুঁজে পাওয়া যায়নি।',
+      PROOF_NOT_FOUND: 'পরিশোধের প্রমাণটি খুঁজে পাওয়া যায়নি।',
       PROOF_ALREADY_DECIDED: 'এই প্রমাণ আগেই {{status, word}}।',
       PROOF_ALREADY_REFUNDED: 'এই অর্থ আগেই ফেরত দেওয়া হয়েছে।',
       PROOF_NOT_REFUNDABLE:
@@ -534,14 +539,14 @@ export const bn: Translation = {
     'trade-proof': {
       submitted: {
         title:
-          'লেনদেন #{{tradeId}}-এর {{amount, taka}} পেমেন্টের প্রমাণ ব্যাংক বিবরণীর সঙ্গে মিলিয়ে দেখার অপেক্ষায়',
+          'লেনদেন #{{tradeId}}-এর {{amount, taka}} পরিশোধের প্রমাণ ব্যাংক বিবরণীর সঙ্গে মিলিয়ে দেখার অপেক্ষায়',
       },
       accepted: {
         title:
           'লেনদেন #{{tradeId}}-এর জন্য আপনার {{amount, taka}} পেমেন্ট গৃহীত হয়েছে',
       },
       rejected: {
-        title: 'লেনদেন #{{tradeId}}-এর জন্য আপনার পেমেন্টের প্রমাণ গৃহীত হয়নি',
+        title: 'লেনদেন #{{tradeId}}-এর জন্য আপনার পরিশোধের প্রমাণ গৃহীত হয়নি',
         body: '{{reason}}',
       },
       refunded: {
@@ -585,6 +590,16 @@ export const bn: Translation = {
       defaulted: {
         title:
           '{{lender}}-এর ঋণ পরিশোধের তারিখের মধ্যে পরিশোধ হয়নি: ঋণদাতা রসিদটি নিয়েছে',
+      },
+      settled: {
+        title:
+          'আপনার {{amountOwed, taka}} ঋণ নিষ্পত্তিতে WeGro {{quantity, number}} কেজি {{product}} নিয়েছে',
+        body: 'কেজি {{pricePerKg, taka}} দরে; এখনও বাকি: {{stillOwed, taka}}',
+      },
+      'settlement-returned': {
+        title:
+          'ঋণ নিষ্পত্তির আপনার {{product}} ফসল আপনাকে ফেরত দেওয়া হয়েছে: এটি কীসের জন্য তা বেছে নিন',
+        body: '{{reason}}',
       },
     },
     commission: {
@@ -686,7 +701,7 @@ export const bn: Translation = {
     system: {
       'trade-proof-file-altered': {
         title:
-          'লেনদেন #{{tradeId}}-এর পেমেন্টের প্রমাণের একটি ফাইল আর পাঠানো ফাইলের সঙ্গে মেলে না',
+          'লেনদেন #{{tradeId}}-এর পরিশোধের প্রমাণের একটি ফাইল আর পাঠানো ফাইলের সঙ্গে মেলে না',
         body: 'এটি কাউকে দেখানো হচ্ছে না। সার্ভারের ফাইল পরীক্ষা করুন।',
       },
       'node-unreachable': {
@@ -726,6 +741,8 @@ export const bn: Translation = {
       detailChanges: 'তথ্য পরিবর্তন',
       bankDetails: 'যাচাইয়ের অপেক্ষায় ব্যাংকের তথ্য',
       lenders: 'ঋণদাতা',
+      allLoans: 'সব ঋণ',
+      settlements: 'ঋণ নিষ্পত্তি',
       units: 'একক',
       produce: 'ফসল',
       products: 'মানক পণ্য',
@@ -1272,7 +1289,7 @@ export const bn: Translation = {
     onHold:
       'অ্যাকাউন্টস প্রমাণ যাচাই করা পর্যন্ত সময়সীমা স্থগিত: বাকি {{left}}',
     left: '{{days}} দিন {{hours}} ঘণ্টা',
-    proofs: 'পেমেন্টের প্রমাণ',
+    proofs: 'পরিশোধের প্রমাণ',
     sendText:
       'অ্যাকাউন্টস এটি ব্যাংক বিবরণীর সঙ্গে মিলিয়ে দেখবে। যাচাই চলাকালে আপনার সময়সীমা স্থগিত থাকবে।',
   },
@@ -1439,6 +1456,68 @@ export const bn: Translation = {
     waitingTitle_one: '{{count, number}}টি আবেদন অপেক্ষায়',
     waitingTitle_other: '{{count, number}}টি আবেদন অপেক্ষায়',
     openAll: 'সব ঋণ খুলুন',
+  },
+  settlements: {
+    intro:
+      'WeGro-র ঋণ নিষ্পত্তির জন্য বিক্রেতাদের বেছে নেওয়া ফসল। ঋণের রেফারেন্স, বাকি টাকা ও কেজিপ্রতি দাম দিয়ে নিষ্পত্তি করুন: ঋণের জন্য যতগুলো পুরো ১০০ কেজির ইউনিট লাগে WeGro ততগুলো নেয়, বাকিটা বিক্রেতার থাকে, বিক্রির জন্য। WeGro-র কাছে কিছু পাওনা না থাকলে বিক্রেতা রসিদ ফেরত পান।',
+    tabs: 'অবস্থা অনুযায়ী ঋণ নিষ্পত্তি',
+    tab: { 'to-settle': 'নিষ্পত্তি বাকি', settled: 'নিষ্পত্তি হয়েছে', returned: 'ফেরত দেওয়া' },
+    none: {
+      'to-settle': 'নিষ্পত্তির অপেক্ষায় কোনো রসিদ নেই',
+      settled: 'এখনও কোনো ঋণ নিষ্পত্তি হয়নি',
+      returned: 'কোনো রসিদ ফেরত দেওয়া হয়নি',
+    },
+    noMatch: 'কোনো নিষ্পত্তি মেলেনি।',
+    search: 'বিক্রেতার নাম, মোবাইল নম্বর বা এনআইডি; ফসল',
+    status: {
+      submitted: 'নথিভুক্ত হচ্ছে',
+      settled: 'নিষ্পত্তি হয়েছে',
+      returned: 'ফেরত দেওয়া',
+    },
+    issuedOn: '{{date}}-এ ইস্যু',
+    openReceipt: 'রসিদ খুলুন',
+    title: 'ঋণ নিষ্পত্তি',
+    back: 'সব ঋণ নিষ্পত্তি',
+    card: 'ঋণ নিষ্পত্তি',
+    sellerText:
+      'এই ফসল আপনার WeGro ঋণ নিষ্পত্তির জন্য: ঋণে যা লাগে অ্যাকাউন্টস তা নেয়, বাকিটা আবার বিক্রির জন্য থাকে।',
+    officeText:
+      'বিক্রেতা এই ফসল WeGro-র ঋণ নিষ্পত্তির জন্য বেছে নিয়েছেন। নিষ্পত্তি করুন, অথবা WeGro-র কাছে কিছু পাওনা না থাকলে রসিদ ফেরত দিন।',
+    settle: 'ঋণ নিষ্পত্তি করুন',
+    settleTitle: 'বিক্রেতার WeGro ঋণ নিষ্পত্তি',
+    settleText:
+      'এই দামে বাকি টাকার জন্য যতগুলো পুরো ১০০ কেজির ইউনিট লাগে (উপরের দিকে পূর্ণ সংখ্যায়) WeGro ততগুলো নেয়; বাকিটা বিক্রেতার থাকে, বিক্রির জন্য।',
+    loanReference: 'ঋণের রেফারেন্স',
+    loanReferenceHint:
+      'WeGro ঋণের রেফারেন্স; লেজারে কেবল এর ফিঙ্গারপ্রিন্ট থাকে।',
+    referenceNeeded: 'ঋণের রেফারেন্স লিখুন।',
+    amountOwed: 'বাকি টাকা',
+    pricePerKg: 'কেজিপ্রতি দাম',
+    priceRule: 'শূন্যের বেশি টাকা লিখুন, দশমিকের পরে সর্বোচ্চ দুই ঘর।',
+    guide: 'বাজারের নির্দেশিকা: কেজি {{price}}, {{basis}}।',
+    basis: { last: 'শেষ লেনদেনের দাম', reference: 'রেফারেন্স দাম' },
+    noGuide: 'এই পণ্যের এখনও কোনো বাজারদর নেই।',
+    preview: 'WeGro {{kg}} কেজি নেয়, যার দাম {{worth}}।',
+    previewLeft: '{{kg}} কেজি বিক্রেতার থাকে, বিক্রির জন্য।',
+    previewAll: 'পুরো ফসল নেওয়া হয়।',
+    previewOwed: 'এরপরও বাকি: {{amount}}।',
+    settled: 'ঋণ নিষ্পত্তি হয়েছে।',
+    return: 'বিক্রেতাকে ফেরত দিন',
+    returnTitle: 'এই রসিদ বিক্রেতাকে ফেরত দেবেন?',
+    returnText:
+      'যে বিক্রেতার WeGro-র কাছে কিছু পাওনা নেই তার জন্য। রসিদ আবার বেছে নেওয়ার জন্য তাঁর কাছে ফিরে যায়; তাঁকে কারণ জানানো হয়।',
+    returned: 'রসিদ বিক্রেতাকে ফেরত দেওয়া হয়েছে।',
+    seller: 'বিক্রেতা',
+    quantityTaken: 'WeGro নিয়েছে',
+    worth: 'দামে মূল্য',
+    stillOwed: 'এখনও বাকি',
+    settledBy: '{{at}}-এ {{name}} নিষ্পত্তি করেছেন',
+    returnedBy: '{{at}}-এ {{name}} ফেরত দিয়েছেন',
+    sending: 'লেজারে নথিভুক্ত হচ্ছে।',
+    takenReceipt: 'WeGro-র রসিদ {{number}}',
+    allTaken: 'WeGro পুরো রসিদটি নিয়েছে।',
+    reason: 'কারণ',
+    earlier: 'এই ফসলের নিষ্পত্তি',
   },
   paymentAccounts: {
     intro:
@@ -2264,6 +2343,7 @@ export const bn: Translation = {
       release: 'পণ্য তোলা',
       lender: 'ঋণদাতা',
       loan: 'ঋণ',
+      settlement: 'ঋণ নিষ্পত্তি',
     },
     verify: {
       title: 'লেজার যাচাই',
@@ -2713,6 +2793,7 @@ export const bn: Translation = {
       },
       'my-qcs': { 'to-bring': 'গুদামে নিয়ে যাওয়ার আপনার কিউসি' },
       loans: { 'wegro-waiting': 'WeGro-র কাছে ঋণের আবেদন' },
+      settlements: { 'to-settle': 'করণীয় ঋণ নিষ্পত্তি' },
       'my-loans': { due: 'শিগগির পরিশোধযোগ্য আপনার ঋণ' },
       'site-qcs': { 'to-take-in': 'গ্রহণের অপেক্ষায় থাকা কিউসি' },
       'site-collections': { 'to-hand-over': 'হস্তান্তরের জন্য পণ্য তোলা' },

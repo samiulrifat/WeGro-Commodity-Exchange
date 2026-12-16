@@ -33,6 +33,7 @@ describe('queues by role', () => {
       'trade-proofs.refund-due',
       'payouts.to-pay',
       'loans.wegro-waiting',
+      'settlements.to-settle',
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
@@ -47,6 +48,7 @@ describe('queues by role', () => {
       'trade-proofs.refund-due',
       'payouts.to-pay',
       'loans.wegro-waiting',
+      'settlements.to-settle',
     ]);
   });
 
