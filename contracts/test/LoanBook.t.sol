@@ -486,9 +486,9 @@ contract LoanBookTest is Test {
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.PartTransferred(R1, taken, wegro, 400);
         vm.expectEmit(address(loans));
-        emit LoanBook.LoanSettled(S1, R1, KARIM, taken, 400, 10_000_00, PRICE, 0, SETTLED, ASHA);
+        emit LoanBook.LoanSettled(S1, R1, KARIM, bytes32(0), taken, 400, 10_000_00, PRICE, 0, SETTLED, ASHA);
         vm.prank(asha);
-        loans.settleWithCrop(S1, R1, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
 
         LoanBook.Settlement memory st = loans.getSettlement(S1);
         assertEq(st.receiptId, R1);
@@ -513,7 +513,7 @@ contract LoanBookTest is Test {
         // Settled once; the crop left is no longer for settlement.
         vm.startPrank(asha);
         vm.expectRevert(abi.encodeWithSelector(LoanBook.SettlementExists.selector, S1));
-        loans.settleWithCrop(S1, R1, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.expectRevert(
             abi.encodeWithSelector(
                 WarehouseReceipt.PurposeNotAllowed.selector,
@@ -522,7 +522,7 @@ contract LoanBookTest is Test {
                 WarehouseReceipt.Purpose.LoanSettlement
             )
         );
-        loans.settleWithCrop(S2, R1, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S2, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.stopPrank();
     }
 
@@ -532,10 +532,10 @@ contract LoanBookTest is Test {
         vm.expectEmit(address(receipts));
         emit WarehouseReceipt.ReceiptTransferred(R1, KARIM, wegro, address(loans));
         vm.expectEmit(address(loans));
-        emit LoanBook.LoanSettled(S1, R1, KARIM, R1, 1_000, 40_000_00, PRICE, 10_000_00, SETTLED, Roles.SUPER_ADMIN_ID);
+        emit LoanBook.LoanSettled(S1, R1, KARIM, bytes32(0), R1, 1_000, 40_000_00, PRICE, 10_000_00, SETTLED, Roles.SUPER_ADMIN_ID);
         // The super admin holds every office power.
         vm.prank(superAdmin);
-        loans.settleWithCrop(S1, R1, 40_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 40_000_00, PRICE, SETTLED);
         assertEq(loans.getSettlement(S1).stillOwed, 10_000_00);
         assertEq(receipts.getReceipt(R1).owner, wegro);
         assertEq(receipts.getReceipt(R1).quantity, 1_000);
@@ -545,11 +545,89 @@ contract LoanBookTest is Test {
     function test_CropWorthExactlyTheLoanIsAllTakenAndNothingStaysOwed() public {
         _receipt(KARIM, karim, R1, WarehouseReceipt.Purpose.LoanSettlement);
         vm.prank(asha);
-        loans.settleWithCrop(S1, R1, 30_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 30_000_00, PRICE, SETTLED);
         LoanBook.Settlement memory st = loans.getSettlement(S1);
         assertEq(st.takenReceiptId, R1);
         assertEq(st.quantityTaken, 1_000);
         assertEq(st.stillOwed, 0);
+    }
+
+    bytes32 constant R3 = "RCPT-0003";
+
+    function test_SettlingARunningWeGroLoanTheCropCoversClosesIt() public {
+        _approved(asha, wegro);
+        _receipt(KARIM, karim, R2, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.expectEmit(address(loans));
+        emit LoanBook.LoanSettled(
+            S1, R2, KARIM, L1, keccak256(abi.encode(R2, uint256(1))), 400, 10_000_00, PRICE, 0, SETTLED, ASHA
+        );
+        vm.expectEmit(address(loans));
+        emit LoanBook.LoanRepaid(L1, R1, ASHA);
+        vm.prank(asha);
+        loans.settleWithCrop(S1, R2, L1, 10_000_00, PRICE, SETTLED);
+
+        assertEq(loans.getSettlement(S1).loanId, L1);
+        assertEq(uint8(loans.getLoan(L1).status), uint8(LoanBook.LoanStatus.Repaid));
+        // The crop pledged for the loan is the seller's again, For Sale.
+        assertFalse(receipts.pledged(R1));
+        assertEq(receipts.getReceipt(R1).owner, KARIM);
+        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
+    }
+
+    function test_CropShortOfARunningLoanLeavesItRunningUntilTheRestIsSettled() public {
+        _approved(asha, wegro);
+        _receipt(KARIM, karim, R2, WarehouseReceipt.Purpose.LoanSettlement);
+        // 40,000 taka; the tonne is worth 30,000: all taken, 10,000 still owed.
+        vm.prank(asha);
+        loans.settleWithCrop(S1, R2, L1, 40_000_00, PRICE, SETTLED);
+        assertEq(loans.getSettlement(S1).stillOwed, 10_000_00);
+        assertEq(receipts.getReceipt(R2).owner, wegro);
+        assertEq(uint8(loans.getLoan(L1).status), uint8(LoanBook.LoanStatus.Active));
+        assertTrue(receipts.pledged(R1));
+        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.NewLoan));
+
+        // Another receipt pays the rest, and the loan closes.
+        _receipt(KARIM, karim, R3, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.prank(asha);
+        loans.settleWithCrop(S2, R3, L1, 10_000_00, PRICE, SETTLED);
+        assertEq(uint8(loans.getLoan(L1).status), uint8(LoanBook.LoanStatus.Repaid));
+        assertFalse(receipts.pledged(R1));
+        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
+    }
+
+    function test_OnlyTheSellersRunningWeGroLoanIsSettled() public {
+        _receipt(KARIM, karim, R2, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.startPrank(asha);
+        vm.expectRevert(abi.encodeWithSelector(LoanBook.LoanNotFound.selector, L1));
+        loans.settleWithCrop(S1, R2, L1, 10_000_00, PRICE, SETTLED);
+        vm.stopPrank();
+
+        // Applied but not yet lent.
+        _applied(wegro);
+        vm.prank(asha);
+        vm.expectRevert(
+            abi.encodeWithSelector(LoanBook.WrongLoanStatus.selector, L1, LoanBook.LoanStatus.Applied)
+        );
+        loans.settleWithCrop(S1, R2, L1, 10_000_00, PRICE, SETTLED);
+        vm.prank(asha);
+        loans.approveLoan(L1, AMOUNT, RATE, uint64(block.timestamp + 180 days), TERMS);
+
+        // Rahim's crop pays no loan of Karim's.
+        _receipt(RAHIM, rahim, R3, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(LoanBook.NotSellersWeGroLoan.selector, L1));
+        loans.settleWithCrop(S1, R3, L1, 10_000_00, PRICE, SETTLED);
+
+        // A bank's loan is the bank's to close, not WeGro's.
+        bytes32 r4 = "RCPT-0004";
+        _receipt(KARIM, karim, r4, WarehouseReceipt.Purpose.NewLoan);
+        vm.prank(karim);
+        loans.applyForLoan(L2, r4, SONALI, ASKED);
+        vm.prank(rupa);
+        loans.approveLoan(L2, AMOUNT, RATE, uint64(block.timestamp + 180 days), TERMS);
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(LoanBook.NotSellersWeGroLoan.selector, L2));
+        loans.settleWithCrop(S1, R2, L2, 10_000_00, PRICE, SETTLED);
     }
 
     function test_OnlyAccountsSettleWeGroLoans_WithWholeTerms() public {
@@ -559,17 +637,17 @@ contract LoanBookTest is Test {
         for (uint256 i; i < others.length; i++) {
             vm.prank(others[i]);
             vm.expectRevert(abi.encodeWithSelector(LoanBook.NotLenderSide.selector, others[i], wegro));
-            loans.settleWithCrop(S1, R1, 10_000_00, PRICE, SETTLED);
+            loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
         }
         vm.startPrank(asha);
         vm.expectRevert(LoanBook.ZeroValue.selector);
-        loans.settleWithCrop(bytes32(0), R1, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(bytes32(0), R1, bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.expectRevert(LoanBook.ZeroValue.selector);
-        loans.settleWithCrop(S1, R1, 10_000_00, PRICE, bytes32(0));
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, bytes32(0));
         vm.expectRevert(LoanBook.InvalidTerms.selector);
-        loans.settleWithCrop(S1, R1, 0, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 0, PRICE, SETTLED);
         vm.expectRevert(LoanBook.InvalidTerms.selector);
-        loans.settleWithCrop(S1, R1, 10_000_00, 0, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, 0, SETTLED);
         vm.stopPrank();
     }
 
@@ -588,13 +666,13 @@ contract LoanBookTest is Test {
                 WarehouseReceipt.Purpose.LoanSettlement
             )
         );
-        loans.settleWithCrop(S1, R1, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.expectRevert(
             abi.encodeWithSelector(WarehouseReceipt.WrongStatus.selector, R2, WarehouseReceipt.Status.SoldOut)
         );
-        loans.settleWithCrop(S1, R2, 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, R2, bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ReceiptNotFound.selector, bytes32("RCPT-NONE")));
-        loans.settleWithCrop(S1, "RCPT-NONE", 10_000_00, PRICE, SETTLED);
+        loans.settleWithCrop(S1, "RCPT-NONE", bytes32(0), 10_000_00, PRICE, SETTLED);
         vm.stopPrank();
     }
 

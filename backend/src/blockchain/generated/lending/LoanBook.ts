@@ -16,9 +16,9 @@ export declare namespace LoanBook {
     export type LoanStructOutput = [receiptId: string, borrower: string, lenderId: string, detailsHash: string, termsHash: string, amount: bigint, rateBps: bigint, dueAt: bigint, status: bigint] & {receiptId: string, borrower: string, lenderId: string, detailsHash: string, termsHash: string, amount: bigint, rateBps: bigint, dueAt: bigint, status: bigint }
   
 
-    export type SettlementStruct = {receiptId: BytesLike, seller: BytesLike, takenReceiptId: BytesLike, termsHash: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, quantityTaken: BigNumberish, status: BigNumberish}
+    export type SettlementStruct = {receiptId: BytesLike, seller: BytesLike, loanId: BytesLike, takenReceiptId: BytesLike, termsHash: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, quantityTaken: BigNumberish, status: BigNumberish}
 
-    export type SettlementStructOutput = [receiptId: string, seller: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint] & {receiptId: string, seller: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint }
+    export type SettlementStructOutput = [receiptId: string, seller: string, loanId: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint] & {receiptId: string, seller: string, loanId: string, takenReceiptId: string, termsHash: string, owed: bigint, pricePerKg: bigint, stillOwed: bigint, quantityTaken: bigint, status: bigint }
   
     }
 
@@ -44,7 +44,7 @@ encodeFunctionData(functionFragment: 'receipts', values?: undefined): string;
 encodeFunctionData(functionFragment: 'registry', values?: undefined): string;
 encodeFunctionData(functionFragment: 'returnSettlement', values: [BytesLike, BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'setLenderActive', values: [BytesLike, boolean]): string;
-encodeFunctionData(functionFragment: 'settleWithCrop', values: [BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'settleWithCrop', values: [BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BytesLike]): string;
 encodeFunctionData(functionFragment: 'updateLender', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'withdrawLoan', values: [BytesLike]): string;
 
@@ -180,9 +180,9 @@ decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
   
 
     export namespace LoanSettledEvent {
-      export type InputTuple = [settlementId: BytesLike, receiptId: BytesLike, seller: BytesLike, takenReceiptId: BytesLike, quantityTaken: BigNumberish, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, termsHash: BytesLike, by: BytesLike];
-      export type OutputTuple = [settlementId: string, receiptId: string, seller: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string];
-      export interface OutputObject {settlementId: string, receiptId: string, seller: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string };
+      export type InputTuple = [settlementId: BytesLike, receiptId: BytesLike, seller: BytesLike, loanId: BytesLike, takenReceiptId: BytesLike, quantityTaken: BigNumberish, owed: BigNumberish, pricePerKg: BigNumberish, stillOwed: BigNumberish, termsHash: BytesLike, by: BytesLike];
+      export type OutputTuple = [settlementId: string, receiptId: string, seller: string, loanId: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string];
+      export interface OutputObject {settlementId: string, receiptId: string, seller: string, loanId: string, takenReceiptId: string, quantityTaken: bigint, owed: bigint, pricePerKg: bigint, stillOwed: bigint, termsHash: string, by: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -386,7 +386,7 @@ decodeFunctionResult(functionFragment: 'withdrawLoan', data: BytesLike): Result;
 
     
     settleWithCrop: TypedContractMethod<
-      [settlementId: BytesLike, receiptId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
+      [settlementId: BytesLike, receiptId: BytesLike, loanId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
       [void],
       'nonpayable'
     >
@@ -497,7 +497,7 @@ getFunction(nameOrSignature: 'setLenderActive'): TypedContractMethod<
       'nonpayable'
     >;
 getFunction(nameOrSignature: 'settleWithCrop'): TypedContractMethod<
-      [settlementId: BytesLike, receiptId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
+      [settlementId: BytesLike, receiptId: BytesLike, loanId: BytesLike, owed: BigNumberish, pricePerKg: BigNumberish, termsHash: BytesLike, ],
       [void],
       'nonpayable'
     >;
@@ -563,7 +563,7 @@ getEvent(key: 'SettlementReturned'): TypedContractEvent<SettlementReturnedEvent.
       LoanRepaid: TypedContractEvent<LoanRepaidEvent.InputTuple, LoanRepaidEvent.OutputTuple, LoanRepaidEvent.OutputObject>;
     
 
-      'LoanSettled(bytes32,bytes32,bytes32,bytes32,uint256,uint128,uint128,uint128,bytes32,bytes32)': TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
+      'LoanSettled(bytes32,bytes32,bytes32,bytes32,bytes32,uint256,uint128,uint128,uint128,bytes32,bytes32)': TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
       LoanSettled: TypedContractEvent<LoanSettledEvent.InputTuple, LoanSettledEvent.OutputTuple, LoanSettledEvent.OutputObject>;
     
 

@@ -163,6 +163,8 @@ export type SettlementDto = {
   seller: PersonRefDto;
   /** For the office (not auditors) and the seller */
   loanReference?: string | null;
+  /** The WeGro loan on the exchange it paid towards */
+  loanId?: string | null;
   amountOwed?: string | null;
   pricePerKg?: string | null;
   /** Kilograms WeGro took */
@@ -181,8 +183,10 @@ export type SettlementDto = {
 export type SettleLoanDto = {
   /** A Loan Settlement receipt */
   receiptId: string;
-  /** The WeGro loan’s reference; kept only as a fingerprint */
-  loanReference: string;
+  /** The seller’s running WeGro loan on the exchange it pays; covered, the loan closes and its receipt is For Sale again. Leave out for a loan made outside the exchange */
+  loanId?: string;
+  /** A WeGro loan made outside the exchange: its reference, kept only as a fingerprint. Needed when no loanId is given */
+  loanReference?: string;
   /** Taka owed */
   amountOwed: string;
   /** Taka a kilogram */
@@ -194,12 +198,26 @@ export type PriceGuideDto = {
   /** The last trade’s price, or the product’s reference price before any */
   basis: 'last' | 'reference';
 };
+export type SettleableLoanDto = {
+  id: string;
+  /** The receipt held for it */
+  receipt: LoanReceiptDto;
+  /** Taka lent */
+  amount: string;
+  dueOn: string;
+  /** Owed today: what an earlier settlement left owed, else the amount lent with simple interest to today. Filled in for Accounts, who may change it */
+  amountOwed: string;
+  /** Whether an earlier settlement paid part of it already */
+  partlySettled: boolean;
+};
 export type ReceiptSettlementDto = {
   receipt: LoanReceiptDto;
   seller?: PersonRefDto | null;
   /** Issued, Loan Settlement, held by a seller and nothing on its way: Accounts may settle or return it */
   settleable: boolean;
   guide?: PriceGuideDto | null;
+  /** For the office while it may be settled: the seller’s running WeGro loans on the exchange, oldest first */
+  loans: SettleableLoanDto[];
   /** Newest first, those it was taken by among them */
   settlements: SettlementDto[];
 };

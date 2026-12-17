@@ -39,6 +39,8 @@ import {
   FieldLabel,
 } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
+import { useNamed } from '@/features/exchange/exchange-utils';
 import { useFormat } from '@/i18n/use-format';
 import { toPoisha, toTaka, typedTaka } from '@/lib/money';
 import { useAppSelector } from '@/store/hooks';
@@ -166,6 +168,15 @@ function Done({ list, office }: { list: SettlementDto[]; office: boolean }) {
           ) : (
             <span>{words}</span>
           )}
+          {s.loanId && (
+            <Link
+              to="/loans/$loanId"
+              params={{ loanId: s.loanId }}
+              className="inline-flex min-h-11 items-center text-muted-foreground underline"
+            >
+              {t('settlements.paidLoan')}
+            </Link>
+          )}
           {s.stillOwed && toPoisha(s.stillOwed) > 0n && (
             <span className="text-muted-foreground">
               {t('settlements.previewOwed', { amount: fmt.taka(s.stillOwed) })}
@@ -185,10 +196,16 @@ function Done({ list, office }: { list: SettlementDto[]; office: boolean }) {
   });
 }
 
+/** Settling a loan made outside the exchange: given by its reference. */
+const OUTSIDE = 'outside';
+const plainTaka = (taka: string) => taka.replace(/\.00$/, '');
+
 /**
- * Accounts settles the seller's WeGro loan: the loan's reference, what is
- * owed and the price a kilogram (the market's guide filled in). Shows what
- * WeGro would take before it is sent.
+ * Accounts settles the seller's WeGro loan: one of their running loans on
+ * the exchange (what is owed today filled in) or, by its reference, one
+ * made outside it; what is owed and the price a kilogram (the market's
+ * guide filled in). Shows what WeGro would take, and what becomes of the
+ * loan, before it is sent.
  */
 function SettleDialog({
   view,
@@ -199,9 +216,13 @@ function SettleDialog({
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
+  const named = useNamed();
   const [settle, settling] = useSettlementsSettleMutation();
+  const first = view.loans[0];
+  const [loanId, setLoanId] = useState(first?.id ?? OUTSIDE);
+  const loan = view.loans.find((l) => l.id === loanId);
   const [reference, setReference] = useState('');
-  const [owed, setOwed] = useState('');
+  const [owed, setOwed] = useState(first ? plainTaka(first.amountOwed) : '');
   const [price, setPrice] = useState(
     view.guide?.pricePerKg.replace(/\.00$/, '') ?? '',
   );
@@ -210,7 +231,7 @@ function SettleDialog({
   const owedTaka = typedTaka(owed);
   const priceTaka = typedTaka(price);
   const problems = {
-    reference: !reference.trim(),
+    reference: !loan && !reference.trim(),
     owed: owedTaka === null || toPoisha(owedTaka) <= 0n,
     price: priceTaka === null || toPoisha(priceTaka) <= 0n,
   };
@@ -221,6 +242,12 @@ function SettleDialog({
       ? null
       : portion(toPoisha(owedTaka!), toPoisha(priceTaka!), kg);
 
+  function choose(id: string) {
+    setLoanId(id);
+    const picked = view.loans.find((l) => l.id === id);
+    setOwed(picked ? plainTaka(picked.amountOwed) : '');
+  }
+
   async function submit(e: FormEvent) {
     e.preventDefault();
     setTried(true);
@@ -230,7 +257,7 @@ function SettleDialog({
       await settle({
         settleLoanDto: {
           receiptId: view.receipt.id,
-          loanReference: reference.trim(),
+          ...(loan ? { loanId: loan.id } : { loanReference: reference.trim() }),
           amountOwed: owedTaka!,
           pricePerKg: priceTaka!,
         },
@@ -254,26 +281,84 @@ function SettleDialog({
             <DialogTitle>{t('settlements.settleTitle')}</DialogTitle>
             <DialogDescription>{t('settlements.settleText')}</DialogDescription>
           </DialogHeader>
-          <Field data-invalid={show('reference') || undefined}>
-            <FieldLabel htmlFor="settle-reference">
-              {t('settlements.loanReference')}
-            </FieldLabel>
-            <Input
-              id="settle-reference"
-              maxLength={128}
-              value={reference}
-              aria-invalid={show('reference') || undefined}
-              onChange={(e) => setReference(e.target.value)}
-              className="font-mono"
-            />
-            {show('reference') ? (
-              <FieldError>{t('settlements.referenceNeeded')}</FieldError>
-            ) : (
-              <FieldDescription>
-                {t('settlements.loanReferenceHint')}
-              </FieldDescription>
-            )}
-          </Field>
+          {view.loans.length > 0 && (
+            <Field>
+              <FieldLabel id="settle-which">
+                {t('settlements.whichLoan')}
+              </FieldLabel>
+              <RadioGroup
+                value={loanId}
+                onValueChange={choose}
+                aria-labelledby="settle-which"
+                className="grid gap-2"
+              >
+                {view.loans.map((l) => (
+                  <Field
+                    key={l.id}
+                    orientation="horizontal"
+                    className="min-h-11 rounded-lg border px-3 py-2"
+                  >
+                    <RadioGroupItem id={`settle-loan-${l.id}`} value={l.id} />
+                    <FieldLabel
+                      htmlFor={`settle-loan-${l.id}`}
+                      className="grid gap-0.5 font-normal"
+                    >
+                      <span>
+                        {t('settlements.exchangeLoan', {
+                          amount: fmt.taka(l.amount),
+                          kg: fmt.number(l.receipt.kg),
+                          product: named(l.receipt.product),
+                          due: fmt.date(l.dueOn),
+                        })}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {t(
+                          l.partlySettled
+                            ? 'settlements.owedAfterEarlier'
+                            : 'settlements.owedToday',
+                          { amount: fmt.taka(l.amountOwed) },
+                        )}
+                      </span>
+                    </FieldLabel>
+                  </Field>
+                ))}
+                <Field
+                  orientation="horizontal"
+                  className="min-h-11 rounded-lg border px-3 py-2"
+                >
+                  <RadioGroupItem id="settle-loan-outside" value={OUTSIDE} />
+                  <FieldLabel
+                    htmlFor="settle-loan-outside"
+                    className="font-normal"
+                  >
+                    {t('settlements.outsideLoan')}
+                  </FieldLabel>
+                </Field>
+              </RadioGroup>
+            </Field>
+          )}
+          {!loan && (
+            <Field data-invalid={show('reference') || undefined}>
+              <FieldLabel htmlFor="settle-reference">
+                {t('settlements.loanReference')}
+              </FieldLabel>
+              <Input
+                id="settle-reference"
+                maxLength={128}
+                value={reference}
+                aria-invalid={show('reference') || undefined}
+                onChange={(e) => setReference(e.target.value)}
+                className="font-mono"
+              />
+              {show('reference') ? (
+                <FieldError>{t('settlements.referenceNeeded')}</FieldError>
+              ) : (
+                <FieldDescription>
+                  {t('settlements.loanReferenceHint')}
+                </FieldDescription>
+              )}
+            </Field>
+          )}
           <Field data-invalid={show('owed') || undefined}>
             <FieldLabel htmlFor="settle-owed">
               {t('settlements.amountOwed')}
@@ -329,6 +414,15 @@ function SettleDialog({
                   {t('settlements.previewOwed', {
                     amount: fmt.taka(toTaka(preview.stillOwed)),
                   })}
+                </p>
+              )}
+              {loan && (
+                <p>
+                  {preview.stillOwed > 0n
+                    ? t('settlements.loanRuns')
+                    : t('settlements.loanCloses', {
+                        kg: fmt.number(loan.receipt.kg),
+                      })}
                 </p>
               )}
             </div>

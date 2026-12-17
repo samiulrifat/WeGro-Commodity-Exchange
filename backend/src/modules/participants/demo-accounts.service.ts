@@ -7,6 +7,7 @@ import {
 import { ConfigService } from '@nestjs/config';
 import { InjectRepository } from '@nestjs/typeorm';
 import { Repository } from 'typeorm';
+import { ContractRevertException } from '../../blockchain/errors/contract-errors';
 import { KeyService } from '../../blockchain/keys/key.service';
 import { PasswordHasher } from '../../common/crypto/password-hasher.service';
 import type { EnvironmentVariables } from '../../config/env.validation';
@@ -192,7 +193,18 @@ export class DemoAccountsService implements OnApplicationBootstrap {
     }
     // Not placed if the ledger had not confirmed the registration in time.
     if (role === Role.LENDER && !user.lenderId && bankId) {
-      await this.lenders.placeStaff(manager, bankId, user.id);
+      try {
+        await this.lenders.placeStaff(manager, bankId, user.id);
+      } catch (error) {
+        // Placed by an earlier start whose event the indexer has yet to
+        // apply: the ledger has it, and the indexer will record it.
+        if (
+          !(error instanceof ContractRevertException) ||
+          error.revert.name !== 'StaffAlreadyPlaced'
+        ) {
+          throw error;
+        }
+      }
     }
   }
 

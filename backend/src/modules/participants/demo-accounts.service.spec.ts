@@ -4,6 +4,7 @@ import {
   fakeRepo,
   ParticipantStatus,
   Role,
+  revert,
 } from '../../../test/support/unit';
 import type { User } from '../users/entities/user.entity';
 import { DemoAccountsService } from './demo-accounts.service';
@@ -175,6 +176,32 @@ describe('DemoAccountsService', () => {
     expect(w.users.find((u) => u.role === Role.LENDER)?.lenderId).toBe(
       'bank-1',
     );
+  });
+
+  it('goes on when an earlier start placed the demo lender, and stops on other refusals', async () => {
+    const all = () =>
+      [Role.SUPER_ADMIN, ...STAFF, ...OTHERS].map((role) => ({
+        role,
+        isDemo: role !== Role.SUPER_ADMIN,
+        lenderId: null,
+      }));
+    // The ledger has the placing; the indexer has yet to apply it.
+    const placed = world(all());
+    placed.lenders.placeStaff.mockRejectedValueOnce(
+      revert('StaffAlreadyPlaced'),
+    );
+    await build(placed).ensureAll();
+    // Every account after the lender is still seen to, as when nothing fails.
+    const plain = world(all());
+    await build(plain).ensureAll();
+    expect(placed.participants.syncWithLedger.mock.calls).toEqual(
+      plain.participants.syncWithLedger.mock.calls,
+    );
+    for (const failure of [revert('NotLenderStaff'), new Error('node down')]) {
+      const w = world(all());
+      w.lenders.placeStaff.mockRejectedValueOnce(failure);
+      await expect(build(w).ensureAll()).rejects.toBe(failure);
+    }
   });
 
   it('keeps a real super admin and brings existing demo accounts back onto the ledger', async () => {

@@ -364,6 +364,39 @@ export async function demoSellerLoanReceipt(
   return receipt;
 }
 
+/**
+ * A running WeGro loan of the demo seller's, through the API: `amount` taka
+ * against a fresh New Loan receipt of `quantity` kg, applied for by the
+ * seller and approved by Accounts. Gives the loan's and the receipt's ids.
+ */
+export async function demoSellerWeGroLoan(
+  page: Page,
+  amount: string,
+  quantity = 200,
+): Promise<{ loanId: string; receipt: string }> {
+  const { receipt, seller } = await demoSellerReceipt(
+    page,
+    quantity,
+    'new_loan',
+  );
+  const loan = await seller<{ id: string }>('POST', '/loans', {
+    receiptId: receipt,
+    lenderId: '00000000-0000-4000-8000-000000000001',
+    amount,
+    termMonths: 6,
+    note: 'For the next planting',
+  });
+  const accounts = await apiAs(page, 'accounts');
+  await accounts('POST', `/loans/${loan.id}/approve`, {
+    amount,
+    ratePercent: '12',
+    dueDate: bdDay(180),
+    paymentReference: `WG-PAY-${RUN}-${receipt.slice(2, 8)}`,
+  });
+  await page.context().clearCookies();
+  return { loanId: loan.id, receipt };
+}
+
 /** A Bangladesh calendar day, `offset` days from today, as YYYY-MM-DD. */
 export { bdDay };
 

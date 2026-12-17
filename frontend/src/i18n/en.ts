@@ -231,6 +231,10 @@ export const en = {
         'Only an issued receipt a seller chose for Loan Settlement can be settled or returned.',
       SETTLEMENT_SENDING:
         'Someone is settling this receipt already: refresh to see it.',
+      SETTLEMENT_LOAN_NOT_RUNNING:
+        'That loan is no longer a running WeGro loan of this seller: refresh and choose again.',
+      SETTLEMENT_ONE_LOAN:
+        'Choose a loan on the exchange, or give an outside loan’s reference.',
       LEDGER_FAILED: 'The ledger could not record this. Please try again.',
       READ_MODEL_UPDATE_FAILED:
         'Saved on the ledger; it will appear here shortly. Don’t do it again.',
@@ -1472,7 +1476,7 @@ export const en = {
   },
   settlements: {
     intro:
-      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the loan’s reference, what is owed and a price per kg: WeGro takes the whole 100 kg units the loan needs, and the rest stays the seller’s, For Sale. A seller who owes WeGro nothing gets the receipt back.',
+      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the seller’s WeGro loan on the exchange (or an outside loan’s reference), what is owed and a price per kg: WeGro takes the whole 100 kg units the loan needs, and the rest stays the seller’s, For Sale. A loan on the exchange that is covered is repaid. A seller who owes WeGro nothing gets the receipt back.',
     tabs: 'Loan Settlements by Status',
     tab: { 'to-settle': 'To Settle', settled: 'Settled', returned: 'Returned' },
     none: {
@@ -1500,6 +1504,16 @@ export const en = {
     settleTitle: 'Settle the seller’s WeGro loan',
     settleText:
       'WeGro takes the whole 100 kg units the amount owed needs at this price, rounded up; the rest stays the seller’s, For Sale.',
+    whichLoan: 'Which Loan',
+    exchangeLoan:
+      'Loan of {{amount}} against {{kg}} kg of {{product}}, due {{due}}',
+    owedToday: 'Owed today, with interest: {{amount}}',
+    owedAfterEarlier: 'Still owed after an earlier settlement: {{amount}}',
+    outsideLoan: 'A Loan Made Outside the Exchange',
+    loanCloses: 'The loan is repaid, and its {{kg}} kg is For Sale again.',
+    loanRuns:
+      'The loan keeps running for what is still owed; its crop stays held.',
+    paidLoan: 'Open the Loan It Paid',
     loanReference: 'Loan Reference',
     loanReferenceHint:
       'The WeGro loan’s reference; the ledger keeps it only as a fingerprint.',

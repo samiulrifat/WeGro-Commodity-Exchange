@@ -391,6 +391,10 @@ export enum ErrorCode {
   SESSION_ENDED = 'SESSION_ENDED',
   /** Session expired. Please sign in again. */
   SESSION_EXPIRED = 'SESSION_EXPIRED',
+  /** This is not a running WeGro loan of this receipt's seller */
+  SETTLEMENT_LOAN_NOT_RUNNING = 'SETTLEMENT_LOAN_NOT_RUNNING',
+  /** Give either a loan on the exchange or an outside loan's reference, not both */
+  SETTLEMENT_ONE_LOAN = 'SETTLEMENT_ONE_LOAN',
   /** This settlement could not be found */
   SETTLEMENT_NOT_FOUND = 'SETTLEMENT_NOT_FOUND',
   /** Only an issued receipt a seller chose for Loan Settlement can be settled or returned */

@@ -299,6 +299,17 @@ export function SettlementPage({ id }: { id: string }) {
               {named(s.receipt.product)}
             </p>
             <Figures settlement={s} />
+            {s.loanId && (
+              <p className="text-sm">
+                <Link
+                  to="/loans/$loanId"
+                  params={{ loanId: s.loanId }}
+                  className="inline-flex min-h-11 items-center font-medium underline"
+                >
+                  {t('settlements.paidLoan')}
+                </Link>
+              </p>
+            )}
             {s.loanReference && (
               <p className="text-sm">
                 <span className="text-muted-foreground">

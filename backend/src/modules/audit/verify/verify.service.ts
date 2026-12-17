@@ -226,7 +226,8 @@ export class VerifyService {
             sellerId: s.sellerId,
             amountOwed: s.amountOwed ?? 0n,
             pricePerKg: s.pricePerKg ?? 0n,
-            loanRefHash: s.loanRefHash ?? '',
+            loanId: s.loanId,
+            loanRefHash: s.loanRefHash,
           }),
       s.termsHash,
       c.termsHash,
@@ -234,6 +235,11 @@ export class VerifyService {
     m.check('status', s.status, SETTLEMENT_STATUS[Number(c.status)]);
     m.check('receiptId', s.receiptId, c.receiptId);
     m.check('seller', uuidToBytes32(s.sellerId), c.seller);
+    m.check(
+      'loanId',
+      s.loanId ? uuidToBytes32(s.loanId) : ZERO_BYTES32,
+      c.loanId,
+    );
     if (!returned) {
       m.check('owed', s.amountOwed ?? 0n, c.owed);
       m.check('pricePerKg', s.pricePerKg ?? 0n, c.pricePerKg);

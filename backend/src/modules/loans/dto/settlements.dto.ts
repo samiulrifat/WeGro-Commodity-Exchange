@@ -4,9 +4,11 @@ import {
   IsIn,
   IsOptional,
   IsString,
+  IsUUID,
   Matches,
   MaxLength,
   MinLength,
+  ValidateIf,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { PersonRefDto } from '../../../common/dto/refs.dto';
@@ -52,14 +54,25 @@ export class SettleLoanDto {
   @Matches(RECEIPT, { message: 'receiptId must be a receipt id' })
   receiptId: string;
 
-  @ApiProperty({
-    example: 'WG-LN-2026-0412',
-    description: 'The WeGro loan’s reference; kept only as a fingerprint',
+  @ApiPropertyOptional({
+    format: 'uuid',
+    description:
+      'The seller’s running WeGro loan on the exchange it pays; covered, the loan closes and its receipt is For Sale again. Leave out for a loan made outside the exchange',
   })
+  @IsOptional()
+  @IsUUID()
+  loanId?: string;
+
+  @ApiPropertyOptional({
+    example: 'WG-LN-2026-0412',
+    description:
+      'A WeGro loan made outside the exchange: its reference, kept only as a fingerprint. Needed when no loanId is given',
+  })
+  @ValidateIf((o: SettleLoanDto) => o.loanId === undefined)
   @IsString()
   @MinLength(1)
   @MaxLength(128)
-  loanReference: string;
+  loanReference?: string;
 
   @ApiProperty({ example: '25000', description: 'Taka owed' })
   @Matches(TAKA, {
@@ -100,6 +113,33 @@ export class PriceGuideDto {
   basis: 'last' | 'reference';
 }
 
+/** A running WeGro loan of the seller that a settlement may pay. */
+export class SettleableLoanDto {
+  @ApiProperty({ format: 'uuid' })
+  id: string;
+
+  @ApiProperty({ type: LoanReceiptDto, description: 'The receipt held for it' })
+  receipt: LoanReceiptDto;
+
+  @ApiProperty({ example: '20000.00', description: 'Taka lent' })
+  amount: string;
+
+  @ApiProperty({ example: '2027-05-17' })
+  dueOn: string;
+
+  @ApiProperty({
+    example: '20131.51',
+    description:
+      'Owed today: what an earlier settlement left owed, else the amount lent with simple interest to today. Filled in for Accounts, who may change it',
+  })
+  amountOwed: string;
+
+  @ApiProperty({
+    description: 'Whether an earlier settlement paid part of it already',
+  })
+  partlySettled: boolean;
+}
+
 /** A Loan Settlement receipt waiting for Accounts. */
 export class SettlementWaitingDto {
   @ApiProperty({ type: LoanReceiptDto })
@@ -131,6 +171,14 @@ export class SettlementDto {
     description: 'For the office (not auditors) and the seller',
   })
   loanReference: string | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    format: 'uuid',
+    description: 'The WeGro loan on the exchange it paid towards',
+  })
+  loanId: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String, example: '25000.00' })
   amountOwed: string | null;
@@ -198,6 +246,13 @@ export class ReceiptSettlementDto {
 
   @ApiPropertyOptional({ type: PriceGuideDto, nullable: true })
   guide: PriceGuideDto | null;
+
+  @ApiProperty({
+    type: [SettleableLoanDto],
+    description:
+      'For the office while it may be settled: the seller’s running WeGro loans on the exchange, oldest first',
+  })
+  loans: SettleableLoanDto[];
 
   @ApiProperty({
     type: [SettlementDto],

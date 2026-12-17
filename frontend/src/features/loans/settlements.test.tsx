@@ -42,6 +42,7 @@ function settlement(over: Partial<SettlementDto> = {}): SettlementDto {
     receipt: CROP,
     seller: KARIM,
     loanReference: 'WG-LN-1',
+    loanId: null,
     amountOwed: '10000.00',
     pricePerKg: '30.00',
     quantityTaken: 400,
@@ -76,10 +77,21 @@ function view(over: Partial<ReceiptSettlementDto> = {}): ReceiptSettlementDto {
     seller: KARIM,
     settleable: true,
     guide: { pricePerKg: '30.00', basis: 'last' },
+    loans: [],
     settlements: [],
     ...over,
   };
 }
+
+/** The seller's running WeGro loan of 20,000 taka against 500 kg. */
+const RUNNING = {
+  id: 'loan-1',
+  receipt: { ...CROP, id: TAKEN, kg: 500 },
+  amount: '20000.00',
+  dueOn: '2027-05-17',
+  amountOwed: '20197.26',
+  partlySettled: false,
+};
 
 const page = (items: unknown[], total = items.length, totalPages = 1) => ({
   body: { data: items, meta: { page: 1, limit: 20, total, totalPages } },
@@ -303,6 +315,19 @@ describe('a settlement', () => {
     ).toBeTruthy();
   });
 
+  it('links a settlement to the loan on the exchange it paid', async () => {
+    await openOne(
+      'accounts',
+      settlement({ loanId: 'loan-1', loanReference: null }),
+    );
+    expect(
+      screen
+        .getByRole('link', { name: 'Open the Loan It Paid' })
+        .getAttribute('href'),
+    ).toBe('/loans/loan-1');
+    expect(screen.queryByText('Loan Reference:', { exact: false })).toBeNull();
+  });
+
   it('says when WeGro took it all, or it is still being recorded', async () => {
     await openOne(
       'accounts',
@@ -493,6 +518,91 @@ describe('a Loan Settlement receipt', () => {
     await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
   });
 
+  it('offers the seller’s running WeGro loans, filling in what is owed', async () => {
+    await signedInAs('accounts');
+    const sent = server({
+      forReceipt: () => ({
+        body: {
+          data: view({
+            loans: [
+              RUNNING,
+              {
+                ...RUNNING,
+                id: 'loan-2',
+                amountOwed: '1000.00',
+                partlySettled: true,
+              },
+            ],
+          }),
+        },
+      }),
+    });
+    await renderPage(
+      <ReceiptSettlementCard receipt={receipt()} />,
+      '/warehouse/receipts/x',
+    );
+    await userEvent.click(
+      await screen.findByRole('button', { name: 'Settle Loan' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    const owed = () =>
+      (within(dialog).getByLabelText('Amount Owed') as HTMLInputElement).value;
+    // The first is chosen, its amount owed today filled in; no reference asked.
+    expect(within(dialog).getByText('Which Loan')).toBeTruthy();
+    expect(
+      within(dialog).getAllByText(
+        /^Loan of ৳\s?20,000 against 500 kg of Maize, due 17 May 2027$/,
+      ),
+    ).toHaveLength(2);
+    expect(
+      within(dialog).getByText(/^Owed today, with interest: ৳\s?20,197\.26$/),
+    ).toBeTruthy();
+    expect(
+      within(dialog).getByText(
+        /^Still owed after an earlier settlement: ৳\s?1,000$/,
+      ),
+    ).toBeTruthy();
+    expect(owed()).toBe('20197.26');
+    expect(within(dialog).queryByLabelText('Loan Reference')).toBeNull();
+    // 20,197.26 at 30 a kg needs 700 kg: the loan is repaid.
+    expect(
+      within(dialog).getByText(
+        'The loan is repaid, and its 500 kg is For Sale again.',
+      ),
+    ).toBeTruthy();
+    // The one paid in part: what is left is filled in.
+    await userEvent.click(within(dialog).getAllByRole('radio')[1]!);
+    expect(owed()).toBe('1000');
+    // More than the crop is worth: the loan keeps running.
+    await userEvent.clear(within(dialog).getByLabelText('Amount Owed'));
+    await userEvent.type(within(dialog).getByLabelText('Amount Owed'), '40000');
+    expect(
+      within(dialog).getByText(
+        'The loan keeps running for what is still owed; its crop stays held.',
+      ),
+    ).toBeTruthy();
+    // An outside loan asks for its reference, and nothing is filled in.
+    await userEvent.click(
+      within(dialog).getByRole('radio', {
+        name: 'A Loan Made Outside the Exchange',
+      }),
+    );
+    expect(owed()).toBe('');
+    expect(within(dialog).getByLabelText('Loan Reference')).toBeTruthy();
+    // Back to the first, and settle it.
+    await userEvent.click(within(dialog).getAllByRole('radio')[0]!);
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Settle Loan' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(sent.find((s) => s.method === 'POST')?.body).toEqual({
+      receiptId: RECEIPT,
+      loanId: 'loan-1',
+      amountOwed: '20197.26',
+      pricePerKg: '30',
+    });
+  });
+
   it('lets Accounts return the receipt with a reason', async () => {
     await signedInAs('accounts');
     const sent = server({
@@ -539,7 +649,7 @@ describe('a Loan Settlement receipt', () => {
             settleable: false,
             guide: null,
             settlements: [
-              settlement({ stillOwed: '5000.00' }),
+              settlement({ stillOwed: '5000.00', loanId: 'loan-1' }),
               settlement({
                 id: 'set-5',
                 status: 'submitted',
@@ -564,6 +674,12 @@ describe('a Loan Settlement receipt', () => {
     ).toBeTruthy();
     expect(screen.getByText(/^Still owed after: ৳\s?5,000\.$/)).toBeTruthy();
     expect(screen.queryByRole('link', { name: /WeGro takes/ })).toBeNull();
+    // The seller opens the loan on the exchange it paid towards.
+    expect(
+      screen
+        .getByRole('link', { name: 'Open the Loan It Paid' })
+        .getAttribute('href'),
+    ).toBe('/loans/loan-1');
   });
 
   it('shows nothing more for a receipt the office cannot act on', async () => {

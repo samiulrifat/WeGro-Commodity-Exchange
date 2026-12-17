@@ -25,6 +25,7 @@ interface SettlementBody {
   receipt: { id: string; kg: number; product: { code: string; name: string } };
   seller: { id: string };
   loanReference: string | null;
+  loanId: string | null;
   amountOwed: string | null;
   pricePerKg: string | null;
   quantityTaken: number | null;
@@ -41,6 +42,7 @@ interface ReceiptSettlementBody {
   seller: { id: string } | null;
   settleable: boolean;
   guide: { pricePerKg: string; basis: string } | null;
+  loans: Array<{ id: string; amountOwed: string; partlySettled: boolean }>;
   settlements: SettlementBody[];
 }
 
@@ -330,6 +332,110 @@ describe('Loan settlements (node + database)', () => {
             .get(`/audit/verify/settlement/${s.id}`)
             .expect(200)
         ).body.data,
+      ).toMatchObject({ onLedger: true, mismatches: [] });
+    }
+    expect(await ledgerDisagreements(chain)).toEqual([]);
+  });
+
+  it('pays a running WeGro loan on the exchange: in part, then the rest, which closes it', async () => {
+    // The seller's WeGro loan of 10,000 taka against 500 kg.
+    const pledged = await m.receipt({ quantity: 500, purpose: 'new_loan' });
+    const loan = (
+      await as(t.seller)
+        .post('/loans', {
+          receiptId: pledged,
+          lenderId: WEGRO_LENDER_ID,
+          amount: '10000',
+          termMonths: 6,
+          note: 'For the next planting',
+        })
+        .expect(201)
+    ).body.data as { id: string };
+    await as(t.accounts)
+      .post(`/loans/${loan.id}/approve`, {
+        amount: '10000',
+        ratePercent: '12',
+        dueDate: await day(180),
+        paymentReference: `WG-PAY-${RUN}-${pledged.slice(2, 8)}`,
+      })
+      .expect(200);
+
+    // 300 kg at 30 taka is worth 9,000: all taken, the loan keeps running.
+    const first = await m.receipt({
+      quantity: 300,
+      purpose: 'loan_settlement',
+    });
+    const offered = await view(first);
+    expect(offered.loans).toEqual([
+      expect.objectContaining({ id: loan.id, partlySettled: false }),
+    ]);
+    const pay = (receiptId: string, amountOwed: string, extra: object = {}) =>
+      as(t.accounts).post('/loan-settlements', {
+        receiptId,
+        loanId: loan.id,
+        amountOwed,
+        pricePerKg: '30',
+        ...extra,
+      });
+    await pay(first, '10000', { loanReference: 'WG-LN-BOTH' })
+      .expect(400)
+      .expect((r) => expect(r.body.code).toBe('SETTLEMENT_ONE_LOAN'));
+    const part = (await pay(first, '10000').expect(201)).body
+      .data as SettlementBody;
+    expect(part).toMatchObject({
+      loanId: loan.id,
+      loanReference: null,
+      quantityTaken: 300,
+      stillOwed: '1000.00',
+    });
+    const running = async () =>
+      (await as(t.accounts).get(`/loans/${loan.id}`).expect(200)).body.data as {
+        status: string;
+        closedBy: { id: string } | null;
+      };
+    expect((await running()).status).toBe('active');
+    expect(await held(pledged)).toMatchObject({ purpose: 'new_loan' });
+
+    // The next receipt is offered what is left, and pays it: the loan closes.
+    const second = await m.receipt({
+      quantity: 200,
+      purpose: 'loan_settlement',
+    });
+    expect((await view(second)).loans[0]).toMatchObject({
+      amountOwed: '1000.00',
+      partlySettled: true,
+    });
+    const rest = (await pay(second, '1000').expect(201)).body
+      .data as SettlementBody;
+    expect(rest).toMatchObject({ quantityTaken: 100, stillOwed: '0.00' });
+    expect(await running()).toMatchObject({
+      status: 'repaid',
+      closedBy: { id: user.accounts.id },
+    });
+    expect(await held(pledged)).toMatchObject({
+      owner_id: user.seller.id,
+      purpose: 'for_sale',
+    });
+    // Closed, it is offered no more and can't be paid again.
+    const third = await m.receipt({
+      quantity: 200,
+      purpose: 'loan_settlement',
+    });
+    expect((await view(third)).loans).toEqual([]);
+    await pay(third, '1000')
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('SETTLEMENT_LOAN_NOT_RUNNING'));
+
+    // The ledger agrees with the settlements and the loan.
+    await chain.app.get(EventIndexerService).catchUp();
+    for (const path of [
+      `settlement/${part.id}`,
+      `settlement/${rest.id}`,
+      `loan/${loan.id}`,
+    ]) {
+      expect(
+        (await as(t.auditor).get(`/audit/verify/${path}`).expect(200)).body
+          .data,
       ).toMatchObject({ onLedger: true, mismatches: [] });
     }
     expect(await ledgerDisagreements(chain)).toEqual([]);

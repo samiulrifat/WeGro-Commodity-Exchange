@@ -180,6 +180,17 @@ import type { NonPayableOverrides } from "../../common.js"
     "inputs": [
       {
         "internalType": "bytes32",
+        "name": "loanId",
+        "type": "bytes32"
+      }
+    ],
+    "name": "NotSellersWeGroLoan",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "bytes32",
         "name": "settlementId",
         "type": "bytes32"
       }
@@ -503,6 +514,12 @@ import type { NonPayableOverrides } from "../../common.js"
         "indexed": true,
         "internalType": "bytes32",
         "name": "seller",
+        "type": "bytes32"
+      },
+      {
+        "indexed": false,
+        "internalType": "bytes32",
+        "name": "loanId",
         "type": "bytes32"
       },
       {
@@ -856,6 +873,11 @@ import type { NonPayableOverrides } from "../../common.js"
           },
           {
             "internalType": "bytes32",
+            "name": "loanId",
+            "type": "bytes32"
+          },
+          {
+            "internalType": "bytes32",
             "name": "takenReceiptId",
             "type": "bytes32"
           },
@@ -1044,6 +1066,11 @@ import type { NonPayableOverrides } from "../../common.js"
       {
         "internalType": "bytes32",
         "name": "receiptId",
+        "type": "bytes32"
+      },
+      {
+        "internalType": "bytes32",
+        "name": "loanId",
         "type": "bytes32"
       },
       {

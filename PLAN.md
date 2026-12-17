@@ -59,7 +59,7 @@ The receipt is now the crop. The warehouse cannot release that crop to anyone bu
 A new receipt is **Not Chosen**: it cannot be sold or collected until its seller picks one of three purposes, on the ledger:
 - **For Sale**: it can be sold on the exchange (2.4) or collected (2.7). Crop bought on the exchange starts For Sale.
 - **New Loan**: the seller borrows against it from WeGro or a partner bank (2.9).
-- **Loan Settlement**: the seller has a WeGro loan from outside the exchange, and Accounts settles it with this crop (2.10).
+- **Loan Settlement**: the seller owes WeGro a loan (one running on the exchange, or one made outside it), and Accounts settles it with this crop (2.10).
 
 When crop is put up For Sale, the receipt shows its **Expected Payable**: kilograms × the product's 7-day average price of paid trades, weighted by kilograms. If there were none, it uses the last close, then the reference price. It is shown with the commission off too. For Sale crop can move to a loan purpose when nothing of it is held for orders or collection. New Loan crop goes back to For Sale once no loan is open.
 
@@ -106,7 +106,7 @@ WeGro is lender #1 on the ledger from the start; Accounts acts for it. The super
 
 ### 2.10 A WeGro loan settled with crop
 
-On a Loan Settlement receipt, Accounts enters the WeGro loan's reference (kept only as a fingerprint), the amount owed and a price per kg; the market's last price is shown as a guide. WeGro takes the whole 100 kg units the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
+On a Loan Settlement receipt, Accounts picks the loan: one of the seller's running WeGro loans on the exchange, or, by its reference (kept only as a fingerprint), one made outside it. Then the amount owed (for a loan on the exchange, filled in with what is owed today: the amount lent with simple interest, or what an earlier settlement left owed; Accounts may change it) and a price per kg; the market's last price is shown as a guide. WeGro takes the whole 100 kg units the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A loan on the exchange that the crop covers is repaid, and the receipt held for it is For Sale again; one it doesn't cover keeps running for the rest, its receipt still held (added 2026-12-17, TODO item 53). A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
 
 ### 2.11 Prices are public
 
@@ -209,7 +209,7 @@ All ten steps are done (the first nine by 2026-12-09, the corrections by 2026-12
 7. **The public price page.**
 8. **Surveillance alerts.**
 9. **Sample data, load test and Bengali review** of the whole platform.
-10. **The reviewers' corrections** (TODO items 43–52): quality checks before intake, the seller's choice, cash balances removed, trades waiting for payment, buyer payment proofs, commission and seller payouts, lenders, new loans, loan settlement, and the wrap-up.
+10. **The reviewers' corrections** (TODO items 43–53): quality checks before intake, the seller's choice, cash balances removed, trades waiting for payment, buyer payment proofs, commission and seller payouts, lenders, new loans, loan settlement, the wrap-up, and settlements paying loans on the exchange.
 
 ---
 

@@ -93,7 +93,7 @@ export function simpleInterest(
 }
 
 /** Whole days from one calendar day to another. */
-const daysBetween = (from: string, to: string): number =>
+export const daysBetween = (from: string, to: string): number =>
   Math.round((bdDayStart(to) - bdDayStart(from)) / 86_400);
 
 /**

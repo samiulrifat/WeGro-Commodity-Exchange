@@ -23,6 +23,7 @@ import { SettlementStatus } from '../loans.enums';
 @Index('ix_loan_settlements_taken', ['takenReceiptId'])
 @Index('ix_loan_settlements_seller', ['sellerId', 'status'])
 @Index('ix_loan_settlements_status', ['status', 'createdAt'])
+@Index('ix_loan_settlements_loan', ['loanId'])
 // One on its way to the ledger per receipt at a time.
 @Index('uq_loan_settlements_sending', ['receiptId'], {
   unique: true,
@@ -43,7 +44,14 @@ export class LoanSettlement {
   @Column({ type: 'varchar', length: 12, default: SettlementStatus.SUBMITTED })
   status: SettlementStatus;
 
-  /** The WeGro loan's reference, encrypted; none when returned. */
+  /**
+   * The WeGro loan on the exchange it paid towards; none for a loan made
+   * outside the exchange (which has a reference instead) or a return.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  loanId: string | null;
+
+  /** The outside WeGro loan's reference, encrypted; none otherwise. */
   @Column({ type: 'text', nullable: true })
   loanRefEnc: string | null;
 

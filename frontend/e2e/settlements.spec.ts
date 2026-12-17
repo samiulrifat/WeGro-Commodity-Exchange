@@ -1,5 +1,6 @@
 import {
   demoSellerLoanReceipt,
+  demoSellerWeGroLoan,
   expect,
   go,
   RUN,
@@ -42,6 +43,11 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
   await go(page, `/warehouse/receipts/${settling}`);
   await page.getByRole('button', { name: 'Settle Loan' }).click();
   const dialog = page.getByRole('dialog');
+  // A loan made outside the exchange, when the seller has some running here.
+  const outside = dialog.getByRole('radio', {
+    name: 'A Loan Made Outside the Exchange',
+  });
+  if (await outside.count()) await outside.click();
   await dialog.getByLabel('Loan Reference').fill(`WG-LN-${RUN}`);
   await dialog.getByLabel('Amount Owed').fill('10000');
   await dialog.getByLabel('Price per Kilogram').fill('30');
@@ -87,4 +93,48 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
       'Choose what this crop is for. Until you do, it cannot be sold or collected.',
     ),
   ).toBeVisible();
+});
+
+/**
+ * The demo seller has a running WeGro loan on the exchange against 200 kg.
+ * Accounts settles it with the crop of another receipt, picking that loan:
+ * covered, the loan is repaid and the 200 kg is For Sale again.
+ */
+test('Accounts pays off a seller’s running WeGro loan with crop: the loan is repaid', async ({
+  page,
+  errors,
+}) => {
+  void errors;
+  const { loanId, receipt: pledged } = await demoSellerWeGroLoan(page, '7700');
+  const settling = await demoSellerLoanReceipt(page, 'loan_settlement', 1000);
+
+  await signInAs(page, 'accounts');
+  await go(page, `/warehouse/receipts/${settling}`);
+  await page.getByRole('button', { name: 'Settle Loan' }).click();
+  const dialog = page.getByRole('dialog');
+  await expect(dialog.getByText('Which Loan')).toBeVisible();
+  await dialog
+    .getByRole('radio', { name: /^Loan of ৳\s?7,700 against 200 kg/ })
+    .click();
+  await expect(dialog.getByLabel('Loan Reference')).toBeHidden();
+  // What is owed today is filled in; the price is the market's guide.
+  await expect(dialog.getByLabel('Amount Owed')).toHaveValue(/^7,?7\d\d/);
+  await dialog.getByLabel('Amount Owed').fill('8000');
+  await dialog.getByLabel('Price per Kilogram').fill('30');
+  await expect(
+    dialog.getByText('The loan is repaid, and its 200 kg is For Sale again.'),
+  ).toBeVisible();
+  await dialog.getByRole('button', { name: 'Settle Loan' }).click();
+  await expect(page.getByText('Loan settled.')).toBeVisible();
+
+  // The receipt's card links to the loan, now repaid.
+  await page.getByRole('link', { name: 'Open the Loan It Paid' }).click();
+  await page.waitForURL(new RegExp(`/loans/${loanId}$`));
+  await expect(page.getByText('Repaid').first()).toBeVisible();
+
+  // The seller's pledged crop is For Sale again.
+  await signOut(page);
+  await signInAs(page, 'seller');
+  await go(page, `/warehouse/receipts/${pledged}`);
+  await expect(page.getByText('For Sale').first()).toBeVisible();
 });

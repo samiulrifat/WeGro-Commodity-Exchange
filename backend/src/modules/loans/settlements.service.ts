@@ -1,5 +1,6 @@
 import { randomUUID } from 'node:crypto';
 import {
+  BadRequestException,
   ConflictException,
   Injectable,
   Logger,
@@ -16,12 +17,13 @@ import {
   Repository,
   type SelectQueryBuilder,
 } from 'typeorm';
+import { ChainClock } from '../../blockchain/chain-clock';
 import { ContractRevertException } from '../../blockchain/errors/contract-errors';
 import type { LoanBook } from '../../blockchain/generated';
 import { ReceiptApplier } from '../../blockchain/indexer/receipt-applier';
 import { TransactionService } from '../../blockchain/tx/transaction.service';
 import { fingerprint } from '../../blockchain/utils/fingerprint';
-import { uuidToBytes32 } from '../../blockchain/utils/ids';
+import { uuidToBytes32, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { poishaToTaka, takaToPoisha } from '../../blockchain/utils/money';
 import {
   hashPaymentRef,
@@ -31,9 +33,10 @@ import { IdentityCryptoService } from '../../common/crypto/identity-crypto.servi
 import { Paginated } from '../../common/dto/pagination.dto';
 import { ErrorCode } from '../../common/errors/error-code';
 import { searchWords, wordPattern } from '../../common/search/words';
+import { bdDate } from '../../common/time/bd-dates';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import type { AuthUser } from '../auth/auth-user';
-import { Lender } from '../lenders/entities/lender.entity';
+import { Lender, WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
 import {
   NotificationCategory,
   NotificationKind,
@@ -56,10 +59,13 @@ import type {
   ReturnReceiptDto,
   SettleLoanDto,
   SettlementDto,
+  SettleableLoanDto,
   SettlementWaitingDto,
 } from './dto/settlements.dto';
+import { Loan } from './entities/loan.entity';
 import { LoanSettlement } from './entities/loan-settlement.entity';
-import { SettlementStatus } from './loans.enums';
+import { LoanStatus, SettlementStatus } from './loans.enums';
+import { daysBetween, simpleInterest } from './loans.service';
 
 /** Who sees every settlement: the super admin and the office. */
 const SEES_ALL: ReadonlySet<Role> = new Set([
@@ -96,12 +102,15 @@ export function settlementPortion(
 }
 
 /**
- * Loan Settlement: a seller who owes WeGro a loan (made outside the
- * exchange) chooses Loan Settlement for a receipt. Accounts settles it with
- * the crop, giving the loan's reference, the amount owed and a price per kg
- * (the market's last price shown as a guide): WeGro takes the whole units
- * the loan needs and the rest stays the seller's, For Sale. A seller who
- * owes WeGro nothing gets the receipt back, Not Chosen.
+ * Loan Settlement: a seller who owes WeGro a loan chooses Loan Settlement
+ * for a receipt. Accounts settles it with the crop, giving the loan (one of
+ * the seller's running WeGro loans on the exchange, or the reference of one
+ * made outside it), the amount owed and a price per kg (the market's last
+ * price shown as a guide): WeGro takes the whole units the loan needs and
+ * the rest stays the seller's, For Sale. A loan on the exchange the crop
+ * covers is closed and its receipt is For Sale again; one it doesn't cover
+ * keeps running. A seller who owes WeGro nothing gets the receipt back, Not
+ * Chosen.
  */
 @Injectable()
 export class SettlementsService {
@@ -121,6 +130,8 @@ export class SettlementsService {
     @InjectRepository(ProductMarket)
     private readonly markets: Repository<ProductMarket>,
     @InjectRepository(Lender) private readonly lenders: Repository<Lender>,
+    @InjectRepository(Loan) private readonly loans: Repository<Loan>,
+    private readonly clock: ChainClock,
     private readonly crypto: IdentityCryptoService,
     private readonly tx: TransactionService,
     private readonly applier: ReceiptApplier,
@@ -231,10 +242,11 @@ export class SettlementsService {
       receipt.purpose === ReceiptPurpose.LOAN_SETTLEMENT &&
       !byLender &&
       !done.some((s) => s.status === SettlementStatus.SUBMITTED);
-    const [receiptOf, names, settlements] = await Promise.all([
+    const [receiptOf, names, settlements, loans] = await Promise.all([
       this.receiptDtos([receipt]),
       this.people.names(byLender ? [] : [receipt.ownerId]),
       this.dtos(actor, mine),
+      settleable && office ? this.runningLoans(receipt.ownerId) : [],
     ]);
     return {
       receipt: receiptOf.get(id)!,
@@ -243,19 +255,33 @@ export class SettlementsService {
         : { id: receipt.ownerId, fullName: names.get(receipt.ownerId) ?? '' },
       settleable,
       guide: settleable && office ? await this.guide(receipt) : null,
+      loans,
       settlements,
     };
   }
 
   // --- Accounts ---
 
-  /** Settles the seller's WeGro loan with the crop the loan needs. */
+  /**
+   * Settles the seller's WeGro loan with the crop the loan needs: one of
+   * their running loans on the exchange, or one made outside it.
+   */
   async settle(actor: AuthUser, dto: SettleLoanDto): Promise<SettlementDto> {
+    if ((dto.loanId === undefined) === (dto.loanReference === undefined)) {
+      throw new BadRequestException({
+        message:
+          'Give either a loan on the exchange or an outside loan’s reference, not both',
+        code: ErrorCode.SETTLEMENT_ONE_LOAN,
+      });
+    }
     const receipt = await this.ready(dto.receiptId);
+    const loan = dto.loanId
+      ? await this.runningLoan(dto.loanId, receipt.ownerId)
+      : null;
     const amountOwed = takaToPoisha(dto.amountOwed);
     const pricePerKg = takaToPoisha(dto.pricePerKg);
-    const ref = normalisePaymentRef(dto.loanReference);
-    const loanRefHash = hashPaymentRef(ref, this.refSecret);
+    const ref = loan ? null : normalisePaymentRef(dto.loanReference!);
+    const loanRefHash = ref ? hashPaymentRef(ref, this.refSecret) : null;
     const id = randomUUID();
     const termsHash = settlementFingerprint({
       id,
@@ -263,6 +289,7 @@ export class SettlementsService {
       sellerId: receipt.ownerId,
       amountOwed,
       pricePerKg,
+      loanId: loan?.id ?? null,
       loanRefHash,
     });
     // What the ledger will take; it says so itself once it has.
@@ -275,7 +302,8 @@ export class SettlementsService {
       id,
       receiptId: receipt.id,
       sellerId: receipt.ownerId,
-      loanRefEnc: this.crypto.encrypt(ref, loanRefContext(id)),
+      loanId: loan?.id ?? null,
+      loanRefEnc: ref ? this.crypto.encrypt(ref, loanRefContext(id)) : null,
       loanRefHash,
       amountOwed,
       pricePerKg,
@@ -284,15 +312,34 @@ export class SettlementsService {
       termsHash,
       decidedById: actor.id,
     });
-    await this.sendOrForget(actor, id, (c) =>
-      c.settleWithCrop.populateTransaction(
-        uuidToBytes32(id),
-        receipt.id,
-        amountOwed,
-        pricePerKg,
-        termsHash,
-      ),
-    );
+    // Covered, the loan closes: who closed it is kept here, as Mark Repaid does.
+    const closes = loan !== null && stillOwed === 0n;
+    if (closes) {
+      await this.loans.update(
+        { id: loan.id, status: LoanStatus.ACTIVE },
+        { closedById: actor.id },
+      );
+    }
+    try {
+      await this.sendOrForget(actor, id, (c) =>
+        c.settleWithCrop.populateTransaction(
+          uuidToBytes32(id),
+          receipt.id,
+          loan ? uuidToBytes32(loan.id) : ZERO_BYTES32,
+          amountOwed,
+          pricePerKg,
+          termsHash,
+        ),
+      );
+    } catch (error) {
+      if (closes && error instanceof ContractRevertException) {
+        await this.loans.update(
+          { id: loan.id, status: LoanStatus.ACTIVE },
+          { closedById: null },
+        );
+      }
+      throw error;
+    }
     const done = await this.settlements.findOneByOrFail({ id });
     await this.tell(actor, done, receipt, NotificationKind.LOAN_SETTLED, {
       quantity: String(done.quantityTaken),
@@ -300,6 +347,7 @@ export class SettlementsService {
       pricePerKg: poishaToTaka(pricePerKg),
       stillOwed: poishaToTaka(done.stillOwed ?? 0n),
     });
+    if (closes) await this.tellRepaid(loan);
     return this.one(actor, id);
   }
 
@@ -344,6 +392,72 @@ export class SettlementsService {
   }
 
   // --- Internals ---
+
+  /** One of the seller's running WeGro loans on the exchange; anything else is refused. */
+  private async runningLoan(loanId: string, sellerId: string): Promise<Loan> {
+    const loan = await this.loans.findOneBy({ id: loanId });
+    if (
+      !loan ||
+      loan.status !== LoanStatus.ACTIVE ||
+      loan.lenderId !== WEGRO_LENDER_ID ||
+      loan.borrowerId !== sellerId
+    ) {
+      throw new ConflictException({
+        message: "This is not a running WeGro loan of this receipt's seller",
+        code: ErrorCode.SETTLEMENT_LOAN_NOT_RUNNING,
+      });
+    }
+    return loan;
+  }
+
+  /**
+   * The seller's running WeGro loans on the exchange, oldest first, each
+   * with what is owed today: what the last settlement left owed, else the
+   * amount lent with simple interest from the day lent.
+   */
+  private async runningLoans(sellerId: string): Promise<SettleableLoanDto[]> {
+    const rows = await this.loans.find({
+      where: {
+        borrowerId: sellerId,
+        lenderId: WEGRO_LENDER_ID,
+        status: LoanStatus.ACTIVE,
+      },
+      order: { decidedAt: 'ASC', id: 'ASC' },
+    });
+    if (rows.length === 0) return [];
+    const [receipts, paid, now] = await Promise.all([
+      this.receipts.findBy({ id: In(rows.map((l) => l.receiptId)) }),
+      this.settlements.find({
+        where: {
+          loanId: In(rows.map((l) => l.id)),
+          status: SettlementStatus.SETTLED,
+        },
+        order: { decidedAt: 'DESC', id: 'ASC' },
+      }),
+      this.clock.now(),
+    ]);
+    const receiptOf = await this.receiptDtos(receipts);
+    const today = bdDate(now);
+    return rows.map((l) => {
+      const last = paid.find((s) => s.loanId === l.id);
+      const owed = last
+        ? last.stillOwed!
+        : l.amount! +
+          simpleInterest(
+            l.amount!,
+            l.rateBps!,
+            daysBetween(bdDate(l.decidedAt!), today),
+          );
+      return {
+        id: l.id,
+        receipt: receiptOf.get(l.receiptId)!,
+        amount: poishaToTaka(l.amount!),
+        dueOn: l.dueOn!,
+        amountOwed: poishaToTaka(owed),
+        partlySettled: last !== undefined,
+      };
+    });
+  }
 
   /** An issued Loan Settlement receipt held by a seller; anything else may not be settled. */
   private async ready(receiptId: string): Promise<WarehouseReceipt> {
@@ -463,6 +577,33 @@ export class SettlementsService {
   }
 
   /**
+   * A loan the settlement closed: the seller hears it as Mark Repaid tells
+   * it (Accounts, who settled it, never borrows).
+   */
+  private async tellRepaid(loan: Loan): Promise<void> {
+    const wegro = await this.lenders.findOneBy({ id: WEGRO_LENDER_ID });
+    const lender = wegro?.name ?? 'WeGro';
+    try {
+      await this.writer.send(this.dataSource.manager, [loan.borrowerId], {
+        category: NotificationCategory.OUTCOME,
+        kind: NotificationKind.LOAN_REPAID,
+        title: `Loan of ৳${poishaToTaka(loan.amountAsked)} from ${lender}: repaid`,
+        params: {
+          lender,
+          lenderBn: wegro?.nameBn ?? lender,
+          amountAsked: poishaToTaka(loan.amountAsked),
+        },
+        subject: { type: 'loan', id: loan.id },
+        key: `loan:${loan.id}:repaid`,
+      });
+    } catch (error) {
+      this.logger.error(
+        `Notification ${NotificationKind.LOAN_REPAID} failed: ${error instanceof Error ? error.message : String(error)}`,
+      );
+    }
+  }
+
+  /**
    * The seller (mobile number, NID or words of the name), or words of the
    * crop's name, in either language.
    */
@@ -546,6 +687,7 @@ export class SettlementsService {
           s.loanRefEnc && seesRef
             ? this.crypto.decrypt(s.loanRefEnc, loanRefContext(s.id))
             : null,
+        loanId: s.loanId,
         amountOwed: settled ? poishaToTaka(s.amountOwed!) : null,
         pricePerKg: settled ? poishaToTaka(s.pricePerKg!) : null,
         quantityTaken: settled ? s.quantityTaken : null,
@@ -578,14 +720,18 @@ export function waitingWhere<T extends object>(
     );
 }
 
-/** What the ledger keeps of a settlement, the loan's reference as its keyed hash. */
+/**
+ * What the ledger keeps of a settlement: the loan on the exchange it paid,
+ * or an outside loan's reference as its keyed hash.
+ */
 export function settlementFingerprint(s: {
   id: string;
   receiptId: string;
   sellerId: string;
   amountOwed: bigint;
   pricePerKg: bigint;
-  loanRefHash: string;
+  loanId: string | null;
+  loanRefHash: string | null;
 }): string {
   return fingerprint('lending.settlement', {
     v: 1,
@@ -594,7 +740,7 @@ export function settlementFingerprint(s: {
     sellerId: s.sellerId,
     amountOwed: s.amountOwed.toString(),
     pricePerKg: s.pricePerKg.toString(),
-    loanRefHash: s.loanRefHash,
+    ...(s.loanId ? { loanId: s.loanId } : { loanRefHash: s.loanRefHash }),
   });
 }
 
