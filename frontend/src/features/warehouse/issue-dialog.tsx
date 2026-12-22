@@ -61,7 +61,6 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
   const [seller, setSeller] = useState<PersonRefDto | null>(null);
   const [notFound, setNotFound] = useState(false);
   const [qcId, setQcId] = useState<string | null>(null);
-  const [bay, setBay] = useState('');
   const [intakeDate, setIntakeDate] = useState(today);
   const [expiresOn, setExpiresOn] = useState(
     dayAfter(DEFAULT_TERM_DAYS, today),
@@ -112,7 +111,6 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
           qualityCheckId: qc!.id,
           intakeDate,
           expiresOn,
-          ...(bay.trim() ? { storageBay: bay.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
       }).unwrap();
@@ -259,18 +257,6 @@ export function IssueDialog({ onClose }: { onClose: () => void }) {
                 </FieldDescription>
               )}
             </Field>
-            <Field>
-              <FieldLabel htmlFor="receipt-bay">
-                {t('warehouse.bay')}
-              </FieldLabel>
-              <Input
-                id="receipt-bay"
-                maxLength={40}
-                value={bay}
-                onChange={(e) => setBay(e.target.value)}
-              />
-              <FieldDescription>{t('warehouse.optional')}</FieldDescription>
-            </Field>
           </div>
           <Field>
             <FieldLabel htmlFor="receipt-notes">
@@ -323,6 +309,7 @@ function QcChoice({ qc: q }: { qc: QualityCheckDto }) {
             unit: q.produce.unit,
           })}
         </span>
+        <span>{t('qc.units', { units: q.units, unit: q.unitKg })}</span>
         <span className="text-muted-foreground">
           {t('qc.checkedBy', {
             name: q.inspector.name,

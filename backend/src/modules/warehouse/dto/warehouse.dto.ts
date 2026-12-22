@@ -69,7 +69,7 @@ export class CreateSiteDto {
   @ApiProperty({
     example: 30,
     description:
-      'Its size: lots of 1 tonne, each of 10 units of 100 kg. The capacity in kg is worked out from it.',
+      'Its size: lots of 10 units, each unit a fixed floor space. How many kg a unit holds depends on the crop (set at each QC); the nominal capacity is lots × 1,000 kg.',
   })
   @IsInt()
   @Min(1)
@@ -149,13 +149,6 @@ class IntakeFieldsDto {
   @IsOptional()
   moisturePercent?: string | number | null;
 
-  @ApiPropertyOptional({ example: 'Bay C-4', type: String })
-  @IsOptional()
-  @Text()
-  @IsString()
-  @MaxLength(40)
-  storageBay?: string | null;
-
   @ApiPropertyOptional({ maxLength: 1000, type: String })
   @IsOptional()
   @Text()
@@ -196,13 +189,6 @@ export class IssueReceiptDto {
   @ApiProperty({ example: '2027-04-12', description: 'Valid through this day' })
   @IsDateString({ strict: true })
   expiresOn: string;
-
-  @ApiPropertyOptional({ example: 'Bay C-4', type: String })
-  @IsOptional()
-  @Text()
-  @IsString()
-  @MaxLength(40)
-  storageBay?: string | null;
 
   @ApiPropertyOptional({ maxLength: 1000, type: String })
   @IsOptional()
@@ -318,14 +304,15 @@ export class SiteDto {
   @ApiPropertyOptional({
     nullable: true,
     type: Number,
-    description: 'Lots × 1,000 kg',
+    description:
+      'Nominal: lots × 1,000 kg. What fits depends on each crop’s unit size.',
   })
   capacityKg: number | null;
 
-  @ApiProperty({ description: 'Lots of 1 tonne (10 units of 100 kg each)' })
+  @ApiProperty({ description: 'Lots of 10 units each' })
   lotCount: number;
 
-  @ApiProperty({ description: 'Units of 100 kg holding crop now' })
+  @ApiProperty({ description: 'Units holding crop now (of lotCount × 10)' })
   unitsUsed: number;
 
   @ApiProperty({ enum: ['submitted', 'registered'] })
@@ -376,7 +363,7 @@ export class PlacementDto {
   @ApiProperty({
     type: [Number],
     example: [1, 2, 3],
-    description: 'Its units (1-10, 100 kg each) taken at intake',
+    description: 'Its units (1-10, each holding the receipt’s unitKg)',
   })
   units: number[];
 }
@@ -387,6 +374,9 @@ class LotUnitDto {
 
   @ApiProperty({ description: 'The receipt this unit’s crop is held on' })
   receiptId: string;
+
+  @ApiProperty({ example: 75, description: 'Kilograms it holds' })
+  kg: number;
 
   @ApiProperty({ type: () => ProductRefDto })
   product: { code: string; name: string; nameBn: string };
@@ -406,7 +396,7 @@ export class LotDto {
 
   @ApiProperty({
     type: [LotUnitDto],
-    description: 'Its filled units (100 kg each); the rest of its 10 are free',
+    description: 'Its filled units; the rest of its 10 are free',
   })
   units: LotUnitDto[];
 }
@@ -454,9 +444,6 @@ export class IntakeDto {
   @ApiPropertyOptional({ nullable: true, type: String, example: '13.5' })
   moisturePercent: string | null;
 
-  @ApiPropertyOptional({ nullable: true, type: String })
-  storageBay: string | null;
-
   @ApiProperty({ example: '2026-10-12' })
   intakeDate: string;
 
@@ -476,9 +463,6 @@ export class RecheckViewDto {
 
   @ApiPropertyOptional({ nullable: true, type: String })
   moisturePercent: string | null;
-
-  @ApiPropertyOptional({ nullable: true, type: String })
-  storageBay: string | null;
 
   @ApiPropertyOptional({ nullable: true, type: String })
   notes: string | null;
@@ -561,6 +545,13 @@ export class ReceiptDto {
 
   @ApiProperty({ description: 'Still held under this receipt' })
   quantity: number;
+
+  @ApiProperty({
+    example: 75,
+    description:
+      'Kilograms one warehouse unit of it holds (set at the QC): it is sold, collected and settled in whole units of this',
+  })
+  unitKg: number;
 
   @ApiProperty()
   originalQuantity: number;

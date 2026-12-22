@@ -241,8 +241,8 @@ describe('The order book (node + database)', () => {
         code: 'ORDER_END_INVALID',
         details: { earliest: await day(), latest: await day(29) },
       });
-      // Whole units of 100 kg.
-      await bid(t.buyer, 150, '30', end).expect(400);
+      // At least the smallest unit, 10 kg.
+      await bid(t.buyer, 5, '30', end).expect(400);
 
       const receipt = await m.receipt({ quantity: 1000 });
       // Only its holder sells it.
@@ -892,6 +892,74 @@ describe('The order book (node + database)', () => {
         });
         expect(history.days).toEqual(expected);
       }
+    });
+  });
+
+  describe('units of the seller’s receipt', () => {
+    it('sells whole units of the receipt, and fills a bid with the most that fit, never more', async () => {
+      const paddy = await m.product('PADDY');
+      await as(t.admin)
+        .put(`/products/${paddy}/opening-price`, { price: '30' })
+        .expect(200);
+      const end = await day(7);
+      // 700 kg in units of 70 kg.
+      const receiptId = await m.receipt({
+        produceCode: 'PADDY',
+        quantity: 700,
+        unitKg: 70,
+      });
+      for (const [quantity, minQuantity] of [
+        [650, 70],
+        [700, 100],
+      ]) {
+        const refused = await ask(
+          t.seller,
+          receiptId,
+          quantity,
+          '30',
+          end,
+          minQuantity,
+        ).expect(422);
+        expect(refused.body).toMatchObject({
+          code: 'QUANTITY_NOT_WHOLE_UNITS',
+          details: { unit: 70 },
+        });
+      }
+      const sell = (
+        await ask(t.seller, receiptId, 700, '30', end, 70).expect(201)
+      ).body.data as Order;
+      // 500 kg wanted: 7 units, 490 kg; the 10 kg left waits.
+      const buy = (
+        await as(t.buyer)
+          .post('/orders/bids', {
+            productCode: paddy,
+            quantity: 500,
+            price: '30',
+            endsOn: end,
+          })
+          .expect(201)
+      ).body.data as Order;
+      expect(buy).toMatchObject({
+        status: 'open',
+        filled: 490,
+        remaining: 10,
+      });
+      expect(await order(t.seller, sell.id)).toMatchObject({
+        filled: 490,
+        remaining: 210,
+      });
+      await pay(buy.id);
+      const bought = (
+        (await as(t.buyer).get('/warehouse-receipts').expect(200)).body
+          .data as Array<{
+          quantity: number;
+          unitKg: number;
+          product: { code: string } | null;
+        }>
+      ).filter((r) => r.product?.code === paddy);
+      expect(bought).toEqual([
+        expect.objectContaining({ quantity: 490, unitKg: 70 }),
+      ]);
     });
   });
 

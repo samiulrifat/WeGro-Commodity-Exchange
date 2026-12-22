@@ -5,7 +5,6 @@ import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
 import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.registry';
 import { bytes32ToUuidOrNull, ZERO_BYTES32 } from '../../blockchain/utils/ids';
 import { bdLastDay } from '../../common/time/bd-dates';
-import { UNIT_KG } from './entities/lot-unit.entity';
 import { QcStatus, QualityCheck } from './entities/quality-check.entity';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
@@ -327,12 +326,12 @@ export class WarehouseLedgerSync implements OnModuleInit {
     const inserted: unknown[] = await m.query(
       `INSERT INTO "warehouse_receipts" (
          "id", "site_id", "owner_id",
-         "produce_code", "product_code", "readings", "quantity", "original_quantity", "status", "purpose", "parent_id", "quality_check_id",
-         "bag_count", "moisture_percent", "storage_bay", "intake_date", "notes", "details_hash",
+         "produce_code", "product_code", "readings", "quantity", "original_quantity", "unit_kg", "status", "purpose", "parent_id", "quality_check_id",
+         "bag_count", "moisture_percent", "intake_date", "notes", "details_hash",
          "expires_on", "issued_by_id", "issued_at", "chain_event_block", "chain_event_log")
        SELECT $2, p."site_id", $3,
-              p."produce_code", p."product_code", p."readings", $4, $4, 'issued', 'for_sale', p."id", p."quality_check_id",
-              NULL, p."moisture_percent", p."storage_bay", p."intake_date", p."notes", p."details_hash",
+              p."produce_code", p."product_code", p."readings", $4, $4, p."unit_kg", 'issued', 'for_sale', p."id", p."quality_check_id",
+              NULL, p."moisture_percent", p."intake_date", p."notes", p."details_hash",
               p."expires_on", p."issued_by_id", $5, $6, $7
          FROM "warehouse_receipts" p
         WHERE p."id" = $1
@@ -367,13 +366,14 @@ export class WarehouseLedgerSync implements OnModuleInit {
         WHERE "id" = $1`,
       [String(a.parentId), quantity, event.blockNumber, event.logIndex],
     );
-    // Orders trade whole units: the parent's last ones move.
+    // Parts move in whole units of the receipt: the parent's last ones move.
     await m.query(
       `UPDATE "lot_units" SET "receipt_id" = $2
         WHERE ("site_id", "lot", "unit") IN (
           SELECT "site_id", "lot", "unit" FROM "lot_units" WHERE "receipt_id" = $1
-           ORDER BY "lot" DESC, "unit" DESC LIMIT $3)`,
-      [String(a.parentId), String(a.childId), Math.floor(quantity / UNIT_KG)],
+           ORDER BY "lot" DESC, "unit" DESC
+           LIMIT (SELECT $3::bigint / "unit_kg" FROM "warehouse_receipts" WHERE "id" = $2))`,
+      [String(a.parentId), String(a.childId), quantity],
     );
   }
 

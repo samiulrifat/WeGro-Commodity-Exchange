@@ -227,6 +227,8 @@ async function demoSellerReceipt(
       value: '0',
     })),
     quantity,
+    // 100 kg units: the stories trade and collect whole 100 kg.
+    unitKg: 100,
     // A day back: inside the ledger's clock, wherever it is.
     checkedOn: bdDay(-1),
   });

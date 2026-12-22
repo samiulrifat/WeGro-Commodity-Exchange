@@ -36,6 +36,13 @@ export function ReceiptPrint({
         unit: r.produce.unit,
       }),
     ],
+    [
+      t('warehouse.unitSize'),
+      t('warehouse.unitSizeValue', {
+        unit: fmt.number(r.unitKg),
+        units: fmt.number(r.quantity / r.unitKg),
+      }),
+    ],
     ...(r.intake.bagCount != null
       ? [
           [t('warehouse.bags'), fmt.number(r.intake.bagCount)] as [
@@ -51,9 +58,6 @@ export function ReceiptPrint({
             `${fmt.number(r.intake.moisturePercent, 1)}%`,
           ] as [string, ReactNode],
         ]
-      : []),
-    ...(r.intake.storageBay
-      ? [[t('warehouse.bay'), r.intake.storageBay] as [string, ReactNode]]
       : []),
     [t('warehouse.site'), r.site.name],
     [t('warehouse.intakeDate'), fmt.date(r.intake.intakeDate)],

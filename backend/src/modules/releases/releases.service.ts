@@ -39,7 +39,6 @@ import { PersonalDetailsCodec } from '../users/personal-details.codec';
 import { PersonSearch } from '../users/person-search';
 import { holdsRole, Role } from '../users/roles';
 import { requireForSale } from '../warehouse/receipt-purpose';
-import { UNIT_KG } from '../warehouse/entities/lot-unit.entity';
 import { WarehouseOperator } from '../warehouse/entities/warehouse-operator.entity';
 import { WarehouseReceipt } from '../warehouse/entities/warehouse-receipt.entity';
 import { WarehouseSite } from '../warehouse/entities/warehouse-site.entity';
@@ -160,8 +159,8 @@ export class ReleasesService {
     }
     const free =
       receipt.quantity - (await heldForOrders(this.releases, receiptId));
-    if (dto.quantity % UNIT_KG !== 0 || dto.quantity > free) {
-      throw quantityInvalid(free);
+    if (dto.quantity % receipt.unitKg !== 0 || dto.quantity > free) {
+      throw quantityInvalid(free, receipt.unitKg);
     }
     let collector: { name: string; phone: string } | null = null;
     if (dto.collector) {
@@ -274,8 +273,9 @@ export class ReleasesService {
   ): Promise<ReleaseDto> {
     const rel = await this.sites(actor, id);
     requireStatus(rel, ReleaseStatus.REQUESTED, ReleaseStatus.HANDED_OVER);
-    if (dto.quantity % UNIT_KG !== 0 || dto.quantity > rel.quantity) {
-      throw quantityInvalid(rel.quantity);
+    const unitKg = await this.unitOf(rel);
+    if (dto.quantity % unitKg !== 0 || dto.quantity > rel.quantity) {
+      throw quantityInvalid(rel.quantity, unitKg);
     }
     await this.checkCode(rel, dto.code);
     if (rel.status === ReleaseStatus.REQUESTED) {
@@ -342,8 +342,9 @@ export class ReleasesService {
   ): Promise<ReleaseDto> {
     const rel = await this.find(id);
     requireStatus(rel, ReleaseStatus.DISPUTED);
-    if (dto.quantity % UNIT_KG !== 0 || dto.quantity > rel.quantity) {
-      throw quantityInvalid(rel.quantity);
+    const unitKg = await this.unitOf(rel);
+    if (dto.quantity % unitKg !== 0 || dto.quantity > rel.quantity) {
+      throw quantityInvalid(rel.quantity, unitKg);
     }
     await this.withReason(
       id,
@@ -444,6 +445,15 @@ export class ReleasesService {
     const row = await this.releases.findOneBy({ id });
     if (!row || row.status === ReleaseStatus.SUBMITTED) throw notFound();
     return row;
+  }
+
+  /** Kg in one unit of the release's receipt: it moves in whole units. */
+  private async unitOf(rel: Release): Promise<number> {
+    const r = await this.receipts.findOne({
+      where: { id: rel.receiptId },
+      select: { id: true, unitKg: true },
+    });
+    return r!.unitKg;
   }
 
   /** The actor's own request. */
@@ -591,6 +601,7 @@ export class ReleasesService {
         receipt: {
           id: receipt.id,
           quantity: receipt.quantity,
+          unitKg: receipt.unitKg,
           expiresOn: receipt.expiresOn,
         },
         product: product
@@ -690,11 +701,14 @@ function releaseOpen(): ConflictException {
   });
 }
 
-function quantityInvalid(available: number): UnprocessableEntityException {
+function quantityInvalid(
+  available: number,
+  unit: number,
+): UnprocessableEntityException {
   return new UnprocessableEntityException({
-    message: `Give whole 100 kg units, at most ${available} kg`,
+    message: `Give whole units of ${unit} kg, at most ${available} kg`,
     code: ErrorCode.RELEASE_QUANTITY_INVALID,
-    details: { available },
+    details: { available, unit },
   });
 }
 

@@ -239,7 +239,7 @@ export type ReadingViewDto = {
 export type PlacementDto = {
   /** Lot number at the site */
   lot: number;
-  /** Its units (1-10, 100 kg each) taken at intake */
+  /** Its units (1-10, each holding the receipt’s unitKg) */
   units: number[];
 };
 export type QcRefDto = {
@@ -256,7 +256,6 @@ export type IntakeDto = {
   qualityCheck?: QcRefDto | null;
   bagCount?: number | null;
   moisturePercent?: string | null;
-  storageBay?: string | null;
   intakeDate: string;
   notes?: string | null;
 };
@@ -283,6 +282,8 @@ export type ReceiptDto = {
   product?: ProductRefDto | null;
   /** Still held under this receipt */
   quantity: number;
+  /** Kilograms one warehouse unit of it holds (set at the QC): it is sold, collected and settled in whole units of this */
+  unitKg: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
   /** What the holder chose the crop for; only For Sale crop can be sold or collected */
@@ -332,11 +333,11 @@ export type SiteDto = {
   districtName: string;
   address: string;
   storageType: 'warehouse' | 'cold_storage';
-  /** Lots × 1,000 kg */
+  /** Nominal: lots × 1,000 kg. What fits depends on each crop’s unit size. */
   capacityKg?: number | null;
-  /** Lots of 1 tonne (10 units of 100 kg each) */
+  /** Lots of 10 units each */
   lotCount: number;
-  /** Units of 100 kg holding crop now */
+  /** Units holding crop now (of lotCount × 10) */
   unitsUsed: number;
   status: 'submitted' | 'registered';
   /** Takes no new goods or operators */

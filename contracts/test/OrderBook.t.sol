@@ -42,6 +42,7 @@ contract OrderBookTest is Test {
     bytes32 constant TINY = "TINY-BOG"; // per tonne, tick 1, limit 100%
     bytes32 constant R1 = "RCPT-0001";
     bytes32 constant R2 = "RCPT-0002";
+    bytes32 constant R3 = "RCPT-0003";
 
     bytes32 constant B1 = "BID-1";
     bytes32 constant B2 = "BID-2";
@@ -122,9 +123,16 @@ contract OrderBookTest is Test {
     }
 
     function _intakeOf(bytes32 owner, bytes32 id, uint256 kg, uint64 expiresAt, bytes32 product) internal {
+        _intakeIn(owner, id, kg, 100, expiresAt, product);
+    }
+
+    /// `owner`'s `kg` of `product`, in warehouse units of `unitSize` kg.
+    function _intakeIn(bytes32 owner, bytes32 id, uint256 kg, uint256 unitSize, uint64 expiresAt, bytes32 product)
+        internal
+    {
         bytes32 qc = keccak256(abi.encode("QC", id));
         vm.prank(nasrin);
-        receipts.issueQualityCheck(qc, BOGURA, owner, product, kg, _in(7), keccak256("qc"));
+        receipts.issueQualityCheck(qc, BOGURA, owner, product, kg, unitSize, _in(7), keccak256("qc"));
         vm.prank(habib);
         receipts.recordIntake(id, qc, expiresAt, keccak256("intake"));
         // The seller puts it up for sale.
@@ -336,11 +344,9 @@ contract OrderBookTest is Test {
         vm.startPrank(sabbir);
         vm.expectRevert(OrderBook.ZeroValue.selector);
         book.placeBid(bytes32(0), MAIZE, 100, OPEN, _in(7), 0);
-        // Whole units of 100 kg.
+        // Some kg (any whole number: fills are in the seller's units).
         vm.expectRevert(abi.encodeWithSelector(OrderBook.NotWholeUnits.selector, 0));
         book.placeBid(B1, MAIZE, 0, OPEN, _in(7), 0);
-        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotWholeUnits.selector, 150));
-        book.placeBid(B1, MAIZE, 150, OPEN, _in(7), 0);
         // A standard product, trading.
         vm.expectRevert(abi.encodeWithSelector(ProductRegistry.ProductNotFound.selector, bytes32("NOPE")));
         book.placeBid(B1, "NOPE", 100, OPEN, _in(7), 0);
@@ -823,6 +829,77 @@ contract OrderBookTest is Test {
         assertEq(uint8(receipts.getReceipt(R1).status), uint8(WarehouseReceipt.Status.SoldOut));
         assertEq(book.getOrder(A2).remaining, 500);
         assertEq(receipts.lockedQuantity(R2), 500);
+    }
+
+    function test_AnAskIsInWholeUnitsOfItsReceipt() public {
+        _intakeIn(RAHIM, R1, 700, 70, _in(180), MAIZE);
+        vm.startPrank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotWholeUnits.selector, 650));
+        book.placeAsk(A1, R1, 650, 70, OPEN, _in(7), 0);
+        // The minimum too: 100 kg is not whole 70 kg units.
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.InvalidMinimum.selector, 100, 630));
+        book.placeAsk(A1, R1, 630, 100, OPEN, _in(7), 0);
+        book.placeAsk(A1, R1, 630, 140, OPEN, _in(7), 0);
+        vm.stopPrank();
+        assertEq(book.getOrder(A1).unitSize, 70);
+        assertEq(receipts.lockedQuantity(R1), 630);
+        // A bid's unit is not set.
+        _bid(sabbir, B1, 150, 29_00);
+        assertEq(book.getOrder(B1).unitSize, 0);
+    }
+
+    function test_AFillIsTheMostWholeUnitsThatFitAndTheRestWaits() public {
+        // Cheapest first: Rahim's 70 kg units, then Karim's 80 kg units.
+        _intakeIn(RAHIM, R1, 700, 70, _in(180), MAIZE);
+        _intakeIn(KARIM, R2, 800, 80, _in(180), MAIZE);
+        _askMin(rahim, A1, R1, 700, 70, 29_00);
+        _askMin(karim, A2, R2, 800, 80, 29_50);
+        _bid(sabbir, B1, 500, 30_00);
+        // 7 units of 70 kg, never more than asked; 10 kg fits none of Karim's units.
+        assertEq(book.tradeCount(), 1);
+        OrderBook.Trade memory t = book.getTrade(1);
+        assertEq(t.seller, RAHIM);
+        assertEq(t.quantity, 490);
+        assertEq(t.total, 490 * 29_00);
+        assertEq(book.getOrder(B1).remaining, 10);
+        assertEq(_status(B1), uint8(OrderBook.Status.Open));
+        assertEq(book.getOrder(A1).remaining, 210);
+        assertEq(book.getOrder(A2).remaining, 800);
+        // Paid, the buyer's receipt keeps the seller's unit.
+        _pay(1);
+        bytes32 child = keccak256(abi.encode(R1, uint256(1)));
+        assertEq(receipts.getReceipt(child).quantity, 490);
+        assertEq(receipts.unitSizeOf(child), 70);
+        // A seller whose units fit fills what was left.
+        _intakeIn(RAHIM, R3, 100, 10, _in(180), MAIZE);
+        _askMin(rahim, A3, R3, 100, 10, 29_00);
+        assertEq(book.getTrade(2).quantity, 10);
+        assertEq(_status(B1), uint8(OrderBook.Status.Filled));
+        assertEq(book.getOrder(A3).remaining, 90);
+    }
+
+    function test_AnAskMeetingBidsFillsEachInItsUnits() public {
+        _bid(sabbir, B1, 500, 30_00);
+        _bid(mitu, B2, 30, 30_00);
+        _intakeIn(RAHIM, R1, 700, 70, _in(180), MAIZE);
+        _askMin(rahim, A1, R1, 700, 70, 30_00);
+        // 490 kg to Sabbir; Mitu's 30 kg is less than one unit: passed over.
+        assertEq(book.tradeCount(), 1);
+        assertEq(book.getTrade(1).quantity, 490);
+        assertEq(book.getOrder(B1).remaining, 10);
+        assertEq(book.getOrder(B2).remaining, 30);
+        assertEq(book.getOrder(A1).remaining, 210);
+    }
+
+    function test_WholeUnitsUnderTheSellersMinimumArePassedOver() public {
+        _intakeIn(RAHIM, R1, 700, 70, _in(180), MAIZE);
+        _askMin(rahim, A1, R1, 700, 210, 29_00);
+        // 100 kg is one 70 kg unit, under the 210 kg minimum.
+        _bid(sabbir, B1, 100, 30_00);
+        assertEq(book.tradeCount(), 0);
+        _bid(mitu, B2, 300, 30_00);
+        assertEq(book.getTrade(1).quantity, 280);
+        assertEq(book.getOrder(B2).remaining, 20);
     }
 
     function test_WhatIsNotFilledWaits() public {

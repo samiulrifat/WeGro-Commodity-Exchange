@@ -84,7 +84,12 @@ export function market(
 
   /** The inspector's QC for the seller's crop at the site; returns its id. */
   const qc = async (
-    over: { produceCode?: string; quantity?: number; sellerId?: string } = {},
+    over: {
+      produceCode?: string;
+      quantity?: number;
+      unitKg?: number;
+      sellerId?: string;
+    } = {},
   ): Promise<string> => {
     const productCode = await product(over.produceCode ?? 'MAIZE');
     return (
@@ -95,6 +100,7 @@ export function market(
           productCode,
           readings: [{ measure: 'MOISTURE', value: '13.5' }],
           quantity: over.quantity ?? 5000,
+          unitKg: over.unitKg ?? 100,
           bagCount: 100,
           checkedOn: await day(),
         })
@@ -111,6 +117,7 @@ export function market(
     over: {
       produceCode?: string;
       quantity?: number;
+      unitKg?: number;
       sellerId?: string;
       holder?: string;
       days?: number;

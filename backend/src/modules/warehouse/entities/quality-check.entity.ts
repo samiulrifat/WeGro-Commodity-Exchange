@@ -40,7 +40,10 @@ export enum QcStatus {
   'ck_quality_checks_status',
   `"status" IN ('submitted', 'issued', 'used', 'withdrawn')`,
 )
-@Check('ck_quality_checks_quantity', `"quantity" > 0 AND "quantity" % 100 = 0`)
+@Check(
+  'ck_quality_checks_quantity',
+  `"quantity" > 0 AND "unit_kg" BETWEEN 10 AND 200 AND "quantity" % "unit_kg" = 0`,
+)
 export class QualityCheck {
   @PrimaryColumn({ type: 'char', length: 66 })
   id: string;
@@ -66,9 +69,16 @@ export class QualityCheck {
   @Column({ type: 'varchar', length: 31 })
   produceCode: string;
 
-  /** Weighed by the inspector, in whole units of 100 kg. */
+  /** Weighed by the inspector, in kg: whole units of `unitKg`. */
   @Column({ type: 'bigint', transformer: numericBigintTransformer })
   quantity: number;
+
+  /**
+   * Kg of this crop one warehouse unit (a fixed floor space) holds, as the
+   * inspector decided: 10 to 200, so the weight is whole units of it.
+   */
+  @Column({ type: 'int' })
+  unitKg: number;
 
   /** A reading for each of the product's quality limits, in their order. */
   @Column({ type: 'jsonb', default: () => `'[]'` })

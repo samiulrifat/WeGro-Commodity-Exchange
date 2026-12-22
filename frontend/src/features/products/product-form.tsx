@@ -122,7 +122,7 @@ export function ProductForm({
     problems.has(p) ? t(`products.required.${p}`) : undefined;
 
   const crops = (catalog?.produceTypes ?? []).filter(
-    // Stored crops counted in kg: warehouses keep 100 kg units.
+    // Stored crops counted in kg: each receipt's units hold the kg its QC set.
     (c) => c.active && c.category !== 'perishable' && c.unitCode === 'KG',
   );
   const crop = catalog?.produceTypes.find((c) => c.code === draft.produceCode);

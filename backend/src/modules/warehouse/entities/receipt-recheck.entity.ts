@@ -46,9 +46,6 @@ export class ReceiptRecheck {
   @Column({ type: 'numeric', precision: 4, scale: 1, nullable: true })
   moisturePercent: string | null;
 
-  @Column({ type: 'varchar', length: 40, nullable: true })
-  storageBay: string | null;
-
   @Column({ type: 'varchar', length: 1000, nullable: true })
   notes: string | null;
 

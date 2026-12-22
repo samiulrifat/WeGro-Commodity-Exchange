@@ -240,7 +240,12 @@ function SettleDialog({
   const preview =
     problems.owed || problems.price
       ? null
-      : portion(toPoisha(owedTaka!), toPoisha(priceTaka!), kg);
+      : portion(
+          toPoisha(owedTaka!),
+          toPoisha(priceTaka!),
+          kg,
+          view.receipt.unitKg,
+        );
 
   function choose(id: string) {
     setLoanId(id);
@@ -279,7 +284,11 @@ function SettleDialog({
         >
           <DialogHeader>
             <DialogTitle>{t('settlements.settleTitle')}</DialogTitle>
-            <DialogDescription>{t('settlements.settleText')}</DialogDescription>
+            <DialogDescription>
+              {t('settlements.settleText', {
+                unit: view.receipt.unitKg,
+              })}
+            </DialogDescription>
           </DialogHeader>
           {view.loans.length > 0 && (
             <Field>

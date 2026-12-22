@@ -46,8 +46,6 @@ export enum TradeStatus {
 /** Days a buyer has to pay for a trade (the ledger's PAYMENT_PERIOD). */
 export const PAYMENT_DAYS = 5;
 
-/** Orders come in whole warehouse units. */
-export const ORDER_UNIT_KG = 100;
 /** The furthest ahead an order may end: today and the 29 days after. */
 export const ORDER_MAX_DAYS = 29;
 

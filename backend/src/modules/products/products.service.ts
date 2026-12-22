@@ -151,7 +151,7 @@ export class ProductsService {
         code: ErrorCode.NOT_STORABLE,
       });
     }
-    // Warehouses store crop in units of 100 kg.
+    // Warehouses weigh crop in, in kg.
     if (crop.unitCode !== 'KG') {
       throw new UnprocessableEntityException({
         message: 'Standard products are only for crops counted in kg',

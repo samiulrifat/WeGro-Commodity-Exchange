@@ -175,6 +175,8 @@ export type LoanReceiptDto = {
   product: NamedCodeDto;
   /** Kilograms under it */
   kg: number;
+  /** Kilograms in each of its units: it moves in whole units */
+  unitKg: number;
   site: string;
 };
 export type LenderKind = 'wegro' | 'bank';

@@ -3,7 +3,6 @@ import type { EntityManager } from 'typeorm';
 import type { ChainEvent } from '../../blockchain/indexer/chain-event.entity';
 import { EventHandlerRegistry } from '../../blockchain/indexer/event-handler.registry';
 import { bytes32ToUuidOrNull } from '../../blockchain/utils/ids';
-import { UNIT_KG } from '../warehouse/entities/lot-unit.entity';
 
 const EVENTS = [
   'ReleaseRequested',
@@ -112,8 +111,9 @@ export class ReleaseLedgerSync implements OnModuleInit {
       `DELETE FROM "lot_units"
         WHERE ("site_id", "lot", "unit") IN (
           SELECT "site_id", "lot", "unit" FROM "lot_units" WHERE "receipt_id" = $1
-           ORDER BY "lot" DESC, "unit" DESC LIMIT $2)`,
-      [receiptId, Math.floor(quantity / UNIT_KG)],
+           ORDER BY "lot" DESC, "unit" DESC
+           LIMIT (SELECT $2::bigint / "unit_kg" FROM "warehouse_receipts" WHERE "id" = $1))`,
+      [receiptId, quantity],
     );
   }
 }

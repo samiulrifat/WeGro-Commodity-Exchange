@@ -26,7 +26,7 @@ import { share } from './chart-utils';
 import { Section } from './dashboard-section';
 import { WaitingSection } from './waiting-section';
 
-/** Units of 100 kg in each 1-tonne lot. */
+/** Units (fixed floor spaces) in each lot. */
 const UNITS_PER_LOT = 10;
 
 /**

@@ -47,6 +47,7 @@ const QC = {
   productCode: 'MAIZE-BOG',
   produceCode: 'MAIZE',
   quantity: 1500,
+  unitKg: 100,
   readings: [
     { measure: 'MOISTURE', value: '13.5' },
     { measure: 'AFLATOXIN', value: '8' },
@@ -146,7 +147,6 @@ describe('WarehouseService', () => {
         expiresOn: '2026-12-31',
         bagCount: 10,
         moisturePercent: '13.5',
-        storageBay: 'B2',
         notes: null,
         parentId: null,
         ...opts.receipt,
@@ -569,7 +569,6 @@ describe('WarehouseService', () => {
       qualityCheckId: QC_ID,
       intakeDate: '2026-10-14',
       expiresOn: '2027-01-31',
-      storageBay: 'Bay C-4',
     };
 
     it('issues the QC’s product, weight and readings to its seller, in the site’s lots', async () => {
@@ -587,11 +586,11 @@ describe('WarehouseService', () => {
         status: ReceiptStatus.SUBMITTED,
         quantity: 1500,
         originalQuantity: 1500,
+        unitKg: 100,
         qualityCheckId: QC_ID,
         readings: QC.readings,
         bagCount: 30,
         moisturePercent: '13.5',
-        storageBay: 'Bay C-4',
         notes: null,
         // An empty site: lot 1 whole, half of lot 2.
         placements: [
@@ -614,6 +613,17 @@ describe('WarehouseService', () => {
         method: 'recordIntake',
         args: [r.id, QC_ID, bdDayEnd('2027-01-31'), r.detailsHash],
       });
+    });
+
+    it('takes the QC’s units of the inspector’s size: 1,500 kg at 75 kg a unit is 20 units', async () => {
+      const { service, stored, tx } = build({ qc: { unitKg: 75 } });
+      await service.issue(operator, dto);
+      expect(stored[0]).toMatchObject({ quantity: 1500, unitKg: 75 });
+      expect(stored[0].placements).toEqual([
+        { lot: 1, units: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+        { lot: 2, units: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10] },
+      ]);
+      expect(tx.inserted[0][1]).toHaveLength(20);
     });
 
     it('lists every problem with the dates together', async () => {
@@ -793,7 +803,10 @@ describe('WarehouseService', () => {
     it('refuses what does not fit, saying how much does', async () => {
       const { m } = fakeManager(1, [{ lot: 1, unit: 4 }]);
       await expect(placeInUnits(m as never, SITE, 10)).rejects.toMatchObject({
-        response: { code: 'WAREHOUSE_FULL', details: { freeKg: 900 } },
+        response: {
+          code: 'WAREHOUSE_FULL',
+          details: { freeUnits: 9, units: 10 },
+        },
       });
       await expect(placeInUnits(m as never, SITE, 9)).resolves.toEqual([
         { lot: 1, units: [1, 2, 3, 5, 6, 7, 8, 9, 10] },

@@ -315,6 +315,11 @@ export class VerifyService {
     );
     m.check('status', r.status, RECEIPT_STATUS[Number(c.status)]);
     m.check('quantity', BigInt(r.quantity), c.quantity);
+    m.check(
+      'unitKg',
+      BigInt(r.unitKg),
+      await this.c('WarehouseReceipt').unitSizeOf(id),
+    );
     m.check('owner', uuidToBytes32(r.ownerId), c.owner);
     m.check('siteId', uuidToBytes32(r.siteId), c.siteId);
     m.check('parentId', r.parentId ?? ZERO_BYTES32, c.parentId);
@@ -340,6 +345,7 @@ export class VerifyService {
     m.fingerprint(qcFingerprint(q), q.detailsHash, c.detailsHash);
     m.check('status', q.status, QC_STATUS[Number(c.status)]);
     m.check('quantity', BigInt(q.quantity), c.quantity);
+    m.check('unitKg', BigInt(q.unitKg), c.unitSize);
     m.check('owner', uuidToBytes32(q.sellerId), c.owner);
     m.check('siteId', uuidToBytes32(q.siteId), c.siteId);
     m.check('productId', codeToBytes32(q.productCode), c.productId);

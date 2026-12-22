@@ -231,7 +231,7 @@ const PRODUCE_ONLY = catalog(PRODUCE, PRODUCTS);
 const RECEIPTS = sub('/warehouse', 'allReceipts');
 /** The inspectors' QCs for crop brought in, before and after the site takes it in. */
 const QUALITY_CHECKS = sub('/warehouse/quality-checks', 'qualityChecks');
-/** Which receipt's crop each 100 kg unit of each lot holds. */
+/** Which receipt's crop each unit of each lot holds, and its kg. */
 const LOTS = sub('/warehouse/lots', 'lotRegister');
 /** Requests to collect crop: the site hands it over, an admin settles disputes. */
 const COLLECTIONS = sub('/warehouse/collections', 'collections');

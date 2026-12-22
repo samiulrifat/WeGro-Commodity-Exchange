@@ -30,6 +30,7 @@ const CROP = {
   id: RECEIPT,
   product: { code: 'MAIZE-BOG', name: 'Maize', nameBn: 'ভুট্টা' },
   kg: 1000,
+  unitKg: 100,
   site: 'Bogura Central',
 };
 const KARIM = { id: 'me', fullName: 'Karim Mia' };
@@ -149,17 +150,17 @@ function server(
 describe('settlement parts', () => {
   it('takes the whole units the loan needs, at most all of the crop', () => {
     // 10,000 taka at 30 a kg: 334 kg needed, so 400 kg.
-    expect(portion(1_000_000n, 3000n, 1000)).toEqual({
+    expect(portion(1_000_000n, 3000n, 1000, 100)).toEqual({
       taken: 400,
       stillOwed: 0n,
     });
     // 40,000 taka at 30: the 1,000 kg are worth 30,000, so 10,000 still owed.
-    expect(portion(4_000_000n, 3000n, 1000)).toEqual({
+    expect(portion(4_000_000n, 3000n, 1000, 100)).toEqual({
       taken: 1000,
       stillOwed: 1_000_000n,
     });
     // Exactly what the crop is worth: all of it, nothing owed.
-    expect(portion(3_000_000n, 3000n, 1000)).toEqual({
+    expect(portion(3_000_000n, 3000n, 1000, 100)).toEqual({
       taken: 1000,
       stillOwed: 0n,
     });

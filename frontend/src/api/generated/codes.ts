@@ -306,6 +306,7 @@ export const LEDGER_ERROR_CODES = [
   'NotAnInspector',
   'NotSelfRegistrable',
   'NotWholeUnits',
+  'InvalidUnitSize',
   'ProductNotAtSite',
   'NoRoles',
   'DuplicateRole',

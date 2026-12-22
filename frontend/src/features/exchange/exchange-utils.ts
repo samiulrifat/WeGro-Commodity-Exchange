@@ -65,8 +65,8 @@ export function useKg() {
   return (kg: number) => t('exchange.kg', { kg });
 }
 
-/** Kilograms trade in whole units of this. */
-export const UNIT_KG = 100;
+/** The least a bid may ask for: the smallest unit a receipt can have. */
+export const MIN_BID_KG = 10;
 /** An order may run to the end of this many days after today. */
 export const MAX_DAYS = 29;
 
@@ -77,10 +77,15 @@ export function addDays(day: string, days: number): string {
   return d.toISOString().slice(0, 10);
 }
 
-/** Whole units of 100 kg, at least one; null otherwise. */
-export function wholeUnits(text: string): number | null {
+/**
+ * Whole units of `unit` kg (a receipt's own size; 1 for a bid, any kg), at
+ * least `least`; null otherwise.
+ */
+export function wholeUnits(
+  text: string,
+  unit: number,
+  least: number = unit,
+): number | null {
   const n = Number(text.trim());
-  return /^\d+$/.test(text.trim()) && n >= UNIT_KG && n % UNIT_KG === 0
-    ? n
-    : null;
+  return /^\d+$/.test(text.trim()) && n >= least && n % unit === 0 ? n : null;
 }

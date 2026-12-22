@@ -733,6 +733,7 @@ export class LoansService {
             nameBn: product?.nameBn,
           },
           kg: receipt.quantity,
+          unitKg: receipt.unitKg,
           site: siteOf.get(receipt.siteId)?.name ?? '',
         },
         lender: {

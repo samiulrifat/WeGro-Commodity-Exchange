@@ -17,9 +17,6 @@ export const RELEASE_TONE: Record<ReleaseStatus, Tone> = {
   cancelled: 'neutral',
 };
 
-/** Crop leaves the warehouse in whole units of this many kilograms. */
-export const UNIT_KG = 100;
-
 /** The list's tabs: what still needs someone first. */
 export const RELEASE_TABS = [
   'open',
@@ -59,14 +56,15 @@ export const tabStatus = (
   tab === 'all' ? undefined : tab;
 
 /**
- * Kilograms typed in either script: a whole number of units, from `min`
- * up to `max`; null when it is not one.
+ * Kilograms typed in either script: a whole number of the receipt's units
+ * (`unit` kg each), from `min` (one unit unless said) up to `max`; null
+ * when it is not one.
  */
-export function unitsKg(text: string, max: number, min = UNIT_KG) {
+export function unitsKg(text: string, unit: number, max: number, min = unit) {
   const t = latinDigits(text).replace(/[,\s]/g, '');
   if (!/^\d+$/.test(t)) return null;
   const kg = Number(t);
-  return kg % UNIT_KG === 0 && kg >= min && kg <= max ? kg : null;
+  return kg % unit === 0 && kg >= min && kg <= max ? kg : null;
 }
 
 /** A collection's crop in the reader's language: the product, else the receipt. */

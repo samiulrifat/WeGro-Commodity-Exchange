@@ -70,12 +70,7 @@ import { QcStatus, QualityCheck } from './entities/quality-check.entity';
 import { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
-import {
-  LOT_KG,
-  LotUnit,
-  UNIT_KG,
-  UNITS_PER_LOT,
-} from './entities/lot-unit.entity';
+import { LOT_KG, LotUnit, UNITS_PER_LOT } from './entities/lot-unit.entity';
 import {
   type LotPlacement,
   WarehouseReceipt,
@@ -357,9 +352,10 @@ export class WarehouseService {
         product_code: string;
         owner_id: string;
         status: string;
+        unit_kg: number;
       }>
     >(
-      `SELECT u."lot", u."unit", u."receipt_id", u."product_code", r."owner_id", r."status"
+      `SELECT u."lot", u."unit", u."receipt_id", u."product_code", r."owner_id", r."status", r."unit_kg"
          FROM "lot_units" u JOIN "warehouse_receipts" r ON r."id" = u."receipt_id"
         WHERE u."site_id" = $1 AND u."lot" = ANY($2)
         ORDER BY u."lot", u."unit"`,
@@ -385,6 +381,7 @@ export class WarehouseService {
           return {
             unit: u.unit,
             receiptId: u.receipt_id,
+            kg: u.unit_kg,
             product: {
               code: u.product_code,
               name: p?.name ?? u.product_code,
@@ -595,7 +592,6 @@ export class WarehouseService {
       {
         bagCount: qc.bagCount,
         moisturePercent: qc.moisturePercent,
-        storageBay: dto.storageBay,
         notes: dto.notes,
       },
       problems,
@@ -604,7 +600,8 @@ export class WarehouseService {
 
     const receipt = await this.receipts.manager.transaction(async (m) => {
       const id = `0x${randomBytes(32).toString('hex')}`;
-      const placed = await placeInUnits(m, siteId, qc.quantity / UNIT_KG);
+      // Whole units of the inspector's size: none is part full.
+      const placed = await placeInUnits(m, siteId, qc.quantity / qc.unitKg);
       const row = m.create(WarehouseReceipt, {
         id,
         siteId,
@@ -613,6 +610,7 @@ export class WarehouseService {
         productCode: qc.productCode,
         quantity: qc.quantity,
         originalQuantity: qc.quantity,
+        unitKg: qc.unitKg,
         status: ReceiptStatus.SUBMITTED,
         qualityCheckId: qc.id,
         readings: qc.readings,
@@ -925,7 +923,6 @@ export class WarehouseService {
         newExpiresOn: c.newExpiresOn,
         bagCount: c.bagCount,
         moisturePercent: c.moisturePercent,
-        storageBay: c.storageBay,
         notes: c.notes,
         readings: c.readings,
         status: c.status,
@@ -1376,6 +1373,7 @@ export class WarehouseService {
             }
           : null,
         quantity: r.quantity,
+        unitKg: r.unitKg,
         originalQuantity: r.originalQuantity,
         status: r.status,
         purpose: r.purpose,
@@ -1386,7 +1384,6 @@ export class WarehouseService {
           qualityCheck: qcRef(r.qualityCheckId, qcOf, names),
           bagCount: r.bagCount,
           moisturePercent: r.moisturePercent,
-          storageBay: r.storageBay,
           intakeDate: r.intakeDate,
           notes: r.notes,
         },
@@ -1487,10 +1484,10 @@ export function intakeFingerprint(
     | 'readings'
     | 'placements'
     | 'originalQuantity'
+    | 'unitKg'
     | 'qualityCheckId'
     | 'bagCount'
     | 'moisturePercent'
-    | 'storageBay'
     | 'intakeDate'
     | 'notes'
   >,
@@ -1498,7 +1495,7 @@ export function intakeFingerprint(
   depositorId: string = r.ownerId,
 ): string {
   return fingerprint('warehouse.intake', {
-    v: 5,
+    v: 6,
     receiptId: r.id,
     qualityCheckId: r.qualityCheckId,
     sellerId: depositorId,
@@ -1508,9 +1505,9 @@ export function intakeFingerprint(
     readings: r.readings,
     placements: r.placements,
     quantity: r.originalQuantity,
+    unitKg: r.unitKg,
     bagCount: r.bagCount,
     moisturePercent: r.moisturePercent,
-    storageBay: r.storageBay,
     intakeDate: r.intakeDate,
     notes: r.notes,
   });
@@ -1525,25 +1522,23 @@ export function recheckFingerprint(
     | 'readings'
     | 'bagCount'
     | 'moisturePercent'
-    | 'storageBay'
     | 'notes'
   >,
 ): string {
   return fingerprint('warehouse.recheck', {
-    v: 2,
+    v: 3,
     receiptId: c.receiptId,
     checkedOn: c.checkedOn,
     newExpiresOn: c.newExpiresOn,
     readings: c.readings,
     bagCount: c.bagCount,
     moisturePercent: c.moisturePercent,
-    storageBay: c.storageBay,
     notes: c.notes,
   });
 }
 
 /**
- * Finds `count` free units of 100 kg at a site: free units of lots already
+ * Finds `count` free units at a site: free units of lots already
  * partly used first, then empty lots, each by number. Placements at a site
  * are made one at a time (its row is locked), so two intakes never take
  * the same unit. Refused when the site has too few free units.
@@ -1576,9 +1571,9 @@ export async function placeInUnits(
     [...used.values()].reduce((n, u) => n + u.size, 0);
   if (free < count) {
     throw new UnprocessableEntityException({
-      message: `The site has room for only ${free * UNIT_KG} kg more`,
+      message: `The site has only ${free} units free; this takes ${count}`,
       code: ErrorCode.WAREHOUSE_FULL,
-      details: { freeKg: free * UNIT_KG },
+      details: { freeUnits: free, units: count },
     });
   }
   const placed: LotPlacement[] = [];

@@ -45,6 +45,7 @@ function loan(over: Partial<LoanDto> = {}): LoanDto {
       id: RECEIPT,
       product: { code: 'MAIZE-BOG', name: 'Maize', nameBn: 'ভুট্টা' },
       kg: 1000,
+      unitKg: 100,
       site: 'Bogura Central',
     },
     lender: KRISHI,

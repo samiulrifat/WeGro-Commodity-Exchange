@@ -174,6 +174,7 @@ describe('QualityChecksService', () => {
       productCode: 'MAIZE-BOG',
       produceCode: 'MAIZE',
       quantity: 1500,
+      unitKg: 100,
       readings: [
         { measure: 'MOISTURE', value: '13.5' },
         { measure: 'AFLATOXIN', value: '8' },
@@ -203,6 +204,7 @@ describe('QualityChecksService', () => {
         { measure: 'MOISTURE', value: '13.50' },
       ],
       quantity: 1500,
+      unitKg: 75,
       checkedOn: '2026-10-14',
       bagCount: 30,
       notes: 'Dry, clean',
@@ -218,6 +220,7 @@ describe('QualityChecksService', () => {
         productCode: 'MAIZE-BOG',
         produceCode: 'MAIZE',
         quantity: 1500,
+        unitKg: 75,
         // In the product's order, canonical.
         readings: [
           { measure: 'MOISTURE', value: '13.5' },
@@ -241,6 +244,7 @@ describe('QualityChecksService', () => {
           uuidToBytes32(SELLER),
           codeToBytes32('MAIZE-BOG'),
           1500,
+          75,
           bdDayEnd('2026-10-20') - 1,
           r.detailsHash,
         ],
@@ -280,7 +284,7 @@ describe('QualityChecksService', () => {
         expect.objectContaining({ code: 'CHECK_IN_FUTURE' }),
         expect.objectContaining({
           code: 'QUANTITY_NOT_WHOLE_UNITS',
-          details: { unit: 100 },
+          details: { unit: 75 },
         }),
         expect.objectContaining({
           code: 'READING_OVER_LIMIT',

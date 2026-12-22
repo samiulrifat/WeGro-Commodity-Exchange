@@ -85,6 +85,18 @@ export interface SeedSummary {
   credentials: Credential[];
 }
 
+/**
+ * Kg of each sample product one warehouse unit holds, as the inspector sets
+ * it at the QC: paddy is bulky (one 50 kg bag a unit), grain denser. Every
+ * sample weight is whole units of it.
+ */
+const UNIT_KG: Record<string, number> = {
+  'MAIZE-BOG': 100,
+  'PADDY-BRRI28-BOG': 50,
+  'WHEAT-RNG': 100,
+  'TURMERIC-RNG': 50,
+};
+
 /** Each sample product's opening price, taka a kg: about the market's. */
 const OPENING_PRICES: Record<string, string> = {
   'MAIZE-BOG': '30.00',
@@ -972,8 +984,8 @@ export class Seeder {
     }
     const settling = loans[1][0];
     if (settling) {
-      // Another of theirs already settled: WeGro took the 400 kg its loan
-      // needed at the opening price; the rest is For Sale again.
+      // Another of theirs already settled: WeGro took the whole units its
+      // loan needed at the opening price; the rest is For Sale again.
       const receiptId = await this.deposit(
         data,
         { ...settling, quantity: 500 },
@@ -1031,6 +1043,7 @@ export class Seeder {
         productCode: d.productCode,
         readings: READINGS[d.productCode],
         quantity: d.quantity,
+        unitKg: UNIT_KG[d.productCode] ?? 100,
         checkedOn: today,
         bagCount: Math.ceil(d.quantity / 50),
       } as never,
@@ -1042,7 +1055,6 @@ export class Seeder {
         qualityCheckId: qc.id,
         intakeDate: today,
         expiresOn: this.day(today, days),
-        storageBay: `Bay ${String.fromCharCode(65 + (this.refCount % 6))}-${(this.refCount % 9) + 1}`,
       },
     );
     this.refCount++;

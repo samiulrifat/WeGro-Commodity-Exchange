@@ -78,6 +78,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   },
   quantity: 2000,
   originalQuantity: 2000,
+  unitKg: 100,
   status: 'issued',
   purpose: 'for_sale',
   parentId: null,
@@ -88,7 +89,6 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
     qualityCheck: null,
     bagCount: 40,
     moisturePercent: '13.5',
-    storageBay: 'Bay C-4',
     intakeDate: '2026-10-01',
     notes: null,
   },
@@ -164,6 +164,8 @@ describe('taking crop in against a QC', () => {
       nameBn: 'আলু, বগুড়া',
     },
     quantity: 2000,
+    unitKg: 100,
+    units: 20,
     readings: [{ measure: 'MOISTURE', value: '13.5' }],
     bagCount: 40,
     moisturePercent: null,
@@ -278,7 +280,6 @@ describe('taking crop in against a QC', () => {
     fireEvent.change(within(dialog).getByLabelText('Intake Date'), {
       target: { value: todayBd() },
     });
-    await userEvent.type(within(dialog).getByLabelText('Storage Bay'), ' C-4 ');
     await userEvent.type(within(dialog).getByLabelText('Notes'), ' Dry ');
     await userEvent.click(record);
     expect(
@@ -293,7 +294,6 @@ describe('taking crop in against a QC', () => {
       qualityCheckId: QC,
       intakeDate: todayBd(),
       expiresOn: dayAfter(180),
-      storageBay: 'C-4',
       notes: 'Dry',
     });
   });
@@ -448,7 +448,6 @@ describe('a receipt, further', () => {
             newExpiresOn: dayAfter(200),
             bagCount: 38,
             moisturePercent: '12.5',
-            storageBay: 'Bay D-1',
             notes: 'Fine',
             readings: [],
             status: 'recorded',
@@ -461,7 +460,6 @@ describe('a receipt, further', () => {
             newExpiresOn: dayAfter(230),
             bagCount: null,
             moisturePercent: null,
-            storageBay: null,
             notes: null,
             readings: [
               { measure: 'MOISTURE', value: '15.1' },
@@ -477,7 +475,6 @@ describe('a receipt, further', () => {
             newExpiresOn: dayAfter(260),
             bagCount: null,
             moisturePercent: null,
-            storageBay: null,
             notes: null,
             readings: [],
             status: 'pending',
@@ -489,11 +486,7 @@ describe('a receipt, further', () => {
       }),
     );
     expect(await screen.findByText('Quality Re-Checks')).toBeTruthy();
-    expect(
-      screen.getByText(
-        /38 bags · Moisture \(%\): 12.5% · Storage Bay: Bay D-1/,
-      ),
-    ).toBeTruthy();
+    expect(screen.getByText(/38 bags · Moisture \(%\): 12.5%/)).toBeTruthy();
     expect(screen.getByText('Fine')).toBeTruthy();
     expect(screen.getByText('Confirmed by Nasrin Akter')).toBeTruthy();
     expect(screen.getByText('Rejected by Nasrin Akter')).toBeTruthy();
@@ -556,7 +549,6 @@ describe('a receipt, further', () => {
       target: { value: dayAfter(300) },
     });
     await userEvent.clear(within(dialog).getByLabelText('Bags'));
-    await userEvent.clear(within(dialog).getByLabelText('Storage Bay'));
     await userEvent.type(within(dialog).getByLabelText('Notes'), 'Rotated');
     await userEvent.click(save);
     expect(await within(dialog).findByRole('alert')).toBeTruthy();
@@ -670,10 +662,10 @@ describe('sites, further', () => {
     );
     const dialog = screen.getByRole('dialog');
     const save = within(dialog).getByRole('button', { name: 'Add Site' });
-    const lots = within(dialog).getByLabelText('Lots (1 Tonne Each)');
+    const lots = within(dialog).getByLabelText('Lots (10 Units Each)');
     expect(
       within(dialog).getByText(
-        'Each lot holds 1 tonne, in 10 units of 100 kg.',
+        'Each lot is 10 units, each a fixed floor space. How many kg a unit holds depends on the crop: the inspector sets it at each QC.',
       ),
     ).toBeTruthy();
     await userEvent.type(lots, '0');
@@ -706,7 +698,7 @@ describe('sites, further', () => {
     await userEvent.type(lots, '২০');
     expect(
       within(dialog).getByText(
-        'Holds 20,000 kg: each lot is 10 units of 100 kg.',
+        '200 units in all. How many kg a unit holds depends on the crop: the inspector sets it at each QC.',
       ),
     ).toBeTruthy();
     await userEvent.click(save);

@@ -491,7 +491,7 @@ describe('an operator’s or inspector’s own dashboard', () => {
     const sites = screen.getByText('Your Site').closest('section')!;
     expect(within(sites).getByText('Bogura Central')).toBeTruthy();
     expect(
-      within(sites).getByText('75 of 300 units of 100 kg in use, in 30 lots.'),
+      within(sites).getByText('75 of 300 units in use, in 30 lots.'),
     ).toBeTruthy();
     expect(
       within(sites)

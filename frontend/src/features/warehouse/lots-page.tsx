@@ -17,14 +17,18 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { FilterSelect } from '@/features/people/people-list';
 import { useFormat } from '@/i18n/use-format';
 import { cn } from '@/lib/utils';
-import { type LotListSearch, receiptNumber, UNIT_KG } from './receipt-utils';
+import {
+  type LotListSearch,
+  receiptNumber,
+  UNITS_PER_LOT,
+} from './receipt-utils';
 
 const PAGE_SIZE = 10;
-const UNITS_PER_LOT = 10;
 
 /**
- * A warehouse's lot register: each 1-tonne lot's ten units of 100 kg, and
- * whose crop of which product each holds, by receipt. Operators see their
+ * A warehouse's lot register: each lot's ten units (fixed floor spaces),
+ * and whose crop of which product each holds, by receipt, and how many kg
+ * (the receipt's unit size, set at its QC). Operators see their
  * site's, inspectors the sites they cover, the office any site's. Searched
  * by a holder, a receipt number or a product; filtered by product.
  */
@@ -75,9 +79,7 @@ export function LotsPage({ search }: { search: LotListSearch }) {
               site: site.name,
               lots: fmt.number(site.lotCount),
               used: fmt.number(site.unitsUsed),
-              freeKg: fmt.number(
-                (site.lotCount * UNITS_PER_LOT - site.unitsUsed) * UNIT_KG,
-              ),
+              free: fmt.number(site.lotCount * UNITS_PER_LOT - site.unitsUsed),
             })}
           </p>
           <div className="grid gap-3 lg:grid-cols-[minmax(0,1.4fr)_repeat(2,minmax(0,1fr))]">
@@ -196,6 +198,9 @@ function LotCard({ lot }: { lot: LotDto }) {
                     {label}
                     <span className="font-medium">
                       {bengali ? u.product.nameBn : u.product.name}
+                    </span>
+                    <span>
+                      {t('warehouse.unitKg', { kg: fmt.number(u.kg) })}
                     </span>
                     <span translate="no">{u.owner.name}</span>
                     <span className="font-mono text-xs">

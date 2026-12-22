@@ -156,6 +156,12 @@ export class LoanReceiptDto {
   @ApiProperty({ description: 'Kilograms under it' })
   kg: number;
 
+  @ApiProperty({
+    description: 'Kilograms in each of its units: it moves in whole units',
+    example: 50,
+  })
+  unitKg: number;
+
   @ApiProperty({ example: 'Bogura Central Warehouse' })
   site: string;
 }

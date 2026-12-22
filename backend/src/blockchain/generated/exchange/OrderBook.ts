@@ -16,9 +16,9 @@ export declare namespace OrderBook {
     export type MarketStructOutput = [lastPrice: bigint, previousClose: bigint, lastDay: bigint, traded: boolean] & {lastPrice: bigint, previousClose: bigint, lastDay: bigint, traded: boolean }
   
 
-    export type OrderStruct = {productId: BytesLike, owner: BytesLike, receiptId: BytesLike, side: BigNumberish, status: BigNumberish, termsVersion: BigNumberish, price: BigNumberish, placedAt: BigNumberish, expiresAt: BigNumberish, quantity: BigNumberish, remaining: BigNumberish, minQuantity: BigNumberish}
+    export type OrderStruct = {productId: BytesLike, owner: BytesLike, receiptId: BytesLike, side: BigNumberish, status: BigNumberish, termsVersion: BigNumberish, price: BigNumberish, placedAt: BigNumberish, expiresAt: BigNumberish, quantity: BigNumberish, remaining: BigNumberish, minQuantity: BigNumberish, unitSize: BigNumberish}
 
-    export type OrderStructOutput = [productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint] & {productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint }
+    export type OrderStructOutput = [productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint, unitSize: bigint] & {productId: string, owner: string, receiptId: string, side: bigint, status: bigint, termsVersion: bigint, price: bigint, placedAt: bigint, expiresAt: bigint, quantity: bigint, remaining: bigint, minQuantity: bigint, unitSize: bigint }
   
 
     export type TradeStruct = {productId: BytesLike, buyer: BytesLike, seller: BytesLike, receiptId: BytesLike, newReceiptId: BytesLike, paymentRefHash: BytesLike, status: BigNumberish, price: BigNumberish, tradedAt: BigNumberish, dueAt: BigNumberish, quantity: BigNumberish, total: BigNumberish}
@@ -28,7 +28,7 @@ export declare namespace OrderBook {
     }
 
   export interface OrderBookInterface extends Interface {
-    getFunction(nameOrSignature: "MAX_COMMISSION_BPS" | "MAX_MATCHES_CAP" | "MAX_ORDER_TERM" | "PAYMENT_PERIOD" | "UNIT_SIZE" | "bestPrice" | "cancelOrder" | "commissionBps" | "confirmPayment" | "depth" | "expireOrder" | "expireTrade" | "getLevel" | "getMarket" | "getOrder" | "getTrade" | "matchMore" | "maxMatches" | "openOrdersOf" | "ordersAt" | "pausePaymentClock" | "pausedRemaining" | "paymentRefUsed" | "payoutHash" | "placeAsk" | "placeBid" | "products" | "recordPayout" | "referencePrice" | "registry" | "resumePaymentClock" | "setCommissionRate" | "setMaxMatches" | "setOpeningPrice" | "tradeCommissionBps" | "tradeCount" | "warehouse"): FunctionFragment;
+    getFunction(nameOrSignature: "MAX_COMMISSION_BPS" | "MAX_MATCHES_CAP" | "MAX_ORDER_TERM" | "PAYMENT_PERIOD" | "bestPrice" | "cancelOrder" | "commissionBps" | "confirmPayment" | "depth" | "expireOrder" | "expireTrade" | "getLevel" | "getMarket" | "getOrder" | "getTrade" | "matchMore" | "maxMatches" | "openOrdersOf" | "ordersAt" | "pausePaymentClock" | "pausedRemaining" | "paymentRefUsed" | "payoutHash" | "placeAsk" | "placeBid" | "products" | "recordPayout" | "referencePrice" | "registry" | "resumePaymentClock" | "setCommissionRate" | "setMaxMatches" | "setOpeningPrice" | "tradeCommissionBps" | "tradeCount" | "warehouse"): FunctionFragment;
 
     getEvent(nameOrSignatureOrTopic: "CommissionRateSet" | "MatchingPaused" | "MaxMatchesSet" | "OpeningPriceSet" | "OrderCancelled" | "OrderExpired" | "OrderFilled" | "OrderPlaced" | "OrderStopped" | "SellerPaid" | "TradeClockPaused" | "TradeClockResumed" | "TradeExpired" | "TradePaid" | "Traded"): EventFragment;
 
@@ -36,7 +36,6 @@ export declare namespace OrderBook {
 encodeFunctionData(functionFragment: 'MAX_MATCHES_CAP', values?: undefined): string;
 encodeFunctionData(functionFragment: 'MAX_ORDER_TERM', values?: undefined): string;
 encodeFunctionData(functionFragment: 'PAYMENT_PERIOD', values?: undefined): string;
-encodeFunctionData(functionFragment: 'UNIT_SIZE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'bestPrice', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'cancelOrder', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'commissionBps', values?: undefined): string;
@@ -74,7 +73,6 @@ encodeFunctionData(functionFragment: 'warehouse', values?: undefined): string;
 decodeFunctionResult(functionFragment: 'MAX_MATCHES_CAP', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'MAX_ORDER_TERM', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'PAYMENT_PERIOD', data: BytesLike): Result;
-decodeFunctionResult(functionFragment: 'UNIT_SIZE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'bestPrice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'cancelOrder', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'commissionBps', data: BytesLike): Result;
@@ -356,14 +354,6 @@ decodeFunctionResult(functionFragment: 'warehouse', data: BytesLike): Result;
     
 
     
-    UNIT_SIZE: TypedContractMethod<
-      [],
-      [bigint],
-      'view'
-    >
-    
-
-    
     bestPrice: TypedContractMethod<
       [productId: BytesLike, side: BigNumberish, ],
       [bigint],
@@ -638,11 +628,6 @@ getFunction(nameOrSignature: 'MAX_ORDER_TERM'): TypedContractMethod<
       'view'
     >;
 getFunction(nameOrSignature: 'PAYMENT_PERIOD'): TypedContractMethod<
-      [],
-      [bigint],
-      'view'
-    >;
-getFunction(nameOrSignature: 'UNIT_SIZE'): TypedContractMethod<
       [],
       [bigint],
       'view'

@@ -67,7 +67,6 @@ import { PurposeCard } from './purpose-card';
 import { ReceiptLoanCard } from '@/features/loans/receipt-loan';
 import { ReceiptSettlementCard } from '@/features/loans/receipt-settlement';
 import { ExpectedCard } from './expected-card';
-import { UNIT_KG } from './release-utils';
 
 const RECHECKABLE = new Set(['issued']);
 
@@ -193,6 +192,12 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
       <CardContent>
         <dl className="divide-y">
           <Row label={t('warehouse.held')}>{q(r.quantity)}</Row>
+          <Row label={t('warehouse.unitSize')}>
+            {t('warehouse.unitSizeValue', {
+              unit: fmt.number(r.unitKg),
+              units: fmt.number(r.quantity / r.unitKg),
+            })}
+          </Row>
           {r.originalQuantity !== r.quantity && (
             <Row label={t('warehouse.original')}>{q(r.originalQuantity)}</Row>
           )}
@@ -247,9 +252,6 @@ function Details({ receipt: r }: { receipt: ReceiptDetailDto }) {
             <Row label={t('warehouse.moisture')}>
               {fmt.number(r.intake.moisturePercent, 1)}%
             </Row>
-          )}
-          {r.intake.storageBay && (
-            <Row label={t('warehouse.bay')}>{r.intake.storageBay}</Row>
           )}
           <Row label={t('warehouse.intakeDate')}>
             {fmt.date(r.intake.intakeDate)}
@@ -532,7 +534,6 @@ function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
                     t('warehouse.bagsCount', { count: c.bagCount }),
                   c.moisturePercent &&
                     `${t('warehouse.moisture')}: ${fmt.number(c.moisturePercent, 1)}%`,
-                  c.storageBay && `${t('warehouse.bay')}: ${c.storageBay}`,
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -577,11 +578,12 @@ function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
   // Only crop put up for sale can be collected.
   if (r.owner.id !== me || r.status !== 'issued' || r.purpose !== 'for_sale')
     return null;
+  // Whole units of the receipt's own size.
   const free =
     Math.floor(
       (r.quantity - r.heldForOrders - r.awaitingPayment - r.releasing) /
-        UNIT_KG,
-    ) * UNIT_KG;
+        r.unitKg,
+    ) * r.unitKg;
   const q = (n: number) =>
     t('warehouse.quantityOf', {
       quantity: fmt.number(n),
@@ -693,7 +695,6 @@ function RecheckDialog({
     r.intake.bagCount != null ? String(r.intake.bagCount) : '',
   );
   const [moist, setMoist] = useState('');
-  const [bay, setBay] = useState(r.intake.storageBay ?? '');
   const [notes, setNotes] = useState('');
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -723,7 +724,6 @@ function RecheckDialog({
           ...(limits.length > 0 ? { readings: checked.values } : {}),
           ...(bagCount ? { bagCount } : {}),
           ...(moistureValue ? { moisturePercent: moistureValue } : {}),
-          ...(bay.trim() ? { storageBay: bay.trim() } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
         },
       }).unwrap();
@@ -838,15 +838,6 @@ function RecheckDialog({
               </Alert>
             )}
           </ReadingFields>
-          <Field>
-            <FieldLabel htmlFor="recheck-bay">{t('warehouse.bay')}</FieldLabel>
-            <Input
-              id="recheck-bay"
-              maxLength={40}
-              value={bay}
-              onChange={(e) => setBay(e.target.value)}
-            />
-          </Field>
           <Field>
             <FieldLabel htmlFor="recheck-notes">
               {t('warehouse.notes')}

@@ -41,7 +41,12 @@ const writes = (sent: Sent[]) => sent.filter((s) => s.method !== 'GET');
 
 const release = (over: Partial<ReleaseDto> = {}): ReleaseDto => ({
   id: REL,
-  receipt: { id: RECEIPT, quantity: 5000, expiresOn: '2027-04-12' },
+  receipt: {
+    id: RECEIPT,
+    quantity: 5000,
+    unitKg: 100,
+    expiresOn: '2027-04-12',
+  },
   product: { code: 'MAIZE-BOG', name: 'Maize', nameBn: 'ভুট্টা' },
   site: { id: SITE, name: 'Bogura Central' },
   holder: { id: 'me', fullName: 'Karim Islam' },
@@ -97,12 +102,15 @@ describe('the collections search', () => {
   });
 
   it('reads whole units typed in either script', () => {
-    expect(unitsKg('১,০০০', 2000)).toBe(1000);
-    expect(unitsKg('150', 2000)).toBeNull();
-    expect(unitsKg('2100', 2000)).toBeNull();
-    expect(unitsKg('lots', 2000)).toBeNull();
-    expect(unitsKg('0', 2000)).toBeNull();
-    expect(unitsKg('0', 2000, 0)).toBe(0);
+    expect(unitsKg('১,০০০', 100, 2000)).toBe(1000);
+    expect(unitsKg('150', 100, 2000)).toBeNull();
+    expect(unitsKg('2100', 100, 2000)).toBeNull();
+    expect(unitsKg('lots', 100, 2000)).toBeNull();
+    expect(unitsKg('0', 100, 2000)).toBeNull();
+    expect(unitsKg('0', 100, 2000, 0)).toBe(0);
+    // A receipt in 70 kg units.
+    expect(unitsKg('৪৯০', 70, 700)).toBe(490);
+    expect(unitsKg('500', 70, 700)).toBeNull();
   });
 });
 
@@ -282,7 +290,7 @@ describe('one collection', () => {
     await userEvent.type(quantity, '150');
     await userEvent.click(go);
     expect(
-      within(dialog).getByText('Enter whole 100 kg units, up to 2,000 kg.'),
+      within(dialog).getByText('Enter whole units of 100 kg, up to 2,000 kg.'),
     ).toBeTruthy();
     await userEvent.clear(quantity);
     await userEvent.type(quantity, '১৮০০');
@@ -366,7 +374,9 @@ describe('one collection', () => {
       within(dialog).getByRole('button', { name: 'Settle' }),
     );
     expect(
-      within(dialog).getByText('Enter whole 100 kg units, from 0 to 2,000 kg.'),
+      within(dialog).getByText(
+        'Enter whole units of 100 kg, from 0 to 2,000 kg.',
+      ),
     ).toBeTruthy();
     await userEvent.type(
       within(dialog).getByLabelText('Kilograms That Left'),
@@ -503,7 +513,6 @@ describe('collecting from a receipt', () => {
         qualityCheck: null,
         bagCount: 40,
         moisturePercent: '13.5',
-        storageBay: 'Bay C-4',
         intakeDate: '2026-10-01',
         notes: null,
       },
@@ -521,6 +530,7 @@ describe('collecting from a receipt', () => {
       verifyUrl: `http://localhost:5173/verify/receipt/${RECEIPT}`,
       rechecks: [],
       children: [],
+      unitKg: 100,
       ...over,
     }) as ReceiptDetailDto;
 
@@ -561,7 +571,7 @@ describe('collecting from a receipt', () => {
     const go = within(dialog).getByRole('button', { name: 'Ask to Collect' });
     await userEvent.click(go);
     expect(
-      within(dialog).getByText('Enter whole 100 kg units, up to 3,500 kg.'),
+      within(dialog).getByText('Enter whole units of 100 kg, up to 3,500 kg.'),
     ).toBeTruthy();
     expect(within(dialog).getByText('Enter their name.')).toBeTruthy();
     expect(within(dialog).getByText('Enter their mobile number.')).toBeTruthy();

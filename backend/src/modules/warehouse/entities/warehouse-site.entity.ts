@@ -6,7 +6,8 @@ import { StorageType } from '../warehouse.enums';
 /**
  * A warehouse site. Its details are fingerprinted on the ledger when
  * registered and again whenever they change; a closed site keeps its receipts.
- * Its size is its number of lots of 1 tonne, each of 10 units of 100 kg.
+ * Its size is its number of lots, each of 10 units (a unit is a fixed floor
+ * space; how many kg it holds depends on the crop, set at each QC).
  */
 @Entity('warehouse_sites')
 @Index('uq_warehouse_sites_name', { synchronize: false })
@@ -40,7 +41,7 @@ export class WarehouseSite extends BaseEntity {
   })
   capacityKg: number | null;
 
-  /** Lots of 1 tonne (10 units of 100 kg each); the capacity is this × 1,000 kg. */
+  /** Lots of 10 units each; the nominal capacity is this × 1,000 kg. */
   @Column({ type: 'int' })
   lotCount: number;
 

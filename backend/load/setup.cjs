@@ -190,6 +190,8 @@ async function main() {
           value: '0',
         })),
         quantity: SELLER_KG,
+        // 100 kg units: the day's sell orders are 100 kg each.
+        unitKg: 100,
         checkedOn: today,
         bagCount: Math.ceil(SELLER_KG / 50),
       });

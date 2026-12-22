@@ -32,6 +32,7 @@ const receiptRow = (over: object = {}) => ({
   productCode: 'MAIZE-BOG',
   siteId: 'site',
   quantity: 1000,
+  unitKg: 100,
   issuedAt: null,
   createdAt: new Date('2026-10-01T00:00:00Z'),
   ...over,
@@ -195,17 +196,22 @@ const settleDto = {
 describe('settlementPortion', () => {
   it('takes the whole units needed, rounded up, and all of crop worth less', () => {
     // 10,000 taka at 30 a kg: 3.34 units, so 400 kg.
-    expect(settlementPortion(1_000_000n, 3_000n, 1000)).toEqual({
+    expect(settlementPortion(1_000_000n, 3_000n, 1000, 100)).toEqual({
       quantity: 400,
       stillOwed: 0n,
     });
+    // In the receipt's own units: 75 kg at 30 a kg is 2,250 a unit, so 5 units.
+    expect(settlementPortion(1_000_000n, 3_000n, 1050, 75)).toEqual({
+      quantity: 375,
+      stillOwed: 0n,
+    });
     // Exactly the tonne: all of it, nothing owed.
-    expect(settlementPortion(3_000_000n, 3_000n, 1000)).toEqual({
+    expect(settlementPortion(3_000_000n, 3_000n, 1000, 100)).toEqual({
       quantity: 1000,
       stillOwed: 0n,
     });
     // More than the tonne is worth: all of it, the rest still owed.
-    expect(settlementPortion(4_000_000n, 3_000n, 1000)).toEqual({
+    expect(settlementPortion(4_000_000n, 3_000n, 1000, 100)).toEqual({
       quantity: 1000,
       stillOwed: 1_000_000n,
     });

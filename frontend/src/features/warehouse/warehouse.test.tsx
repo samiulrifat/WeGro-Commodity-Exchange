@@ -66,6 +66,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   },
   quantity: 2000,
   originalQuantity: 2000,
+  unitKg: 100,
   status: 'issued',
   purpose: 'for_sale',
   parentId: null,
@@ -76,7 +77,6 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
     qualityCheck: null,
     bagCount: 40,
     moisturePercent: '13.5',
-    storageBay: 'Bay C-4',
     intakeDate: '2026-10-01',
     notes: null,
   },
@@ -228,7 +228,6 @@ describe('receipt page', () => {
         checkedOn: todayBd(),
         moisturePercent: '12.8',
         bagCount: 40,
-        storageBay: 'Bay C-4',
       });
     });
   });
@@ -313,7 +312,6 @@ describe('the crop a receipt came in on', () => {
         },
         bagCount: 40,
         moisturePercent: null,
-        storageBay: null,
         intakeDate: '2026-10-01',
         notes: null,
       },

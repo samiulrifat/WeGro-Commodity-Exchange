@@ -355,7 +355,7 @@ function HandOverDialog({
   const [code, setCode] = useState('');
   const [notes, setNotes] = useState(r.handoverNotes ?? '');
   const [tried, setTried] = useState(false);
-  const amount = unitsKg(quantity, r.quantity);
+  const amount = unitsKg(quantity, r.receipt.unitKg, r.quantity);
   const typedCode = latinDigits(code).replace(/\s/g, '');
   const problems = {
     quantity: amount === null,
@@ -401,10 +401,15 @@ function HandOverDialog({
         />
         {show('quantity') ? (
           <FieldError>
-            {t('collect.quantityRule', { free: fmt.number(r.quantity) })}
+            {t('collect.quantityRule', {
+              free: fmt.number(r.quantity),
+              unit: fmt.number(r.receipt.unitKg),
+            })}
           </FieldError>
         ) : (
-          <FieldDescription>{t('collect.partHint')}</FieldDescription>
+          <FieldDescription>
+            {t('collect.partHint', { unit: fmt.number(r.receipt.unitKg) })}
+          </FieldDescription>
         )}
       </Field>
       <Field data-invalid={show('code') || undefined}>
@@ -461,7 +466,7 @@ function SettleDialog({
   const [quantity, setQuantity] = useState(String(r.handedOver ?? ''));
   const [reason, setReason] = useState('');
   const [tried, setTried] = useState(false);
-  const amount = unitsKg(quantity, r.quantity, 0);
+  const amount = unitsKg(quantity, r.receipt.unitKg, r.quantity, 0);
   const problems = {
     quantity: amount === null,
     reason: reason.trim().length < 3,
@@ -502,10 +507,15 @@ function SettleDialog({
         />
         {show('quantity') ? (
           <FieldError>
-            {t('collect.settleRule', { most: fmt.number(r.quantity) })}
+            {t('collect.settleRule', {
+              most: fmt.number(r.quantity),
+              unit: fmt.number(r.receipt.unitKg),
+            })}
           </FieldError>
         ) : (
-          <FieldDescription>{t('collect.settleHint')}</FieldDescription>
+          <FieldDescription>
+            {t('collect.settleHint', { unit: fmt.number(r.receipt.unitKg) })}
+          </FieldDescription>
         )}
       </Field>
       <Field data-invalid={show('reason') || undefined}>

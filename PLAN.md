@@ -32,11 +32,11 @@ WeGro's other roles (investor, farmer as a project owner, field officer, supplie
 
 Before anything is traded, an admin defines a **standard product** in the catalog, for example:
 
-> **Paddy BRRI-28, Bogura** — moisture at most 14%, foreign matter at most 1%, lot = 1 tonne, price quoted per kg, tick ৳ 0.10, deposited and collected at the Bogura warehouse.
+> **Paddy BRRI-28, Bogura** — moisture at most 14%, foreign matter at most 1%, price quoted per kg, tick ৳ 0.10, deposited and collected at the Bogura warehouse.
 
 Each product sets:
 - the crop and variety, and the **quality limits** crop must meet (a different quality is a different product, never a grade field)
-- the **unit** prices are quoted in. Every product's **lot** is 1 tonne, as in the warehouse (2.2); trading is in multiples of 100 kg (2.4)
+- the **unit** prices are quoted in. Crop trades in whole warehouse units of its receipt, each holding the kilograms the inspector set at its QC (2.2, 2.4)
 - the **tick** (smallest price step)
 - the **approved warehouses** where it can be deposited and collected
 - a **daily price limit** (for example ±10% of the previous day's closing price), outside which orders are refused
@@ -52,7 +52,7 @@ Only storable crops and spices are traded: perishable produce cannot sit in a wa
 
 The receipt is now the crop. The warehouse cannot release that crop to anyone but the receipt's holder.
 
-**Lots, units and the lot register.** Every warehouse is made of lots of 1 tonne, each split into 10 units of 100 kg; the admin gives a warehouse's size as its number of lots. A unit holds one owner's crop of one product, so one lot may hold several owners' crop and several products, unit by unit. Crop comes in only in multiples of 100 kg, and fills free units of partly used lots first, then empty lots; an intake that does not fit is refused. 5,300 kg of maize takes 53 units: five whole lots and 3 units of a sixth, whose other 7 units may hold, say, another depositor's 700 kg. Operators and inspectors keep a register of their warehouse's lots, showing which receipt each unit belongs to (staff see names). When part of a receipt is sold, nothing moves in the warehouse: the register moves those units to the buyer's new receipt. The register is kept by the backend; the ledger holds ownership, by receipt.
+**Lots, units and the lot register.** Every warehouse is made of lots of 10 units, each unit a fixed piece of floor; the admin gives a warehouse's size as its number of lots. How many kg fit in a unit depends on the crop (paddy takes more room than wheat, dried chilli far more), so the **inspector sets the kg per unit at each QC**, a whole number from 10 to 200, and the weight taken in must fill whole units of it: no unit is ever part full (any extra goes back to the seller, outside the system). 1,000 kg of paddy may go in at 50 kg a unit (20 units), or 980 kg at 70. The receipt keeps that size, and so does every part split off it: selling, collecting and settling all move whole units of it (changed 2026-12-22, TODO item 54). A unit holds one owner's crop of one product, so one lot may hold several owners' crop and several products, unit by unit. Crop fills free units of partly used lots first, then empty lots; an intake that does not fit is refused, and the QC form shows the units needed against the units free as a guide. 5,300 kg of maize at 100 kg a unit takes 53 units: five whole lots and 3 units of a sixth, whose other 7 units may hold, say, another depositor's 350 kg of paddy at 50. Operators and inspectors keep a register of their warehouse's lots, showing which receipt each unit belongs to (staff see names). When part of a receipt is sold, nothing moves in the warehouse: the register moves those units to the buyer's new receipt. The register is kept by the backend; the ledger holds ownership, by receipt.
 
 ### 2.3 The seller chooses what the crop is for
 
@@ -65,15 +65,15 @@ When crop is put up For Sale, the receipt shows its **Expected Payable**: kilogr
 
 ### 2.4 Orders go into the order book
 
-- Amounts are in multiples of 100 kg (one warehouse unit).
+- A **bid** is for any whole number of kg, at least 10. An **ask** is in whole units of its receipt.
 - A **bid** says "buy N kg of this product at up to this price". No money is needed to place it: the buyer pays after a match (2.5).
-- An **ask** says "sell N kg at no less than this price, and no less than M kg to any one buyer". The seller chooses that **minimum** M, also a multiple of 100 kg. Only For Sale crop can be offered, and placing an ask **locks** those kilograms of the seller's receipt. When what is left of an ask is below its minimum, a buyer may still take all of what is left.
-- Orders are **limit orders**, in multiples of 100 kg, at prices on the tick and within the day's price limit. Each stays until it is filled, cancelled or reaches the end date its owner chose. Cancelling unlocks what is left.
+- An **ask** says "sell N kg at no less than this price, and no less than M kg to any one buyer". The seller chooses that **minimum** M, also in whole units of the receipt (one unit by default). Only For Sale crop can be offered, and placing an ask **locks** those kilograms of the seller's receipt. When what is left of an ask is below its minimum, a buyer may still take all of what is left.
+- Orders are **limit orders**, at prices on the tick and within the day's price limit. Each stays until it is filled, cancelled or reaches the end date its owner chose. Cancelling unlocks what is left.
 - The **order book** for each product is visible to everyone: prices and quantities at each level, never names.
 
 ### 2.5 Orders match, and the buyer pays
 
-When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits. An order never matches another order of the same account. Both sides see the exchange as their counterparty, never each other.
+When a new order meets one already in the book, the ledger matches them **by best price, then by who came first**. The trade happens at the price of the order that was waiting. One order can fill against several, and part of an order can fill while the rest waits. Each fill is the most whole units of the seller's receipt that fit in what the buyer still wants, never more: a bid for 500 kg meeting a receipt in 70 kg units gets 490 kg, and its last 10 kg waits for a seller whose units fit. Whole units under the seller's minimum are passed over. An order never matches another order of the same account. Both sides see the exchange as their counterparty, never each other.
 
 A match is a **trade waiting for payment**. Its kilograms are held for the buyer on the seller's receipt, and the buyer has **5 days to pay**:
 1. The buyer pays into one of WeGro's payment accounts and uploads proof: bank, district and branch (with its routing number), or cash, with photos. Part payments are allowed.
@@ -90,7 +90,7 @@ Each paid trade gets a **Realized Payable**, set from its price when its payment
 
 The buyer now holds a receipt and can:
 - **sell it again** by posting an ask, as often as they like while the storage term lasts
-- **collect the crop**: request release of some or all of a receipt's kilograms, in whole 100 kg units. The kilograms are set aside at once and whoever collects (the holder or someone they name) gets a code by SMS. The site's operator enters the code at the gate with what was handed over (less than asked is allowed), which closes those kilograms on the ledger there and then. A disputed collection goes to an admin.
+- **collect the crop**: request release of some or all of a receipt's kilograms, in whole units of the receipt. The kilograms are set aside at once and whoever collects (the holder or someone they name) gets a code by SMS. The site's operator enters the code at the gate with what was handed over (less than asked is allowed), which closes those kilograms on the ledger there and then. A disputed collection goes to an admin.
 
 Before a receipt's storage term ends, the crop is re-checked and the term extended, or the holder must collect. A receipt past its term cannot be traded.
 
@@ -106,7 +106,7 @@ WeGro is lender #1 on the ledger from the start; Accounts acts for it. The super
 
 ### 2.10 A WeGro loan settled with crop
 
-On a Loan Settlement receipt, Accounts picks the loan: one of the seller's running WeGro loans on the exchange, or, by its reference (kept only as a fingerprint), one made outside it. Then the amount owed (for a loan on the exchange, filled in with what is owed today: the amount lent with simple interest, or what an earlier settlement left owed; Accounts may change it) and a price per kg; the market's last price is shown as a guide. WeGro takes the whole 100 kg units the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A loan on the exchange that the crop covers is repaid, and the receipt held for it is For Sale again; one it doesn't cover keeps running for the rest, its receipt still held (added 2026-12-17, TODO item 53). A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
+On a Loan Settlement receipt, Accounts picks the loan: one of the seller's running WeGro loans on the exchange, or, by its reference (kept only as a fingerprint), one made outside it. Then the amount owed (for a loan on the exchange, filled in with what is owed today: the amount lent with simple interest, or what an earlier settlement left owed; Accounts may change it) and a price per kg; the market's last price is shown as a guide. WeGro takes the whole units of the receipt the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A loan on the exchange that the crop covers is repaid, and the receipt held for it is For Sale again; one it doesn't cover keeps running for the rest, its receipt still held (added 2026-12-17, TODO item 53). A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
 
 ### 2.11 Prices are public
 

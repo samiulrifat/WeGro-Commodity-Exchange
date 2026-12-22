@@ -79,6 +79,7 @@ contract WarehouseReceipt is AccessGuarded {
         bytes32 owner; // the seller who brought the crop
         bytes32 productId;
         uint256 quantity; // weighed by the inspector, whole units
+        uint256 unitSize; // kg in one warehouse unit of this crop, as the inspector decided
         uint64 issuedAt;
         uint64 validUntil; // the operator takes it in by then
         bytes32 detailsHash; // the QC record: readings, bags, notes
@@ -126,9 +127,13 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 receiptId => Recheck) private _rechecks;
     /// @notice The standard products receipts are issued for; set once.
     ProductRegistry public products;
-    /// @notice Crop is stored in units of 100 kg (10 to a 1-tonne lot): intakes
-    /// are whole units.
-    uint256 public constant UNIT_SIZE = 100;
+    /// @notice A warehouse unit is a fixed floor space; how many kg of a crop
+    /// it holds is decided by the inspector at the QC, within these bounds.
+    uint256 public constant MIN_UNIT_SIZE = 10;
+    uint256 public constant MAX_UNIT_SIZE = 200;
+    /// @notice Kg in one unit of a receipt's crop, from its QC; its parts keep
+    /// it. Everything of a receipt moves in whole units of it.
+    mapping(bytes32 receiptId => uint256) public unitSizeOf;
     /// @notice Kilograms of a receipt held for open sell orders in the order
     /// book (a linked contract): they can't be moved by anything else or
     /// asked to be collected.
@@ -158,6 +163,7 @@ contract WarehouseReceipt is AccessGuarded {
         bytes32 indexed owner,
         bytes32 productId,
         uint256 quantity,
+        uint256 unitSize,
         uint64 validUntil,
         bytes32 detailsHash,
         bytes32 inspectorId
@@ -224,6 +230,7 @@ contract WarehouseReceipt is AccessGuarded {
     error WrongQcStatus(bytes32 qcId, QcStatus status);
     error QualityCheckExpired(bytes32 qcId);
     error NotWholeUnits(uint256 quantity);
+    error InvalidUnitSize(uint256 unitSize);
     error RecheckPending(bytes32 receiptId);
     error NoRecheckPending(bytes32 receiptId);
     error NotHolder(address account);
@@ -303,14 +310,17 @@ contract WarehouseReceipt is AccessGuarded {
 
     /// @notice A quality inspector of the site checks crop a verified seller
     /// brought, weighs it, and issues a QC for a standard product of the site.
-    /// Whether the crop meets the product's quality limits is checked by the
-    /// backend and fingerprinted in `detailsHash`.
+    /// They decide how many kg of it one warehouse unit holds (`unitSize`);
+    /// the weight is a whole number of units. Whether the crop meets the
+    /// product's quality limits is checked by the backend and fingerprinted
+    /// in `detailsHash`.
     function issueQualityCheck(
         bytes32 qcId,
         bytes32 siteId,
         bytes32 owner,
         bytes32 productId,
         uint256 quantity,
+        uint256 unitSize,
         uint64 validUntil,
         bytes32 detailsHash
     ) external {
@@ -319,7 +329,8 @@ contract WarehouseReceipt is AccessGuarded {
             revert ZeroValue();
         }
         if (_qualityChecks[qcId].status != QcStatus.None) revert QualityCheckExists(qcId);
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (unitSize < MIN_UNIT_SIZE || unitSize > MAX_UNIT_SIZE) revert InvalidUnitSize(unitSize);
+        if (quantity % unitSize != 0) revert NotWholeUnits(quantity);
         if (validUntil <= block.timestamp) revert InvalidExpiry(validUntil);
         if (siteClosed[siteId]) revert SiteIsClosed(siteId);
         if (!registry.isVerifiedAs(owner, Roles.SELLER)) revert NotASeller(owner);
@@ -330,6 +341,7 @@ contract WarehouseReceipt is AccessGuarded {
             owner: owner,
             productId: productId,
             quantity: quantity,
+            unitSize: unitSize,
             issuedAt: uint64(block.timestamp),
             validUntil: validUntil,
             detailsHash: detailsHash,
@@ -337,7 +349,7 @@ contract WarehouseReceipt is AccessGuarded {
             status: QcStatus.Issued,
             receiptId: bytes32(0)
         });
-        emit QualityCheckIssued(qcId, siteId, owner, productId, quantity, validUntil, detailsHash, inspectorId);
+        emit QualityCheckIssued(qcId, siteId, owner, productId, quantity, unitSize, validUntil, detailsHash, inspectorId);
     }
 
     /// @notice An inspector of the site takes back a QC not yet used (a wrong
@@ -351,9 +363,9 @@ contract WarehouseReceipt is AccessGuarded {
     }
 
     /// @notice An operator of the QC's site takes its crop in: the seller's
-    /// receipt is issued at once, for the QC's product and weight. Inspectors
-    /// and operators are different people, so it takes two. `detailsHash` fingerprints the intake
-    /// record (the QC, lots, bay, notes).
+    /// receipt is issued at once, for the QC's product, weight and unit size.
+    /// Inspectors and operators are different people, so it takes two.
+    /// `detailsHash` fingerprints the intake record (the QC, lots, notes).
     function recordIntake(bytes32 receiptId, bytes32 qcId, uint64 expiresAt, bytes32 detailsHash)
         external
         onlyRole(Roles.WAREHOUSE)
@@ -383,6 +395,7 @@ contract WarehouseReceipt is AccessGuarded {
             parentId: bytes32(0),
             productId: q.productId
         });
+        unitSizeOf[receiptId] = q.unitSize;
         emit QualityCheckUsed(qcId, receiptId, operatorId);
         emit ReceiptIssued(receiptId, q.siteId, q.owner, produceCode, q.quantity, expiresAt, detailsHash, operatorId);
     }
@@ -503,7 +516,7 @@ contract WarehouseReceipt is AccessGuarded {
         bytes32 from = r.owner;
         if (to == bytes32(0) || to == from) revert InvalidRecipient(to);
         if (quantity == 0 || quantity > r.quantity) revert InvalidQuantity(quantity, r.quantity);
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[receiptId] != 0) revert NotWholeUnits(quantity);
         if (quantity == r.quantity) {
             r.owner = to;
             emit ReceiptTransferred(receiptId, from, to, msg.sender);
@@ -522,6 +535,7 @@ contract WarehouseReceipt is AccessGuarded {
             parentId: receiptId,
             productId: r.productId
         });
+        unitSizeOf[takenId] = unitSizeOf[receiptId];
         purposeOf[takenId] = Purpose.LoanSettlement;
         r.quantity -= quantity;
         purposeOf[receiptId] = Purpose.ForSale;
@@ -585,7 +599,7 @@ contract WarehouseReceipt is AccessGuarded {
         returns (bytes32 childId)
     {
         if (to == parent.owner || !_isTrader(to)) revert InvalidRecipient(to);
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[receiptId] != 0) revert NotWholeUnits(quantity);
 
         childId = keccak256(abi.encode(receiptId, ++splitCount[receiptId]));
         _receipts[childId] = Receipt({
@@ -600,6 +614,7 @@ contract WarehouseReceipt is AccessGuarded {
             parentId: receiptId,
             productId: parent.productId
         });
+        unitSizeOf[childId] = unitSizeOf[receiptId];
         // Bought crop is for sale until its new holder says otherwise.
         purposeOf[childId] = Purpose.ForSale;
         parent.quantity -= quantity;
@@ -616,7 +631,7 @@ contract WarehouseReceipt is AccessGuarded {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage r = _transferable(receiptId);
         _requireForSale(receiptId);
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[receiptId] != 0) revert NotWholeUnits(quantity);
         uint256 free = _free(receiptId, r);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
         lockedQuantity[receiptId] += quantity;
@@ -650,7 +665,7 @@ contract WarehouseReceipt is AccessGuarded {
         if (_releases[releaseId].status != ReleaseStatus.None) revert ReleaseExists(releaseId);
         bytes32 open = openRelease[receiptId];
         if (open != bytes32(0)) revert ReleaseOpen(receiptId, open);
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[receiptId] != 0) revert NotWholeUnits(quantity);
         uint256 free = _free(receiptId, r);
         if (quantity == 0 || quantity > free) revert InvalidQuantity(quantity, free);
 
@@ -683,7 +698,7 @@ contract WarehouseReceipt is AccessGuarded {
         Release storage rel = _release(releaseId, ReleaseStatus.Requested);
         bytes32 operatorId = _siteOperator(_receipts[rel.receiptId].siteId);
         if (handoverHash == bytes32(0)) revert ZeroValue();
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[rel.receiptId] != 0) revert NotWholeUnits(quantity);
         if (quantity == 0 || quantity > rel.quantity) revert InvalidQuantity(quantity, rel.quantity);
         rel.handedOver = quantity;
         rel.handoverHash = handoverHash;
@@ -719,7 +734,7 @@ contract WarehouseReceipt is AccessGuarded {
     function resolveRelease(bytes32 releaseId, uint256 quantity, bytes32 reasonHash) external onlyRole(Roles.ADMIN) {
         Release storage rel = _release(releaseId, ReleaseStatus.Disputed);
         if (reasonHash == bytes32(0)) revert ZeroValue();
-        if (quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity % unitSizeOf[rel.receiptId] != 0) revert NotWholeUnits(quantity);
         if (quantity > rel.quantity) revert InvalidQuantity(quantity, rel.quantity);
         bytes32 adminId = _callerId();
         if (quantity == 0) {

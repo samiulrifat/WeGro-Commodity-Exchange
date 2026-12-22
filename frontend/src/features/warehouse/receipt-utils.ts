@@ -161,8 +161,14 @@ export function meetsLimits(
   });
 }
 
-/** Kilograms in one warehouse unit; intakes are whole units. */
-export const UNIT_KG = 100;
+/**
+ * The kg an inspector may set one warehouse unit to hold at a QC; each
+ * receipt then moves in whole units of its own size.
+ */
+export const MIN_UNIT_KG = 10;
+export const MAX_UNIT_KG = 200;
+/** A lot is ten units, each a fixed floor space. */
+export const UNITS_PER_LOT = 10;
 
 /** Units of a lot as people read them: "1–3, 7, 9–10". */
 export function unitRanges(

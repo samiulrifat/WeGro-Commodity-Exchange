@@ -39,8 +39,10 @@ import { ReadingFields } from './readings';
 import {
   dayAfter,
   meetsLimits,
+  MAX_UNIT_KG,
+  MIN_UNIT_KG,
   readingsOf,
-  UNIT_KG,
+  UNITS_PER_LOT,
   wholeNumber,
 } from './receipt-utils';
 
@@ -77,6 +79,7 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
     Partial<Record<QualityMeasure, string>>
   >({});
   const [quantity, setQuantity] = useState('');
+  const [unitText, setUnitText] = useState('');
   const [bags, setBags] = useState('');
   const [checkedOn, setCheckedOn] = useState(today);
   const [notes, setNotes] = useState('');
@@ -104,6 +107,17 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
   );
   const produceUnit = catalog?.units.find((u) => u.code === produce?.unitCode);
   const qty = wholeNumber(quantity);
+  const unitKg = wholeNumber(unitText);
+  const unitOk =
+    unitKg !== null &&
+    !Number.isNaN(unitKg) &&
+    unitKg >= MIN_UNIT_KG &&
+    unitKg <= MAX_UNIT_KG;
+  const qtyOk =
+    qty !== null && !Number.isNaN(qty) && qty >= 1 && qty <= MAX_QUANTITY;
+  // Whole units of the inspector's size: none is ever part full.
+  const units = qtyOk && unitOk && qty % unitKg === 0 ? qty / unitKg : null;
+  const free = site ? site.lotCount * UNITS_PER_LOT - site.unitsUsed : null;
   const bagCount = wholeNumber(bags);
   const limits = product?.qualityLimits ?? [];
   const { read, over, ok: readingsOk, values } = readingsOf(limits, readings);
@@ -124,12 +138,8 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
     seller: !seller,
     produce: !product,
     readings: !readingsOk,
-    quantity:
-      qty === null ||
-      Number.isNaN(qty) ||
-      qty < UNIT_KG ||
-      qty > MAX_QUANTITY ||
-      qty % UNIT_KG !== 0,
+    unitKg: !unitOk,
+    quantity: units === null,
     bags: bagCount !== null && (Number.isNaN(bagCount) || bagCount < 1),
     checkedOn: !checkedOn || checkedOn > today || checkedOn < earliest,
   };
@@ -159,6 +169,7 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
           productCode: product!.code,
           readings: values,
           quantity: qty!,
+          unitKg: unitKg!,
           checkedOn,
           ...(bagCount ? { bagCount } : {}),
           ...(notes.trim() ? { notes: notes.trim() } : {}),
@@ -296,6 +307,21 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
             )}
           </ReadingFields>
           <div className="grid gap-5 sm:grid-cols-2">
+            <Field data-invalid={show('unitKg') || undefined}>
+              <FieldLabel htmlFor="qc-unit">{t('qc.unitKg')}</FieldLabel>
+              <Input
+                id="qc-unit"
+                inputMode="numeric"
+                value={unitText}
+                onChange={(e) => setUnitText(e.target.value)}
+                aria-invalid={show('unitKg') || undefined}
+              />
+              {show('unitKg') ? (
+                <FieldError>{t('qc.required.unitKg')}</FieldError>
+              ) : (
+                <FieldDescription>{t('qc.unitKgHint')}</FieldDescription>
+              )}
+            </Field>
             <Field data-invalid={show('quantity') || undefined}>
               <FieldLabel htmlFor="qc-quantity">
                 {t('qc.weight')}
@@ -309,11 +335,16 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
                 aria-invalid={show('quantity') || undefined}
               />
               {show('quantity') ? (
-                <FieldError>{t('warehouse.required.wholeUnits')}</FieldError>
+                <FieldError>
+                  {qtyOk && unitOk && qty >= unitKg
+                    ? t('qc.required.weight', {
+                        unit: unitKg,
+                        down: qty - (qty % unitKg),
+                      })
+                    : t('qc.required.weightNoUnit')}
+                </FieldError>
               ) : (
-                <FieldDescription>
-                  {t('warehouse.quantityHint')}
-                </FieldDescription>
+                <FieldDescription>{t('qc.weightHint')}</FieldDescription>
               )}
             </Field>
             <Field data-invalid={show('bags') || undefined}>
@@ -349,6 +380,16 @@ export function QcDialog({ onClose }: { onClose: () => void }) {
               )}
             </Field>
           </div>
+          {units !== null && site && free !== null && (
+            <Alert polite>
+              <AlertDescription>
+                {t('qc.units', { units, unit: unitKg })}{' '}
+                {units > free
+                  ? t('qc.noRoom', { site: site.name, free })
+                  : t('qc.room', { site: site.name, free })}
+              </AlertDescription>
+            </Alert>
+          )}
           <Field>
             <FieldLabel htmlFor="qc-notes">{t('warehouse.notes')}</FieldLabel>
             <Textarea

@@ -105,7 +105,7 @@ contract WarehouseReceiptTest is Test {
     /// Nasrin, Bogura's inspector, checks 5,000 kg of Rahim's maize: a QC valid for a week.
     function _qc(bytes32 qc) internal {
         vm.prank(nasrin);
-        receipts.issueQualityCheck(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, uint64(block.timestamp + 7 days), keccak256("qc"));
+        receipts.issueQualityCheck(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, 100, uint64(block.timestamp + 7 days), keccak256("qc"));
     }
 
     /// ...and Habib takes it in for 6 months: the receipt is issued, and
@@ -313,7 +313,7 @@ contract WarehouseReceiptTest is Test {
         // No new QC, and none issued before it closed is taken in.
         vm.prank(nasrin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
-        receipts.issueQualityCheck("QC-X", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+        receipts.issueQualityCheck("QC-X", BOGURA, RAHIM, MAIZE_BOG, 100, 100, uint64(block.timestamp + 1 days), keccak256("x"));
         vm.prank(habib);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.SiteIsClosed.selector, BOGURA));
         receipts.recordIntake(R2, _qcId(R2), uint64(block.timestamp + 180 days), keccak256("x"));
@@ -379,7 +379,7 @@ contract WarehouseReceiptTest is Test {
         vm.stopPrank();
         vm.prank(nasrin);
         vm.expectRevert(WarehouseReceipt.ProductRegistryNotSet.selector);
-        fresh.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp + 1 days), keccak256("x"));
+        fresh.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, uint64(block.timestamp + 1 days), keccak256("x"));
 
         vm.expectEmit(address(fresh));
         emit WarehouseReceipt.ProductRegistrySet(address(products));
@@ -394,7 +394,7 @@ contract WarehouseReceiptTest is Test {
         bytes32 qc = _qcId(R1);
         uint64 until = uint64(block.timestamp + 7 days);
         vm.expectEmit(address(receipts));
-        emit WarehouseReceipt.QualityCheckIssued(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, until, keccak256("qc"), NASRIN);
+        emit WarehouseReceipt.QualityCheckIssued(qc, BOGURA, RAHIM, MAIZE_BOG, 5_000, 100, until, keccak256("qc"), NASRIN);
         _qc(qc);
 
         // Checked, but nothing is issued yet.
@@ -445,35 +445,102 @@ contract WarehouseReceiptTest is Test {
         uint64 until = uint64(block.timestamp + 7 days);
         vm.startPrank(nasrin);
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueQualityCheck(bytes32(0), BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+        receipts.issueQualityCheck(bytes32(0), BOGURA, RAHIM, MAIZE_BOG, 100, 100, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, bytes32(0), 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, bytes32(0), 100, 100, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 0, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 0, 100, until, keccak256("x"));
         vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, bytes32(0));
-        // Only whole 100 kg units are stored.
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, until, bytes32(0));
+        // A unit holds 10 to 200 kg, and the weight is whole units of it.
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidUnitSize.selector, 9));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 90, 9, until, keccak256("x"));
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidUnitSize.selector, 201));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 402, 201, until, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 150));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 150, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 150, 100, until, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.InvalidExpiry.selector, block.timestamp));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, uint64(block.timestamp), keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, uint64(block.timestamp), keccak256("x"));
         // A product that does not exist, or is kept at another warehouse.
         vm.expectRevert(abi.encodeWithSelector(ProductRegistry.ProductNotFound.selector, bytes32("NOPE")));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, "NOPE", 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, "NOPE", 100, 100, until, keccak256("x"));
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.ProductNotAtSite.selector, MAIZE_DHK, BOGURA));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_DHK, 100, 100, until, keccak256("x"));
         vm.stopPrank();
 
         // An id is used once: issued, used or withdrawn alike.
         _qc("QC-1");
         vm.prank(nasrin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.QualityCheckExists.selector, bytes32("QC-1")));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, until, keccak256("x"));
         vm.prank(nasrin);
         receipts.withdrawQualityCheck("QC-1", keccak256("wrong weight"));
         vm.prank(nasrin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.QualityCheckExists.selector, bytes32("QC-1")));
-        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, until, keccak256("x"));
+    }
+
+    function test_TheInspectorsUnitSizeIsKeptAndEverythingMovesInIt() public {
+        uint64 until = uint64(block.timestamp + 7 days);
+        vm.prank(nasrin);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.QualityCheckIssued("QC-70", BOGURA, RAHIM, MAIZE_BOG, 700, 70, until, keccak256("qc"), NASRIN);
+        receipts.issueQualityCheck("QC-70", BOGURA, RAHIM, MAIZE_BOG, 700, 70, until, keccak256("qc"));
+        assertEq(receipts.getQualityCheck("QC-70").unitSize, 70);
+        // The bounds themselves are allowed.
+        vm.startPrank(nasrin);
+        receipts.issueQualityCheck("QC-10", BOGURA, RAHIM, MAIZE_BOG, 10, 10, until, keccak256("qc"));
+        receipts.issueQualityCheck("QC-200", BOGURA, RAHIM, MAIZE_BOG, 200, 200, until, keccak256("qc"));
+        vm.stopPrank();
+        vm.prank(habib);
+        receipts.recordIntake(R1, "QC-70", uint64(block.timestamp + 180 days), keccak256("intake"));
+        assertEq(receipts.unitSizeOf(R1), 70);
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.ForSale);
+
+        // Held for orders and moved in 70 kg units.
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.lockUnits(R1, 100);
+        receipts.lockUnits(R1, 140);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.transferLocked(R1, 100, SABBIR);
+        bytes32 sold = receipts.transferLocked(R1, 140, SABBIR);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.transferPart(R1, 100, MITU);
+        bytes32 part = receipts.transferPart(R1, 210, MITU);
+        vm.stopPrank();
+        assertEq(receipts.unitSizeOf(sold), 70);
+        assertEq(receipts.unitSizeOf(part), 70);
+        assertEq(receipts.getReceipt(R1).quantity, 350);
+
+        // Collected in 70 kg units: asked, handed over and settled.
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.requestRelease("REL-70", R1, 100, keccak256("collector"));
+        bytes32 rel = _ask(R1, rahim, 210);
+        vm.startPrank(habib);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.recordHandover(rel, 100, keccak256("handover"));
+        receipts.disputeRelease(rel, keccak256("short"));
+        vm.stopPrank();
+        vm.startPrank(admin);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.resolveRelease(rel, 100, keccak256("settled"));
+        receipts.resolveRelease(rel, 140, keccak256("settled"));
+        vm.stopPrank();
+        assertEq(receipts.getReceipt(R1).quantity, 210);
+
+        // Taken for a loan settlement in 70 kg units; the part taken keeps them.
+        vm.prank(rahim);
+        receipts.choosePurpose(R1, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.startPrank(trade);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotWholeUnits.selector, 100));
+        receipts.takeForSettlement(R1, 100, KARIM);
+        bytes32 taken = receipts.takeForSettlement(R1, 70, KARIM);
+        vm.stopPrank();
+        assertEq(receipts.unitSizeOf(taken), 70);
+        assertEq(receipts.getReceipt(taken).quantity, 70);
     }
 
     function test_OnlyAnInspectorOfTheSiteIssuesAQc() public {
@@ -483,16 +550,16 @@ contract WarehouseReceiptTest is Test {
         for (uint256 i = 0; i < others.length; i++) {
             vm.prank(others[i]);
             vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, others[i]));
-            receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, until, keccak256("x"));
+            receipts.issueQualityCheck("QC-1", BOGURA, RAHIM, MAIZE_BOG, 100, 100, until, keccak256("x"));
         }
         // Nasrin inspects at Bogura, not Dhaka.
         vm.prank(nasrin);
         vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotSiteInspector.selector, nasrin));
-        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, 100, until, keccak256("x"));
         vm.prank(admin);
         receipts.setInspector(NASRIN, DHAKA, true);
         vm.prank(nasrin);
-        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", DHAKA, RAHIM, MAIZE_DHK, 100, 100, until, keccak256("x"));
         assertEq(receipts.getQualityCheck("QC-1").siteId, DHAKA);
     }
 
@@ -507,13 +574,13 @@ contract WarehouseReceiptTest is Test {
         for (uint256 i = 0; i < notSellers.length; i++) {
             vm.prank(nasrin);
             vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotASeller.selector, notSellers[i]));
-            receipts.issueQualityCheck("QC-1", BOGURA, notSellers[i], MAIZE_BOG, 100, until, keccak256("x"));
+            receipts.issueQualityCheck("QC-1", BOGURA, notSellers[i], MAIZE_BOG, 100, 100, until, keccak256("x"));
         }
 
         vm.prank(admin);
         registry.verifyParticipant(nadia);
         vm.prank(nasrin);
-        receipts.issueQualityCheck("QC-1", BOGURA, nadia, MAIZE_BOG, 100, until, keccak256("x"));
+        receipts.issueQualityCheck("QC-1", BOGURA, nadia, MAIZE_BOG, 100, 100, until, keccak256("x"));
         vm.prank(habib);
         receipts.recordIntake(R1, "QC-1", uint64(block.timestamp + 180 days), keccak256("intake"));
         assertEq(receipts.ownerOf(R1), nadia);

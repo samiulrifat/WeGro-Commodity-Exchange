@@ -80,22 +80,21 @@ const SEES_REFERENCE: ReadonlySet<Role> = new Set([
   Role.ADMIN,
   Role.ACCOUNTS,
 ]);
-/** Crop is taken in whole units of this many kilograms, as the ledger stores it. */
-export const UNIT_KG = 100;
-
 /**
  * The kilograms WeGro takes for `owed` at `pricePerKg` (both in poisha):
- * the whole units it needs, rounded up, at most all of `available`; and what
- * is still owed after. The ledger works it out the same way.
+ * the whole units of the receipt (`unitKg` kg each) it needs, rounded up, at
+ * most all of `available`; and what is still owed after. The ledger works it
+ * out the same way.
  */
 export function settlementPortion(
   owed: bigint,
   pricePerKg: bigint,
   available: number,
+  unitKg: number,
 ): { quantity: number; stillOwed: bigint } {
-  const unitValue = pricePerKg * BigInt(UNIT_KG);
+  const unitValue = pricePerKg * BigInt(unitKg);
   const units = (owed + unitValue - 1n) / unitValue;
-  const quantity = Number(units) * UNIT_KG;
+  const quantity = Number(units) * unitKg;
   if (quantity < available) return { quantity, stillOwed: 0n };
   const worth = BigInt(available) * pricePerKg;
   return { quantity: available, stillOwed: worth < owed ? owed - worth : 0n };
@@ -297,6 +296,7 @@ export class SettlementsService {
       amountOwed,
       pricePerKg,
       receipt.quantity,
+      receipt.unitKg,
     );
     await this.record({
       id,
@@ -653,6 +653,7 @@ export class SettlementsService {
               nameBn: product?.nameBn,
             },
             kg: r.quantity,
+            unitKg: r.unitKg,
             site: siteOf.get(r.siteId)?.name ?? '',
           },
         ];

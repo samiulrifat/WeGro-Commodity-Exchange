@@ -449,11 +449,11 @@ export type SiteDto = {
   districtName: string;
   address: string;
   storageType: 'warehouse' | 'cold_storage';
-  /** Lots × 1,000 kg */
+  /** Nominal: lots × 1,000 kg. What fits depends on each crop’s unit size. */
   capacityKg?: number | null;
-  /** Lots of 1 tonne (10 units of 100 kg each) */
+  /** Lots of 10 units each */
   lotCount: number;
-  /** Units of 100 kg holding crop now */
+  /** Units holding crop now (of lotCount × 10) */
   unitsUsed: number;
   status: 'submitted' | 'registered';
   /** Takes no new goods or operators */
@@ -533,7 +533,7 @@ export type CreateSiteDto = {
   districtCode: District;
   address: string;
   storageType: 'warehouse' | 'cold_storage';
-  /** Its size: lots of 1 tonne, each of 10 units of 100 kg. The capacity in kg is worked out from it. */
+  /** Its size: lots of 10 units, each unit a fixed floor space. How many kg a unit holds depends on the crop (set at each QC); the nominal capacity is lots × 1,000 kg. */
   lotCount: number;
 };
 export type ProductRefDto = {
@@ -546,6 +546,8 @@ export type LotUnitDto = {
   unit: number;
   /** The receipt this unit’s crop is held on */
   receiptId: string;
+  /** Kilograms it holds */
+  kg: number;
   product: ProductRefDto;
   /** Its holder */
   owner: NamedDto;
@@ -554,7 +556,7 @@ export type LotUnitDto = {
 };
 export type LotDto = {
   lot: number;
-  /** Its filled units (100 kg each); the rest of its 10 are free */
+  /** Its filled units; the rest of its 10 are free */
   units: LotUnitDto[];
 };
 export type PageMetaDto = {
@@ -606,7 +608,7 @@ export type ReadingViewDto = {
 export type PlacementDto = {
   /** Lot number at the site */
   lot: number;
-  /** Its units (1-10, 100 kg each) taken at intake */
+  /** Its units (1-10, each holding the receipt’s unitKg) */
   units: number[];
 };
 export type QcRefDto = {
@@ -623,7 +625,6 @@ export type IntakeDto = {
   qualityCheck?: QcRefDto | null;
   bagCount?: number | null;
   moisturePercent?: string | null;
-  storageBay?: string | null;
   intakeDate: string;
   notes?: string | null;
 };
@@ -645,7 +646,6 @@ export type RecheckViewDto = {
   newExpiresOn: string;
   bagCount?: number | null;
   moisturePercent?: string | null;
-  storageBay?: string | null;
   notes?: string | null;
   readings: ReadingViewDto[];
   /** Sent; waiting for an inspector; confirmed (the term was extended); rejected */
@@ -665,6 +665,8 @@ export type ReceiptDetailDto = {
   product?: ProductRefDto | null;
   /** Still held under this receipt */
   quantity: number;
+  /** Kilograms one warehouse unit of it holds (set at the QC): it is sold, collected and settled in whole units of this */
+  unitKg: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
   /** What the holder chose the crop for; only For Sale crop can be sold or collected */
@@ -704,7 +706,6 @@ export type IssueReceiptDto = {
   intakeDate: string;
   /** Valid through this day */
   expiresOn: string;
-  storageBay?: string;
   notes?: string;
 };
 export type ReceiptDto = {
@@ -717,6 +718,8 @@ export type ReceiptDto = {
   product?: ProductRefDto | null;
   /** Still held under this receipt */
   quantity: number;
+  /** Kilograms one warehouse unit of it holds (set at the QC): it is sold, collected and settled in whole units of this */
+  unitKg: number;
   originalQuantity: number;
   status: 'submitted' | 'issued' | 'collected' | 'sold_out';
   /** What the holder chose the crop for; only For Sale crop can be sold or collected */
@@ -762,7 +765,6 @@ export type RecheckDto = {
   bagCount?: number;
   /** Moisture %, one decimal place */
   moisturePercent?: string | number;
-  storageBay?: string;
   notes?: string;
   /** Day of the quality re-check */
   checkedOn: string;
@@ -785,6 +787,10 @@ export type QualityCheckDto = {
   product: ProductRefDto;
   /** Kilograms weighed */
   quantity: number;
+  /** Kilograms one warehouse unit holds */
+  unitKg: number;
+  /** Warehouse units it takes: quantity ÷ unitKg */
+  units: number;
   readings: ReadingViewDto[];
   bagCount?: number | null;
   moisturePercent?: string | null;
@@ -814,8 +820,10 @@ export type IssueQualityCheckDto = {
   productCode: string;
   /** The product’s crop; when given, it must be that crop */
   produceCode?: string;
-  /** Kilograms weighed, a multiple of 100 (one warehouse unit) */
+  /** Kilograms taken in: a whole number of units of unitKg (any extra goes back to the seller) */
   quantity: number;
+  /** Kilograms of this crop one warehouse unit (a fixed floor space) holds, as the inspector decides. The receipt is sold, collected and settled in whole units of it. */
+  unitKg: number;
   /** One reading for each of the product’s quality limits */
   readings: QualityReadingDto[];
   /** Day of the check */

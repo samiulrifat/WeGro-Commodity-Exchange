@@ -290,6 +290,12 @@ function QcDetails({ qc: q }: { qc: QualityCheckDto }) {
         <dl className="divide-y">
           <Row label={t('qc.seller')}>{q.seller.name}</Row>
           <Row label={t('qc.site')}>{q.site.name}</Row>
+          <Row label={t('warehouse.unitSize')}>
+            {t('warehouse.unitSizeValue', {
+              unit: fmt.number(q.unitKg),
+              units: fmt.number(q.units),
+            })}
+          </Row>
           <Row label={t('qc.inspector')}>{q.inspector.name}</Row>
           <Row label={t('qc.checkedOn')}>{fmt.date(q.checkedOn)}</Row>
           <Row label={t('qc.validUntil')}>{fmt.date(q.validUntil)}</Row>

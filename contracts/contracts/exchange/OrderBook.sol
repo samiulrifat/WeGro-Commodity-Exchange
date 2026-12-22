@@ -13,7 +13,10 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 /// WeGro for each trade outside the ledger. An ask locks kilograms of the
 /// seller's receipt in WarehouseReceipt and names the least the seller sells
 /// to any one buyer.
-/// Quantities are in kg, whole units of 100 kg; prices in poisha per the
+/// Quantities are in kg: a bid any whole kg, an ask whole units of its
+/// receipt (the kg one warehouse unit holds, set at the QC). Each fill is the
+/// most whole units of the seller's receipt that fit, never more than the
+/// buyer asked; what can't be filled stays open. Prices in poisha per the
 /// product's price unit, on its tick, within its daily price limit of the
 /// reference price; each order ends on a date its owner chose, at most 30 days
 /// ahead (an ask's no later than its receipt's term). Cancelling or ending an
@@ -89,6 +92,7 @@ contract OrderBook is AccessGuarded {
         uint256 quantity; // kg
         uint256 remaining; // kg not yet traded
         uint256 minQuantity; // an ask's least kg to any one buyer; zero for a bid
+        uint256 unitSize; // an ask's receipt's kg per warehouse unit; zero for a bid
     }
 
     /// @notice The orders waiting at one price on one side, oldest first.
@@ -114,8 +118,6 @@ contract OrderBook is AccessGuarded {
         bool traded;
     }
 
-    /// @notice Orders are in whole warehouse units of 100 kg.
-    uint256 public constant UNIT_SIZE = 100;
     /// @notice The furthest an order's end may be.
     uint64 public constant MAX_ORDER_TERM = 30 days;
     /// @notice The time a buyer has to pay for a trade.
@@ -308,7 +310,8 @@ contract OrderBook is AccessGuarded {
             expiresAt: expiresAt,
             quantity: quantity,
             remaining: quantity,
-            minQuantity: 0
+            minQuantity: 0,
+            unitSize: 0
         }), hint);
         return _match(orderId);
     }
@@ -333,7 +336,9 @@ contract OrderBook is AccessGuarded {
         WarehouseReceipt.Receipt memory r = warehouse.getReceipt(receiptId);
         if (r.owner != me) revert NotYourReceipt(receiptId);
         (uint32 version,) = _check(orderId, r.productId, quantity, price, expiresAt);
-        if (minQuantity == 0 || minQuantity % UNIT_SIZE != 0 || minQuantity > quantity) {
+        uint256 unitSize = warehouse.unitSizeOf(receiptId);
+        if (quantity % unitSize != 0) revert NotWholeUnits(quantity);
+        if (minQuantity == 0 || minQuantity % unitSize != 0 || minQuantity > quantity) {
             revert InvalidMinimum(minQuantity, quantity);
         }
         if (expiresAt > r.expiresAt) revert InvalidExpiry(expiresAt);
@@ -352,7 +357,8 @@ contract OrderBook is AccessGuarded {
             expiresAt: expiresAt,
             quantity: quantity,
             remaining: quantity,
-            minQuantity: minQuantity
+            minQuantity: minQuantity,
+            unitSize: unitSize
         }), hint);
         return _match(orderId);
     }
@@ -563,6 +569,9 @@ contract OrderBook is AccessGuarded {
         (bytes32 bidId, bytes32 askId) = t.side == Side.Bid ? (takerId, makerId) : (makerId, takerId);
         Order storage ask = _orders[askId];
         uint256 quantity = t.remaining < m.remaining ? t.remaining : m.remaining;
+        // Whole units of the seller's receipt, never more than the buyer asked.
+        quantity -= quantity % ask.unitSize;
+        if (quantity == 0) return;
         // At least the seller's minimum, or all the ask has left.
         if (quantity < ask.minQuantity && quantity != ask.remaining) return;
         _trade(bidId, askId, quantity, m.price, quantity * m.price / unit);
@@ -622,7 +631,7 @@ contract OrderBook is AccessGuarded {
 
     // --- Internals ---
 
-    /// @dev What every order must meet: a new id, whole units, an active
+    /// @dev What every order must meet: a new id, some kg, an active
     /// product, a price on its tick and within today's limit, and an end
     /// ahead but at most MAX_ORDER_TERM away. Returns the terms' version and
     /// price unit.
@@ -633,7 +642,7 @@ contract OrderBook is AccessGuarded {
     {
         if (orderId == bytes32(0)) revert ZeroValue();
         if (_orders[orderId].status != Status.None) revert OrderExists(orderId);
-        if (quantity == 0 || quantity % UNIT_SIZE != 0) revert NotWholeUnits(quantity);
+        if (quantity == 0) revert NotWholeUnits(quantity);
         (ProductRegistry.Product memory product, ProductRegistry.Terms memory terms) = products.getProduct(productId);
         if (!terms.active) revert ProductPaused(productId);
         if (price == 0 || price % terms.tick != 0) revert OffTick(price, terms.tick);

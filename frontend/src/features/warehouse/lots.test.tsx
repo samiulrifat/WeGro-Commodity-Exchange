@@ -46,6 +46,7 @@ const unit = (
 ) => ({
   unit: n,
   receiptId,
+  kg: 100,
   product: {
     code: 'MAIZE-BOG',
     name: 'Maize, Bogura',
@@ -119,7 +120,7 @@ describe('the lot register', () => {
     );
     expect(
       await screen.findByText(
-        'Bogura Central: 30 lots, 57 units in use, room for 24,300 kg more.',
+        'Bogura Central: 30 lots, 57 units in use, 243 units free.',
       ),
     ).toBeTruthy();
     const eight = (await screen.findByText('Lot 8')).closest(

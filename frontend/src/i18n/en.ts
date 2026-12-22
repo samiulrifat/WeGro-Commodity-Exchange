@@ -401,7 +401,7 @@ export const en = {
       RELEASE_OPEN:
         'This receipt already has a collection under way. Finish or cancel it first.',
       RELEASE_QUANTITY_INVALID:
-        'Collect whole 100 kg units, up to the {{available, number}} kg free on this receipt.',
+        'Collect whole units of {{unit, number}} kg, up to the {{available, number}} kg free on this receipt.',
       RELEASE_WRONG_STATUS: 'This collection is {{status, word}}.',
       INTAKE_IN_FUTURE: 'The intake date can’t be in the future.',
       EXPIRY_IN_PAST: 'The end date can’t be in the past.',
@@ -439,7 +439,7 @@ export const en = {
         'A re-check of this receipt already waits for an inspector.',
       NO_RECHECK_PENDING: 'No re-check of this receipt waits for an inspector.',
       WAREHOUSE_FULL:
-        'The warehouse has room for only {{freeKg, number}} kg more.',
+        'The warehouse has only {{freeUnits, number}} free units; this crop needs {{units, number}}.',
       QUANTITY_NOT_WHOLE_UNITS:
         'The quantity must be a multiple of {{unit, number}} kg.',
       LOTS_IN_USE:
@@ -1476,7 +1476,7 @@ export const en = {
   },
   settlements: {
     intro:
-      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the seller’s WeGro loan on the exchange (or an outside loan’s reference), what is owed and a price per kg: WeGro takes the whole 100 kg units the loan needs, and the rest stays the seller’s, For Sale. A loan on the exchange that is covered is repaid. A seller who owes WeGro nothing gets the receipt back.',
+      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the seller’s WeGro loan on the exchange (or an outside loan’s reference), what is owed and a price per kg: WeGro takes the whole units of the receipt the loan needs, and the rest stays the seller’s, For Sale. A loan on the exchange that is covered is repaid. A seller who owes WeGro nothing gets the receipt back.',
     tabs: 'Loan Settlements by Status',
     tab: { 'to-settle': 'To Settle', settled: 'Settled', returned: 'Returned' },
     none: {
@@ -1503,7 +1503,7 @@ export const en = {
     settle: 'Settle Loan',
     settleTitle: 'Settle the seller’s WeGro loan',
     settleText:
-      'WeGro takes the whole 100 kg units the amount owed needs at this price, rounded up; the rest stays the seller’s, For Sale.',
+      'WeGro takes the whole {{unit, number}} kg units of this receipt the amount owed needs at this price, rounded up; the rest stays the seller’s, For Sale.',
     whichLoan: 'Which Loan',
     exchangeLoan:
       'Loan of {{amount}} against {{kg}} kg of {{product}}, due {{due}}',
@@ -1716,14 +1716,20 @@ export const en = {
     },
     receipt: 'Warehouse Receipt',
     pickReceipt: 'Choose a receipt',
-    receiptOption: '{{id}} · {{kg}} · until {{ends}}',
+    receiptOption: '{{id}} · {{kg}} in units of {{unit}} · until {{ends}}',
     noReceipt:
       'You hold no receipt of this product put up for sale. Choose For Sale on a receipt to sell its crop.',
     receiptRule: 'Choose the receipt to sell from',
-    unitRule: 'In whole units of {{kg, number}} kg',
+    unitRule: 'In whole units of {{kg, number}} kg: this receipt’s unit',
+    pickReceiptFirst:
+      'Choose the receipt first: it sells in whole units of its own size.',
+    bidHint:
+      'Any whole number of kg, at least {{kg, number}}. Each seller’s crop comes in whole units of their receipt, never more than you ask; what can’t be filled waits.',
+    bidRule: 'Enter whole kg, at least {{kg, number}}',
     minimum: 'Least at Once',
-    minimumHint: 'No trade smaller than this, in whole units of 100 kg',
-    minimumRule: 'Whole units of 100 kg, no more than the quantity',
+    minimumHint:
+      'No trade smaller than this, in whole units of {{kg, number}} kg',
+    minimumRule: 'Whole units of {{kg, number}} kg, no more than the quantity',
     limitHint: 'Today: {{low}} to {{high}}, in steps of {{tick}}',
     priceRule: 'Enter a price within today’s limit',
     endsOn: 'Ends On',
@@ -1997,6 +2003,14 @@ export const en = {
     atSite: 'At {{site}}.',
     sellerFound: 'QC for {{name}}.',
     weight: 'Weight',
+    weightHint: 'Whole units only: any extra goes back to the seller.',
+    unitKg: 'Kg per Unit',
+    unitKgHint:
+      'How much of this crop one warehouse unit holds, 10 to 200 kg. The receipt is sold and collected in whole units of it.',
+    units: '{{units, number}} units of {{unit, number}} kg.',
+    room: '{{free, number}} units free at {{site}}.',
+    noRoom:
+      '{{site}} has only {{free, number}} units free: the operator can take this in only once there is room.',
     checkedOn: 'Checked On',
     checkedOnHint:
       'Within the last week: a QC is good for a week from the check.',
@@ -2005,6 +2019,10 @@ export const en = {
     required: {
       site: 'Choose the site.',
       checkedOn: 'Choose a day in the last week, not in the future.',
+      unitKg: 'Enter whole kg, from 10 to 200.',
+      weight:
+        'Enter whole units of {{unit, number}} kg, e.g. {{down, number}} kg.',
+      weightNoUnit: 'Enter the weight in kg.',
     },
     tabs: 'QC Status',
     tab: {
@@ -2088,7 +2106,6 @@ export const en = {
     noProductsHere: 'No product is kept at your site.',
     productHint:
       'The standard product the crop is taken in as. Its quality limits are checked below.',
-    quantityHint: 'In multiples of 100 kg: one warehouse unit.',
     readings: 'Quality Readings',
     readingOver: 'Above this product’s limit of {{max}}.',
     readingDecimal: 'Enter a number with at most one decimal place.',
@@ -2103,7 +2120,6 @@ export const en = {
     bagsCount_one: '{{count, number}} bag',
     bagsCount_other: '{{count, number}} bags',
     moisture: 'Moisture (%)',
-    bay: 'Storage Bay',
     intakeDate: 'Intake Date',
     expiresOn: 'Valid Until',
     expiresHint:
@@ -2128,7 +2144,6 @@ export const en = {
       produce: 'Choose the produce.',
       product: 'Choose the product.',
       reason: 'Say why, in at least 3 characters.',
-      wholeUnits: 'Enter a multiple of 100 kg, at least 100.',
       lots: 'Enter the number of lots, a whole number from 1.',
     },
     tabs: 'Receipt Status',
@@ -2160,6 +2175,8 @@ export const en = {
       'Valid for {{count, number}} more days: re-check the goods to extend it.',
     details: 'Receipt Details',
     held: 'Quantity Held',
+    unitSize: 'Unit Size',
+    unitSizeValue: '{{unit}} kg a unit · {{units}} units',
     original: 'Quantity at Intake',
     lots: 'Lots',
     lotUnits: 'Lot {{lot}}, units {{units}}',
@@ -2274,20 +2291,23 @@ export const en = {
     chooseDistrict: 'Choose a District',
     address: 'Address',
     storage: 'Storage Type',
-    lotCount: 'Lots (1 Tonne Each)',
-    lotCountHint: 'Holds {{kg}} kg: each lot is 10 units of 100 kg.',
-    lotCountText: 'Each lot holds 1 tonne, in 10 units of 100 kg.',
+    lotCount: 'Lots (10 Units Each)',
+    lotCountHint:
+      '{{units}} units in all. How many kg a unit holds depends on the crop: the inspector sets it at each QC.',
+    lotCountText:
+      'Each lot is 10 units, each a fixed floor space. How many kg a unit holds depends on the crop: the inspector sets it at each QC.',
     lotsIntro:
-      'Each lot holds 1 tonne in 10 units of 100 kg. See whose crop each unit holds, by receipt; a part sold moves its units to the buyer’s receipt.',
+      'Each lot is 10 units, each a fixed floor space holding one receipt’s crop: how many kg depends on the crop, set at its QC. See whose crop each unit holds, by receipt; a part sold moves its units to the buyer’s receipt.',
     noLotSites: 'No Warehouse Site to Show',
     lotsSummary:
-      '{{site}}: {{lots}} lots, {{used}} units in use, room for {{freeKg}} kg more.',
+      '{{site}}: {{lots}} lots, {{used}} units in use, {{free}} units free.',
     searchLots:
       'Holder’s Name, Mobile Number or NID, Receipt Number, or Product',
     anyProduct: 'Any Product',
     noLotMatch: 'No Lot Holds What You Searched For',
     lotN: 'Lot {{lot}}',
     unitN: 'Unit {{unit}}',
+    unitKg: '{{kg}} kg',
     unitsUsed: '{{used}} of {{of}} units in use',
     freeUnit: 'Free',
     closeSite: 'Close Site',
@@ -2700,8 +2720,8 @@ export const en = {
     title: 'Collect From {{number}}',
     text: 'Ask {{site}} to hand crop over. Its kilograms are set aside from selling until then.',
     quantity: 'Kilograms to Collect',
-    quantityHint: 'Whole 100 kg units, up to {{free}} kg.',
-    quantityRule: 'Enter whole 100 kg units, up to {{free}} kg.',
+    quantityHint: 'Whole units of {{unit}} kg, up to {{free}} kg.',
+    quantityRule: 'Enter whole units of {{unit}} kg, up to {{free}} kg.',
     someoneElse: 'Someone else will collect it',
     name: 'Their Name',
     nameRule: 'Enter their name.',
@@ -2758,7 +2778,7 @@ export const en = {
       'Ask {{name}} for the gate code. Entering it confirms the hand-over for the holder.',
     handedOverQuantity: 'Kilograms Handed Over',
     partHint:
-      'Whole 100 kg units. Less than asked is fine: the rest stays on the receipt.',
+      'Whole units of {{unit}} kg. Less than asked is fine: the rest stays on the receipt.',
     codeRule: 'Enter the 6-digit code.',
     codeHint: 'The 6 digits the collector was sent.',
     notes: 'What It Went Out On',
@@ -2768,8 +2788,8 @@ export const en = {
     settleText:
       'Record what left the warehouse, after hearing both sides. 0 cancels it: the kilograms stay on the receipt.',
     leftQuantity: 'Kilograms That Left',
-    settleHint: 'Whole 100 kg units; 0 if nothing left.',
-    settleRule: 'Enter whole 100 kg units, from 0 to {{most}} kg.',
+    settleHint: 'Whole units of {{unit}} kg; 0 if nothing left.',
+    settleRule: 'Enter whole units of {{unit}} kg, from 0 to {{most}} kg.',
     settled: 'Settled: {{quantity}} left the receipt.',
     settledNone: 'Settled: cancelled, nothing left.',
     intro: {
@@ -2885,7 +2905,7 @@ export const en = {
       noSites: 'No site is assigned to you yet; an admin assigns one.',
       closed: 'closed',
       receipts: 'Receipts',
-      units: '{{used}} of {{total}} units of 100 kg in use, in {{lots}} lots.',
+      units: '{{used}} of {{total}} units in use, in {{lots}} lots.',
       openLots: 'Open the Lot Register',
     },
     figuresTitle: 'All-Time Figures',

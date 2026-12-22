@@ -15,6 +15,7 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { PersonRefDto } from '../../../common/dto/refs.dto';
 import { ReleaseStatus } from '../releases.enums';
+import { MIN_UNIT_KG } from '../../warehouse/entities/lot-unit.entity';
 
 /** One receipt holds at most this much (a hundred 1-tonne lots), so no request is larger. */
 const MAX_KG = 100_000_000;
@@ -53,11 +54,11 @@ export class RequestReleaseDto {
   @ApiProperty({
     example: 2000,
     description:
-      'Kilograms, whole 100 kg units, out of what is not held for sell orders',
+      'Kilograms, whole units of the receipt (its unitKg), out of what is not held for sell orders',
   })
   @Type(() => Number)
   @IsInt()
-  @Min(100)
+  @Min(MIN_UNIT_KG)
   @Max(MAX_KG)
   quantity: number;
 
@@ -77,11 +78,11 @@ export class HandOverDto {
   @ApiProperty({
     example: 2000,
     description:
-      'Kilograms handed over: whole 100 kg units, at most what was asked for',
+      'Kilograms handed over: whole units of the receipt, at most what was asked for',
   })
   @Type(() => Number)
   @IsInt()
-  @Min(100)
+  @Min(MIN_UNIT_KG)
   @Max(MAX_KG)
   quantity: number;
 
@@ -122,7 +123,7 @@ export class ResolveReleaseDto {
   @ApiProperty({
     example: 1800,
     description:
-      'Kilograms that left the warehouse (whole 100 kg units, at most what was asked for); 0 for none: the request is cancelled',
+      'Kilograms that left the warehouse (whole units of the receipt, at most what was asked for); 0 for none: the request is cancelled',
   })
   @Type(() => Number)
   @IsInt()
@@ -180,6 +181,12 @@ class ReleaseReceiptDto {
 
   @ApiProperty({ description: 'Kilograms the receipt holds now' })
   quantity: number;
+
+  @ApiProperty({
+    example: 75,
+    description: 'Kilograms in one of its units: collected in whole units',
+  })
+  unitKg: number;
 
   @ApiProperty({ example: '2027-04-12' })
   expiresOn: string;

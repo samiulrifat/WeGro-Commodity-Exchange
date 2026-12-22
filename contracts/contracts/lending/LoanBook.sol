@@ -25,7 +25,7 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 /// A seller who owes WeGro a loan (one running here, or one made outside the
 /// exchange) may choose Loan Settlement for a receipt. Accounts then settles
 /// it with the crop: the amount owed and a price per kg decide how many whole
-/// 100 kg units WeGro takes (rounded up); the rest stays the seller's, For
+/// units of the receipt WeGro takes (rounded up); the rest stays the seller's, For
 /// Sale. Crop worth less than the loan is all taken, and what is still owed
 /// is recorded. A loan running here that the crop covers is closed and its
 /// pledged receipt is For Sale again; one it doesn't cover keeps running,
@@ -323,7 +323,7 @@ contract LoanBook is AccessGuarded {
             _inStatus(loanId, LoanStatus.Active);
             if (loan.lenderId != WEGRO || loan.borrower != r.owner) revert NotSellersWeGroLoan(loanId);
         }
-        (uint256 quantity, uint128 stillOwed) = _portion(owed, pricePerKg, r.quantity);
+        (uint256 quantity, uint128 stillOwed) = _portion(owed, pricePerKg, r.quantity, receipts.unitSizeOf(receiptId));
         Settlement storage st = _settlements[settlementId];
         st.receiptId = receiptId;
         st.seller = r.owner;
@@ -345,12 +345,13 @@ contract LoanBook is AccessGuarded {
 
     /// @dev The whole units `owed` needs at `pricePerKg` (rounded up), at most
     /// all `available`; and what the crop leaves owed.
-    function _portion(uint128 owed, uint128 pricePerKg, uint256 available)
+    function _portion(uint128 owed, uint128 pricePerKg, uint256 available, uint256 unit)
         private
-        view
+        pure
         returns (uint256 quantity, uint128 stillOwed)
     {
-        uint256 unit = receipts.UNIT_SIZE();
+        // No such receipt: nothing to take; the receipt book refuses it.
+        if (unit == 0) return (0, owed);
         uint256 unitValue = uint256(pricePerKg) * unit;
         quantity = ((uint256(owed) + unitValue - 1) / unitValue) * unit;
         if (quantity >= available) {

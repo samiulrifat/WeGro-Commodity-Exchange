@@ -549,7 +549,7 @@ export type OrderDto = {
   owner?: PersonRefDto | null;
 };
 export type PlaceBidDto = {
-  /** Kilograms, in whole units of 100 */
+  /** Kilograms: a bid any whole number from 10 (each fill is whole units of the seller's receipt, never more than asked); an ask whole units of its receipt */
   quantity: number;
   /** Taka per the product's price unit: a bid's most, an ask's least */
   price: string;
@@ -558,7 +558,7 @@ export type PlaceBidDto = {
   productCode: string;
 };
 export type PlaceAskDto = {
-  /** Kilograms, in whole units of 100 */
+  /** Kilograms: a bid any whole number from 10 (each fill is whole units of the seller's receipt, never more than asked); an ask whole units of its receipt */
   quantity: number;
   /** Taka per the product's price unit: a bid's most, an ask's least */
   price: string;
@@ -566,7 +566,7 @@ export type PlaceAskDto = {
   endsOn: string;
   /** The receipt whose kilograms are sold */
   receiptId: string;
-  /** The least kilograms to any one buyer, in whole units of 100, at most the quantity; when less is left, a buyer may take all of it */
+  /** The least kilograms to any one buyer, in whole units of the receipt, at most the quantity; when less is left, a buyer may take all of it */
   minQuantity: number;
 };
 export type OrderListStatus = 'open' | 'closed';

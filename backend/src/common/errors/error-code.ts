@@ -367,7 +367,7 @@ export enum ErrorCode {
   RELEASE_NOT_FOUND = 'RELEASE_NOT_FOUND',
   /** This receipt already has an open collection request */
   RELEASE_OPEN = 'RELEASE_OPEN',
-  /** Give whole 100 kg units, at most {available} kg */
+  /** Give whole units of {unit} kg, at most {available} kg */
   RELEASE_QUANTITY_INVALID = 'RELEASE_QUANTITY_INVALID',
   /** This collection request is {status} */
   RELEASE_WRONG_STATUS = 'RELEASE_WRONG_STATUS',
@@ -435,7 +435,7 @@ export enum ErrorCode {
   UNKNOWN_RECORD_TYPE = 'UNKNOWN_RECORD_TYPE',
   /** This kind of content is not accepted */
   UNSUPPORTED_MEDIA_TYPE = 'UNSUPPORTED_MEDIA_TYPE',
-  /** The site has room for only {freeKg} kg more */
+  /** The site has only {freeUnits} units free; this takes {units} */
   WAREHOUSE_FULL = 'WAREHOUSE_FULL',
   /** Only a verified warehouse operator can be assigned */
   WAREHOUSE_OPERATOR_INVALID = 'WAREHOUSE_OPERATOR_INVALID',

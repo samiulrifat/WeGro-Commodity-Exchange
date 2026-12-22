@@ -17,16 +17,15 @@ export function settlementTone(
   }
 }
 
-const UNIT_KG = 100;
-
 /**
  * The kilograms WeGro takes for `owed` at `price` (both in poisha): the
- * whole units it needs, rounded up, at most all of `kg`; what is still
- * owed after. The ledger works it out the same way.
+ * whole units of `unit` kg (the receipt's own size) it needs, rounded up,
+ * at most all of `kg`; what is still owed after. The ledger works it out
+ * the same way.
  */
-export function portion(owed: bigint, price: bigint, kg: number) {
-  const unitValue = price * BigInt(UNIT_KG);
-  const taken = Number((owed + unitValue - 1n) / unitValue) * UNIT_KG;
+export function portion(owed: bigint, price: bigint, kg: number, unit: number) {
+  const unitValue = price * BigInt(unit);
+  const taken = Number((owed + unitValue - 1n) / unitValue) * unit;
   if (taken < kg) return { taken, stillOwed: 0n };
   const worth = BigInt(kg) * price;
   return { taken: kg, stillOwed: worth < owed ? owed - worth : 0n };

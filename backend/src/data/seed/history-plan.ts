@@ -32,7 +32,7 @@ export interface PlannedTrade {
   productCode: string;
   /** Poisha a kg. */
   price: bigint;
-  /** Kilograms: whole 100 kg units. */
+  /** Kilograms: whole units of the product's sample unit size. */
   quantity: number;
 }
 

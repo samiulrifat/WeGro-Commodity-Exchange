@@ -17,16 +17,14 @@ import type { QualityReading } from './entities/warehouse-receipt.entity';
 export interface IntakeValues {
   bagCount: number | null;
   moisturePercent: string | null;
-  storageBay: string | null;
   notes: string | null;
 }
 
-/** Bags, moisture (one decimal place, 0-100), bay and notes in canonical form. */
+/** Bags, moisture (one decimal place, 0-100) and notes in canonical form. */
 export function intakeValues(
   dto: {
     bagCount?: number | null;
     moisturePercent?: unknown;
-    storageBay?: string | null;
     notes?: string | null;
   },
   problems: Problem[],
@@ -48,7 +46,6 @@ export function intakeValues(
   return {
     bagCount: dto.bagCount ?? null,
     moisturePercent: moisture,
-    storageBay: dto.storageBay ?? null,
     notes: dto.notes ?? null,
   };
 }

@@ -186,6 +186,16 @@ export class OrdersService {
       });
     }
     const product = await this.tradableProduct(receipt.productCode ?? '');
+    // Whole units of the receipt, the minimum too.
+    for (const kg of [dto.quantity, dto.minQuantity]) {
+      if (kg % receipt.unitKg !== 0) {
+        throw new UnprocessableEntityException({
+          message: `Kilograms must be whole units of this receipt: multiples of ${receipt.unitKg} kg`,
+          code: ErrorCode.QUANTITY_NOT_WHOLE_UNITS,
+          details: { unit: receipt.unitKg },
+        });
+      }
+    }
     if (dto.minQuantity > dto.quantity) {
       throw new UnprocessableEntityException({
         message: `The least to one buyer must be at most the ${dto.quantity} kg offered`,

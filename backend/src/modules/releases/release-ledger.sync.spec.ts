@@ -59,7 +59,7 @@ describe('ReleaseLedgerSync', () => {
     expect(m.query).toHaveBeenCalledTimes(5);
     expect(m.query).toHaveBeenLastCalledWith(
       expect.stringContaining('DELETE FROM "lot_units"'),
-      [`0x${'ab'.repeat(32)}`, 15],
+      [`0x${'ab'.repeat(32)}`, 1500],
     );
   });
 });

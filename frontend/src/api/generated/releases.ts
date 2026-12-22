@@ -159,6 +159,8 @@ export type ReleaseReceiptDto = {
   id: string;
   /** Kilograms the receipt holds now */
   quantity: number;
+  /** Kilograms in one of its units: collected in whole units */
+  unitKg: number;
   expiresOn: string;
 };
 export type ReleaseProductDto = {
@@ -227,7 +229,7 @@ export type CollectorDto = {
 export type RequestReleaseDto = {
   /** The receipt to collect from */
   receiptId: string;
-  /** Kilograms, whole 100 kg units, out of what is not held for sell orders */
+  /** Kilograms, whole units of the receipt (its unitKg), out of what is not held for sell orders */
   quantity: number;
   /** Someone else who will collect; leave out when the holder collects */
   collector?: CollectorDto | null;
@@ -240,7 +242,7 @@ export type PageMetaDto = {
   totalPages: number;
 };
 export type HandOverDto = {
-  /** Kilograms handed over: whole 100 kg units, at most what was asked for */
+  /** Kilograms handed over: whole units of the receipt, at most what was asked for */
   quantity: number;
   /** The gate code the collector was sent */
   code: string;
@@ -250,7 +252,7 @@ export type DisputeReleaseDto = {
   reason: string;
 };
 export type ResolveReleaseDto = {
-  /** Kilograms that left the warehouse (whole 100 kg units, at most what was asked for); 0 for none: the request is cancelled */
+  /** Kilograms that left the warehouse (whole units of the receipt, at most what was asked for); 0 for none: the request is cancelled */
   quantity: number;
   reason: string;
 };

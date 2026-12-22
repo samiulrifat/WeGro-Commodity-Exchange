@@ -145,6 +145,7 @@ const receipt = (over: object = {}) => ({
   id: `0x${'ab'.repeat(32)}`,
   product: { code: 'MAIZE-BOG', name: 'Maize, Bogura', nameBn: 'ভুট্টা' },
   quantity: 2000,
+  unitKg: 50,
   expiresOn: '2027-03-01',
   expired: false,
   status: 'issued',
@@ -491,10 +492,7 @@ describe('a product’s order book', () => {
       fireEvent.change(within(dialog).getByLabelText('Ends On'), {
         target: { value: '2020-01-01' },
       });
-      await userEvent.type(
-        within(dialog).getByLabelText('Quantity (kg)'),
-        '150',
-      );
+      await userEvent.type(within(dialog).getByLabelText('Quantity (kg)'), '5');
       await userEvent.type(within(dialog).getByLabelText(/^Price per/), '40');
       await place();
       expect(
@@ -504,8 +502,8 @@ describe('a product’s order book', () => {
         within(dialog).getByText(/^From today up to 29 days ahead/),
       ).toBeTruthy();
       expect(
-        within(dialog).getAllByText('In whole units of 100 kg').length,
-      ).toBe(1);
+        within(dialog).getByText('Enter whole kg, at least 10'),
+      ).toBeTruthy();
       expect(sent.some((s) => s.method === 'POST')).toBe(false);
 
       // Filled in well.
@@ -590,9 +588,10 @@ describe('a product’s order book', () => {
       expect(
         within(dialog).getByText('Choose the receipt to sell from'),
       ).toBeTruthy();
+      // Its kilograms wait for the receipt: it sells in its own units.
       expect(
         within(dialog).getByText(
-          'Whole units of 100 kg, no more than the quantity',
+          'Choose the receipt first: it sells in whole units of its own size.',
         ),
       ).toBeTruthy();
 
@@ -601,7 +600,23 @@ describe('a product’s order book', () => {
       );
       const options = await screen.findAllByRole('option');
       expect(options).toHaveLength(1);
+      expect(options[0]!.textContent).toMatch(/2,000 kg in units of 50 kg/);
       await userEvent.click(options[0]!);
+      // The least at once starts at one of its units.
+      expect((min as HTMLInputElement).value).toBe('50');
+      expect(
+        within(dialog).getByText(
+          'In whole units of 50 kg: this receipt’s unit',
+        ),
+      ).toBeTruthy();
+      await userEvent.clear(min);
+      await userEvent.type(min, '75');
+      await place();
+      expect(
+        within(dialog).getByText(
+          'Whole units of 50 kg, no more than the quantity',
+        ),
+      ).toBeTruthy();
       await userEvent.clear(min);
       await userEvent.type(min, '200');
       await place();
@@ -1346,12 +1361,17 @@ describe('trades', () => {
 });
 
 describe('order rules', () => {
-  it('takes whole units of 100 kg only', () => {
-    expect(wholeUnits('100')).toBe(100);
-    expect(wholeUnits(' 2000 ')).toBe(2000);
+  it('takes whole units of the given size only', () => {
+    expect(wholeUnits('100', 100)).toBe(100);
+    expect(wholeUnits(' 2000 ', 100)).toBe(2000);
     for (const bad of ['', '0', '50', '150', '1e3', '-100', '100.0']) {
-      expect(wholeUnits(bad)).toBeNull();
+      expect(wholeUnits(bad, 100)).toBeNull();
     }
+    expect(wholeUnits('490', 70)).toBe(490);
+    expect(wholeUnits('500', 70)).toBeNull();
+    // A bid: any whole kg, at least 10.
+    expect(wholeUnits('17', 1, 10)).toBe(17);
+    expect(wholeUnits('9', 1, 10)).toBeNull();
   });
 
   it('counts days across a month’s end', () => {

@@ -84,6 +84,8 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   // Nothing found: within any limit.
   for (const measure of market.measures)
     await checking.locator(`#reading-${measure}`).fill('0');
+  // The inspector's unit: the crop fills whole units of it.
+  await checking.locator('#qc-unit').fill('50');
   await checking.locator('#qc-quantity').fill(String(KG));
   await check('new quality check dialog', true);
   await checking
@@ -109,7 +111,6 @@ test('deposit, trade and collect: crop from a seller to a buyer and out of the g
   ).toBeVisible();
   const qcNumber = `QC-${qcPage.split('/').pop()!.slice(2, 10).toUpperCase()}`;
   await intake.getByRole('radio', { name: new RegExp(qcNumber) }).check();
-  await intake.locator('#receipt-bay').fill(`E2E ${RUN}`);
   await check('take in crop dialog');
   await intake
     .getByRole('button', { name: 'Take In and Issue Receipt' })

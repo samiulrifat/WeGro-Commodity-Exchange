@@ -109,6 +109,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotAnInspector: HttpStatus.UNPROCESSABLE_ENTITY,
   NotSelfRegistrable: HttpStatus.UNPROCESSABLE_ENTITY,
   NotWholeUnits: HttpStatus.UNPROCESSABLE_ENTITY,
+  InvalidUnitSize: HttpStatus.UNPROCESSABLE_ENTITY,
   ProductNotAtSite: HttpStatus.UNPROCESSABLE_ENTITY,
   NoRoles: HttpStatus.UNPROCESSABLE_ENTITY,
   DuplicateRole: HttpStatus.UNPROCESSABLE_ENTITY,

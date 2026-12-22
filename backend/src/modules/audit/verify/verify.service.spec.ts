@@ -155,6 +155,7 @@ describe('VerifyService', () => {
       productCode: 'MAIZE-BOG',
       produceCode: 'MAIZE',
       quantity: 500,
+      unitKg: 50,
       readings: [{ measure: 'MOISTURE', value: '13.2' }],
       bagCount: null,
       moisturePercent: null,
@@ -175,6 +176,7 @@ describe('VerifyService', () => {
       status: 2n,
       detailsHash: row.detailsHash,
       quantity: 500n,
+      unitSize: 50n,
       owner: uuidToBytes32(FARMER),
       siteId: uuidToBytes32(SITE),
       productId: codeToBytes32('MAIZE-BOG'),
@@ -194,6 +196,10 @@ describe('VerifyService', () => {
     ).resolves.toMatchObject({
       mismatches: ['fingerprint', 'status', 'quantity', 'receiptId'],
     });
+    // Its unit size edited here.
+    await expect(check({ ...row, unitKg: 100 }, ledger)).resolves.toMatchObject(
+      { mismatches: ['fingerprint', 'unitKg'] },
+    );
     await expect(check(row, { status: 0n })).resolves.toMatchObject({
       onLedger: false,
     });
@@ -221,7 +227,7 @@ describe('VerifyService', () => {
       expiresOn: '2027-01-31',
       bagCount: 10,
       moisturePercent: '13.5',
-      storageBay: null,
+      unitKg: 100,
       notes: null,
     };
     const parent = {
@@ -258,6 +264,7 @@ describe('VerifyService', () => {
             productId: codeToBytes32('MAIZE-BOG'),
           }),
         purposeOf: () => Promise.resolve(1n),
+        unitSizeOf: () => Promise.resolve(100n),
       },
     });
     const rows = new Map([[WarehouseReceipt, [parent, child]]]);

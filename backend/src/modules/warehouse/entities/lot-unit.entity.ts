@@ -9,15 +9,21 @@ import {
 } from 'typeorm';
 import { WarehouseReceipt } from './warehouse-receipt.entity';
 
-/** Kilograms in one unit; ten units make a 1-tonne lot. */
-export const UNIT_KG = 100;
+/** A lot is ten units, each a fixed floor space. */
 export const UNITS_PER_LOT = 10;
-/** Every lot, and so every product's lot size: 1 tonne. */
-export const LOT_KG = UNIT_KG * UNITS_PER_LOT;
+/**
+ * Every product's lot size (a fixed field), and a site's nominal capacity
+ * per lot: 1 tonne. What really fits depends on each crop's unit size.
+ */
+export const LOT_KG = 1_000;
+/** The kg a unit may be set to hold at a QC. */
+export const MIN_UNIT_KG = 10;
+export const MAX_UNIT_KG = 200;
 
 /**
- * One filled unit of a warehouse's lot register: 100 kg of one receipt's
- * crop (so one owner, one product) in unit `unit` of lot `lot` at the site.
+ * One filled unit of a warehouse's lot register: one receipt's crop (so one
+ * owner, one product; its receipt's `unitKg` kg) in unit `unit` of lot `lot`
+ * at the site.
  * Free units have no row; a receipt's units are filled when the operator
  * takes its crop in against a QC.
  */

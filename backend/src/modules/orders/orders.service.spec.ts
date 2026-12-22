@@ -89,6 +89,7 @@ function setup(
               status: ReceiptStatus.ISSUED,
               purpose: 'for_sale',
               quantity: 5000,
+              unitKg: 100,
               expiresOn: '2027-05-31',
               productCode: 'MAIZE',
             }
@@ -268,6 +269,7 @@ describe('OrdersService', () => {
         status: ReceiptStatus.ISSUED,
         expiresOn: '2026-12-05',
         quantity: 1000,
+        unitKg: 100,
         productCode: 'MAIZE',
       },
     });
@@ -282,6 +284,27 @@ describe('OrdersService', () => {
       endsOn: '2026-12-05',
     });
     expect(placed).toMatchObject({ side: OrderSide.ASK, receiptId: RECEIPT });
+  });
+
+  it('sells only whole units of the receipt, the least to one buyer too', async () => {
+    const s = setup({
+      receipt: {
+        status: ReceiptStatus.ISSUED,
+        quantity: 700,
+        unitKg: 70,
+        expiresOn: '2027-05-31',
+        productCode: 'MAIZE',
+      },
+    });
+    const refused = {
+      response: { code: 'QUANTITY_NOT_WHOLE_UNITS', details: { unit: 70 } },
+    };
+    await expect(
+      s.service.placeAsk(s.me, { ...ask, quantity: 650, minQuantity: 70 }),
+    ).rejects.toMatchObject(refused);
+    await expect(
+      s.service.placeAsk(s.me, { ...ask, quantity: 700, minQuantity: 100 }),
+    ).rejects.toMatchObject(refused);
   });
 
   it('finds no trade of someone else’s', async () => {

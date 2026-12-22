@@ -35,7 +35,7 @@ import { toPoisha, typedTaka } from '@/lib/money';
 import { useOrdersPlaceAskMutation, useOrdersPlaceBidMutation } from './api';
 import {
   MAX_DAYS,
-  UNIT_KG,
+  MIN_BID_KG,
   addDays,
   useKg,
   useNamed,
@@ -45,8 +45,10 @@ import {
 
 /**
  * A buy or sell order on one product's book. A bid names the kilograms and
- * the price, and holds no money: the buyer pays WeGro for each trade; an ask sells
- * from a receipt the trader holds, with the least it will trade at once.
+ * the price (any kg: each fill is whole units of the seller's receipt, never
+ * more than asked), and holds no money: the buyer pays WeGro for each trade;
+ * an ask sells whole units of a receipt the trader holds, with the least it
+ * will trade at once.
  * Each field is checked here first; the ledger has the last word.
  */
 export function OrderDialog({
@@ -67,10 +69,12 @@ export function OrderDialog({
   const today = todayBd();
   const last = addDays(today, MAX_DAYS);
   const [quantity, setQuantity] = useState('');
-  const [minimum, setMinimum] = useState(String(UNIT_KG));
+  const [minimum, setMinimum] = useState('');
   const [price, setPrice] = useState('');
   const [endsOn, setEndsOn] = useState(today);
   const [receiptId, setReceiptId] = useState('');
+  // The picked receipt's unit size: an ask sells whole units of it.
+  const [unitKg, setUnitKg] = useState<number | null>(null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -78,17 +82,26 @@ export function OrderDialog({
   const [placeAsk] = useOrdersPlaceAskMutation();
   const code = book.product.code;
 
-  const qty = wholeUnits(quantity);
-  const min = wholeUnits(minimum);
+  const qty =
+    side === 'bid'
+      ? wholeUnits(quantity, 1, MIN_BID_KG)
+      : unitKg
+        ? wholeUnits(quantity, unitKg)
+        : null;
+  const min = unitKg ? wholeUnits(minimum, unitKg) : null;
   const typed = typedTaka(price);
   const inLimit =
     typed !== null &&
     toPoisha(typed) > 0n &&
     (!book.low || toPoisha(typed) >= toPoisha(book.low)) &&
     (!book.high || toPoisha(typed) <= toPoisha(book.high));
+  // A sell order's kilograms are checked once its receipt, and so its unit,
+  // is chosen.
+  const sizing = side === 'bid' || unitKg !== null;
   const problems = {
-    quantity: qty === null,
-    minimum: side === 'ask' && (min === null || (qty !== null && min > qty)),
+    quantity: sizing && qty === null,
+    minimum:
+      side === 'ask' && sizing && (min === null || (qty !== null && min > qty)),
     price: !inLimit,
     endsOn:
       !/^\d{4}-\d{2}-\d{2}$/.test(endsOn) || endsOn < today || endsOn > last,
@@ -146,7 +159,12 @@ export function OrderDialog({
               code={code}
               value={receiptId}
               invalid={show('receipt')}
-              onPick={setReceiptId}
+              onPick={(id, unit) => {
+                setReceiptId(id);
+                setUnitKg(unit);
+                // The least at once starts at one unit of it.
+                setMinimum(String(unit));
+              }}
             />
           )}
           <Field data-invalid={show('quantity') || undefined}>
@@ -160,11 +178,29 @@ export function OrderDialog({
               aria-invalid={show('quantity') || undefined}
               onChange={(e) => setQuantity(e.target.value)}
             />
-            {show('quantity') ? (
-              <FieldError>{t('exchange.unitRule', { kg: UNIT_KG })}</FieldError>
+            {side === 'bid' ? (
+              show('quantity') ? (
+                <FieldError>
+                  {t('exchange.bidRule', { kg: MIN_BID_KG })}
+                </FieldError>
+              ) : (
+                <FieldDescription>
+                  {t('exchange.bidHint', { kg: MIN_BID_KG })}
+                </FieldDescription>
+              )
+            ) : unitKg ? (
+              show('quantity') ? (
+                <FieldError>
+                  {t('exchange.unitRule', { kg: unitKg })}
+                </FieldError>
+              ) : (
+                <FieldDescription>
+                  {t('exchange.unitRule', { kg: unitKg })}
+                </FieldDescription>
+              )
             ) : (
               <FieldDescription>
-                {t('exchange.unitRule', { kg: UNIT_KG })}
+                {t('exchange.pickReceiptFirst')}
               </FieldDescription>
             )}
           </Field>
@@ -181,9 +217,15 @@ export function OrderDialog({
                 onChange={(e) => setMinimum(e.target.value)}
               />
               {show('minimum') ? (
-                <FieldError>{t('exchange.minimumRule')}</FieldError>
+                <FieldError>
+                  {t('exchange.minimumRule', { kg: unitKg })}
+                </FieldError>
               ) : (
-                <FieldDescription>{t('exchange.minimumHint')}</FieldDescription>
+                unitKg && (
+                  <FieldDescription>
+                    {t('exchange.minimumHint', { kg: unitKg })}
+                  </FieldDescription>
+                )
               )}
             </Field>
           )}
@@ -266,7 +308,7 @@ function ReceiptPicker({
   code: string;
   value: string;
   invalid: boolean;
-  onPick: (id: string) => void;
+  onPick: (id: string, unitKg: number) => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -284,8 +326,10 @@ function ReceiptPicker({
       label: t('exchange.receiptOption', {
         id: `${r.id.slice(0, 10)}…`,
         kg: kg(r.quantity),
+        unit: kg(r.unitKg),
         ends: fmt.date(r.expiresOn),
       }),
+      unitKg: r.unitKg,
     }));
   return (
     <Field data-invalid={invalid || undefined}>
@@ -298,7 +342,10 @@ function ReceiptPicker({
         <Select
           items={items}
           value={value}
-          onValueChange={(v) => onPick(String(v ?? ''))}
+          onValueChange={(v) => {
+            const picked = items.find((x) => x.value === v);
+            if (picked) onPick(picked.value, picked.unitKg);
+          }}
         >
           <SelectTrigger
             id="order-receipt"

@@ -48,10 +48,10 @@ describe('warehouse fingerprints', () => {
     readings: [{ measure: QualityMeasure.MOISTURE, value: '13.5' }],
     placements: [{ lot: 1, units: [1, 2, 3, 4, 5] }],
     originalQuantity: 5000,
+    unitKg: 100,
     qualityCheckId: `0x${'ef'.repeat(32)}` as string | null,
     bagCount: 100,
     moisturePercent: '13.5',
-    storageBay: 'Bay C-4',
     intakeDate: '2026-10-12',
     notes: null,
   };
@@ -61,6 +61,7 @@ describe('warehouse fingerprints', () => {
     expect(intakeFingerprint({ ...intake })).toBe(h);
     for (const change of [
       { originalQuantity: 5001 },
+      { unitKg: 50 },
       { productCode: 'MAIZE-RNG' },
       { readings: [{ measure: QualityMeasure.MOISTURE, value: '13.6' }] },
       { placements: [{ lot: 2, units: [1, 2, 3, 4, 5] }] },
@@ -83,6 +84,7 @@ describe('warehouse fingerprints', () => {
       productCode: 'MAIZE-BOG',
       produceCode: 'MAIZE',
       quantity: 5000,
+      unitKg: 100,
       readings: intake.readings,
       bagCount: 100,
       moisturePercent: '13.5',
@@ -94,6 +96,7 @@ describe('warehouse fingerprints', () => {
     const h = qcFingerprint(qc);
     for (const change of [
       { quantity: 5100 },
+      { unitKg: 50 },
       { readings: [{ measure: QualityMeasure.MOISTURE, value: '13.6' }] },
       { validUntil: '2026-10-19' },
       { inspectorId: '77777777-2222-4333-8444-555555555556' },
@@ -113,7 +116,6 @@ describe('warehouse fingerprints', () => {
       newExpiresOn: '2027-06-30',
       bagCount: 100,
       moisturePercent: '13.5',
-      storageBay: 'Bay C-4',
       notes: null,
     });
     const site = siteFingerprint({

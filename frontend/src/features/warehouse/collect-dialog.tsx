@@ -28,7 +28,7 @@ import { receiptNumber } from './receipt-utils';
 import { unitsKg } from './release-utils';
 
 /**
- * The holder asks to take crop out: whole 100 kg units of what is free, by
+ * The holder asks to take crop out: whole units of the receipt, of what is free, by
  * themselves or someone they name. The gate code goes to whoever collects.
  */
 export function CollectDialog({
@@ -52,7 +52,7 @@ export function CollectDialog({
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
-  const kg = unitsKg(quantity, free);
+  const kg = unitsKg(quantity, r.unitKg, free);
   const problems = {
     quantity: kg === null,
     name: someoneElse && name.trim().length < 2,
@@ -119,11 +119,17 @@ export function CollectDialog({
             />
             {show('quantity') ? (
               <FieldError>
-                {t('collect.quantityRule', { free: fmt.number(free) })}
+                {t('collect.quantityRule', {
+                  free: fmt.number(free),
+                  unit: fmt.number(r.unitKg),
+                })}
               </FieldError>
             ) : (
               <FieldDescription>
-                {t('collect.quantityHint', { free: fmt.number(free) })}
+                {t('collect.quantityHint', {
+                  free: fmt.number(free),
+                  unit: fmt.number(r.unitKg),
+                })}
               </FieldDescription>
             )}
           </Field>

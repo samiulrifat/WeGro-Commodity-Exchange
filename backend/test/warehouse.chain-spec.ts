@@ -83,6 +83,7 @@ describe('Warehouse (node + database)', () => {
       { measure: 'AFLATOXIN', value: 8 },
     ],
     quantity: 5000,
+    unitKg: 100,
     bagCount: 100,
     moisturePercent: '13.50',
     checkedOn: await day(),
@@ -100,7 +101,6 @@ describe('Warehouse (node + database)', () => {
   /** What the operator records taking the QC's crop in. */
   const intake = async (qualityCheckId: string, over: object = {}) => ({
     qualityCheckId,
-    storageBay: 'Bay C-4',
     intakeDate: await day(),
     expiresOn: await day(180),
     ...over,
@@ -423,7 +423,6 @@ describe('Warehouse (node + database)', () => {
           },
           bagCount: 100,
           moisturePercent: '13.5',
-          storageBay: 'Bay C-4',
         },
         expired: false,
         verifyUrl: `http://localhost:5173/verify/receipt/${receiptA}`,
@@ -504,6 +503,56 @@ describe('Warehouse (node + database)', () => {
           .expect(201)
       ).body.data;
       expect(d.intake.placements).toEqual([{ lot: 6, units: [9, 10] }]);
+    });
+
+    it('takes crop in whole units of the size the inspector set: one unit, one owner', async () => {
+      // 1,500 kg at 70 kg a unit is not whole units; at 75 it is 20.
+      const odd = await as(t.inspector)
+        .post('/quality-checks', await check({ quantity: 1500, unitKg: 70 }))
+        .expect(422);
+      expect(odd.body.details.problems).toEqual([
+        expect.objectContaining({
+          code: 'QUANTITY_NOT_WHOLE_UNITS',
+          details: { unit: 70 },
+        }),
+      ]);
+      for (const unitKg of [9, 201]) {
+        await as(t.inspector)
+          .post('/quality-checks', await check({ quantity: 1800, unitKg }))
+          .expect(400);
+      }
+      const id = await qc({ quantity: 1500, unitKg: 75 });
+      const shown = (
+        await as(t.inspector).get(`/quality-checks/${id}`).expect(200)
+      ).body.data;
+      expect(shown).toMatchObject({ quantity: 1500, unitKg: 75, units: 20 });
+      const r = (
+        await as(t.warehouse)
+          .post('/warehouse-receipts', await intake(id))
+          .expect(201)
+      ).body.data;
+      expect(r.unitKg).toBe(75);
+      const units = (r.intake.placements as Array<{ units: number[] }>).flatMap(
+        (p) => p.units,
+      );
+      expect(units).toHaveLength(20);
+      // Each of its units in the lot register holds 75 kg of it.
+      const lots = (
+        await as(t.warehouse)
+          .get(`/warehouse-sites/${siteId}/lots?limit=100`)
+          .expect(200)
+      ).body.data as Array<{
+        units: Array<{ receiptId: string; kg: number }>;
+      }>;
+      const held = lots
+        .flatMap((l) => l.units)
+        .filter((u) => u.receiptId === r.id);
+      expect(held).toHaveLength(20);
+      expect(new Set(held.map((u) => u.kg))).toEqual(new Set([75]));
+      expect(
+        (await http.get(`/api/verify/receipts/${r.id}`).expect(200)).body.data
+          .genuine,
+      ).toBe(true);
     });
 
     it('refuses bad details and readings, anyone but a seller, and anyone but the site’s staff', async () => {

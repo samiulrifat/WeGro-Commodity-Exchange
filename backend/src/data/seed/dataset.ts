@@ -96,7 +96,7 @@ const LAST = [
 const DISTRICTS = ['BOGURA', 'RANGPUR', 'DINAJPUR', 'RAJSHAHI', 'NAOGAON'];
 
 /**
- * Each story's product, crop, kilograms (whole 100 kg units) and warehouse
+ * Each story's product, crop, kilograms (whole units: see the seeder's UNIT_KG) and warehouse
  * (0 Bogura, 1 Rangpur). Deposits that are not whole lots share lots: at
  * Bogura the paddy fills lots 1-4 and 3 units of lot 5, whose other 7
  * units take maize: two depositors' crop, and two products, in one lot.

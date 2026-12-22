@@ -77,6 +77,8 @@ const qc = (over: Partial<QualityCheckDto> = {}): QualityCheckDto => ({
     nameBn: 'আলু, বগুড়া',
   },
   quantity: 2000,
+  unitKg: 100,
+  units: 20,
   readings: [
     { measure: 'MOISTURE', value: '13.5' },
     { measure: 'AFLATOXIN', value: '8' },
@@ -241,7 +243,8 @@ describe('issuing a QC', () => {
     for (const m of [
       'Find the seller by their mobile number.',
       'Choose the product.',
-      'Enter a multiple of 100 kg, at least 100.',
+      'Enter whole kg, from 10 to 200.',
+      'Enter the weight in kg.',
       'Enter a whole number of bags, or leave it empty.',
       'Choose a day in the last week, not in the future.',
     ])
@@ -307,7 +310,32 @@ describe('issuing a QC', () => {
     await userEvent.clear(moist);
     await userEvent.type(moist, '১৩.৫');
 
-    await userEvent.type(within(dialog).getByLabelText(/^Weight/), '২০০০');
+    // The inspector sets the kg in one unit; the weight must fill whole units.
+    const perUnit = within(dialog).getByLabelText('Kg per Unit');
+    const weight = within(dialog).getByLabelText(/^Weight/);
+    await userEvent.type(perUnit, '75');
+    await userEvent.type(weight, '২০০০');
+    expect(
+      within(dialog).getByText('Enter whole units of 75 kg, e.g. 1,950 kg.'),
+    ).toBeTruthy();
+    await userEvent.clear(perUnit);
+    await userEvent.type(perUnit, '10');
+    await userEvent.clear(weight);
+    await userEvent.type(weight, '2500');
+    expect(
+      within(dialog).getByText(
+        /^250 units of 10 kg\. Bogura Central has only 242 units free/,
+      ),
+    ).toBeTruthy();
+    await userEvent.clear(perUnit);
+    await userEvent.type(perUnit, '৫০');
+    await userEvent.clear(weight);
+    await userEvent.type(weight, '২০০০');
+    expect(
+      within(dialog).getByText(
+        '40 units of 50 kg. 242 units free at Bogura Central.',
+      ),
+    ).toBeTruthy();
     await userEvent.clear(within(dialog).getByLabelText('Bags'));
     await userEvent.type(within(dialog).getByLabelText('Bags'), '40');
     await userEvent.type(within(dialog).getByLabelText('Notes'), ' Dry ');
@@ -332,6 +360,7 @@ describe('issuing a QC', () => {
         { measure: 'AFLATOXIN', value: '8' },
       ],
       quantity: 2000,
+      unitKg: 50,
       checkedOn: todayBd(),
       bagCount: 40,
       notes: 'Dry',

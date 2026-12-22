@@ -10,19 +10,18 @@ import {
   Max,
   MaxLength,
   Min,
-  IsDivisibleBy,
 } from 'class-validator';
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { NamedCodeDto, PersonRefDto } from '../../../common/dto/refs.dto';
 import { SEARCH_MAX_LENGTH } from '../../users/person-search';
 import {
-  ORDER_UNIT_KG,
   OrderSide,
   OrderStatus,
   PriceRange,
   StopReason,
   TradeStatus,
 } from '../orders.enums';
+import { MIN_UNIT_KG } from '../../warehouse/entities/lot-unit.entity';
 
 const TAKA = /^(0|[1-9]\d{0,13})(\.\d{1,2})?$/;
 const PRODUCT_CODE = /^[A-Z0-9_-]{1,31}$/;
@@ -34,13 +33,12 @@ const MAX_KG = 999_999_900;
 class OrderTermsDto {
   @ApiProperty({
     example: 1000,
-    description: `Kilograms, in whole units of ${ORDER_UNIT_KG}`,
+    description: `Kilograms: a bid any whole number from ${MIN_UNIT_KG} (each fill is whole units of the seller's receipt, never more than asked); an ask whole units of its receipt`,
   })
   @Type(() => Number)
   @IsInt()
-  @Min(ORDER_UNIT_KG)
+  @Min(MIN_UNIT_KG)
   @Max(MAX_KG)
-  @IsDivisibleBy(ORDER_UNIT_KG)
   quantity: number;
 
   @ApiProperty({
@@ -73,13 +71,13 @@ export class PlaceAskDto extends OrderTermsDto {
 
   @ApiProperty({
     example: 500,
-    description: `The least kilograms to any one buyer, in whole units of ${ORDER_UNIT_KG}, at most the quantity; when less is left, a buyer may take all of it`,
+    description:
+      'The least kilograms to any one buyer, in whole units of the receipt, at most the quantity; when less is left, a buyer may take all of it',
   })
   @Type(() => Number)
   @IsInt()
-  @Min(ORDER_UNIT_KG)
+  @Min(MIN_UNIT_KG)
   @Max(MAX_KG)
-  @IsDivisibleBy(ORDER_UNIT_KG)
   minQuantity: number;
 }
 

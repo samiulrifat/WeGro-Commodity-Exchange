@@ -479,7 +479,7 @@ function SiteForm({
               <FieldDescription>
                 {lotCount && !Number.isNaN(lotCount)
                   ? t('warehouse.lotCountHint', {
-                      kg: fmt.number(lotCount * 1000),
+                      units: fmt.number(lotCount * 10),
                     })
                   : t('warehouse.lotCountText')}
               </FieldDescription>

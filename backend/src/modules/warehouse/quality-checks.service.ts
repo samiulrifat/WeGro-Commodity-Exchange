@@ -32,7 +32,6 @@ import type {
   ListQualityChecksQueryDto,
   QualityCheckDto,
 } from './dto/quality-check.dto';
-import { UNIT_KG } from './entities/lot-unit.entity';
 import { QcStatus, QualityCheck } from './entities/quality-check.entity';
 import { WarehouseInspector } from './entities/warehouse-inspector.entity';
 import { WarehouseOperator } from './entities/warehouse-operator.entity';
@@ -87,7 +86,7 @@ export class QualityChecksService {
 
   /**
    * An inspector of the site checks the crop and issues its QC: a standard
-   * product of that site, the weight in whole 100 kg units, and a reading
+   * product of that site, the kg one unit holds and the weight in whole units of it, and a reading
    * within each of the product's limits (crop that fails gets no QC). It can
    * be taken in until the sixth day after the check.
    */
@@ -150,12 +149,13 @@ export class QualityChecksService {
         ),
       );
     }
-    if (dto.quantity % UNIT_KG !== 0) {
+    // Whole units only: no unit is ever part full.
+    if (dto.quantity % dto.unitKg !== 0) {
       problems.push(
         problem(
           ErrorCode.QUANTITY_NOT_WHOLE_UNITS,
-          `The quantity must be a multiple of ${UNIT_KG} kg`,
-          { unit: UNIT_KG },
+          `The quantity must be a multiple of ${dto.unitKg} kg (one unit)`,
+          { unit: dto.unitKg },
         ),
       );
     }
@@ -170,6 +170,7 @@ export class QualityChecksService {
       productCode: product.code,
       produceCode: product.produceCode,
       quantity: dto.quantity,
+      unitKg: dto.unitKg,
       readings,
       bagCount: values.bagCount,
       moisturePercent: values.moisturePercent,
@@ -190,6 +191,7 @@ export class QualityChecksService {
           uuidToBytes32(row.sellerId),
           codeToBytes32(row.productCode),
           row.quantity,
+          row.unitKg,
           // Through the whole of its last day.
           bdDayEnd(validUntil) - 1,
           row.detailsHash,
@@ -384,6 +386,8 @@ export class QualityChecksService {
           nameBn: product?.nameBn ?? r.productCode,
         },
         quantity: r.quantity,
+        unitKg: r.unitKg,
+        units: r.quantity / r.unitKg,
         readings: r.readings,
         bagCount: r.bagCount,
         moisturePercent: r.moisturePercent,
@@ -430,6 +434,7 @@ export function qcFingerprint(
     | 'productCode'
     | 'produceCode'
     | 'quantity'
+    | 'unitKg'
     | 'readings'
     | 'bagCount'
     | 'moisturePercent'
@@ -447,6 +452,7 @@ export function qcFingerprint(
     productCode: c.productCode,
     produceCode: c.produceCode,
     quantity: c.quantity,
+    unitKg: c.unitKg,
     readings: c.readings,
     bagCount: c.bagCount,
     moisturePercent: c.moisturePercent,

@@ -46,6 +46,10 @@ export interface LotPlacement {
   `"status" IN ('submitted', 'issued', 'collected', 'sold_out')`,
 )
 @Check(
+  'ck_warehouse_receipts_units',
+  `"unit_kg" BETWEEN 10 AND 200 AND "quantity" % "unit_kg" = 0`,
+)
+@Check(
   'ck_warehouse_receipts_quantity',
   `"quantity" >= 0 AND "quantity" <= "original_quantity" AND ("quantity" > 0 OR "status" IN ('sold_out', 'collected'))`,
 )
@@ -86,9 +90,17 @@ export class WarehouseReceipt {
   @Column({ type: 'jsonb', default: () => `'[]'` })
   placements: LotPlacement[];
 
-  /** Still held under this receipt (whole units of the produce). */
+  /** Still held under this receipt, in kg: whole units of `unitKg`. */
   @Column({ type: 'bigint', transformer: numericBigintTransformer })
   quantity: number;
+
+  /**
+   * Kg one warehouse unit of this crop holds, as the inspector decided at
+   * the QC; its parts keep it. All of it is sold, collected and settled in
+   * whole units of it, and each unit of the lot register holds this much.
+   */
+  @Column({ type: 'int' })
+  unitKg: number;
 
   @Column({ type: 'bigint', transformer: numericBigintTransformer })
   originalQuantity: number;
@@ -138,9 +150,6 @@ export class WarehouseReceipt {
   /** One decimal place, e.g. "13.5". */
   @Column({ type: 'numeric', precision: 4, scale: 1, nullable: true })
   moisturePercent: string | null;
-
-  @Column({ type: 'varchar', length: 40, nullable: true })
-  storageBay: string | null;
 
   @Column({ type: 'date' })
   intakeDate: string;

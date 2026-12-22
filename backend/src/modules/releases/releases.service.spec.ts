@@ -86,6 +86,7 @@ function setup(
     status: 'issued',
     purpose: 'for_sale',
     quantity: 1000,
+    unitKg: 100,
     produceCode: 'MAIZE',
     productCode:
       over.productCode === undefined ? 'MAIZE-BOG' : over.productCode,
@@ -93,6 +94,7 @@ function setup(
   };
   const receipts = fakeRepo({
     findOneBy: jest.fn(() => Promise.resolve(receipt)),
+    findOne: jest.fn(() => Promise.resolve(receipt)),
     findOneByOrFail: jest.fn(() => Promise.resolve(receipt)),
     findBy: jest.fn(() => Promise.resolve([receipt])),
   });

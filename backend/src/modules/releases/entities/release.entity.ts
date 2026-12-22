@@ -70,7 +70,7 @@ export class Release {
   @JoinColumn({ name: 'holder_id' })
   holder?: User;
 
-  /** Kilograms asked for, whole 100 kg units. */
+  /** Kilograms asked for, whole units of the receipt. */
   @Column({ type: 'int' })
   quantity: number;
 

@@ -18,6 +18,7 @@ import {
 import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { ProduceRefDto } from '../../../common/dto/refs.dto';
 import { CODE_PATTERN } from '../../catalog/catalog.enums';
+import { MAX_UNIT_KG, MIN_UNIT_KG } from '../entities/lot-unit.entity';
 import { QcStatus } from '../entities/quality-check.entity';
 import {
   NamedDto,
@@ -67,13 +68,26 @@ export class IssueQualityCheckDto {
   produceCode?: string;
 
   @ApiProperty({
-    example: 5300,
-    description: 'Kilograms weighed, a multiple of 100 (one warehouse unit)',
+    example: 5250,
+    description:
+      'Kilograms taken in: a whole number of units of unitKg (any extra goes back to the seller)',
   })
   @IsInt()
   @Min(1)
   @Max(1_000_000_000_000)
   quantity: number;
+
+  @ApiProperty({
+    example: 75,
+    minimum: MIN_UNIT_KG,
+    maximum: MAX_UNIT_KG,
+    description:
+      'Kilograms of this crop one warehouse unit (a fixed floor space) holds, as the inspector decides. The receipt is sold, collected and settled in whole units of it.',
+  })
+  @IsInt()
+  @Min(MIN_UNIT_KG)
+  @Max(MAX_UNIT_KG)
+  unitKg: number;
 
   @ApiProperty({
     type: [QualityReadingDto],
@@ -161,6 +175,12 @@ export class QualityCheckDto {
 
   @ApiProperty({ description: 'Kilograms weighed' })
   quantity: number;
+
+  @ApiProperty({ description: 'Kilograms one warehouse unit holds' })
+  unitKg: number;
+
+  @ApiProperty({ description: 'Warehouse units it takes: quantity ÷ unitKg' })
+  units: number;
 
   @ApiProperty({ type: [ReadingViewDto] })
   readings: ReadingViewDto[];

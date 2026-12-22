@@ -104,10 +104,22 @@ contract LoanBookTest is Test {
 
     /// `owner`'s tonne of maize, checked, taken in and chosen for `purpose`.
     function _receipt(bytes32 owner, address account, bytes32 id, WarehouseReceipt.Purpose purpose) internal {
+        _receiptIn(owner, account, id, purpose, 1_000, 100);
+    }
+
+    /// The same, `kg` of it in warehouse units of `unitSize` kg.
+    function _receiptIn(
+        bytes32 owner,
+        address account,
+        bytes32 id,
+        WarehouseReceipt.Purpose purpose,
+        uint256 kg,
+        uint256 unitSize
+    ) internal {
         bytes32 qc = keccak256(abi.encode("QC", id));
         vm.prank(nasrin);
         receipts.issueQualityCheck(
-            qc, BOGURA, owner, MAIZE, 1_000, uint64(block.timestamp + 7 days), keccak256("qc")
+            qc, BOGURA, owner, MAIZE, kg, unitSize, uint64(block.timestamp + 7 days), keccak256("qc")
         );
         vm.prank(habib);
         receipts.recordIntake(id, qc, uint64(block.timestamp + 180 days), keccak256("intake"));
@@ -572,6 +584,20 @@ contract LoanBookTest is Test {
         assertFalse(receipts.pledged(R1));
         assertEq(receipts.getReceipt(R1).owner, KARIM);
         assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
+    }
+
+    function test_SettlementTakesWholeUnitsOfTheReceiptsOwnSize() public {
+        // 1,050 kg in 75 kg units.
+        _receiptIn(KARIM, karim, R1, WarehouseReceipt.Purpose.LoanSettlement, 1_050, 75);
+        // 10,000 taka at 75 x 30 = 2,250 a unit: 4.44 units, so 5 (375 kg) are taken.
+        vm.prank(asha);
+        loans.settleWithCrop(S1, R1, bytes32(0), 10_000_00, PRICE, SETTLED);
+        LoanBook.Settlement memory st = loans.getSettlement(S1);
+        assertEq(st.quantityTaken, 375);
+        assertEq(st.stillOwed, 0);
+        assertEq(receipts.getReceipt(st.takenReceiptId).quantity, 375);
+        assertEq(receipts.unitSizeOf(st.takenReceiptId), 75);
+        assertEq(receipts.getReceipt(R1).quantity, 675);
     }
 
     function test_CropShortOfARunningLoanLeavesItRunningUntilTheRestIsSettled() public {
