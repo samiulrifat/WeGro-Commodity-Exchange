@@ -17,6 +17,7 @@ const TITLES: Readonly<Record<string, string>> = {
   RoleRevoked: 'Role revoked',
   RoleAdminChanged: 'Role administrator changed',
   LinkedContractSet: 'Linked contract changed',
+  LenderDeskSet: 'Lender desk linked',
   // WarehouseReceipt
   SiteRegistered: 'Warehouse site registered',
   SiteUpdated: 'Warehouse site details changed',

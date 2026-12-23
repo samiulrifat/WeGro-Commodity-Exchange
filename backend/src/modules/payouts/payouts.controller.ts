@@ -92,7 +92,8 @@ export class PayoutsController {
   }
 
   @Get('trades/:id/payout')
-  @Roles(Role.SELLER, ...PAYOUT_STAFF)
+  // A bank's staff too: what is due to their bank for the crop it sold.
+  @Roles(Role.SELLER, Role.LENDER, ...PAYOUT_STAFF)
   @ApiOkResponse({ type: PayoutDto })
   forTrade(
     @CurrentUser() actor: AuthUser,

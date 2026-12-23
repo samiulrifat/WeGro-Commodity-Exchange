@@ -38,12 +38,22 @@ const TABS: ReceiptTab[] = [
   'sold_out',
 ];
 
+/** A lender's own section: only the receipts it holds. */
+const LENDER_TABS: ReceiptTab[] = ['all', 'issued', 'collected', 'sold_out'];
+
 /**
  * Warehouse receipts as cards: what is stored, for whom, where, until when.
  * Tabs by status and those due a re-check; searched by the owner or the
- * printed receipt number.
+ * printed receipt number. With `lender`, a lender's own section: only the
+ * crop it holds (WeGro's from loan settlements, a bank's from defaults).
  */
-export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
+export function ReceiptsList({
+  search,
+  lender = false,
+}: {
+  search: ReceiptListSearch;
+  lender?: boolean;
+}) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const user = useAppSelector((s) => s.session.user!);
@@ -57,6 +67,7 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
     page,
     limit: PAGE_SIZE,
     q: search.q,
+    ...(lender && { lenderHeld: 'true' as const }),
     ...(tab === 'expiring'
       ? { expiresBy: dayAfter(EXPIRING_DAYS) }
       : tab === 'to-choose'
@@ -68,19 +79,27 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
             : {}),
   };
   const query = useWarehouseListQuery(arg);
-  const path = '/warehouse';
+  const path = lender ? '/warehouse/lender-receipts' : '/warehouse';
   const set = (patch: Partial<ReceiptListSearch>) =>
     void navigate({
       to: path,
       search: { ...search, ...patch, page: undefined },
     });
   const meta = query.data?.meta;
-  const intro = t(`warehouse.intro.${introKey(user)}`);
+  // A bank's staff see their bank's; the office WeGro's.
+  const bank = role === 'lender';
+  const intro = lender
+    ? t(bank ? 'warehouse.intro.bankHeld' : 'warehouse.intro.wegroHeld')
+    : t(`warehouse.intro.${introKey(user)}`);
 
   return (
     <div className="grid gap-6">
       <PageHeader
-        title={t('nav.sub.allReceipts')}
+        title={
+          lender
+            ? t(bank ? 'nav.sub.bankReceipts' : 'nav.sub.wegroReceipts')
+            : t('nav.sub.allReceipts')
+        }
         description={intro}
         actions={
           role === 'warehouse' && (
@@ -95,23 +114,25 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
         aria-label={t('warehouse.tabs')}
         className="-mx-4 flex gap-2 overflow-x-auto px-4 pb-1"
       >
-        {TABS.filter((x) => x !== 'to-choose' || trader).map((x) => (
-          <button
-            key={x}
-            type="button"
-            role="tab"
-            aria-selected={tab === x}
-            onClick={() => set({ tab: x === 'all' ? undefined : x })}
-            className={cn(
-              'min-h-11 shrink-0 rounded-full border px-5 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
-              tab === x
-                ? 'border-ink bg-ink text-white'
-                : 'bg-card hover:bg-muted',
-            )}
-          >
-            {t(`warehouse.tab.${x}`)}
-          </button>
-        ))}
+        {(lender ? LENDER_TABS : TABS)
+          .filter((x) => x !== 'to-choose' || trader)
+          .map((x) => (
+            <button
+              key={x}
+              type="button"
+              role="tab"
+              aria-selected={tab === x}
+              onClick={() => set({ tab: x === 'all' ? undefined : x })}
+              className={cn(
+                'min-h-11 shrink-0 rounded-full border px-5 text-sm font-semibold whitespace-nowrap outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
+                tab === x
+                  ? 'border-ink bg-ink text-white'
+                  : 'bg-card hover:bg-muted',
+              )}
+            >
+              {t(`warehouse.tab.${x}`)}
+            </button>
+          ))}
       </div>
       <SearchBox
         className="lg:max-w-xl"
@@ -129,7 +150,13 @@ export function ReceiptsList({ search }: { search: ReceiptListSearch }) {
       {query.data && query.data.data.length === 0 && (
         <EmptyState
           icon={Warehouse}
-          title={search.q ? t('warehouse.noMatch') : t('warehouse.none')}
+          title={
+            search.q
+              ? t('warehouse.noMatch')
+              : lender
+                ? t('warehouse.noneHeld')
+                : t('warehouse.none')
+          }
           description={search.q ? t('search.noMatchHint') : undefined}
         />
       )}
@@ -200,7 +227,11 @@ export function ReceiptCard({ receipt: r }: { receipt: ReceiptDto }) {
         </div>
       </div>
       <p className="truncate text-sm">
-        <span className="font-medium">{r.owner.name}</span>
+        <span className="font-medium" translate="no">
+          {r.owner.kind === 'lender' && i18n.resolvedLanguage === 'bn'
+            ? (r.owner.nameBn ?? r.owner.name)
+            : r.owner.name}
+        </span>
       </p>
       <p className="text-sm text-muted-foreground">
         {r.site.name} ·{' '}

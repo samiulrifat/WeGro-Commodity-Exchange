@@ -1,3 +1,5 @@
+import { Lender, WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
+import { lenderSeenBy } from '../lenders/lender-side';
 import { createHmac } from 'node:crypto';
 import {
   ConflictException,
@@ -141,6 +143,8 @@ export class PayoutsService {
     const qb = this.trades
       .createQueryBuilder('t')
       .where('t.status = :paid', { paid: TradeStatus.PAID })
+      // WeGro selling its own crop pays nobody out: the money is WeGro's.
+      .andWhere('t.seller_id <> :wegro', { wegro: WEGRO_LENDER_ID })
       .andWhere(
         q.tab === 'paid'
           ? 't.paid_out_at IS NOT NULL'
@@ -327,7 +331,10 @@ export class PayoutsService {
     const trade = await this.trades.findOneBy({ id: tradeId });
     if (
       !trade ||
-      (!SEES_PAYOUTS.has(actor.role) && trade.sellerId !== actor.id)
+      trade.sellerId === WEGRO_LENDER_ID ||
+      (!SEES_PAYOUTS.has(actor.role) &&
+        trade.sellerId !== actor.id &&
+        trade.sellerId !== (await lenderSeenBy(this.trades.manager, actor)))
     ) {
       throw new NotFoundException({
         message: 'Trade not found',
@@ -380,6 +387,12 @@ export class PayoutsService {
       ...rows.flatMap((r) => [r.sellerId, r.paidOutById ?? r.sellerId]),
       ...costs.map((c) => c.addedById),
     ]);
+    // A partner bank selling crop it claimed: named as the bank.
+    const banks = await this.trades.manager.find(Lender, {
+      where: { id: In([...new Set(rows.map((r) => r.sellerId))]) },
+      select: { id: true, name: true },
+    });
+    for (const b of banks) names.set(b.id, b.name);
     const productOf = new Map(products.map((p) => [p.code, p]));
     const office = SEES_PAYOUTS.has(actor.role);
     return Promise.all(

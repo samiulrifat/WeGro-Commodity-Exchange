@@ -9,6 +9,7 @@ import {
   uniqueViolation,
 } from '../../../test/support/unit';
 import { WarehouseSite } from '../warehouse/entities/warehouse-site.entity';
+import { WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
 import { Language } from '../users/language';
 import { ReleasesService } from './releases.service';
 import { ReleaseStatus } from './releases.enums';
@@ -32,6 +33,10 @@ function setup(
     language?: Language | null;
     productCode?: string | null;
     smsFails?: boolean;
+    /** Who holds the receipt: the seller by default. */
+    owner?: string;
+    /** People's key indexes; 7 for anyone not named. */
+    keys?: Record<string, number>;
   } = {},
 ) {
   const me = actor(Role.SELLER);
@@ -72,6 +77,7 @@ function setup(
   const product = { code: 'MAIZE-BOG', name: 'Maize', nameBn: 'ভুট্টা' };
   Object.assign(releases, {
     manager: {
+      find: jest.fn(() => Promise.resolve([])),
       findOneByOrFail: jest.fn(() => Promise.resolve(site)),
       findOneBy: jest.fn(() => Promise.resolve(product)),
       findBy: jest.fn((entity: unknown) =>
@@ -81,7 +87,7 @@ function setup(
   });
   const receipt = {
     id: RECEIPT,
-    ownerId: me.id,
+    ownerId: over.owner ?? me.id,
     siteId: SITE,
     status: 'issued',
     purpose: 'for_sale',
@@ -109,7 +115,7 @@ function setup(
     findOneByOrFail: jest.fn(({ id }: { id: string }) =>
       Promise.resolve({
         id,
-        keyIndex: 7,
+        keyIndex: over.keys?.[id] ?? 7,
         language: over.language === undefined ? null : over.language,
       }),
     ),
@@ -241,6 +247,48 @@ describe('ReleasesService', () => {
     expect(s.chain.methods().slice(before)).toEqual(['confirmRelease']);
     expect(s.chain.sent.at(-1)!.signer).toBe(7); // the holder's key
     expect(done.status).toBe('closed');
+  });
+
+  it('lets who acts for a lender collect its crop, always by someone named', async () => {
+    const admin = actor(Role.ADMIN);
+    const s = setup({
+      owner: WEGRO_LENDER_ID,
+      keys: { [admin.id]: 42 },
+    });
+    const ask = { receiptId: RECEIPT, quantity: 400 };
+    // Not the trader's, nor Accounts' to collect.
+    await expect(s.service.request(s.me, ask)).rejects.toMatchObject({
+      response: { code: 'RECEIPT_NOT_FOUND' },
+    });
+    await expect(
+      s.service.request(actor(Role.ACCOUNTS), ask),
+    ).rejects.toMatchObject({ response: { code: 'RECEIPT_NOT_FOUND' } });
+    // A lender sends nobody itself: who collects is named.
+    await expect(s.service.request(admin, ask)).rejects.toMatchObject({
+      response: { code: 'COLLECTOR_REQUIRED' },
+    });
+    const r = await s.service.request(admin, {
+      ...ask,
+      collector: { name: 'Jamal Uddin', phone: '01711000000' },
+    });
+    expect(s.rows.get(r.id)).toMatchObject({
+      holderId: WEGRO_LENDER_ID,
+      requestedById: admin.id,
+    });
+    expect(s.chain.sent.at(-1)).toMatchObject({
+      method: 'requestRelease',
+      signer: admin.keyIndex,
+    });
+    // The hand-over is confirmed with the key of who asked.
+    await s.service.handOver(s.operator, r.id, {
+      quantity: 400,
+      code: r.code!,
+      notes: null,
+    } as never);
+    expect(s.chain.sent.at(-1)).toMatchObject({
+      method: 'confirmRelease',
+      signer: 42,
+    });
   });
 
   it('takes a dispute reason back if the ledger refuses it', async () => {

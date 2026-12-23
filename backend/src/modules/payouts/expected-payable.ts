@@ -40,7 +40,9 @@ export async function workOutExpected(
   }> = await m.query(
     `SELECT r."quantity", p."price_unit_size" AS unit_size,
             a.paid_total, a.paid_kg, pm."traded", pm."last_price", pm."opening_price",
-            (SELECT "commission_bps" FROM "exchange_settings" WHERE "id" = 1) AS commission_bps
+            -- WeGro selling its own crop takes no commission from itself.
+            CASE WHEN r."owner_id" = '00000000-0000-4000-8000-000000000001' THEN 0
+                 ELSE (SELECT "commission_bps" FROM "exchange_settings" WHERE "id" = 1) END AS commission_bps
        FROM "warehouse_receipts" r
        JOIN "products" p ON p."code" = r."product_code"
        LEFT JOIN "product_markets" pm ON pm."product_code" = r."product_code"

@@ -253,6 +253,15 @@ export class ListReceiptsQueryDto extends PaginationQueryDto {
   @IsOptional()
   @IsIn(['true'])
   recheckPending?: 'true';
+
+  @ApiPropertyOptional({
+    enum: ['true'],
+    description:
+      'Only the receipts held by the lender the caller acts for (or, for an auditor, WeGro’s)',
+  })
+  @IsOptional()
+  @IsIn(['true'])
+  lenderHeld?: 'true';
   @ApiPropertyOptional({
     example: '2026-11-05',
     description:
@@ -336,16 +345,20 @@ export class SiteDto {
 
 export class OwnerDto {
   @ApiProperty({
-    enum: ['seller', 'buyer'],
-    description: 'The depositing seller, or a buyer of a part',
+    enum: ['seller', 'buyer', 'lender'],
+    description:
+      'The depositing seller, a buyer of a part, or a lender holding its own crop (WeGro from a loan settlement, a bank from a default)',
   })
-  kind: 'seller' | 'buyer';
+  kind: 'seller' | 'buyer' | 'lender';
 
   @ApiProperty({ format: 'uuid' })
   id: string;
 
   @ApiProperty()
   name: string;
+
+  @ApiPropertyOptional({ description: 'A lender’s Bengali name' })
+  nameBn?: string;
 }
 
 export class ReadingViewDto {
@@ -644,6 +657,12 @@ export class ReceiptDetailDto extends ReceiptDto {
 
   @ApiProperty({ type: [String], description: 'Receipts split off to buyers' })
   children: string[];
+
+  @ApiProperty({
+    description:
+      'The caller holds it, or acts for the lender holding it: may sell and collect it',
+  })
+  actsForHolder: boolean;
 }
 
 /** What anyone scanning a receipt QR sees. Never the owner. */

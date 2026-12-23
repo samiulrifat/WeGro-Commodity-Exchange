@@ -10,6 +10,7 @@ import {
   Role,
 } from '../../../test/support/unit';
 import { uuidToBytes32 } from '../../blockchain/utils/ids';
+import { WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
 import { ReceiptStatus } from '../warehouse/warehouse.enums';
 import { OrderSide, OrderStatus } from './orders.enums';
 import { OrdersService } from './orders.service';
@@ -305,6 +306,62 @@ describe('OrdersService', () => {
     await expect(
       s.service.placeAsk(s.me, { ...ask, quantity: 700, minQuantity: 100 }),
     ).rejects.toMatchObject(refused);
+  });
+
+  it('lets who acts for a lender sell its crop, the order the lender’s', async () => {
+    const wegros = {
+      status: ReceiptStatus.ISSUED,
+      ownerId: WEGRO_LENDER_ID,
+      quantity: 400,
+      unitKg: 100,
+      expiresOn: '2027-05-31',
+      productCode: 'MAIZE',
+    };
+    const s = setup({ receipt: wegros });
+    // An admin is no trader, but acts for WeGro.
+    const admin = actor(Role.ADMIN);
+    const placed = await s.service.placeAsk(admin, { ...ask, quantity: 400 });
+    expect(placed).toMatchObject({ side: OrderSide.ASK, receiptId: RECEIPT });
+    expect([...s.rows.values()][0]).toMatchObject({
+      participantId: WEGRO_LENDER_ID,
+    });
+    // Sent from the admin's own key.
+    expect(s.tx.sent[0]).toMatchObject({
+      method: 'placeAsk',
+      signer: admin.keyIndex,
+    });
+    // Accounts acts for no lender, and is no trader either.
+    await expect(
+      setup({ receipt: wegros, roles: [Role.ACCOUNTS] }).service.placeAsk(
+        actor(Role.ACCOUNTS),
+        ask,
+      ),
+    ).rejects.toMatchObject({ response: { code: 'NOT_A_TRADER' } });
+    // A trader finds no such receipt of theirs.
+    const t = setup({ receipt: wegros });
+    await expect(t.service.placeAsk(t.me, ask)).rejects.toMatchObject({
+      response: { code: 'RECEIPT_NOT_FOUND' },
+    });
+  });
+
+  it('lets who acts for a lender cancel its order, and nobody else', async () => {
+    const s = setup({
+      receipt: {
+        status: ReceiptStatus.ISSUED,
+        ownerId: WEGRO_LENDER_ID,
+        quantity: 400,
+        unitKg: 100,
+        expiresOn: '2027-05-31',
+        productCode: 'MAIZE',
+      },
+    });
+    const admin = actor(Role.ADMIN);
+    const { id } = await s.service.placeAsk(admin, { ...ask, quantity: 400 });
+    await expect(
+      s.service.cancel(actor(Role.ACCOUNTS), id),
+    ).rejects.toMatchObject({ response: { code: 'ORDER_NOT_FOUND' } });
+    await s.service.cancel(admin, id);
+    expect(s.tx.methods().at(-1)).toBe('cancelOrder');
   });
 
   it('finds no trade of someone else’s', async () => {

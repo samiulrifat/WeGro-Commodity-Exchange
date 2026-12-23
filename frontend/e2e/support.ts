@@ -400,6 +400,31 @@ export async function demoSellerWeGroLoan(
 }
 
 /** A Bangladesh calendar day, `offset` days from today, as YYYY-MM-DD. */
+/**
+ * WeGro's own crop, through the API: Accounts settles an outside WeGro
+ * loan of the demo seller's with `owed` taka of a fresh tonne at ৳30 a kg.
+ * Gives the receipt WeGro took.
+ */
+export async function demoWeGroCrop(
+  page: Page,
+  owed = '6000',
+): Promise<string> {
+  const { receipt } = await demoSellerReceipt(page, 1000, 'loan_settlement');
+  const accounts = await apiAs(page, 'accounts');
+  const settled = await accounts<{ takenReceiptId: string }>(
+    'POST',
+    '/loan-settlements',
+    {
+      receiptId: receipt,
+      loanReference: `WG-LN-${RUN}-${receipt.slice(2, 8)}`,
+      amountOwed: owed,
+      pricePerKg: '30',
+    },
+  );
+  await page.context().clearCookies();
+  return settled.takenReceiptId;
+}
+
 export { bdDay };
 
 /** Signs out through the account menu, as a person would, in either language. */

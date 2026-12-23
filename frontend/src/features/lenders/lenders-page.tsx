@@ -33,6 +33,7 @@ import { TextField } from '@/features/catalog/entry-form';
 import { useFormat } from '@/i18n/use-format';
 import type { ListSearch } from '@/lib/list-search';
 import { useAppSelector } from '@/store/hooks';
+import { PersonBankAccountCard } from '@/features/bank-details/bank-account-card';
 import { LenderCard } from './lender-card';
 import { lenderName, nameBnOk } from './lender-parts';
 
@@ -155,6 +156,13 @@ export function LenderPage({ id }: { id: string }) {
       <PageHeader title={lenderName(lender, fmt.lang)} />
       <div className="grid max-w-3xl gap-6">
         <LenderCard lender={lender} manage={role === 'super_admin'} linkStaff />
+        {/* Where a bank is paid for crop it sells (claimed on a default). */}
+        {lender.kind === 'bank' && (
+          <PersonBankAccountCard
+            personId={lender.id}
+            personName={lenderName(lender, fmt.lang)}
+          />
+        )}
         {VERIFIERS.has(role) && (
           <Card>
             <CardHeader>

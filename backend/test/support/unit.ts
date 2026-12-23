@@ -63,6 +63,15 @@ export function fakeRepo(over: Record<string, unknown> = {}) {
     existsBy: jest.fn(() => Promise.resolve(false)),
     query: jest.fn(() => Promise.resolve([])),
   };
+  // The repository's manager, for lookups across tables (a lender holding
+  // crop, say): finds nothing unless a test says otherwise.
+  (repo as Record<string, unknown>).manager = {
+    find: jest.fn(() => Promise.resolve([])),
+    findBy: jest.fn(() => Promise.resolve([])),
+    findOneBy: jest.fn(() => Promise.resolve(null)),
+    existsBy: jest.fn(() => Promise.resolve(false)),
+    query: jest.fn(() => Promise.resolve([])),
+  };
   Object.assign(repo, over);
   return repo;
 }

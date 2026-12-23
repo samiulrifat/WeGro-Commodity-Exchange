@@ -28,9 +28,9 @@ export declare namespace WarehouseReceipt {
     }
 
   export interface WarehouseReceiptInterface extends Interface {
-    getFunction(nameOrSignature: "MAX_UNIT_SIZE" | "MIN_UNIT_SIZE" | "assignOperator" | "cancelRelease" | "choosePurpose" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getQualityCheck" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "issueQualityCheck" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "pledge" | "pledged" | "products" | "purposeOf" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectRecheck" | "releasePledge" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "returnForChoice" | "seize" | "setInspector" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "takeForSettlement" | "transferLocked" | "transferPart" | "unitSizeOf" | "unlockUnits" | "updateSite" | "withdrawQualityCheck"): FunctionFragment;
+    getFunction(nameOrSignature: "MAX_UNIT_SIZE" | "MIN_UNIT_SIZE" | "assignOperator" | "cancelRelease" | "choosePurpose" | "confirmRecheck" | "confirmRelease" | "disputeRelease" | "getQualityCheck" | "getReceipt" | "getRecheck" | "getRelease" | "inspects" | "isLinkedContract" | "issueQualityCheck" | "lenderDesk" | "lockUnits" | "lockedQuantity" | "openRelease" | "ownerOf" | "pledge" | "pledged" | "products" | "purposeOf" | "recordHandover" | "recordIntake" | "recordRecheck" | "registerSite" | "registry" | "rejectRecheck" | "releasePledge" | "releasingQuantity" | "requestRelease" | "resolveRelease" | "returnForChoice" | "seize" | "setInspector" | "setLenderDesk" | "setLinkedContract" | "setProductRegistry" | "setSiteClosed" | "siteClosed" | "siteDetails" | "siteOf" | "splitCount" | "takeForSettlement" | "transferLocked" | "transferPart" | "unitSizeOf" | "unlockUnits" | "updateSite" | "withdrawQualityCheck"): FunctionFragment;
 
-    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "HandoverRecorded" | "InspectorAssigned" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "PurposeChosen" | "QualityCheckIssued" | "QualityCheckUsed" | "QualityCheckWithdrawn" | "ReceiptIssued" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "ReleaseCancelled" | "ReleaseClosed" | "ReleaseDisputed" | "ReleaseRequested" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
+    getEvent(nameOrSignatureOrTopic: "ExpiryExtended" | "HandoverRecorded" | "InspectorAssigned" | "LenderDeskSet" | "LinkedContractSet" | "OperatorAssigned" | "PartTransferred" | "ProductRegistrySet" | "PurposeChosen" | "QualityCheckIssued" | "QualityCheckUsed" | "QualityCheckWithdrawn" | "ReceiptIssued" | "ReceiptTransferred" | "RecheckRecorded" | "RecheckRejected" | "ReleaseCancelled" | "ReleaseClosed" | "ReleaseDisputed" | "ReleaseRequested" | "SiteClosedSet" | "SiteRegistered" | "SiteUpdated" | "UnitsLocked" | "UnitsUnlocked"): EventFragment;
 
     encodeFunctionData(functionFragment: 'MAX_UNIT_SIZE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'MIN_UNIT_SIZE', values?: undefined): string;
@@ -47,6 +47,7 @@ encodeFunctionData(functionFragment: 'getRelease', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'inspects', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'isLinkedContract', values: [AddressLike]): string;
 encodeFunctionData(functionFragment: 'issueQualityCheck', values: [BytesLike, BytesLike, BytesLike, BytesLike, BigNumberish, BigNumberish, BigNumberish, BytesLike]): string;
+encodeFunctionData(functionFragment: 'lenderDesk', values?: undefined): string;
 encodeFunctionData(functionFragment: 'lockUnits', values: [BytesLike, BigNumberish]): string;
 encodeFunctionData(functionFragment: 'lockedQuantity', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'openRelease', values: [BytesLike]): string;
@@ -68,6 +69,7 @@ encodeFunctionData(functionFragment: 'resolveRelease', values: [BytesLike, BigNu
 encodeFunctionData(functionFragment: 'returnForChoice', values: [BytesLike]): string;
 encodeFunctionData(functionFragment: 'seize', values: [BytesLike, BytesLike]): string;
 encodeFunctionData(functionFragment: 'setInspector', values: [BytesLike, BytesLike, boolean]): string;
+encodeFunctionData(functionFragment: 'setLenderDesk', values: [AddressLike]): string;
 encodeFunctionData(functionFragment: 'setLinkedContract', values: [AddressLike, boolean]): string;
 encodeFunctionData(functionFragment: 'setProductRegistry', values: [AddressLike]): string;
 encodeFunctionData(functionFragment: 'setSiteClosed', values: [BytesLike, boolean]): string;
@@ -98,6 +100,7 @@ decodeFunctionResult(functionFragment: 'getRelease', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'inspects', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'isLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'issueQualityCheck', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'lenderDesk', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'lockUnits', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'lockedQuantity', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'openRelease', data: BytesLike): Result;
@@ -119,6 +122,7 @@ decodeFunctionResult(functionFragment: 'resolveRelease', data: BytesLike): Resul
 decodeFunctionResult(functionFragment: 'returnForChoice', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'seize', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setInspector', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'setLenderDesk', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setLinkedContract', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setProductRegistry', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'setSiteClosed', data: BytesLike): Result;
@@ -164,6 +168,18 @@ decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike):
       export type InputTuple = [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean];
       export type OutputTuple = [inspectorId: string, siteId: string, assigned: boolean];
       export interface OutputObject {inspectorId: string, siteId: string, assigned: boolean };
+      export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
+      export type Filter = TypedDeferredTopicFilter<Event>
+      export type Log = TypedEventLog<Event>
+      export type LogDescription = TypedLogDescription<Event>
+    }
+
+  
+
+    export namespace LenderDeskSetEvent {
+      export type InputTuple = [desk: AddressLike];
+      export type OutputTuple = [desk: string];
+      export interface OutputObject {desk: string };
       export type Event = TypedContractEvent<InputTuple, OutputTuple, OutputObject>
       export type Filter = TypedDeferredTopicFilter<Event>
       export type Log = TypedEventLog<Event>
@@ -578,6 +594,14 @@ decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike):
     
 
     
+    lenderDesk: TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >
+    
+
+    
     lockUnits: TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, ],
       [void],
@@ -740,6 +764,14 @@ decodeFunctionResult(functionFragment: 'withdrawQualityCheck', data: BytesLike):
     
     setInspector: TypedContractMethod<
       [inspectorId: BytesLike, siteId: BytesLike, assigned: boolean, ],
+      [void],
+      'nonpayable'
+    >
+    
+
+    
+    setLenderDesk: TypedContractMethod<
+      [desk: AddressLike, ],
       [void],
       'nonpayable'
     >
@@ -935,6 +967,11 @@ getFunction(nameOrSignature: 'issueQualityCheck'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
+getFunction(nameOrSignature: 'lenderDesk'): TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >;
 getFunction(nameOrSignature: 'lockUnits'): TypedContractMethod<
       [receiptId: BytesLike, quantity: BigNumberish, ],
       [void],
@@ -1040,6 +1077,11 @@ getFunction(nameOrSignature: 'setInspector'): TypedContractMethod<
       [void],
       'nonpayable'
     >;
+getFunction(nameOrSignature: 'setLenderDesk'): TypedContractMethod<
+      [desk: AddressLike, ],
+      [void],
+      'nonpayable'
+    >;
 getFunction(nameOrSignature: 'setLinkedContract'): TypedContractMethod<
       [account: AddressLike, allowed: boolean, ],
       [void],
@@ -1114,6 +1156,7 @@ getFunction(nameOrSignature: 'withdrawQualityCheck'): TypedContractMethod<
     getEvent(key: 'ExpiryExtended'): TypedContractEvent<ExpiryExtendedEvent.InputTuple, ExpiryExtendedEvent.OutputTuple, ExpiryExtendedEvent.OutputObject>;
 getEvent(key: 'HandoverRecorded'): TypedContractEvent<HandoverRecordedEvent.InputTuple, HandoverRecordedEvent.OutputTuple, HandoverRecordedEvent.OutputObject>;
 getEvent(key: 'InspectorAssigned'): TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
+getEvent(key: 'LenderDeskSet'): TypedContractEvent<LenderDeskSetEvent.InputTuple, LenderDeskSetEvent.OutputTuple, LenderDeskSetEvent.OutputObject>;
 getEvent(key: 'LinkedContractSet'): TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;
 getEvent(key: 'OperatorAssigned'): TypedContractEvent<OperatorAssignedEvent.InputTuple, OperatorAssignedEvent.OutputTuple, OperatorAssignedEvent.OutputObject>;
 getEvent(key: 'PartTransferred'): TypedContractEvent<PartTransferredEvent.InputTuple, PartTransferredEvent.OutputTuple, PartTransferredEvent.OutputObject>;
@@ -1148,6 +1191,10 @@ getEvent(key: 'UnitsUnlocked'): TypedContractEvent<UnitsUnlockedEvent.InputTuple
 
       'InspectorAssigned(bytes32,bytes32,bool)': TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
       InspectorAssigned: TypedContractEvent<InspectorAssignedEvent.InputTuple, InspectorAssignedEvent.OutputTuple, InspectorAssignedEvent.OutputObject>;
+    
+
+      'LenderDeskSet(address)': TypedContractEvent<LenderDeskSetEvent.InputTuple, LenderDeskSetEvent.OutputTuple, LenderDeskSetEvent.OutputObject>;
+      LenderDeskSet: TypedContractEvent<LenderDeskSetEvent.InputTuple, LenderDeskSetEvent.OutputTuple, LenderDeskSetEvent.OutputObject>;
     
 
       'LinkedContractSet(address,bool)': TypedContractEvent<LinkedContractSetEvent.InputTuple, LinkedContractSetEvent.OutputTuple, LinkedContractSetEvent.OutputObject>;

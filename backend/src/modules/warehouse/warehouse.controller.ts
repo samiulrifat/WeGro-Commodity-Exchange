@@ -83,7 +83,14 @@ class AssignOperatorDto {
 const STAFF = [Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
 /** Those who work at sites see only theirs. */
 const SITE_STAFF = [Role.WAREHOUSE, Role.INSPECTOR];
-const RECEIPT_READERS = [...STAFF, ...SITE_STAFF, Role.BUYER, Role.SELLER];
+const RECEIPT_READERS = [
+  ...STAFF,
+  ...SITE_STAFF,
+  Role.BUYER,
+  Role.SELLER,
+  // A bank's staff: the receipts their bank holds.
+  Role.LENDER,
+];
 
 /** Warehouse sites, operators and receipts (WarehouseReceipt). */
 @ApiTags('Warehouse')

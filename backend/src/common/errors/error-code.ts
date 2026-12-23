@@ -367,6 +367,8 @@ export enum ErrorCode {
   RELEASE_NOT_FOUND = 'RELEASE_NOT_FOUND',
   /** This receipt already has an open collection request */
   RELEASE_OPEN = 'RELEASE_OPEN',
+  /** A lender's crop has no one to come to the gate: name who collects. */
+  COLLECTOR_REQUIRED = 'COLLECTOR_REQUIRED',
   /** Give whole units of {unit} kg, at most {available} kg */
   RELEASE_QUANTITY_INVALID = 'RELEASE_QUANTITY_INVALID',
   /** This collection request is {status} */

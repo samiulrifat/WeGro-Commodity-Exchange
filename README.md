@@ -9,7 +9,8 @@ A blockchain-backed exchange for trading crops. Sellers deposit crop in an appro
 - **Trading:** an order book per product. Limit orders (a bid for any whole kg, an ask in whole units of its receipt), within each product's tick and daily price limit, meet at once, best price first. Buyers and sellers never learn who is on the other side.
 - **Payment:** a match waits up to 5 days for the buyer to pay WeGro and upload proof. Once Accounts accepts it, the kilograms move to a new receipt for the buyer. Unpaid trades lapse and the crop goes back to the seller.
 - **Seller payouts:** each paid trade has a Realized Payable, less a 1% commission (set by the super admin) and any Other Costs. Accounts pays the Final Payable into the seller's verified bank account.
-- **Loans:** WeGro and partner banks lend against pledged receipts, mark loans repaid, or take the crop on default. Accounts settles sellers' outside WeGro loans with their crop, taking only the whole units of the receipt needed.
+- **Loans:** WeGro and partner banks lend against pledged receipts, mark loans repaid, or take the crop on default. Accounts settles sellers' WeGro loans with their crop, taking only the whole units of the receipt needed.
+- **A lender's own crop:** what WeGro takes in a settlement, and what a bank claims on a default, is For Sale in the lender's own section: WeGro's Receipts for admins and the super admin (auditors look), Our Bank's Receipts for a bank's staff. They sell it on the exchange and collect it by someone they name. WeGro's own sales take no commission and pay nobody out; a bank is paid like a seller, into its bank account.
 - **Collection:** a receipt's holder collects in whole units of the receipt against a code sent by SMS, entered at the gate.
 - **Around it:** prices are public; simple surveillance rules flag unusual trading for the auditors; every role has a dashboard; everything is in English and Bengali.
 

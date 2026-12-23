@@ -49,6 +49,8 @@ import { PeopleNames } from '../users/people-names';
 import { PersonalDetailsCodec } from '../users/personal-details.codec';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PersonSearch } from '../users/person-search';
+import { Lender } from '../lenders/entities/lender.entity';
+import { actsForLender, lenderSeenBy } from '../lenders/lender-side';
 import { holdsRole, ParticipantStatus, Role } from '../users/roles';
 import type {
   CreateSiteDto,
@@ -778,7 +780,13 @@ export class WarehouseService {
     const qb = this.receipts
       .createQueryBuilder('r')
       .where("r.status <> 'submitted'");
-    await this.scope(actor, qb);
+    if (q.lenderHeld) {
+      // The lender's own section: only what it holds.
+      const lender = await lenderSeenBy(this.receipts.manager, actor);
+      qb.andWhere('r.owner_id = :lender', { lender: lender ?? ZERO_UUID });
+    } else {
+      await this.scope(actor, qb);
+    }
     if (q.siteId) qb.andWhere('r.site_id = :sid', { sid: q.siteId });
     if (q.status) qb.andWhere('r.status = :st', { st: q.status });
     if (q.purpose) qb.andWhere('r.purpose = :pp', { pp: q.purpose });
@@ -917,7 +925,11 @@ export class WarehouseService {
     const deciders = await this.people.names(
       rechecks.flatMap((c) => (c.decidedById ? [c.decidedById] : [])),
     );
+    const actsForHolder =
+      receipt.ownerId === actor.id ||
+      (await actsForLender(this.receipts.manager, actor, receipt.ownerId));
     return Object.assign(dto, {
+      actsForHolder,
       rechecks: rechecks.map((c) => ({
         checkedOn: c.checkedOn,
         newExpiresOn: c.newExpiresOn,
@@ -1187,8 +1199,12 @@ export class WarehouseService {
       qb.andWhere('r.site_id IN (:...sites)', { sites: orNone(mine) });
       return;
     }
-    // A seller and a buyer (or someone who is both) see what they own.
-    qb.andWhere('r.owner_id = :me', { me: actor.id });
+    // A seller and a buyer (or someone who is both) see what they own; a
+    // bank's staff also what their bank holds.
+    const lender = await lenderSeenBy(this.receipts.manager, actor);
+    qb.andWhere('r.owner_id IN (:...owners)', {
+      owners: lender ? [actor.id, lender] : [actor.id],
+    });
   }
 
   private registry(): ReceiptContract {
@@ -1292,6 +1308,12 @@ export class WarehouseService {
         : Promise.resolve([]),
     ]);
     const productOf = new Map(products.map((p) => [p.code, p]));
+    // Crop a lender holds: WeGro's from a settlement, a bank's from a default.
+    const lenders = await this.receipts.manager.find(Lender, {
+      where: { id: In([...new Set(rows.map((r) => r.ownerId))]) },
+      select: { id: true, name: true, nameBn: true },
+    });
+    const lenderOf = new Map(lenders.map((l) => [l.id, l]));
     const units = await this.receipts.manager.query<
       Array<{ receipt_id: string; lot: number; unit: number }>
     >(
@@ -1354,11 +1376,18 @@ export class WarehouseService {
         site: { id: r.siteId, name: siteName.get(r.siteId) ?? '' },
         // A receipt a site issued is the depositing seller's; a part split
         // off by a sale is its buyer's.
-        owner: {
-          kind: r.parentId ? ('buyer' as const) : ('seller' as const),
-          id: r.ownerId,
-          name: names.get(r.ownerId) ?? '',
-        },
+        owner: lenderOf.has(r.ownerId)
+          ? {
+              kind: 'lender' as const,
+              id: r.ownerId,
+              name: lenderOf.get(r.ownerId)!.name,
+              nameBn: lenderOf.get(r.ownerId)!.nameBn,
+            }
+          : {
+              kind: r.parentId ? ('buyer' as const) : ('seller' as const),
+              id: r.ownerId,
+              name: names.get(r.ownerId) ?? '',
+            },
         produce: {
           code: r.produceCode,
           name: produce?.name ?? r.produceCode,

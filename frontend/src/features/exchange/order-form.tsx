@@ -54,10 +54,16 @@ import {
 export function OrderDialog({
   side,
   book,
+  receipt,
   onClose,
 }: {
   side: OrderSide;
   book: OrderBookDto;
+  /**
+   * The receipt to sell from, already chosen: a lender's own crop, sold
+   * from its receipt page.
+   */
+  receipt?: { id: string; unitKg: number; label: string };
   onClose: () => void;
 }) {
   const { t } = useTranslation();
@@ -69,12 +75,12 @@ export function OrderDialog({
   const today = todayBd();
   const last = addDays(today, MAX_DAYS);
   const [quantity, setQuantity] = useState('');
-  const [minimum, setMinimum] = useState('');
+  const [minimum, setMinimum] = useState(receipt ? String(receipt.unitKg) : '');
   const [price, setPrice] = useState('');
   const [endsOn, setEndsOn] = useState(today);
-  const [receiptId, setReceiptId] = useState('');
+  const [receiptId, setReceiptId] = useState(receipt?.id ?? '');
   // The picked receipt's unit size: an ask sells whole units of it.
-  const [unitKg, setUnitKg] = useState<number | null>(null);
+  const [unitKg, setUnitKg] = useState<number | null>(receipt?.unitKg ?? null);
   const [tried, setTried] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -154,7 +160,15 @@ export function OrderDialog({
           onSubmit={(e) => void submit(e)}
           className="grid gap-5"
         >
-          {side === 'ask' && (
+          {side === 'ask' && receipt && (
+            <Field>
+              <FieldLabel>{t('exchange.receipt')}</FieldLabel>
+              <FieldDescription translate="no">
+                {receipt.label}
+              </FieldDescription>
+            </Field>
+          )}
+          {side === 'ask' && !receipt && (
             <ReceiptPicker
               code={code}
               value={receiptId}

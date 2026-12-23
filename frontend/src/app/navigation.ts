@@ -123,7 +123,8 @@ export type NavLabel =
   | 'status'
   | 'myBank'
   | 'loans'
-  | 'myLoans';
+  | 'myLoans'
+  | 'bankCrop';
 
 /** A page inside a section with several (nav.sub.<label>). */
 export type SubLabel =
@@ -146,6 +147,8 @@ export type SubLabel =
   | 'mySite'
   | 'mySites'
   | 'collections'
+  | 'wegroReceipts'
+  | 'bankReceipts'
   | 'myCollections'
   | 'markets'
   | 'orders'
@@ -177,6 +180,7 @@ export type SubPath =
   | '/warehouse'
   | '/warehouse/quality-checks'
   | '/warehouse/lots'
+  | '/warehouse/lender-receipts'
   | '/warehouse/sites'
   | '/warehouse/collections'
   | '/exchange'
@@ -235,6 +239,8 @@ const QUALITY_CHECKS = sub('/warehouse/quality-checks', 'qualityChecks');
 const LOTS = sub('/warehouse/lots', 'lotRegister');
 /** Requests to collect crop: the site hands it over, an admin settles disputes. */
 const COLLECTIONS = sub('/warehouse/collections', 'collections');
+/** WeGro's own crop, taken in loan settlements: admins sell and collect it, auditors look. */
+const WEGRO_RECEIPTS = sub('/warehouse/lender-receipts', 'wegroReceipts');
 const WAREHOUSE = item('warehouse', 'warehouse', [
   RECEIPTS,
   QUALITY_CHECKS,
@@ -245,6 +251,7 @@ const WAREHOUSE = item('warehouse', 'warehouse', [
 const WAREHOUSE_OFFICE = item('warehouse', 'warehouse', [
   ...WAREHOUSE.pages!,
   COLLECTIONS,
+  WEGRO_RECEIPTS,
 ]);
 /** A trader's receipts and the collections they asked for. */
 const MY_WAREHOUSE = item('warehouse', 'myReceipts', [
@@ -396,7 +403,18 @@ export const NAV: Record<Role, readonly NavItem[]> = {
   ],
   // A lender's staff member: their bank's applications and loans, the bank,
   // its staff and the crop it holds.
-  lender: [item('dashboard', 'dashboard'), LOANS, item('bank', 'myBank')],
+  lender: [
+    item('dashboard', 'dashboard'),
+    LOANS,
+    // Their bank's sell orders and trades, for the crop it holds.
+    MY_EXCHANGE,
+    // The crop their bank claimed on defaults: they sell and collect it.
+    item('warehouse', 'bankCrop', [
+      sub('/warehouse/lender-receipts', 'bankReceipts'),
+      sub('/warehouse/collections', 'myCollections'),
+    ]),
+    item('bank', 'myBank'),
+  ],
   // Traders land on their own dashboard; their stored produce is on receipts.
   buyer: [
     item('dashboard', 'dashboard'),

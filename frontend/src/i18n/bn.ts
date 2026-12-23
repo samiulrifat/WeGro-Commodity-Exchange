@@ -388,6 +388,8 @@ export const bn: Translation = {
       RELEASE_NOT_FOUND: 'এই পণ্য তোলার অনুরোধটি খুঁজে পাওয়া যায়নি।',
       RELEASE_OPEN:
         'এই রসিদে আগে থেকেই একটি পণ্য তোলা চলছে। আগে সেটি শেষ বা বাতিল করুন।',
+      COLLECTOR_REQUIRED:
+        'কে তুলবেন তাঁর নাম দিন: ঋণদাতার ফসল তুলতে গুদামে আসার নিজের কেউ নেই।',
       RELEASE_QUANTITY_INVALID:
         'পুরো {{unit, number}} কেজির ইউনিট হিসেবে তুলুন, এই রসিদে খালি থাকা {{available, number}} কেজি পর্যন্ত।',
       RELEASE_WRONG_STATUS: 'এই পণ্য তোলার অনুরোধটি {{status, word}}।',
@@ -755,6 +757,8 @@ export const bn: Translation = {
       sellerPayouts: 'বিক্রেতাকে পরিশোধ',
       paymentAccounts: 'পরিশোধ অ্যাকাউন্ট',
       allReceipts: 'রসিদ',
+      wegroReceipts: 'WeGro-র রসিদ',
+      bankReceipts: 'আমাদের ব্যাংকের রসিদ',
       qualityChecks: 'মান যাচাই',
       myQualityChecks: 'আমার মান যাচাই',
       lotRegister: 'লট রেজিস্টার',
@@ -780,6 +784,7 @@ export const bn: Translation = {
     myBank: 'আমার ব্যাংক',
     loans: 'ঋণ',
     myLoans: 'আমার ঋণ',
+    bankCrop: 'ব্যাংকের ফসল',
     account: 'আমার অ্যাকাউন্ট',
     notifications: 'বিজ্ঞপ্তি',
   },
@@ -2075,6 +2080,10 @@ export const bn: Translation = {
         'গুদামে রাখা আপনার ফসল, এবং কতদিন পর্যন্ত। এক্সচেঞ্জে বিক্রয় অর্ডার দিয়ে রসিদ থেকে বিক্রি করুন।',
       buyer: 'আপনার কেনা ফসল যা এখনো গুদামে আছে, বা নেওয়া হয়েছে।',
       office: 'প্রতিটি গুদাম রসিদ: কী রাখা, কার, কোথায় এবং কতদিন পর্যন্ত।',
+      wegroHeld:
+        'ঋণ নিষ্পত্তিতে নেওয়া WeGro-র ফসল। এক্সচেঞ্জে বিক্রি করতে বা গুদাম থেকে তুলতে একটি রসিদ খুলুন।',
+      bankHeld:
+        'ঋণ শোধ না হওয়ায় আপনার ব্যাংকের দাবি করা ফসল। এক্সচেঞ্জে বিক্রি করতে বা গুদাম থেকে তুলতে একটি রসিদ খুলুন।',
     },
     issue: 'ফসল নিন',
     issueText:
@@ -2144,6 +2153,12 @@ export const bn: Translation = {
     search: 'মালিকের নাম, মোবাইল নম্বর বা এনআইডি, অথবা রসিদ নম্বর',
     noMatch: 'খোঁজার সাথে কোনো রসিদ মেলেনি',
     none: 'এখানে কোনো রসিদ নেই',
+    noneHeld: 'কোনো ফসল নেই',
+    lenderHeld: 'ঋণদাতা হিসেবে রাখা',
+    lenderSell: 'এক্সচেঞ্জে বিক্রি করুন',
+    lenderSellText:
+      'রসিদের পুরো ইউনিটে এই ফসল বিক্রির জন্য দিন। ক্রেতারা শুধু এক্সচেঞ্জকে দেখেন; অর্ডারটি ঋণদাতার।',
+    lenderSellButton: 'বিক্রয় অর্ডার দিন',
     status: {
       submitted: 'লেজারে পাঠানো হচ্ছে',
       issued: 'গুদামে আছে',
@@ -2703,6 +2718,8 @@ export const bn: Translation = {
     quantityHint: '{{unit}} কেজির পুরো ইউনিট, {{free}} কেজি পর্যন্ত।',
     quantityRule: '{{unit}} কেজির পুরো ইউনিট দিন, {{free}} কেজি পর্যন্ত।',
     someoneElse: 'অন্য কেউ তুলবেন',
+    lenderCollector:
+      'কে তুলবেন তাঁর নাম দিন: কোডটি এসএমএসে তাঁর কাছে যাবে, ফসল বুঝে পাওয়ার পর গেটে দেওয়ার জন্য।',
     name: 'তাঁর নাম',
     nameRule: 'তাঁর নাম লিখুন।',
     phone: 'তাঁর মোবাইল নম্বর',

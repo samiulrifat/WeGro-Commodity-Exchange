@@ -47,6 +47,8 @@ export class NotificationWriter {
     items: Array<{ userId: string; note: Note }>,
   ): Promise<number> {
     if (items.length === 0) return 0;
+    items = await this.forLenders(m, items);
+    if (items.length === 0) return 0;
     const col = <T>(f: (x: { userId: string; note: Note }) => T) =>
       items.map(f);
     const inserted: unknown[] = await m.query(
@@ -69,6 +71,41 @@ export class NotificationWriter {
       ],
     );
     return inserted.length;
+  }
+
+  /**
+   * A note to a lender (WeGro, a partner bank: holding crop, selling it)
+   * goes to the people who act for it: WeGro's admins, a bank's own staff.
+   */
+  private async forLenders(
+    m: EntityManager,
+    items: Array<{ userId: string; note: Note }>,
+  ): Promise<Array<{ userId: string; note: Note }>> {
+    const ids = [...new Set(items.map((x) => x.userId))];
+    const lenders = new Set(
+      (
+        await m.query<Array<{ id: string }>>(
+          `SELECT id FROM lenders WHERE id = ANY($1::uuid[])`,
+          [ids],
+        )
+      ).map((r) => r.id),
+    );
+    if (lenders.size === 0) return items;
+    const people: Array<{ lender_id: string; id: string }> = await m.query(
+      `SELECT l.id AS lender_id, u.id FROM lenders l
+         JOIN users u ON u.status = 'verified'
+          AND u.chain_state IN ('confirmed', 'operator')
+          AND (CASE WHEN l.kind = 'wegro' THEN u.role = 'admin' ELSE u.lender_id = l.id END)
+        WHERE l.id = ANY($1::uuid[])`,
+      [[...lenders]],
+    );
+    return items.flatMap((x) =>
+      lenders.has(x.userId)
+        ? people
+            .filter((p) => p.lender_id === x.userId)
+            .map((p) => ({ userId: p.id, note: x.note }))
+        : [x],
+    );
   }
 
   /** Verified people in these roles, the super admin among them (staff queues are small). */

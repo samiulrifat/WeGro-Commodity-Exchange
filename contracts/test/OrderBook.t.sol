@@ -8,6 +8,22 @@ import {Roles} from "../contracts/access/Roles.sol";
 import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
 import {OrderBook} from "../contracts/exchange/OrderBook.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
+import {ILenderDesk} from "../contracts/lending/ILenderDesk.sol";
+
+/// Says who acts for which lender, as the loan book does.
+contract FakeDesk is ILenderDesk {
+    mapping(bytes32 id => bool) public isLender;
+    mapping(bytes32 lenderId => mapping(address account => bool)) private _acts;
+
+    function place(bytes32 lenderId, address account) external {
+        isLender[lenderId] = true;
+        _acts[lenderId][account] = true;
+    }
+
+    function actsFor(bytes32 lenderId, address account) external view returns (bool) {
+        return _acts[lenderId][account];
+    }
+}
 
 contract OrderBookTest is Test {
     AccessRegistry registry;
@@ -1425,5 +1441,90 @@ contract OrderBookTest is Test {
         kg = receipts.getReceipt(id).quantity;
         uint256 parts = receipts.splitCount(id);
         for (uint256 n = 1; n <= parts; ++n) kg += receipts.getReceipt(keccak256(abi.encode(id, n))).quantity;
+    }
+
+    // --- A lender selling the crop it holds --------------------------------------
+
+    bytes32 constant SONALI = keccak256("LENDER-SONALI");
+
+    /// The desk linked, `who` acting for `lender`, which holds all of `id`
+    /// (taken from Rahim as a loan settlement would).
+    function _lenderHolds(bytes32 lender, address who, bytes32 id, uint256 kg) internal returns (FakeDesk desk) {
+        desk = new FakeDesk();
+        desk.place(lender, who);
+        vm.startPrank(superAdmin);
+        book.setLenderDesk(desk);
+        receipts.setLenderDesk(desk);
+        vm.stopPrank();
+        _receiptOf(RAHIM, id, kg);
+        vm.prank(rahim);
+        receipts.choosePurpose(id, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.prank(mover);
+        receipts.takeForSettlement(id, kg, lender);
+    }
+
+    function test_OnlyTheSuperAdminLinksTheLenderDesk() public {
+        FakeDesk desk = new FakeDesk();
+        bytes32 superRole = registry.DEFAULT_ADMIN_ROLE();
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, superRole));
+        book.setLenderDesk(desk);
+        vm.startPrank(superAdmin);
+        vm.expectRevert(OrderBook.ZeroValue.selector);
+        book.setLenderDesk(ILenderDesk(address(0)));
+        vm.expectEmit(address(book));
+        emit OrderBook.LenderDeskSet(address(desk));
+        book.setLenderDesk(desk);
+        vm.stopPrank();
+        assertEq(address(book.lenderDesk()), address(desk));
+    }
+
+    function test_WeGroSellsItsOwnCropWithNoCommissionAndNoPayout() public {
+        bytes32 wegro = book.WEGRO();
+        _lenderHolds(wegro, admin, R1, 1_000);
+        // The seller who settled with it, and a stranger, may not sell it.
+        vm.prank(rahim);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYourReceipt.selector, R1));
+        book.placeAsk(A1, R1, 500, 100, 30_00, _in(7), 0);
+        vm.prank(stranger);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotATrader.selector, bytes32(0)));
+        book.placeAsk(A1, R1, 500, 100, 30_00, _in(7), 0);
+
+        // An admin acts for WeGro: the order is WeGro's.
+        _askMin(admin, A1, R1, 500, 100, 30_00);
+        assertEq(book.getOrder(A1).owner, wegro);
+        _bid(sabbir, B1, 500, 30_00);
+        assertEq(book.getTrade(1).seller, wegro);
+        vm.prank(asha);
+        book.confirmPayment(1, keccak256("REF-1"));
+        assertEq(book.tradeCommissionBps(1), 0);
+        // The money is WeGro's already: nobody is paid out.
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NoPayoutToWeGro.selector, 1));
+        book.recordPayout(1, keccak256("PAYOUT-1"), keccak256("TK 15,000"));
+    }
+
+    function test_ABankSellsItsCropLikeASellerAndItsStaffCancel() public {
+        address rupa = makeAddr("rupa");
+        _lenderHolds(SONALI, rupa, R1, 1_000);
+        _askMin(rupa, A1, R1, 500, 100, 31_00);
+        // Only who acts for the bank cancels its order.
+        vm.prank(karim);
+        vm.expectRevert(abi.encodeWithSelector(OrderBook.NotYourOrder.selector, A1));
+        book.cancelOrder(A1);
+        vm.prank(rupa);
+        book.cancelOrder(A1);
+        assertEq(uint8(book.getOrder(A1).status), uint8(OrderBook.Status.Cancelled));
+
+        // Sold, the bank pays the commission and is paid out, as a seller is.
+        _askMin(rupa, A2, R1, 500, 100, 30_00);
+        _bid(sabbir, B1, 500, 30_00);
+        assertEq(book.getTrade(1).seller, SONALI);
+        vm.startPrank(asha);
+        book.confirmPayment(1, keccak256("REF-1"));
+        assertEq(book.tradeCommissionBps(1), 100);
+        book.recordPayout(1, keccak256("PAYOUT-1"), keccak256("TK 14,850 TO SONALI"));
+        vm.stopPrank();
+        assertEq(book.payoutHash(1), keccak256("TK 14,850 TO SONALI"));
     }
 }

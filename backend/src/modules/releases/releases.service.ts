@@ -1,3 +1,9 @@
+import { Lender } from '../lenders/entities/lender.entity';
+import {
+  actsForLender,
+  lenderActedFor,
+  lenderSeenBy,
+} from '../lenders/lender-side';
 import { randomInt, randomUUID, timingSafeEqual } from 'node:crypto';
 import {
   ConflictException,
@@ -140,10 +146,20 @@ export class ReleasesService {
   async request(actor: AuthUser, dto: RequestReleaseDto): Promise<ReleaseDto> {
     const receiptId = dto.receiptId.toLowerCase();
     const receipt = await this.receipts.findOneBy({ id: receiptId });
-    if (!receipt || receipt.ownerId !== actor.id) {
+    const forLender =
+      !!receipt &&
+      receipt.ownerId !== actor.id &&
+      (await actsForLender(this.releases.manager, actor, receipt.ownerId));
+    if (!receipt || (receipt.ownerId !== actor.id && !forLender)) {
       throw new NotFoundException({
         message: 'Receipt not found',
         code: ErrorCode.RECEIPT_NOT_FOUND,
+      });
+    }
+    if (forLender && !dto.collector) {
+      throw new UnprocessableEntityException({
+        message: 'Name who will collect the lender’s crop',
+        code: ErrorCode.COLLECTOR_REQUIRED,
       });
     }
     if (receipt.status !== ReceiptStatus.ISSUED) {
@@ -182,7 +198,8 @@ export class ReleasesService {
         id,
         receiptId,
         siteId: receipt.siteId,
-        holderId: actor.id,
+        holderId: receipt.ownerId,
+        requestedById: actor.id,
         quantity: dto.quantity,
         collectorNameEnc: collector
           ? this.crypto.encrypt(collector.name, ctx(id, 'collectorName'))
@@ -301,7 +318,10 @@ export class ReleasesService {
         throw error;
       }
     }
-    const holder = await this.users.findOneByOrFail({ id: rel.holderId });
+    // The holder, or who asked for the lender holding it.
+    const holder = await this.users.findOneByOrFail({
+      id: rel.requestedById ?? rel.holderId,
+    });
     await this.send(holder.keyIndex, (c) =>
       c.confirmRelease.populateTransaction(uuidToBytes32(id)),
     );
@@ -317,7 +337,12 @@ export class ReleasesService {
     reason: string,
   ): Promise<ReleaseDto> {
     const rel = await this.find(id);
-    if (rel.holderId !== actor.id) await this.sites(actor, id);
+    if (
+      rel.holderId !== actor.id &&
+      !(await actsForLender(this.releases.manager, actor, rel.holderId))
+    ) {
+      await this.sites(actor, id);
+    }
     requireStatus(rel, ReleaseStatus.REQUESTED, ReleaseStatus.HANDED_OVER);
     await this.withReason(
       id,
@@ -374,7 +399,13 @@ export class ReleasesService {
     const office = OFFICE.has(actor.role);
     const site = office ? null : await this.siteOf(actor);
     if (site) qb.andWhere('r.site_id = :site', { site });
-    else if (!office) qb.andWhere('r.holder_id = :me', { me: actor.id });
+    else if (!office) {
+      // Theirs, and a bank's staff also their bank's.
+      const lender = await lenderSeenBy(this.releases.manager, actor);
+      qb.andWhere('r.holder_id IN (:...holders)', {
+        holders: lender ? [actor.id, lender] : [actor.id],
+      });
+    }
 
     const open = q.status === 'open';
     if (open) qb.andWhere('r.status IN (:...open)', { open: OPEN_RELEASE });
@@ -433,7 +464,11 @@ export class ReleasesService {
 
   async one(actor: AuthUser, id: string): Promise<ReleaseDto> {
     const row = await this.find(id);
-    if (!OFFICE.has(actor.role) && row.holderId !== actor.id) {
+    if (
+      !OFFICE.has(actor.role) &&
+      row.holderId !== actor.id &&
+      row.holderId !== (await lenderSeenBy(this.releases.manager, actor))
+    ) {
       if ((await this.siteOf(actor)) !== row.siteId) throw notFound();
     }
     return (await this.dtos(actor, [row]))[0]!;
@@ -459,7 +494,12 @@ export class ReleasesService {
   /** The actor's own request. */
   private async holders(actor: AuthUser, id: string): Promise<Release> {
     const row = await this.find(id);
-    if (row.holderId !== actor.id) throw notFound();
+    if (
+      row.holderId !== actor.id &&
+      !(await actsForLender(this.releases.manager, actor, row.holderId))
+    ) {
+      throw notFound();
+    }
     return row;
   }
 
@@ -522,7 +562,7 @@ export class ReleasesService {
   private async textCode(id: string, code: string): Promise<void> {
     const rel = await this.releases.findOneByOrFail({ id });
     const [holder, receipt, site] = await Promise.all([
-      this.users.findOneByOrFail({ id: rel.holderId }),
+      this.users.findOneByOrFail({ id: rel.requestedById ?? rel.holderId }),
       this.receipts.findOneByOrFail({ id: rel.receiptId }),
       this.releases.manager.findOneByOrFail(WarehouseSite, { id: rel.siteId }),
     ]);
@@ -587,12 +627,19 @@ export class ReleasesService {
         ]),
       ),
     ]);
+    // A lender collecting its own crop: named as the lender.
+    const lenders = await this.releases.manager.find(Lender, {
+      where: { id: In([...new Set(rows.map((r) => r.holderId))]) },
+      select: { id: true, name: true },
+    });
+    for (const l of lenders) names.set(l.id, l.name);
+    const actingFor = await lenderActedFor(this.releases.manager, actor);
     return rows.map((r) => {
       const receipt = receiptOf.get(r.receiptId)!;
       const product = receipt.productCode
         ? productOf.get(receipt.productCode)
         : undefined;
-      const mine = r.holderId === actor.id;
+      const mine = r.holderId === actor.id || r.holderId === actingFor;
       const open = (OPEN_RELEASE as readonly ReleaseStatus[]).includes(
         r.status,
       );

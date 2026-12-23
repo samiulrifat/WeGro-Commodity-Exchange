@@ -17,6 +17,10 @@ export default buildModule("PlatformModule", (m) => {
   m.call(warehouseReceipt, "setLinkedContract", [orderBook, true], { from: superAdmin, id: "linkOrderBook" });
   // The loan book holds New Loan receipts for loans, and hands a defaulted one to its lender.
   m.call(warehouseReceipt, "setLinkedContract", [loanBook, true], { from: superAdmin, id: "linkLoanBook" });
+  // The loan book says who acts for a lender on the crop it holds: an admin
+  // for WeGro, a bank's own staff for it.
+  m.call(warehouseReceipt, "setLenderDesk", [loanBook], { from: superAdmin, id: "receiptsLenderDesk" });
+  m.call(orderBook, "setLenderDesk", [loanBook], { from: superAdmin, id: "ordersLenderDesk" });
 
   return { registry, warehouseReceipt, productRegistry, orderBook, loanBook };
 });

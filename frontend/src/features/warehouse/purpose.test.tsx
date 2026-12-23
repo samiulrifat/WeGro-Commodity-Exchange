@@ -58,6 +58,8 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   rechecks: [],
   children: [],
   ...over,
+  // The viewer ('me') acts for what they hold.
+  actsForHolder: over.actsForHolder ?? (over.owner?.id ?? 'me') === 'me',
 });
 
 /** The receipt page of `r`, answering the choice with `answer`. */

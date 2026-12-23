@@ -134,6 +134,7 @@ const injectedRtkApi = api
               status: queryArg.status,
               purpose: queryArg.purpose,
               recheckPending: queryArg.recheckPending,
+              lenderHeld: queryArg.lenderHeld,
               expiresBy: queryArg.expiresBy,
               q: queryArg.q,
             },
@@ -353,6 +354,8 @@ export type WarehouseListApiArg = {
   purpose?: ReceiptPurpose;
   /** Only receipts with a re-check waiting for an inspector */
   recheckPending?: 'true';
+  /** Only the receipts held by the lender the caller acts for (or, for an auditor, WeGro’s) */
+  lenderHeld?: 'true';
   /** Only receipts still held that expire on or before this day (a re-check is due) */
   expiresBy?: string;
   /** The owner: a mobile number, an NID or whole words of their name; or the receipt number */
@@ -579,10 +582,12 @@ export type AssignOperatorDto = {
   siteId: string | null;
 };
 export type OwnerDto = {
-  /** The depositing seller, or a buyer of a part */
-  kind: 'seller' | 'buyer';
+  /** The depositing seller, a buyer of a part, or a lender holding its own crop (WeGro from a loan settlement, a bank from a default) */
+  kind: 'seller' | 'buyer' | 'lender';
   id: string;
   name: string;
+  /** A lender’s Bengali name */
+  nameBn?: string;
 };
 export type ProduceRefDto = {
   code: string;
@@ -698,6 +703,8 @@ export type ReceiptDetailDto = {
   rechecks: RecheckViewDto[];
   /** Receipts split off to buyers */
   children: string[];
+  /** The caller holds it, or acts for the lender holding it: may sell and collect it */
+  actsForHolder: boolean;
 };
 export type IssueReceiptDto = {
   /** The QC the seller presents: issued by an inspector of your site, not yet used */

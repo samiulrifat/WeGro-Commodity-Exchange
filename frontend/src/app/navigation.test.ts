@@ -122,8 +122,15 @@ describe('navigation', () => {
       expect(exchange(role)).toBeUndefined();
     }
     expect(labels('accounts')).not.toContain('people');
-    // A lender's staff see their bank's loans and their bank, nothing of the market.
-    expect(labels('lender')).toEqual(['dashboard', 'loans', 'myBank']);
+    // A lender's staff see their bank's loans, its sell orders and trades,
+    // the crop it holds and their bank.
+    expect(labels('lender')).toEqual([
+      'dashboard',
+      'loans',
+      'exchange',
+      'bankCrop',
+      'myBank',
+    ]);
     // Loans: a seller's own; every one for the office; never a buyer's.
     for (const role of [
       'super_admin',

@@ -24,6 +24,7 @@ import {
 import type { ReceiptRecheck } from './entities/receipt-recheck.entity';
 import type { WarehouseReceipt } from './entities/warehouse-receipt.entity';
 import { ReceiptPurpose, ReceiptStatus } from './warehouse.enums';
+import { WEGRO_LENDER_ID } from '../lenders/entities/lender.entity';
 import {
   intakeFingerprint,
   placeInUnits,
@@ -37,6 +38,7 @@ const SELLER_ID = randomUUID();
 const SITE = randomUUID();
 const INSPECTOR = randomUUID();
 const RECEIPT = '0x' + 'ab'.repeat(32);
+const SONALI = randomUUID();
 const QC_ID = '0x' + 'cd'.repeat(32);
 
 /** An inspector's QC for 1,500 kg of the seller's maize, issued yesterday. */
@@ -132,6 +134,9 @@ describe('WarehouseService', () => {
       qc?: Partial<typeof QC> | null;
       /** Kilograms of the receipt held for orders and for a collection. */
       held?: { orders: string | null; releases: string | null };
+      /** Lenders holding crop, and the bank a lender's staff works at. */
+      lenders?: Array<{ id: string; name: string; nameBn: string }>;
+      bankOf?: string;
     } = {},
   ) => {
     const stored: WarehouseReceipt[] = [];
@@ -189,6 +194,11 @@ describe('WarehouseService', () => {
     };
     // The lot placement and the row go in one transaction.
     receipts.manager = {
+      // The lenders holding any of it, and a lender's staff member's bank.
+      find: jest.fn(() => Promise.resolve(opts.lenders ?? [])),
+      findOneBy: jest.fn(() =>
+        Promise.resolve(opts.bankOf ? { lenderId: opts.bankOf } : null),
+      ),
       // The lot units now holding each receipt's crop.
       query: jest.fn((sql: string) =>
         Promise.resolve(
@@ -1105,9 +1115,76 @@ describe('WarehouseService', () => {
     it('shows sellers and buyers their own receipts', async () => {
       for (const role of [Role.SELLER, Role.BUYER]) {
         const { service, built } = build();
-        await service.list(actor(role), { skip: 0, limit: 20 } as never);
-        expect(built[0].wheres()).toContain('r.owner_id = :me');
+        const me = actor(role);
+        await service.list(me, { skip: 0, limit: 20 } as never);
+        expect(built[0].wheres()).toContain('r.owner_id IN (:...owners)');
+        expect(built[0].calls).toContainEqual([
+          'andWhere',
+          'r.owner_id IN (:...owners)',
+          { owners: [me.id] },
+        ]);
       }
+    });
+
+    it('shows a bank’s staff what their bank holds as well', async () => {
+      const { service, built } = build({ bankOf: SONALI });
+      const rupa = actor(Role.LENDER);
+      await service.list(rupa, { skip: 0, limit: 20 } as never);
+      expect(built[0].calls).toContainEqual([
+        'andWhere',
+        'r.owner_id IN (:...owners)',
+        { owners: [rupa.id, SONALI] },
+      ]);
+    });
+
+    it('lists only what the lender holds in its own section', async () => {
+      const held = (who: ReturnType<typeof actor>, bankOf?: string) => {
+        const { service, built } = build({ bankOf });
+        return service
+          .list(who, { skip: 0, limit: 20, lenderHeld: 'true' } as never)
+          .then(() => built[0].calls);
+      };
+      // WeGro's for an admin and an auditor; a bank's for its staff.
+      for (const role of [Role.ADMIN, Role.AUDITOR, Role.SUPER_ADMIN]) {
+        expect(await held(actor(role))).toContainEqual([
+          'andWhere',
+          'r.owner_id = :lender',
+          { lender: WEGRO_LENDER_ID },
+        ]);
+      }
+      expect(await held(actor(Role.LENDER), SONALI)).toContainEqual([
+        'andWhere',
+        'r.owner_id = :lender',
+        { lender: SONALI },
+      ]);
+      // Accounts acts for no lender's crop: nothing.
+      expect(await held(actor(Role.ACCOUNTS))).toContainEqual([
+        'andWhere',
+        'r.owner_id = :lender',
+        { lender: '00000000-0000-0000-0000-000000000000' },
+      ]);
+    });
+
+    it('names a lender holding crop, and says who may act on it', async () => {
+      const wegro = { id: WEGRO_LENDER_ID, name: 'WeGro', nameBn: 'উইগ্রো' };
+      const shown = (who: ReturnType<typeof actor>) =>
+        build({
+          receipt: { ownerId: WEGRO_LENDER_ID },
+          lenders: [wegro],
+        }).service.findOne(who, RECEIPT);
+      await expect(shown(admin)).resolves.toMatchObject({
+        owner: {
+          kind: 'lender',
+          id: WEGRO_LENDER_ID,
+          name: 'WeGro',
+          nameBn: 'উইগ্রো',
+        },
+        actsForHolder: true,
+      });
+      // Accounts sees it, but does not act for WeGro's crop.
+      await expect(shown(actor(Role.ACCOUNTS))).resolves.toMatchObject({
+        actsForHolder: false,
+      });
     });
 
     it('finds receipts by their number or by the owner as a person', async () => {

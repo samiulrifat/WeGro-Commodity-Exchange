@@ -6,6 +6,7 @@ import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
 import {ProductRegistry} from "../catalog/ProductRegistry.sol";
 import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
+import {ILenderDesk} from "../lending/ILenderDesk.sol";
 
 /// @title OrderBook
 /// @notice The exchange's order book: one per standard product, bids to buy
@@ -131,6 +132,11 @@ contract OrderBook is AccessGuarded {
 
     WarehouseReceipt public immutable warehouse;
     ProductRegistry public immutable products;
+    /// @notice Who acts for a lender selling the crop it holds (the loan book).
+    ILenderDesk public lenderDesk;
+    /// @notice WeGro's id as a lender (as in the loan book): its own crop
+    /// sells with no commission and no payout, the money already WeGro's.
+    bytes32 public constant WEGRO = bytes32(uint256(0x00000000000040008000000000000001));
 
     /// @notice Waiting orders met per transaction, at most.
     uint32 public maxMatches = 20;
@@ -202,6 +208,7 @@ contract OrderBook is AccessGuarded {
     );
     event SellerPaid(uint256 indexed tradeId, bytes32 payoutHash, bytes32 refHash, bytes32 paidBy);
     event CommissionRateSet(uint16 commissionBps, bytes32 setBy);
+    event LenderDeskSet(address desk);
     /// @notice Unpaid past its deadline: the kilograms went back to the seller.
     event TradeExpired(uint256 indexed tradeId);
     event TradeClockPaused(uint256 indexed tradeId, uint64 remaining, bytes32 pausedBy);
@@ -242,6 +249,7 @@ contract OrderBook is AccessGuarded {
     error InvalidCommissionRate(uint16 commissionBps);
     error TradeNotPaid(uint256 tradeId);
     error SellerAlreadyPaid(uint256 tradeId);
+    error NoPayoutToWeGro(uint256 tradeId);
 
     constructor(AccessRegistry registry_, WarehouseReceipt warehouse_, ProductRegistry products_)
         AccessGuarded(registry_)
@@ -252,6 +260,14 @@ contract OrderBook is AccessGuarded {
     }
 
     // --- Settings ---
+
+    /// @notice Link the loan book, which says who acts for a lender selling
+    /// the crop it holds.
+    function setLenderDesk(ILenderDesk desk) external onlyRole(registry.DEFAULT_ADMIN_ROLE()) {
+        if (address(desk) == address(0)) revert ZeroValue();
+        lenderDesk = desk;
+        emit LenderDeskSet(address(desk));
+    }
 
     /// @notice An admin sets the price a product's daily limit is measured
     /// from until it first trades: no order is taken before one is set.
@@ -316,8 +332,8 @@ contract OrderBook is AccessGuarded {
         return _match(orderId);
     }
 
-    /// @notice The holder of a receipt, a verified buyer or seller, offers to
-    /// sell `quantity` kg of it at no less than `price`, and no less than
+    /// @notice The holder of a receipt, a verified buyer or seller (or, for a
+    /// lender's receipt, who acts for the lender), offers to sell `quantity` kg of it at no less than `price`, and no less than
     /// `minQuantity` kg to any one buyer (when less than that is left, a buyer
     /// may take all of it), until `expiresAt`, no later than the receipt's
     /// term. The kilograms are locked on the receipt; it then meets the bids it
@@ -331,10 +347,15 @@ contract OrderBook is AccessGuarded {
         uint64 expiresAt,
         uint64 hint
     ) external returns (bool more) {
-        bytes32 me = registry.participantOf(msg.sender);
-        if (!_isTrader(me)) revert NotATrader(me);
         WarehouseReceipt.Receipt memory r = warehouse.getReceipt(receiptId);
-        if (r.owner != me) revert NotYourReceipt(receiptId);
+        bytes32 me = registry.participantOf(msg.sender);
+        if (_actsForLender(r.owner)) {
+            // The order is the lender's: it is the seller of what fills.
+            me = r.owner;
+        } else {
+            if (!_isTrader(me)) revert NotATrader(me);
+            if (r.owner != me) revert NotYourReceipt(receiptId);
+        }
         (uint32 version,) = _check(orderId, r.productId, quantity, price, expiresAt);
         uint256 unitSize = warehouse.unitSizeOf(receiptId);
         if (quantity % unitSize != 0) revert NotWholeUnits(quantity);
@@ -379,7 +400,7 @@ contract OrderBook is AccessGuarded {
     /// @notice The owner cancels an open order: what is left is unlocked.
     function cancelOrder(bytes32 orderId) external {
         Order storage o = _open(orderId);
-        if (registry.participantOf(msg.sender) != o.owner) revert NotYourOrder(orderId);
+        if (registry.participantOf(msg.sender) != o.owner && !_actsForLender(o.owner)) revert NotYourOrder(orderId);
         _close(orderId, o, Status.Cancelled);
         emit OrderCancelled(orderId, o.owner, o.remaining);
     }
@@ -407,15 +428,18 @@ contract OrderBook is AccessGuarded {
         t.status = TradeStatus.Paid;
         t.paymentRefHash = paymentRefHash;
         t.newReceiptId = warehouse.transferLocked(t.receiptId, t.quantity, t.buyer);
-        tradeCommissionBps[tradeId] = commissionBps;
+        // WeGro selling its own crop takes no commission from itself.
+        uint16 bps = t.seller == WEGRO ? 0 : commissionBps;
+        tradeCommissionBps[tradeId] = bps;
         _recordPrice(t.productId, t.price);
-        emit TradePaid(tradeId, t.newReceiptId, paymentRefHash, commissionBps, _callerId());
+        emit TradePaid(tradeId, t.newReceiptId, paymentRefHash, bps, _callerId());
     }
 
     /// @notice Accounts paid a paid trade's seller (outside the ledger), once:
     /// the reference is used once, the amount kept only in the fingerprint.
     function recordPayout(uint256 tradeId, bytes32 refHash, bytes32 payout) external onlyRole(Roles.ACCOUNTS) {
         if (_trades[tradeId].status != TradeStatus.Paid) revert TradeNotPaid(tradeId);
+        if (_trades[tradeId].seller == WEGRO) revert NoPayoutToWeGro(tradeId);
         if (payoutHash[tradeId] != bytes32(0)) revert SellerAlreadyPaid(tradeId);
         if (refHash == bytes32(0) || payout == bytes32(0)) revert ZeroValue();
         if (paymentRefUsed[refHash]) revert PaymentRefAlreadyUsed(refHash);
@@ -784,9 +808,15 @@ contract OrderBook is AccessGuarded {
     }
 
     /// @dev The owner may still trade: a verified buyer for a bid, a verified
-    /// buyer or seller for an ask.
+    /// buyer or seller (or a lender, selling its own crop) for an ask.
     function _verified(Order storage o) private view returns (bool) {
-        return o.side == Side.Bid ? registry.isVerifiedAs(o.owner, Roles.BUYER) : _isTrader(o.owner);
+        if (o.side == Side.Bid) return registry.isVerifiedAs(o.owner, Roles.BUYER);
+        return _isTrader(o.owner) || (address(lenderDesk) != address(0) && lenderDesk.isLender(o.owner));
+    }
+
+    /// @dev The caller acts for `owner` as a lender: WeGro or a partner bank.
+    function _actsForLender(bytes32 owner) private view returns (bool) {
+        return address(lenderDesk) != address(0) && lenderDesk.actsFor(owner, msg.sender);
     }
 
     function _isTrader(bytes32 id) private view returns (bool) {

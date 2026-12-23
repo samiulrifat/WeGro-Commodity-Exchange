@@ -189,7 +189,7 @@ describe('Loan settlements (node + database)', () => {
     });
     expect(await held(done.takenReceiptId!)).toMatchObject({
       owner_id: WEGRO_LENDER_ID,
-      purpose: 'loan_settlement',
+      purpose: 'for_sale',
       quantity: 400,
     });
     // Settled once: the crop left is For Sale, not for settling.
@@ -268,7 +268,7 @@ describe('Loan settlements (node + database)', () => {
     });
     expect(await held(receipt)).toMatchObject({
       owner_id: WEGRO_LENDER_ID,
-      purpose: 'loan_settlement',
+      purpose: 'for_sale',
     });
     // The seller still sees what their receipt went to.
     const mine = await view(receipt, t.seller);

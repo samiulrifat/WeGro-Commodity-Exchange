@@ -94,6 +94,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   verifyUrl: `http://localhost:5173/verify/receipt/${ID}`,
   rechecks: [],
   children: [],
+  actsForHolder: false,
   ...over,
 });
 

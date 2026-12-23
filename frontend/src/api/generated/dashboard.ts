@@ -205,10 +205,12 @@ export type NamedDto = {
   name: string;
 };
 export type OwnerDto = {
-  /** The depositing seller, or a buyer of a part */
-  kind: 'seller' | 'buyer';
+  /** The depositing seller, a buyer of a part, or a lender holding its own crop (WeGro from a loan settlement, a bank from a default) */
+  kind: 'seller' | 'buyer' | 'lender';
   id: string;
   name: string;
+  /** A lender’s Bengali name */
+  nameBn?: string;
 };
 export type ProduceRefDto = {
   code: string;

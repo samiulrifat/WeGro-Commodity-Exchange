@@ -532,6 +532,8 @@ describe('collecting from a receipt', () => {
       children: [],
       unitKg: 100,
       ...over,
+      // The viewer ('me') acts for what they hold.
+      actsForHolder: over.actsForHolder ?? (over.owner?.id ?? 'me') === 'me',
     }) as ReceiptDetailDto;
 
   const at = (
@@ -647,6 +649,141 @@ describe('collecting from a receipt', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Collect' })).toBeNull();
+  });
+
+  describe('a lender’s own crop', () => {
+    const WEGRO = '00000000-0000-4000-8000-000000000001';
+    const wegros = (over: Partial<ReceiptDetailDto> = {}) =>
+      receipt({
+        owner: { kind: 'lender', id: WEGRO, name: 'WeGro', nameBn: 'উইগ্রো' },
+        product: { code: 'MAIZE-BOG', name: 'Maize, Bogura', nameBn: null },
+        quantity: 400,
+        unitKg: 50,
+        actsForHolder: true,
+        ...over,
+      } as Partial<ReceiptDetailDto>);
+    const book = {
+      product: { code: 'MAIZE-BOG', name: 'Maize, Bogura', nameBn: null },
+      priceUnit: 'KG',
+      priceUnitSymbol: 'kg',
+      priceUnitSymbolBn: 'কেজি',
+      priceUnitSize: 1,
+      tick: '0.10',
+      active: true,
+      referencePrice: '30.00',
+      low: '27.00',
+      high: '33.00',
+      lastPrice: '30.00',
+      traded: false,
+      bids: [],
+      asks: [],
+      day: {
+        change: '0.00',
+        changePercent: '0.00',
+        high: null,
+        low: null,
+        volume: 0,
+        trades: 0,
+      },
+    };
+    const asAdmin = (r: ReceiptDetailDto, write: (s: Sent) => Reply) =>
+      show(
+        'admin',
+        <ReceiptPage id={RECEIPT} />,
+        `/warehouse/receipts/${RECEIPT}`,
+        (s) =>
+          s.method !== 'GET'
+            ? write(s)
+            : s.url.pathname === '/api/orders/book/MAIZE-BOG' ||
+                s.url.pathname.startsWith('/api/orders/book')
+              ? { body: { data: book } }
+              : { body: { data: r } },
+      );
+
+    it('is sold from its receipt, in whole units of it, as the lender’s', async () => {
+      const { sent, router } = await asAdmin(wegros(), () => ({
+        status: 201,
+        body: { data: { id: 'o9', status: 'open' } },
+      }));
+      expect(await screen.findByText('· held as a lender')).toBeTruthy();
+      expect(screen.getByText('WeGro')).toBeTruthy();
+      expect(screen.getByText('Sell on the Exchange')).toBeTruthy();
+      await userEvent.click(
+        screen.getByRole('button', { name: 'Place Sell Order' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      // The receipt is already chosen: no picker, its unit the least.
+      expect(
+        within(dialog).queryByRole('combobox', { name: 'Warehouse Receipt' }),
+      ).toBeNull();
+      expect(within(dialog).getByText(/400 kg in units of 50 kg/)).toBeTruthy();
+      expect(
+        (within(dialog).getByLabelText('Least at Once') as HTMLInputElement)
+          .value,
+      ).toBe('50');
+      await userEvent.type(
+        within(dialog).getByLabelText('Quantity (kg)'),
+        '200',
+      );
+      await userEvent.type(within(dialog).getByLabelText(/^Price per/), '31');
+      await userEvent.click(
+        within(dialog).getByRole('button', { name: 'Place Sell Order' }),
+      );
+      await waitFor(() =>
+        expect(router.state.location.pathname).toBe('/exchange/orders/o9'),
+      );
+      expect(sent.filter((s) => s.method === 'POST').at(-1)).toMatchObject({
+        url: expect.objectContaining({ pathname: '/api/orders/asks' }),
+        body: {
+          receiptId: RECEIPT,
+          quantity: 200,
+          minQuantity: 50,
+          price: '31',
+        },
+      });
+    });
+
+    it('offers no sale when nothing is free, or to who does not act for it', async () => {
+      await asAdmin(wegros({ heldForOrders: 380 }), () => ({ body: {} }));
+      await screen.findByText('Sell on the Exchange');
+      expect(
+        screen.getAllByText(
+          'Nothing is free to collect: it is all held for your sell orders.',
+        ).length,
+      ).toBeGreaterThan(0);
+      expect(
+        screen.queryByRole('button', { name: 'Place Sell Order' }),
+      ).toBeNull();
+      cleanup();
+      await asAdmin(wegros({ actsForHolder: false }), () => ({ body: {} }));
+      await screen.findByText('Receipt Details');
+      expect(screen.queryByText('Sell on the Exchange')).toBeNull();
+      expect(screen.queryByText('Collect From the Warehouse')).toBeNull();
+    });
+
+    it('is always collected by someone named', async () => {
+      const { sent } = await asAdmin(wegros(), () => ({
+        status: 201,
+        body: { data: release() },
+      }));
+      await userEvent.click(
+        await screen.findByRole('button', { name: 'Collect' }),
+      );
+      const dialog = await screen.findByRole('dialog');
+      expect(
+        within(dialog).getByText(
+          'Name who will collect: the code goes to them by SMS, to give at the gate once they have the crop.',
+        ),
+      ).toBeTruthy();
+      expect(
+        within(dialog).queryByRole('checkbox', {
+          name: 'Someone else will collect it',
+        }),
+      ).toBeNull();
+      expect(within(dialog).getByLabelText('Their Name')).toBeTruthy();
+      expect(within(dialog).getByLabelText('Their Mobile Number')).toBeTruthy();
+      expect(sent.filter((s) => s.method === 'POST')).toEqual([]);
+    });
   });
 
   it('offers nothing to someone else’s receipt', async () => {

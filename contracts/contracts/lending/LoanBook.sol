@@ -5,6 +5,7 @@ import {AccessGuarded} from "../access/AccessGuarded.sol";
 import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
 import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
+import {ILenderDesk} from "./ILenderDesk.sol";
 
 /// @title LoanBook
 /// @notice Who lends against warehouse receipts. WeGro is a lender from the
@@ -31,7 +32,7 @@ import {WarehouseReceipt} from "../warehouse/WarehouseReceipt.sol";
 /// pledged receipt is For Sale again; one it doesn't cover keeps running,
 /// its receipt still held. A seller who owes WeGro nothing gets the receipt
 /// back, to choose again.
-contract LoanBook is AccessGuarded {
+contract LoanBook is AccessGuarded, ILenderDesk {
     /// @notice WeGro's id as a lender: shaped as the platform's ids are (a
     /// uuid, 00000000-0000-4000-8000-000000000001, left-padded), so it can own
     /// receipts as anyone's id does.
@@ -415,6 +416,18 @@ contract LoanBook is AccessGuarded {
     /// @notice Whether `id` is a lender's ledger account (WeGro or a partner bank).
     function isLender(bytes32 id) external view returns (bool) {
         return _lenders[id].addedAt != 0;
+    }
+
+    /// @notice Whether `account` acts for lender `lenderId` on the crop it
+    /// holds: an admin (or the super admin, who holds every office power) for
+    /// WeGro; a bank's own verified Lender staff for that bank.
+    function actsFor(bytes32 lenderId, address account) external view returns (bool) {
+        if (lenderId == WEGRO) {
+            return registry.hasRole(Roles.ADMIN, account) || registry.hasRole(registry.DEFAULT_ADMIN_ROLE(), account);
+        }
+        if (_lenders[lenderId].addedAt == 0) return false;
+        bytes32 by = registry.participantOf(account);
+        return by != bytes32(0) && lenderOf[by] == lenderId && registry.isVerifiedAs(by, Roles.LENDER);
     }
 
     /// @dev A loan in `status`.

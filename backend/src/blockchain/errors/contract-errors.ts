@@ -80,6 +80,7 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   ClockNotPaused: HttpStatus.CONFLICT,
   TradeNotPaid: HttpStatus.CONFLICT,
   SellerAlreadyPaid: HttpStatus.CONFLICT,
+  NoPayoutToWeGro: HttpStatus.CONFLICT,
   LenderExists: HttpStatus.CONFLICT,
   LenderUnchanged: HttpStatus.CONFLICT,
   StaffAlreadyPlaced: HttpStatus.CONFLICT,

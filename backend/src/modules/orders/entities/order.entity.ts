@@ -13,7 +13,6 @@ import {
   numericBigintTransformer,
 } from '../../../database/transformers';
 import { Product } from '../../products/entities/product.entity';
-import { User } from '../../users/entities/user.entity';
 import { OrderSide, OrderStatus, StopReason } from '../orders.enums';
 
 /**
@@ -54,13 +53,13 @@ export class Order {
   @JoinColumn({ name: 'product_code' })
   product?: Product;
 
-  /** Whose order. Never shown to anyone on the other side of a trade. */
+  /**
+   * Whose order: a person, or a lender selling the crop it holds (WeGro, a
+   * partner bank), so not tied to the users. Never shown to anyone on the
+   * other side of a trade.
+   */
   @Column({ type: 'uuid' })
   participantId: string;
-
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'participant_id' })
-  participant?: User;
 
   @Column({ type: 'varchar', length: 3 })
   side: OrderSide;

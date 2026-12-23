@@ -586,6 +586,19 @@ import type { NonPayableOverrides } from "../../common.js"
     "anonymous": false,
     "inputs": [
       {
+        "indexed": false,
+        "internalType": "address",
+        "name": "desk",
+        "type": "address"
+      }
+    ],
+    "name": "LenderDeskSet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
         "indexed": true,
         "internalType": "address",
         "name": "account",
@@ -1640,6 +1653,19 @@ import type { NonPayableOverrides } from "../../common.js"
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "lenderDesk",
+    "outputs": [
+      {
+        "internalType": "contract ILenderDesk",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -2039,6 +2065,19 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "setInspector",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "contract ILenderDesk",
+        "name": "desk",
+        "type": "address"
+      }
+    ],
+    "name": "setLenderDesk",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

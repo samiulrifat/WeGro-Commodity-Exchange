@@ -7,6 +7,7 @@ import {
 import {
   actor,
   fakeDataSource,
+  fakeQueryBuilder,
   fakeRepo,
   Role,
 } from '../../../test/support/unit';
@@ -225,6 +226,32 @@ describe('BankAccountsService', () => {
     await expect(build(null).service.forUser(admin, PAYEE)).rejects.toThrow(
       NotFoundException,
     );
+  });
+
+  it('takes a partner bank’s details, named as the bank in the queue', async () => {
+    // No person by that id: a bank, paid for the crop it sells.
+    const s = build(null);
+    s.manager.existsBy.mockResolvedValue(true);
+    s.manager.find.mockResolvedValue([{ id: PAYEE, name: 'Sonali Bank' }]);
+    await expect(
+      s.service.submit(admin, PAYEE, DETAILS as never),
+    ).resolves.toBeDefined();
+    s.accounts.createQueryBuilder = jest.fn(
+      () => fakeQueryBuilder({ getManyAndCount: [s.rows, 1] }).qb,
+    );
+    const queue = await s.service.listPending(otherAdmin, {
+      skip: 0,
+      limit: 20,
+    } as never);
+    expect(queue.items[0]).toMatchObject({
+      owner: { id: PAYEE, name: 'Sonali Bank' },
+      ownerRole: 'lender',
+      isChange: false,
+    });
+    // Neither a person nor a bank: nobody to pay.
+    await expect(
+      build(null).service.submit(admin, PAYEE, DETAILS as never),
+    ).rejects.toThrow(NotFoundException);
   });
 
   it('gives a payout sheet verified details and flags pending changes', async () => {

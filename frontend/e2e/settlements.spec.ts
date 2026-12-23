@@ -1,6 +1,7 @@
 import {
   demoSellerLoanReceipt,
   demoSellerWeGroLoan,
+  demoWeGroCrop,
   expect,
   go,
   RUN,
@@ -137,4 +138,54 @@ test('Accounts pays off a seller’s running WeGro loan with crop: the loan is r
   await signInAs(page, 'seller');
   await go(page, `/warehouse/receipts/${pledged}`);
   await expect(page.getByText('For Sale').first()).toBeVisible();
+});
+
+/**
+ * WeGro took 200 kg in a settlement. An admin finds it under WeGro's
+ * Receipts, sells half on the exchange from its receipt and asks for the
+ * rest to be collected by someone they name.
+ */
+test('an admin sells and collects WeGro’s own crop from its section', async ({
+  page,
+  errors,
+}) => {
+  void errors;
+  const taken = await demoWeGroCrop(page);
+
+  await signInAs(page, 'admin');
+  await go(page, '/warehouse/lender-receipts');
+  await expect(
+    page.getByRole('heading', { name: 'WeGro’s Receipts' }),
+  ).toBeVisible();
+  await go(page, `/warehouse/receipts/${taken}`);
+  await expect(page.getByText('· held as a lender')).toBeVisible();
+
+  // Sold from its receipt: the receipt is already chosen.
+  await page.getByRole('button', { name: 'Place Sell Order' }).click();
+  const sell = page.getByRole('dialog');
+  await expect(
+    sell.getByRole('combobox', { name: 'Warehouse Receipt' }),
+  ).toBeHidden();
+  await sell.getByLabel('Quantity (kg)').fill('100');
+  await sell.getByLabel(/^Price per/).fill('33');
+  await sell.getByRole('button', { name: 'Place Sell Order' }).click();
+  await page.waitForURL(/\/exchange\/orders\/[0-9a-f-]{36}$/);
+
+  // The rest is collected by someone named: the code goes to them.
+  await go(page, `/warehouse/receipts/${taken}`);
+  await page.getByRole('button', { name: 'Collect', exact: true }).click();
+  const ask = page.getByRole('dialog');
+  await expect(
+    ask.getByText(
+      'Name who will collect: the code goes to them by SMS, to give at the gate once they have the crop.',
+    ),
+  ).toBeVisible();
+  await expect(ask.getByLabel('Kilograms to Collect')).toHaveValue('100');
+  await ask.getByLabel('Their Name').fill(`Jamal Uddin ${RUN}`);
+  await ask.getByLabel('Their Mobile Number').fill('01711000000');
+  await ask.getByRole('button', { name: 'Ask to Collect' }).click();
+  await page.waitForURL(/\/warehouse\/collections\/[0-9a-f-]+$/);
+  await expect(
+    page.getByRole('main').getByText('Waiting at the Gate'),
+  ).toBeVisible();
 });

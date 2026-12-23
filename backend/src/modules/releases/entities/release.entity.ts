@@ -8,7 +8,6 @@ import {
   ManyToOne,
   PrimaryColumn,
 } from 'typeorm';
-import { User } from '../../users/entities/user.entity';
 import { WarehouseSite } from '../../warehouse/entities/warehouse-site.entity';
 import { ReleaseStatus } from '../releases.enums';
 
@@ -62,13 +61,19 @@ export class Release {
   @JoinColumn({ name: 'site_id' })
   site?: WarehouseSite;
 
-  /** The receipt's holder, who asked. */
+  /**
+   * The receipt's holder: a person, or a lender collecting the crop it
+   * holds (WeGro, a partner bank), so not tied to the users.
+   */
   @Column({ type: 'uuid' })
   holderId: string;
 
-  @ManyToOne(() => User, { onDelete: 'RESTRICT' })
-  @JoinColumn({ name: 'holder_id' })
-  holder?: User;
+  /**
+   * Who asked: the holder, or who acts for the lender holding it. Their key
+   * confirms the hand-over, and the code is worded in their language.
+   */
+  @Column({ type: 'uuid', nullable: true })
+  requestedById: string | null;
 
   /** Kilograms asked for, whole units of the receipt. */
   @Column({ type: 'int' })

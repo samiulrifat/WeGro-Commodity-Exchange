@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   screen,
@@ -14,6 +15,7 @@ import type {
   SiteDto,
 } from '@/api/generated/warehouse';
 import type { Role } from '@/app/navigation';
+import { applyLanguage } from '@/i18n';
 import { todayBd } from '@/lib/format';
 import {
   fakeServer,
@@ -106,6 +108,7 @@ const receipt = (over: Partial<ReceiptDetailDto> = {}): ReceiptDetailDto => ({
   verifyUrl: `http://localhost:5173/verify/receipt/${ID}`,
   rechecks: [],
   children: [],
+  actsForHolder: false,
   ...over,
 });
 const catalog: Reply = {
@@ -369,6 +372,77 @@ describe('the receipts list, further', () => {
       ),
     ).toBeTruthy();
     expect(screen.queryByRole('button', { name: /Take In Crop/ })).toBeNull();
+  });
+
+  it('gives a lender’s crop its own section: WeGro’s for the office, a bank’s for its staff', async () => {
+    const wegro = receipt({
+      owner: {
+        kind: 'lender',
+        id: '00000000-0000-4000-8000-000000000001',
+        name: 'WeGro',
+        nameBn: 'উইগ্রো',
+      },
+    } as Partial<ReceiptDetailDto>);
+    const { sent, router } = await show(
+      'admin',
+      <ReceiptsList search={{}} lender />,
+      '/warehouse/lender-receipts',
+      (s) =>
+        s.url.pathname === '/api/warehouse-receipts'
+          ? { body: page([wegro]) }
+          : undefined,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'WeGro’s Receipts' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Crop WeGro holds, taken in loan settlements. Open a receipt to sell it on the exchange or collect it from the warehouse.',
+      ),
+    ).toBeTruthy();
+    expect(await screen.findByText('WeGro')).toBeTruthy();
+    // Only what the lender holds; no tab for what is still to choose.
+    expect(
+      sent
+        .find((s) => s.url.pathname === '/api/warehouse-receipts')!
+        .url.searchParams.get('lenderHeld'),
+    ).toBe('true');
+    expect(
+      screen.queryByRole('tab', { name: 'Waiting for Your Choice' }),
+    ).toBeNull();
+    expect(screen.queryByRole('button', { name: /Take In Crop/ })).toBeNull();
+    await userEvent.click(screen.getByRole('tab', { name: 'In Storage' }));
+    expect(router.state.location.search).toEqual({ tab: 'issued' });
+    cleanup();
+
+    await show(
+      'lender',
+      <ReceiptsList search={{}} lender />,
+      '/warehouse/lender-receipts',
+      (s) =>
+        s.url.pathname === '/api/warehouse-receipts'
+          ? { body: page([wegro]) }
+          : undefined,
+    );
+    await screen.findByText('WeGro');
+    // In Bengali, the lender's Bengali name.
+    await act(() => applyLanguage('bn'));
+    expect(await screen.findByText('উইগ্রো')).toBeTruthy();
+    cleanup();
+    await applyLanguage('en');
+    await show(
+      'lender',
+      <ReceiptsList search={{}} lender />,
+      '/warehouse/lender-receipts',
+      (s) =>
+        s.url.pathname === '/api/warehouse-receipts'
+          ? { body: page([]) }
+          : undefined,
+    );
+    expect(
+      await screen.findByRole('heading', { name: 'Our Bank’s Receipts' }),
+    ).toBeTruthy();
+    expect(await screen.findByText('No Crop Held')).toBeTruthy();
   });
 
   it('moves between tabs and pages, searches, and lets the operator issue', async () => {

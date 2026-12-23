@@ -5,6 +5,7 @@ import {AccessGuarded} from "../access/AccessGuarded.sol";
 import {AccessRegistry} from "../access/AccessRegistry.sol";
 import {Roles} from "../access/Roles.sol";
 import {ProductRegistry} from "../catalog/ProductRegistry.sol";
+import {ILenderDesk} from "../lending/ILenderDesk.sol";
 
 /// @title WarehouseReceipt
 /// @notice One-of-a-kind receipts for stored crops and spices. Issuing takes two
@@ -127,6 +128,8 @@ contract WarehouseReceipt is AccessGuarded {
     mapping(bytes32 receiptId => Recheck) private _rechecks;
     /// @notice The standard products receipts are issued for; set once.
     ProductRegistry public products;
+    /// @notice Who acts for a lender on the crop it holds (the loan book).
+    ILenderDesk public lenderDesk;
     /// @notice A warehouse unit is a fixed floor space; how many kg of a crop
     /// it holds is decided by the inspector at the QC, within these bounds.
     uint256 public constant MIN_UNIT_SIZE = 10;
@@ -157,6 +160,7 @@ contract WarehouseReceipt is AccessGuarded {
     event InspectorAssigned(bytes32 indexed inspectorId, bytes32 indexed siteId, bool assigned);
     event LinkedContractSet(address indexed account, bool allowed);
     event ProductRegistrySet(address registry);
+    event LenderDeskSet(address desk);
     event QualityCheckIssued(
         bytes32 indexed qcId,
         bytes32 indexed siteId,
@@ -260,6 +264,14 @@ contract WarehouseReceipt is AccessGuarded {
         if (address(products) != address(0)) revert ProductRegistryAlreadySet();
         products = registry_;
         emit ProductRegistrySet(address(registry_));
+    }
+
+    /// @notice Link the loan book, which says who acts for a lender on the
+    /// receipts it holds.
+    function setLenderDesk(ILenderDesk desk) external onlyRole(registry.DEFAULT_ADMIN_ROLE()) {
+        if (address(desk) == address(0)) revert ZeroValue();
+        lenderDesk = desk;
+        emit LenderDeskSet(address(desk));
     }
 
     function registerSite(bytes32 siteId, bytes32 detailsHash) external onlyRole(Roles.ADMIN) {
@@ -500,7 +512,10 @@ contract WarehouseReceipt is AccessGuarded {
         Receipt storage r = _receipts[receiptId];
         bytes32 from = r.owner;
         r.owner = to;
+        // The lender's own crop now: for it to sell or collect.
+        purposeOf[receiptId] = Purpose.ForSale;
         emit ReceiptTransferred(receiptId, from, to, msg.sender);
+        emit PurposeChosen(receiptId, to, Purpose.ForSale);
     }
 
     // --- Loan settlements ---
@@ -509,7 +524,8 @@ contract WarehouseReceipt is AccessGuarded {
     /// units, of an issued Loan Settlement receipt for `to` (WeGro), settling
     /// a loan its holder owes. All of it moves the receipt itself; a part
     /// splits off as a new receipt held by `to`, and the rest stays the
-    /// holder's, For Sale. Either way what `to` holds stays Loan Settlement.
+    /// holder's, For Sale. Either way what `to` holds is For Sale, its own
+    /// crop to sell or collect.
     function takeForSettlement(bytes32 receiptId, uint256 quantity, bytes32 to) external returns (bytes32 takenId) {
         if (!isLinkedContract[msg.sender]) revert NotAuthorized(msg.sender);
         Receipt storage r = _settling(receiptId);
@@ -519,7 +535,9 @@ contract WarehouseReceipt is AccessGuarded {
         if (quantity % unitSizeOf[receiptId] != 0) revert NotWholeUnits(quantity);
         if (quantity == r.quantity) {
             r.owner = to;
+            purposeOf[receiptId] = Purpose.ForSale;
             emit ReceiptTransferred(receiptId, from, to, msg.sender);
+            emit PurposeChosen(receiptId, to, Purpose.ForSale);
             return receiptId;
         }
         takenId = keccak256(abi.encode(receiptId, ++splitCount[receiptId]));
@@ -536,12 +554,13 @@ contract WarehouseReceipt is AccessGuarded {
             productId: r.productId
         });
         unitSizeOf[takenId] = unitSizeOf[receiptId];
-        purposeOf[takenId] = Purpose.LoanSettlement;
+        // WeGro's own crop now: for it to sell or collect.
+        purposeOf[takenId] = Purpose.ForSale;
         r.quantity -= quantity;
         purposeOf[receiptId] = Purpose.ForSale;
         emit PartTransferred(receiptId, takenId, to, quantity);
         emit ReceiptTransferred(takenId, from, to, msg.sender);
-        emit PurposeChosen(takenId, to, Purpose.LoanSettlement);
+        emit PurposeChosen(takenId, to, Purpose.ForSale);
         emit PurposeChosen(receiptId, from, Purpose.ForSale);
     }
 
@@ -651,15 +670,16 @@ contract WarehouseReceipt is AccessGuarded {
 
     // --- Collection ---
 
-    /// @notice The holder asks to collect `quantity` kg (whole units) of an
-    /// issued receipt, past its term or not, out of what is not held for
-    /// orders; they are set aside at once. `collectorHash` fingerprints who will
+    /// @notice The holder (or, for a lender's receipt, who acts for the
+    /// lender) asks to collect `quantity` kg (whole units) of an issued
+    /// receipt, past its term or not, out of what is not held for orders;
+    /// they are set aside at once. `collectorHash` fingerprints who will
     /// collect. One open release per receipt.
     function requestRelease(bytes32 releaseId, bytes32 receiptId, uint256 quantity, bytes32 collectorHash) external {
         Receipt storage r = _existing(receiptId);
         if (r.status != Status.Issued) revert WrongStatus(receiptId, r.status);
-        bytes32 holder = _callerId();
-        if (holder != r.owner || !_isTrader(holder)) revert NotHolder(msg.sender);
+        bytes32 holder = r.owner;
+        _holderSide(holder);
         _requireForSale(receiptId);
         if (releaseId == bytes32(0) || collectorHash == bytes32(0)) revert ZeroValue();
         if (_releases[releaseId].status != ReleaseStatus.None) revert ReleaseExists(releaseId);
@@ -723,7 +743,9 @@ contract WarehouseReceipt is AccessGuarded {
             revert WrongReleaseStatus(releaseId, rel.status);
         }
         bytes32 by = _callerId();
-        if (by != rel.holder) _siteOperator(_receipts[rel.receiptId].siteId);
+        bool holderSide = (by != bytes32(0) && by == rel.holder)
+            || (address(lenderDesk) != address(0) && lenderDesk.actsFor(rel.holder, msg.sender));
+        if (!holderSide) _siteOperator(_receipts[rel.receiptId].siteId);
         if (reasonHash == bytes32(0)) revert ZeroValue();
         rel.status = ReleaseStatus.Disputed;
         emit ReleaseDisputed(releaseId, rel.receiptId, reasonHash, by);
@@ -835,9 +857,18 @@ contract WarehouseReceipt is AccessGuarded {
         if (rel.status != status) revert WrongReleaseStatus(releaseId, rel.status);
     }
 
-    /// @dev The caller must be the release's holder.
+    /// @dev The caller must be the release's holder, or act for it as a lender.
     function _requireHolder(Release storage rel) private view {
-        if (_callerId() != rel.holder) revert NotHolder(msg.sender);
+        _holderSide(rel.holder);
+    }
+
+    /// @dev The caller is `holder`, a verified buyer or seller, or acts for
+    /// it as a lender (WeGro, a partner bank) on the crop it holds.
+    function _holderSide(bytes32 holder) private view returns (bytes32 by) {
+        by = _callerId();
+        if (by != bytes32(0) && by == holder && _isTrader(by)) return by;
+        if (address(lenderDesk) != address(0) && lenderDesk.actsFor(holder, msg.sender)) return by;
+        revert NotHolder(msg.sender);
     }
 
     /// @dev The release is over: its kilograms are no longer set aside.

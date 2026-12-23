@@ -48,6 +48,8 @@ const tradeNumber = new ParseIntPipe({
 });
 const TRADERS = [Role.BUYER, Role.SELLER];
 const OFFICE = [Role.SUPER_ADMIN, Role.ADMIN, Role.ACCOUNTS, Role.AUDITOR];
+/** Who sells a lender's own crop: an admin for WeGro, a bank's staff for it. */
+const LENDER_SIDE = [Role.ADMIN, Role.LENDER];
 
 /**
  * The order book (OrderBook): each product's bids and asks, traders'
@@ -138,7 +140,7 @@ export class OrdersController {
   }
 
   @Post('orders/asks')
-  @Roles(...TRADERS)
+  @Roles(...TRADERS, ...LENDER_SIDE)
   @ApiCreatedResponse({
     type: OrderDto,
     description:
@@ -153,7 +155,7 @@ export class OrdersController {
 
   @Get('orders')
   @ApiPaged()
-  @Roles(...TRADERS, ...OFFICE)
+  @Roles(...TRADERS, ...OFFICE, Role.LENDER)
   @ApiOkResponse({
     type: [OrderDto],
     description: 'A trader’s own orders, newest first; the office sees all',
@@ -166,7 +168,7 @@ export class OrdersController {
   }
 
   @Get('orders/:id')
-  @Roles(...TRADERS, ...OFFICE)
+  @Roles(...TRADERS, ...OFFICE, Role.LENDER)
   @ApiOkResponse({ type: OrderDto })
   one(
     @CurrentUser() actor: AuthUser,
@@ -176,7 +178,7 @@ export class OrdersController {
   }
 
   @Get('orders/:id/trades')
-  @Roles(...TRADERS, ...OFFICE)
+  @Roles(...TRADERS, ...OFFICE, Role.LENDER)
   @ApiOkResponse({ type: [TradeDto], description: 'Oldest first' })
   orderTrades(
     @CurrentUser() actor: AuthUser,
@@ -186,7 +188,7 @@ export class OrdersController {
   }
 
   @Post('orders/:id/cancel')
-  @Roles(...TRADERS)
+  @Roles(...TRADERS, ...LENDER_SIDE)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: OrderDto,
@@ -203,7 +205,7 @@ export class OrdersController {
 
   @Get('trades')
   @ApiPaged()
-  @Roles(...TRADERS, ...OFFICE)
+  @Roles(...TRADERS, ...OFFICE, Role.LENDER)
   @ApiOkResponse({
     type: [TradeDto],
     description:
@@ -217,7 +219,7 @@ export class OrdersController {
   }
 
   @Get('trades/:id')
-  @Roles(...TRADERS, ...OFFICE)
+  @Roles(...TRADERS, ...OFFICE, Role.LENDER)
   @ApiOkResponse({ type: TradeDto })
   trade(
     @CurrentUser() actor: AuthUser,

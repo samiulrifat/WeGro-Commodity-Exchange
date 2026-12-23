@@ -141,6 +141,17 @@ import type { NonPayableOverrides } from "../../common.js"
   {
     "inputs": [
       {
+        "internalType": "uint256",
+        "name": "tradeId",
+        "type": "uint256"
+      }
+    ],
+    "name": "NoPayoutToWeGro",
+    "type": "error"
+  },
+  {
+    "inputs": [
+      {
         "internalType": "bytes32",
         "name": "productId",
         "type": "bytes32"
@@ -425,6 +436,19 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "CommissionRateSet",
+    "type": "event"
+  },
+  {
+    "anonymous": false,
+    "inputs": [
+      {
+        "indexed": false,
+        "internalType": "address",
+        "name": "desk",
+        "type": "address"
+      }
+    ],
+    "name": "LenderDeskSet",
     "type": "event"
   },
   {
@@ -896,6 +920,19 @@ import type { NonPayableOverrides } from "../../common.js"
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "WEGRO",
+    "outputs": [
+      {
+        "internalType": "bytes32",
+        "name": "",
+        "type": "bytes32"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1293,6 +1330,19 @@ import type { NonPayableOverrides } from "../../common.js"
     "type": "function"
   },
   {
+    "inputs": [],
+    "name": "lenderDesk",
+    "outputs": [
+      {
+        "internalType": "contract ILenderDesk",
+        "name": "",
+        "type": "address"
+      }
+    ],
+    "stateMutability": "view",
+    "type": "function"
+  },
+  {
     "inputs": [
       {
         "internalType": "bytes32",
@@ -1635,6 +1685,19 @@ import type { NonPayableOverrides } from "../../common.js"
       }
     ],
     "name": "setCommissionRate",
+    "outputs": [],
+    "stateMutability": "nonpayable",
+    "type": "function"
+  },
+  {
+    "inputs": [
+      {
+        "internalType": "contract ILenderDesk",
+        "name": "desk",
+        "type": "address"
+      }
+    ],
+    "name": "setLenderDesk",
     "outputs": [],
     "stateMutability": "nonpayable",
     "type": "function"

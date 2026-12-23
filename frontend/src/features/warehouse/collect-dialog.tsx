@@ -46,7 +46,9 @@ export function CollectDialog({
   const navigate = useNavigate();
   const [request] = useReleasesRequestMutation();
   const [quantity, setQuantity] = useState(String(free));
-  const [someoneElse, setSomeoneElse] = useState(false);
+  // A lender's crop has no one of its own at the gate: someone is named.
+  const forLender = r.owner.kind === 'lender';
+  const [someoneElse, setSomeoneElse] = useState(forLender);
   const [name, setName] = useState('');
   const [phone, setPhone] = useState('');
   const [tried, setTried] = useState(false);
@@ -133,16 +135,22 @@ export function CollectDialog({
               </FieldDescription>
             )}
           </Field>
-          <Field orientation="horizontal">
-            <Checkbox
-              id="collect-someone"
-              checked={someoneElse}
-              onCheckedChange={(v) => setSomeoneElse(v)}
-            />
-            <FieldLabel htmlFor="collect-someone" className="font-normal">
-              {t('collect.someoneElse')}
-            </FieldLabel>
-          </Field>
+          {forLender ? (
+            <p className="text-sm text-muted-foreground">
+              {t('collect.lenderCollector')}
+            </p>
+          ) : (
+            <Field orientation="horizontal">
+              <Checkbox
+                id="collect-someone"
+                checked={someoneElse}
+                onCheckedChange={(v) => setSomeoneElse(v)}
+              />
+              <FieldLabel htmlFor="collect-someone" className="font-normal">
+                {t('collect.someoneElse')}
+              </FieldLabel>
+            </Field>
+          )}
           {someoneElse && (
             <>
               <Field data-invalid={show('name') || undefined}>

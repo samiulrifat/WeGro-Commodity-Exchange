@@ -37,6 +37,7 @@ import { Product } from '../products/entities/product.entity';
 import { ChainState, User } from '../users/entities/user.entity';
 import { PeopleNames } from '../users/people-names';
 import { PersonSearch } from '../users/person-search';
+import { actsForLender, lenderSeenBy } from '../lenders/lender-side';
 import { holdsRole, ParticipantStatus, Role } from '../users/roles';
 import { WarehouseReceipt } from '../warehouse/entities/warehouse-receipt.entity';
 import { ReceiptStatus } from '../warehouse/warehouse.enums';
@@ -150,20 +151,29 @@ export class OrdersService {
 
   /** The holder of a receipt asks: its kilograms are held. */
   async placeAsk(actor: AuthUser, dto: PlaceAskDto): Promise<OrderDto> {
-    const user = await this.verified(actor.id);
-    if (
-      !user ||
-      !(holdsRole(user, Role.BUYER) || holdsRole(user, Role.SELLER))
-    ) {
-      throw new ForbiddenException({
-        message: 'Only a verified buyer or seller holds money here',
-        code: ErrorCode.NOT_A_TRADER,
-      });
-    }
     const receipt = await this.receipts.findOneBy({
       id: dto.receiptId.toLowerCase(),
     });
-    if (!receipt || receipt.ownerId !== actor.id) {
+    // A lender's own crop is sold by who acts for it; the order is the lender's.
+    const lender =
+      receipt &&
+      (await actsForLender(this.orders.manager, actor, receipt.ownerId))
+        ? receipt.ownerId
+        : null;
+    if (!lender) {
+      const user = await this.verified(actor.id);
+      if (
+        !user ||
+        !(holdsRole(user, Role.BUYER) || holdsRole(user, Role.SELLER))
+      ) {
+        throw new ForbiddenException({
+          message: 'Only a verified buyer or seller holds money here',
+          code: ErrorCode.NOT_A_TRADER,
+        });
+      }
+    }
+    const owner = lender ?? actor.id;
+    if (!receipt || receipt.ownerId !== owner) {
       throw new NotFoundException({
         message: 'Receipt not found',
         code: ErrorCode.RECEIPT_NOT_FOUND,
@@ -214,10 +224,11 @@ export class OrdersService {
     const price = takaToPoisha(dto.price);
     await this.market.checkPrice(product, price, now);
     const expiresAt = this.end(dto.endsOn, now, receipt.expiresOn);
-    await this.checkOwn(actor.id, product.code, OrderSide.ASK, price, now);
+    await this.checkOwn(owner, product.code, OrderSide.ASK, price, now);
     return this.place(
       actor,
       {
+        participantId: owner,
         productCode: product.code,
         side: OrderSide.ASK,
         receiptId: receipt.id,
@@ -246,7 +257,12 @@ export class OrdersService {
     const order = await this.orders.findOneBy({ id });
     if (
       !order ||
-      order.participantId !== actor.id ||
+      (order.participantId !== actor.id &&
+        !(await actsForLender(
+          this.orders.manager,
+          actor,
+          order.participantId,
+        ))) ||
       order.status === OrderStatus.SUBMITTED
     ) {
       throw orderNotFound();
@@ -300,7 +316,13 @@ export class OrdersService {
       .innerJoin('o.product', 'p')
       .where('o.status <> :submitted', { submitted: OrderStatus.SUBMITTED });
     const office = OFFICE.has(actor.role);
-    if (!office) qb.andWhere('o.participant_id = :me', { me: actor.id });
+    if (!office) {
+      // Theirs, and a bank's staff also their bank's.
+      const lender = await lenderSeenBy(this.orders.manager, actor);
+      qb.andWhere('o.participant_id IN (:...owners)', {
+        owners: lender ? [actor.id, lender] : [actor.id],
+      });
+    }
     if (q.status === OrderListStatus.OPEN) {
       qb.andWhere('o.status = :open', { open: OrderStatus.OPEN });
     } else if (q.status === OrderListStatus.CLOSED) {
@@ -340,7 +362,12 @@ export class OrdersService {
     const qb = this.trades.createQueryBuilder('t').innerJoin('t.product', 'p');
     const office = OFFICE.has(actor.role);
     if (!office) {
-      qb.where('(t.buyer_id = :me OR t.seller_id = :me)', { me: actor.id });
+      // A bank's staff also see what their bank sold.
+      const lender = await lenderSeenBy(this.orders.manager, actor);
+      qb.where('(t.buyer_id = :me OR t.seller_id IN (:...sellers))', {
+        me: actor.id,
+        sellers: lender ? [actor.id, lender] : [actor.id],
+      });
     }
     if (q.status) qb.andWhere('t.status = :status', { status: q.status });
     this.narrow(qb, q.q, office ? ['t.buyer_id', 't.seller_id'] : [], [
@@ -362,7 +389,8 @@ export class OrdersService {
       !t ||
       (!OFFICE.has(actor.role) &&
         t.buyerId !== actor.id &&
-        t.sellerId !== actor.id)
+        t.sellerId !== actor.id &&
+        t.sellerId !== (await lenderSeenBy(this.orders.manager, actor)))
     ) {
       throw new NotFoundException({
         message: 'Trade not found',
@@ -390,14 +418,14 @@ export class OrdersService {
       | 'quantity'
       | 'minQuantity'
       | 'expiresAt'
-    >,
+    > & { participantId?: string },
     send: (id: string, hint: bigint) => Promise<TxResult>,
   ): Promise<OrderDto> {
     const id = randomUUID();
     await this.orders.insert({
       id,
       ...o,
-      participantId: actor.id,
+      participantId: o.participantId ?? actor.id,
       remaining: o.quantity,
       status: OrderStatus.SUBMITTED,
     });
@@ -591,7 +619,10 @@ export class OrdersService {
     if (
       !order ||
       order.status === OrderStatus.SUBMITTED ||
-      (!OFFICE.has(actor.role) && order.participantId !== actor.id)
+      (!OFFICE.has(actor.role) &&
+        order.participantId !== actor.id &&
+        order.participantId !==
+          (await lenderSeenBy(this.orders.manager, actor)))
     ) {
       throw orderNotFound();
     }

@@ -32,6 +32,8 @@ import { ReleasesService } from './releases.service';
 
 const uuid = new ParseUUIDPipe({ errorHttpStatusCode: HttpStatus.NOT_FOUND });
 const TRADERS = [Role.BUYER, Role.SELLER];
+/** Who collects a lender's own crop: an admin for WeGro, a bank's staff for it. */
+const LENDER_SIDE = [Role.ADMIN, Role.LENDER];
 
 /**
  * Collecting crop from the warehouse. A holder sees their own requests, an
@@ -44,7 +46,7 @@ export class ReleasesController {
   constructor(private readonly releases: ReleasesService) {}
 
   @Post()
-  @Roles(...TRADERS)
+  @Roles(...TRADERS, ...LENDER_SIDE)
   @ApiCreatedResponse({
     type: ReleaseDto,
     description:
@@ -59,7 +61,7 @@ export class ReleasesController {
 
   @Get()
   @ApiPaged()
-  @Roles(...TRADERS, Role.WAREHOUSE, Role.ADMIN, Role.AUDITOR)
+  @Roles(...TRADERS, Role.WAREHOUSE, Role.ADMIN, Role.AUDITOR, Role.LENDER)
   @ApiOkResponse({
     type: [ReleaseDto],
     description: 'Open ones oldest first, the rest newest first',
@@ -72,7 +74,7 @@ export class ReleasesController {
   }
 
   @Get(':id')
-  @Roles(...TRADERS, Role.WAREHOUSE, Role.ADMIN, Role.AUDITOR)
+  @Roles(...TRADERS, Role.WAREHOUSE, Role.ADMIN, Role.AUDITOR, Role.LENDER)
   @ApiOkResponse({ type: ReleaseDto })
   one(
     @CurrentUser() actor: AuthUser,
@@ -82,7 +84,7 @@ export class ReleasesController {
   }
 
   @Post(':id/cancel')
-  @Roles(...TRADERS)
+  @Roles(...TRADERS, ...LENDER_SIDE)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: ReleaseDto,
@@ -96,7 +98,7 @@ export class ReleasesController {
   }
 
   @Post(':id/code')
-  @Roles(...TRADERS)
+  @Roles(...TRADERS, ...LENDER_SIDE)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: ReleaseDto,
@@ -127,7 +129,7 @@ export class ReleasesController {
   }
 
   @Post(':id/dispute')
-  @Roles(...TRADERS, Role.WAREHOUSE)
+  @Roles(...TRADERS, ...LENDER_SIDE, Role.WAREHOUSE)
   @HttpCode(HttpStatus.OK)
   @ApiOkResponse({
     type: ReleaseDto,

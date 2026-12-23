@@ -400,6 +400,8 @@ export const en = {
       RELEASE_NOT_FOUND: 'This collection could not be found.',
       RELEASE_OPEN:
         'This receipt already has a collection under way. Finish or cancel it first.',
+      COLLECTOR_REQUIRED:
+        'Name who will collect: the lender’s crop has no one of its own to come to the gate.',
       RELEASE_QUANTITY_INVALID:
         'Collect whole units of {{unit, number}} kg, up to the {{available, number}} kg free on this receipt.',
       RELEASE_WRONG_STATUS: 'This collection is {{status, word}}.',
@@ -767,6 +769,8 @@ export const en = {
       sellerPayouts: 'Seller Payouts',
       paymentAccounts: 'Payment Accounts',
       allReceipts: 'Receipts',
+      wegroReceipts: 'WeGro’s Receipts',
+      bankReceipts: 'Our Bank’s Receipts',
       qualityChecks: 'Quality Checks',
       myQualityChecks: 'My Quality Checks',
       lotRegister: 'Lot Register',
@@ -792,6 +796,7 @@ export const en = {
     myBank: 'My Bank',
     loans: 'Loans',
     myLoans: 'My Loans',
+    bankCrop: 'Bank’s Crop',
     account: 'My Account',
     notifications: 'Notifications',
   },
@@ -2088,6 +2093,10 @@ export const en = {
       buyer: 'Produce you bought that is still stored, or collected.',
       office:
         'Every warehouse receipt: what is stored, for whom, where and until when.',
+      wegroHeld:
+        'Crop WeGro holds, taken in loan settlements. Open a receipt to sell it on the exchange or collect it from the warehouse.',
+      bankHeld:
+        'Crop your bank holds, claimed when a loan was not repaid. Open a receipt to sell it on the exchange or collect it from the warehouse.',
     },
     issue: 'Take In Crop',
     issueText:
@@ -2159,6 +2168,12 @@ export const en = {
     search: 'Owner’s Name, Mobile Number or NID, or Receipt Number',
     noMatch: 'No Receipt Matches Your Search',
     none: 'No Receipts Here',
+    noneHeld: 'No Crop Held',
+    lenderHeld: 'held as a lender',
+    lenderSell: 'Sell on the Exchange',
+    lenderSellText:
+      'Put this crop up for sale in whole units of the receipt. Buyers see only the exchange; the order is the lender’s.',
+    lenderSellButton: 'Place Sell Order',
     status: {
       submitted: 'Sending to Ledger',
       issued: 'In Storage',
@@ -2723,6 +2738,8 @@ export const en = {
     quantityHint: 'Whole units of {{unit}} kg, up to {{free}} kg.',
     quantityRule: 'Enter whole units of {{unit}} kg, up to {{free}} kg.',
     someoneElse: 'Someone else will collect it',
+    lenderCollector:
+      'Name who will collect: the code goes to them by SMS, to give at the gate once they have the crop.',
     name: 'Their Name',
     nameRule: 'Enter their name.',
     phone: 'Their Mobile Number',

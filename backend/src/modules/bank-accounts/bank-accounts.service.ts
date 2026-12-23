@@ -1,3 +1,4 @@
+import { Lender, LenderKind } from '../lenders/entities/lender.entity';
 import { randomUUID } from 'node:crypto';
 import {
   ConflictException,
@@ -283,6 +284,14 @@ export class BankAccountsService {
         : [],
       this.people.names(userIds),
     ]);
+    // A partner bank's details, named as the bank.
+    const banks = userIds.length
+      ? await this.dataSource.manager.find(Lender, {
+          where: { id: In(userIds) },
+          select: { id: true, name: true },
+        })
+      : [];
+    for (const b of banks) names.set(b.id, b.name);
     // Of someone with several roles: the one they are paid in.
     const roleOf = new Map(
       owners.map((u) => [
@@ -294,7 +303,9 @@ export class BankAccountsService {
     const items = rows.map((r, i) => ({
       ...views[i],
       owner: { id: r.userId, name: names.get(r.userId) ?? '' },
-      ownerRole: roleOf.get(r.userId) ?? '',
+      ownerRole:
+        roleOf.get(r.userId) ??
+        (banks.some((b) => b.id === r.userId) ? 'lender' : ''),
       isChange: hasVerified.has(r.userId),
     }));
     return new Paginated(items, total, q);
@@ -351,6 +362,16 @@ export class BankAccountsService {
       where: { id: userId },
       select: { id: true, role: true, extraRoles: true },
     });
+    // A partner bank is paid for the crop it sells (claimed on a default).
+    if (
+      !user &&
+      (await this.dataSource.manager.existsBy(Lender, {
+        id: userId,
+        kind: LenderKind.BANK,
+      }))
+    ) {
+      return;
+    }
     if (!user)
       throw new NotFoundException({
         message: 'Participant not found',

@@ -67,6 +67,8 @@ import { PurposeCard } from './purpose-card';
 import { ReceiptLoanCard } from '@/features/loans/receipt-loan';
 import { ReceiptSettlementCard } from '@/features/loans/receipt-settlement';
 import { ExpectedCard } from './expected-card';
+import { OrderDialog } from '@/features/exchange/order-form';
+import { useOrdersBookQuery } from '@/api/generated/orders';
 
 const RECHECKABLE = new Set(['issued']);
 
@@ -118,6 +120,7 @@ export function ReceiptPage({ id }: { id: string }) {
           <ReceiptSettlementCard receipt={r} />
           <ExpectedCard receipt={r} />
           <Inspection receipt={r} />
+          <LenderSell receipt={r} />
           <Collect receipt={r} />
           <Moves receipt={r} />
           <ReceiptQr receipt={r} />
@@ -156,7 +159,14 @@ function Header({ receipt: r }: { receipt: ReceiptDetailDto }) {
         </p>
       </div>
       <p className="text-white/85">
-        <span className="font-semibold text-white">{r.owner.name}</span>
+        <span className="font-semibold text-white" translate="no">
+          {r.owner.kind === 'lender' && bengali
+            ? (r.owner.nameBn ?? r.owner.name)
+            : r.owner.name}
+        </span>
+        {r.owner.kind === 'lender' && (
+          <span className="text-white/85"> · {t('warehouse.lenderHeld')}</span>
+        )}
       </p>
       {expiringSoon(r) && (
         <p className="w-fit rounded-lg bg-warning px-3 py-1.5 text-sm font-semibold text-white">
@@ -567,16 +577,80 @@ function Rechecks({ receipt: r }: { receipt: ReceiptDetailDto }) {
 }
 
 /**
+ * A lender's own crop (WeGro's from a loan settlement, a bank's from a
+ * default): who acts for the lender sells it on the exchange from here,
+ * the order the lender's. Buyers see only the exchange.
+ */
+function LenderSell({ receipt: r }: { receipt: ReceiptDetailDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const [selling, setSelling] = useState(false);
+  const code = r.product?.code ?? '';
+  const sellable =
+    r.owner.kind === 'lender' &&
+    r.actsForHolder &&
+    r.status === 'issued' &&
+    r.purpose === 'for_sale' &&
+    !r.expired &&
+    !!code;
+  const book = useOrdersBookQuery({ code }, { skip: !sellable || !selling });
+  if (!sellable) return null;
+  const free = r.quantity - r.heldForOrders - r.awaitingPayment - r.releasing;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">{t('warehouse.lenderSell')}</CardTitle>
+        <CardDescription>
+          {free >= r.unitKg
+            ? t('warehouse.lenderSellText')
+            : t('collect.nothingFree')}
+        </CardDescription>
+      </CardHeader>
+      {free >= r.unitKg && (
+        <CardContent>
+          <Button onClick={() => setSelling(true)}>
+            {t('warehouse.lenderSellButton')}
+          </Button>
+        </CardContent>
+      )}
+      {selling && book.data && (
+        <OrderDialog
+          side="ask"
+          book={book.data.data}
+          receipt={{
+            id: r.id,
+            unitKg: r.unitKg,
+            label: t('exchange.receiptOption', {
+              id: `${r.id.slice(0, 10)}…`,
+              kg: t('warehouse.quantityOf', {
+                quantity: fmt.number(r.quantity),
+                unit: r.produce.unit,
+              }),
+              unit: t('warehouse.quantityOf', {
+                quantity: fmt.number(r.unitKg),
+                unit: r.produce.unit,
+              }),
+              ends: fmt.date(r.expiresOn),
+            }),
+          }}
+          onClose={() => setSelling(false)}
+        />
+      )}
+    </Card>
+  );
+}
+
+/**
  * The holder takes crop out: asks to collect what is not held for sell
  * orders, or follows the collection under way.
  */
 function Collect({ receipt: r }: { receipt: ReceiptDetailDto }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  const me = useAppSelector((s) => s.session.user!.id);
   const [asking, setAsking] = useState(false);
-  // Only crop put up for sale can be collected.
-  if (r.owner.id !== me || r.status !== 'issued' || r.purpose !== 'for_sale')
+  // Only crop put up for sale can be collected, by its holder or who acts
+  // for the lender holding it.
+  if (!r.actsForHolder || r.status !== 'issued' || r.purpose !== 'for_sale')
     return null;
   // Whole units of the receipt's own size.
   const free =

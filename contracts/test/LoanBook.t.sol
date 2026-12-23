@@ -7,6 +7,7 @@ import {AccessGuarded} from "../contracts/access/AccessGuarded.sol";
 import {Roles} from "../contracts/access/Roles.sol";
 import {ProductRegistry} from "../contracts/catalog/ProductRegistry.sol";
 import {LoanBook} from "../contracts/lending/LoanBook.sol";
+import {ILenderDesk} from "../contracts/lending/ILenderDesk.sol";
 import {WarehouseReceipt} from "../contracts/warehouse/WarehouseReceipt.sol";
 
 contract LoanBookTest is Test {
@@ -517,7 +518,7 @@ contract LoanBookTest is Test {
         assertEq(w.owner, wegro);
         assertEq(w.quantity, 400);
         assertEq(w.parentId, R1);
-        assertEq(uint8(receipts.purposeOf(taken)), uint8(WarehouseReceipt.Purpose.LoanSettlement));
+        assertEq(uint8(receipts.purposeOf(taken)), uint8(WarehouseReceipt.Purpose.ForSale));
         assertEq(receipts.getReceipt(R1).owner, KARIM);
         assertEq(receipts.getReceipt(R1).quantity, 600);
         assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
@@ -538,6 +539,92 @@ contract LoanBookTest is Test {
         vm.stopPrank();
     }
 
+    // --- A lender's own crop -----------------------------------------------------
+
+    function test_AnAdminActsForWeGroAndABanksOwnStaffForIt() public view {
+        assertTrue(loans.actsFor(wegro, admin));
+        // The super admin holds every office power.
+        assertTrue(loans.actsFor(wegro, superAdmin));
+        // Accounts settles WeGro's loans, but does not handle its crop.
+        assertFalse(loans.actsFor(wegro, asha));
+        assertTrue(loans.actsFor(SONALI, rupa));
+        assertFalse(loans.actsFor(SONALI, mina));
+        // Lender staff not placed at any bank, and someone not registered.
+        assertFalse(loans.actsFor(SONALI, joy));
+        assertFalse(loans.actsFor(SONALI, stranger));
+        assertFalse(loans.actsFor(SONALI, admin));
+        // No such lender.
+        assertFalse(loans.actsFor(keccak256("LENDER-NONE"), rupa));
+    }
+
+    function test_ABankCollectsTheCropItClaimedOnADefault() public {
+        vm.prank(superAdmin);
+        receipts.setLenderDesk(loans);
+        uint64 dueAt = _approved(rupa, SONALI);
+        vm.warp(dueAt);
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.PurposeChosen(R1, SONALI, WarehouseReceipt.Purpose.ForSale);
+        vm.prank(rupa);
+        loans.claimDefault(L1);
+        // The bank's own crop now: for sale, for it to sell or collect.
+        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
+
+        bytes32 rel = "REL-1";
+        bytes32 who = keccak256("the collector the bank named");
+        // Another bank's staff, and the seller who lost it, may not.
+        for (uint256 i; i < 2; i++) {
+            address other = i == 0 ? mina : karim;
+            vm.prank(other);
+            vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, other));
+            receipts.requestRelease(rel, R1, 500, who);
+        }
+        vm.prank(rupa);
+        receipts.requestRelease(rel, R1, 500, who);
+        assertEq(receipts.getRelease(rel).holder, SONALI);
+
+        vm.prank(mina);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, mina));
+        receipts.cancelRelease(rel);
+        // The bank's side may dispute it, as a holder may.
+        vm.prank(rupa);
+        receipts.disputeRelease(rel, keccak256("not what we asked for"));
+        assertEq(uint8(receipts.getRelease(rel).status), uint8(WarehouseReceipt.ReleaseStatus.Disputed));
+    }
+
+    function test_AnAdminCollectsWeGrosCropAndCancelsAccountsMayNot() public {
+        vm.prank(superAdmin);
+        receipts.setLenderDesk(loans);
+        _receipt(KARIM, karim, R1, WarehouseReceipt.Purpose.LoanSettlement);
+        vm.prank(asha);
+        loans.settleWithCrop(S1, R1, bytes32(0), 40_000_00, PRICE, SETTLED);
+
+        bytes32 rel = "REL-1";
+        vm.prank(asha);
+        vm.expectRevert(abi.encodeWithSelector(WarehouseReceipt.NotHolder.selector, asha));
+        receipts.requestRelease(rel, R1, 1_000, keccak256("collector"));
+        vm.prank(admin);
+        receipts.requestRelease(rel, R1, 1_000, keccak256("collector"));
+        assertEq(receipts.getRelease(rel).holder, wegro);
+        vm.prank(superAdmin);
+        receipts.cancelRelease(rel);
+        assertEq(uint8(receipts.getRelease(rel).status), uint8(WarehouseReceipt.ReleaseStatus.Cancelled));
+    }
+
+    function test_OnlyTheSuperAdminLinksTheLenderDesk() public {
+        bytes32 superRole = registry.DEFAULT_ADMIN_ROLE();
+        vm.prank(admin);
+        vm.expectRevert(abi.encodeWithSelector(AccessGuarded.MissingRole.selector, admin, superRole));
+        receipts.setLenderDesk(loans);
+        vm.startPrank(superAdmin);
+        vm.expectRevert(WarehouseReceipt.ZeroValue.selector);
+        receipts.setLenderDesk(ILenderDesk(address(0)));
+        vm.expectEmit(address(receipts));
+        emit WarehouseReceipt.LenderDeskSet(address(loans));
+        receipts.setLenderDesk(loans);
+        vm.stopPrank();
+        assertEq(address(receipts.lenderDesk()), address(loans));
+    }
+
     function test_CropWorthLessThanTheLoanIsAllTakenAndTheRestStaysOwed() public {
         _receipt(KARIM, karim, R1, WarehouseReceipt.Purpose.LoanSettlement);
         // 40,000 taka needs 14 units; the tonne is 10, worth 30,000.
@@ -551,7 +638,7 @@ contract LoanBookTest is Test {
         assertEq(loans.getSettlement(S1).stillOwed, 10_000_00);
         assertEq(receipts.getReceipt(R1).owner, wegro);
         assertEq(receipts.getReceipt(R1).quantity, 1_000);
-        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.LoanSettlement));
+        assertEq(uint8(receipts.purposeOf(R1)), uint8(WarehouseReceipt.Purpose.ForSale));
     }
 
     function test_CropWorthExactlyTheLoanIsAllTakenAndNothingStaysOwed() public {

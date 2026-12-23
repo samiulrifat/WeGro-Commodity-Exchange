@@ -9,7 +9,7 @@ import {
   useSettlementsOneQuery,
   useSettlementsWaitingQuery,
 } from '@/api/generated/loan-settlements';
-import { mayOpen } from '@/app/navigation';
+import { holdsRole, mayOpen } from '@/app/navigation';
 import { PageHeader } from '@/components/page-header';
 import { Pager } from '@/components/pager';
 import { Amount } from '@/components/payments/payment-parts';
@@ -248,8 +248,11 @@ export function SettlementPage({ id }: { id: string }) {
     );
   }
   const s = query.data.data;
+  // A bank's staff open only their bank's receipts: never a settlement's,
+  // which are the seller's or WeGro's.
   const receiptLink = (receiptId: string, words: string) =>
-    mayOpen(user, `/warehouse/receipts/${receiptId}`) ? (
+    mayOpen(user, `/warehouse/receipts/${receiptId}`) &&
+    !holdsRole(user, 'lender') ? (
       <Link
         to="/warehouse/receipts/$receiptId"
         params={{ receiptId }}
