@@ -16,13 +16,15 @@ This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (
 | **Buyer** | Posts bids, pays WeGro for each trade and uploads the proof, and then holds the receipt: they resell it or collect the crop. Signs up themselves. One account can be both buyer and seller. |
 | **Quality inspector** | Works at one or more warehouses. Checks the crop before it is taken in: weighs it, records a reading for each quality limit, and issues a QC (quality certificate) on the ledger. Re-checks stored crop. |
 | **Warehouse operator** | Works at one approved warehouse. Takes crop in against the seller's QC, placing it in lots, and issues the receipt. Hands crop over at collection. |
-| **Accounts** | Checks buyers' payment proofs against the bank statement, records refunds, and pays sellers their Final Payable. Acts for WeGro as a lender: decides WeGro's loan applications and settles WeGro loans with crop. |
+| **Accounts** | Checks buyers' payment proofs against the bank statement, records refunds, and pays sellers their Final Payable. Acts for WeGro as a lender: disburses WeGro's loans once their terms are agreed (or sends them back to CRM), marks them repaid, and settles WeGro loans with crop. |
+| **Operations** | WeGro office staff. Records each new application for a WeGro loan and sends it to CRM. Sees only WeGro's loans. |
+| **CRM** | WeGro office staff. Sets the terms of each WeGro loan application Operations recorded (the amount, up to what was asked; the yearly rate; the due date), or declines it. Sees only WeGro's loans. |
 | **Lender** | A partner bank's staff, each at one bank. They decide their bank's loan applications, mark loans repaid, and claim crop on default. |
 | **Admin** | Defines the standard products, approves warehouses and assigns their staff, sets price limits, handles disputes. |
 | **Auditor** | Reads everything, checks records against the ledger, receives market surveillance alerts. |
 | **Super admin** | Creates staff, registers partner banks, sets the commission rate, and holds every office power. Never acts as a buyer, seller or operator. |
 
-WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer, operations) have no job here and were removed on 2026-11-30 (TODO item 12). Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
+WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer) have no job here and were removed on 2026-11-30 (TODO item 12). Operations came back on 2026-12-29 with a new job, with CRM, for WeGro's loans (TODO item 56); both are registered by the super admin, who holds their powers. Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
 
 ---
 
@@ -96,12 +98,13 @@ Before a receipt's storage term ends, the crop is re-checked and the term extend
 
 ### 2.8 Lenders
 
-WeGro is lender #1 on the ledger from the start; Accounts acts for it. The super admin adds **partner banks** from the bank list, gives each a Bengali name, and can stop or restart a bank's new loans. The super admin also registers each bank's staff (the Lender role), each placed at one bank for good. A lender has its own ledger account, which can hold crop it takes in a settlement or on a default.
+WeGro is lender #1 on the ledger from the start; its office acts for it (Operations, CRM and Accounts for its loans). The super admin adds **partner banks** from the bank list, gives each a Bengali name, and can stop or restart a bank's new loans. The super admin also registers each bank's staff (the Lender role), each placed at one bank for good. A lender has its own ledger account, which can hold crop it takes in a settlement or on a default.
 
 ### 2.9 A new loan against a receipt
 
 1. On a New Loan receipt, the seller applies to WeGro or a partner bank taking new loans: the amount asked, a term in months and a note. The receipt is held (pledged) on the ledger from then until the loan closes. One application or loan per receipt at a time.
-2. The bank's staff see their own applicants' full ID details, crop, kilograms and warehouse; Accounts decides WeGro's. One person decides at a time. **Approving** records the amount, the yearly rate and the due date. The money is paid outside the exchange, and its reference is kept only as a fingerprint, used once. **Declining** needs a reason. The seller may **withdraw** while it waits. Declined or withdrawn, the receipt stays New Loan.
+2. The bank's staff see their own applicants' full ID details, crop, kilograms and warehouse, and decide. One person decides at a time. **Approving** records the amount, the yearly rate and the due date. The money is paid outside the exchange, and its reference is kept only as a fingerprint, used once. **Declining** needs a reason. The seller may **withdraw** while it waits. Declined or withdrawn, the receipt stays New Loan.
+   **WeGro's go through its office, step by step** (added 2026-12-29, TODO item 56). **Operations** records the application and sends it to the CRM team, with an optional note. **CRM** (anyone on the team) sets the terms: the amount, no more than was asked, the yearly rate and the due date; or declines it, with a reason. All that was asked goes straight to Accounts; less waits for the **seller** to accept the terms or withdraw. **Accounts** then disburses it, paying outside the exchange and entering the payment's reference (a fingerprint, used once), and the loan runs from that day; or sends the terms back to CRM with a reason, and CRM sets them again (the seller accepts again if it is less than asked). The seller may withdraw at any step before the money. Each step is on the ledger and only that step's team may take it; the super admin holds all three. Operations and CRM see only WeGro's loans, with the applicant's ID details; each team has its queue on the dashboard. Throughout, the receipt stays the seller's but held: it cannot be sold, collected or used again until the loan closes.
 3. The app shows the amount due (simple interest from the day lent) as a guide. The lender marks the loan **repaid**, and the receipt is For Sale again. From the day after the due date, the lender may **claim on default** and take the whole receipt.
 
 ### 2.10 A WeGro loan settled with crop
@@ -156,7 +159,7 @@ Carried over from WeGro and kept working throughout:
 
 | Area | What happens to it |
 |---|---|
-| Sign-in, people, roles, keys, consent, revoking access | Kept, with the exchange's nine roles. |
+| Sign-in, people, roles, keys, consent, revoking access | Kept, with the exchange's eleven roles. |
 | Audit, notifications, dashboard, jobs, system status | Kept, with the project parts cut out. |
 | Catalog | Kept, extended with lot size, tick, quality limits, approved warehouses and price limits. Inputs, farm-update types and weather events go. |
 | Warehouses and receipts | Kept, but crop is checked (a QC) before it is taken in, receipts are issued to whoever deposits (not a project's farmer), carry the seller's chosen purpose, can be traded again after a sale, can be pledged for a loan, and are released only against the collection code. Buy-back by WeGro goes. |

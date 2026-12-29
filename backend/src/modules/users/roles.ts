@@ -2,7 +2,7 @@ import { id } from 'ethers';
 
 /**
  * The exchange's roles. `super_admin` is the platform operator (key index 0,
- * the contracts' DEFAULT_ADMIN_ROLE); the other eight are AccessRegistry roles.
+ * the contracts' DEFAULT_ADMIN_ROLE); the other eleven are AccessRegistry roles.
  */
 export enum Role {
   SUPER_ADMIN = 'super_admin',
@@ -26,6 +26,19 @@ export enum Role {
    * inspector, so the demo numbers made before it stay the same.
    */
   LENDER = 'lender',
+  /**
+   * Office staff who record each WeGro loan application and send it to
+   * CRM. Last, so the demo numbers made before it stay the same.
+   */
+  OPERATIONS = 'operations',
+  /** Office staff who recommend a WeGro loan's terms, or decline it. */
+  CRM = 'crm',
+  /**
+   * Office staff who settle WeGro loans with crop: they agree a price with
+   * the seller of a Loan Settlement receipt and confirm it, or hand the
+   * receipt back. Last, so the demo numbers made before it stay the same.
+   */
+  OUTPUT = 'output',
 }
 
 export type ParticipantRole = Exclude<Role, Role.SUPER_ADMIN>;
@@ -41,6 +54,9 @@ export const STAFF_ROLES: ReadonlySet<Role> = new Set([
   Role.AUDITOR,
   Role.INSPECTOR,
   Role.LENDER,
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
 ]);
 
 export const isStaffRole = (role: Role) => STAFF_ROLES.has(role);
@@ -54,6 +70,9 @@ export const OFFICE_ROLES: ReadonlySet<Role> = new Set([
   Role.ADMIN,
   Role.ACCOUNTS,
   Role.AUDITOR,
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
 ]);
 
 /** Whether someone with `actual` may act as `role`: the role itself, or the super admin for an office role. */
@@ -85,6 +104,9 @@ export const CHAIN_ROLE: Readonly<Record<ParticipantRole, string>> = {
   [Role.SELLER]: id('SELLER_ROLE'),
   [Role.INSPECTOR]: id('INSPECTOR_ROLE'),
   [Role.LENDER]: id('LENDER_ROLE'),
+  [Role.OPERATIONS]: id('OPERATIONS_ROLE'),
+  [Role.CRM]: id('CRM_ROLE'),
+  [Role.OUTPUT]: id('OUTPUT_ROLE'),
 };
 
 /** On-chain role id -> role, for decoding events in O(1). */

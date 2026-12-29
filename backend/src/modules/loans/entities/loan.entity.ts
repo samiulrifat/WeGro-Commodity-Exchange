@@ -63,7 +63,41 @@ export class Loan {
   @Column({ type: 'varchar', length: 12, default: LoanStatus.SUBMITTED })
   status: LoanStatus;
 
-  /** Who decided (or is deciding) for the lender: approved or declined. */
+  /** WeGro's: the Operations staff member who recorded it, and their note. */
+  @Column({ type: 'uuid', nullable: true })
+  recordedById: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recordedAt: Date | null;
+
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  recordNote: string | null;
+
+  /** WeGro's: the CRM staff member whose terms these are (amount, rate, due date below). */
+  @Column({ type: 'uuid', nullable: true })
+  recommendedById: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  recommendedAt: Date | null;
+
+  /** WeGro's: when the terms were agreed (at once for all that was asked). */
+  @Column({ type: 'timestamptz', nullable: true })
+  acceptedAt: Date | null;
+
+  /** WeGro's: the last time Accounts sent the terms back to CRM, and why. */
+  @Column({ type: 'varchar', length: 500, nullable: true })
+  sentBackReason: string | null;
+
+  @Column({ type: 'uuid', nullable: true })
+  sentBackById: string | null;
+
+  @Column({ type: 'timestamptz', nullable: true })
+  sentBackAt: Date | null;
+
+  /**
+   * Who decided (or is deciding) for the lender: approved or declined; for
+   * WeGro, Accounts disbursing it or CRM declining it.
+   */
   @Column({ type: 'uuid', nullable: true })
   decidedById: string | null;
 

@@ -32,8 +32,13 @@ describe('queues by role', () => {
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
-      'loans.wegro-waiting',
-      'settlements.to-settle',
+      'loans.to-record',
+      'loans.to-recommend',
+      'loans.to-disburse',
+      'settlements.to-offer',
+      'settlements.to-answer',
+      'settlements.to-confirm',
+      'settlement-payouts.to-pay',
       'bank-accounts.pending',
       'sites.no-inspector',
       'releases.disputed',
@@ -42,13 +47,26 @@ describe('queues by role', () => {
     expect(keys(Role.AUDITOR)).toEqual(all);
   });
 
-  it('gives Accounts the buyer payments to check and refund, the sellers to pay and WeGro’s loan applications', () => {
+  it('gives Accounts the buyer payments to check and refund, the sellers to pay (trades and settlements) and WeGro’s loans to disburse', () => {
     expect(keys(Role.ACCOUNTS)).toEqual([
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
-      'loans.wegro-waiting',
-      'settlements.to-settle',
+      'loans.to-disburse',
+      'settlement-payouts.to-pay',
+    ]);
+  });
+
+  it('gives Operations WeGro’s new applications to record, and CRM the recorded ones to set terms for', () => {
+    expect(keys(Role.OPERATIONS)).toEqual(['loans.to-record']);
+    expect(keys(Role.CRM)).toEqual(['loans.to-recommend']);
+  });
+
+  it('gives Output the Loan Settlement receipts to offer terms for, prices to answer and terms to confirm', () => {
+    expect(keys(Role.OUTPUT)).toEqual([
+      'settlements.to-offer',
+      'settlements.to-answer',
+      'settlements.to-confirm',
     ]);
   });
 

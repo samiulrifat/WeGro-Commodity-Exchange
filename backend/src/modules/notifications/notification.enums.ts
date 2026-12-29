@@ -96,6 +96,16 @@ export enum NotificationKind {
   LOAN_DECLINED = 'loan.declined',
   /** To the seller (and the lender's side): the loan was approved. */
   LOAN_APPROVED = 'loan.approved',
+  /** To CRM: Operations recorded a WeGro application, for its terms. */
+  LOAN_RECORDED = 'loan.recorded',
+  /** To the seller: CRM recommended less than asked, to accept or withdraw. */
+  LOAN_RECOMMENDED = 'loan.recommended',
+  /** To Accounts: a WeGro loan's terms are agreed, to disburse. */
+  LOAN_TERMS_AGREED = 'loan.terms-agreed',
+  /** To CRM: Accounts sent a WeGro loan's terms back, with the reason. */
+  LOAN_SENT_BACK = 'loan.sent-back',
+  /** To the seller (and those who handled it): WeGro paid the loan out. */
+  LOAN_DISBURSED = 'loan.disbursed',
   /** To the seller (and the lender's side): the loan was marked repaid; the crop is For Sale again. */
   LOAN_REPAID = 'loan.repaid',
   /** To the seller (and the lender's side): the lender took the receipt on default. */
@@ -104,6 +114,18 @@ export enum NotificationKind {
   LOAN_SETTLED = 'loan.settled',
   /** To the seller: their Loan Settlement receipt was returned to them, with the reason. */
   SETTLEMENT_RETURNED = 'loan.settlement-returned',
+  /** To the seller: Output offered terms for their Loan Settlement receipt. */
+  SETTLEMENT_OFFERED = 'loan.settlement-offered',
+  /** To Output: the seller asked a higher price. */
+  SETTLEMENT_COUNTERED = 'loan.settlement-countered',
+  /** To the other side: the terms were accepted; Output confirms them. */
+  SETTLEMENT_AGREED = 'loan.settlement-agreed',
+  /** To Output: the seller turned the terms down and has the receipt back. */
+  SETTLEMENT_REJECTED = 'loan.settlement-rejected',
+  /** To the seller: a cost comes off what is over from their settlement. */
+  SETTLEMENT_COST_ADDED = 'loan.settlement-cost-added',
+  /** To the seller: WeGro paid them what was over from their settlement. */
+  SETTLEMENT_PAID_OUT = 'loan.settlement-paid-out',
   /** To Accounts and admins: the super admin changed WeGro's commission rate. */
   COMMISSION_RATE_SET = 'commission.rate-set',
   /** To auditors: a market surveillance rule raised an alert to review. */

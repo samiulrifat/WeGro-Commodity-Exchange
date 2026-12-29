@@ -76,7 +76,7 @@ describe('waiting items in words', () => {
     expect(say('surveillance.open', { rule: 'new-rule' })).toBe('new-rule');
     // A loan application: how much is asked against how much of what.
     expect(
-      say('loans.wegro-waiting', {
+      say('loans.to-record', {
         amount: '15000.00',
         quantity: 400,
         product: 'Maize, Bogura',
@@ -117,7 +117,7 @@ describe('waiting items in words', () => {
     ).toContain('Maize, Bogura');
     // Loans use the Bengali product and lender names, or their own.
     expect(
-      result.current('loans.wegro-waiting', {
+      result.current('loans.to-record', {
         amount: '1',
         quantity: 1,
         product: 'Maize, Bogura',
@@ -125,7 +125,7 @@ describe('waiting items in words', () => {
       }),
     ).toContain('ভুট্টা, বগুড়া');
     expect(
-      result.current('loans.wegro-waiting', {
+      result.current('loans.to-record', {
         amount: '1',
         quantity: 1,
         product: 'Maize, Bogura',
@@ -201,9 +201,9 @@ describe('where a waiting item opens', () => {
       search: { tab: 'refund-due' },
     });
     // Loans open on their own page; a seller's list is the Active tab.
-    expect(itemPath('loans.wegro-waiting', item())).toBe('/loans/x1');
+    expect(itemPath('loans.to-record', item())).toBe('/loans/x1');
     expect(itemPath('my-loans.due', item())).toBe('/loans/x1');
-    expect(QUEUE_LIST['loans.wegro-waiting']).toEqual({ to: '/loans' });
+    expect(QUEUE_LIST['loans.to-record']).toEqual({ to: '/loans' });
     // A receipt to settle is settled on its own page.
     expect(itemPath('settlements.to-settle', item())).toBe(
       '/warehouse/receipts/x1',

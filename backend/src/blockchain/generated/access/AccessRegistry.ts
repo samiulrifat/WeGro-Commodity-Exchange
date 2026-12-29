@@ -13,7 +13,7 @@ export declare namespace AccessRegistry {
     }
 
   export interface AccessRegistryInterface extends Interface {
-    getFunction(nameOrSignature: "ACCOUNTS_ROLE" | "ADMIN_ROLE" | "AUDITOR_ROLE" | "BUYER_ROLE" | "DEFAULT_ADMIN_ROLE" | "INSPECTOR_ROLE" | "LENDER_ROLE" | "SELLER_ROLE" | "WAREHOUSE_ROLE" | "accountUsed" | "changeAccount" | "extraRolesOf" | "getParticipant" | "getRoleAdmin" | "grantRole" | "hasRole" | "isPlatformRole" | "isStaffRole" | "isVerified" | "isVerifiedAs" | "participantOf" | "registerParticipant" | "rejectParticipant" | "renounceRole" | "revokeRole" | "selfRegisterParticipant" | "supportsInterface" | "updateDetailsHash" | "verifyParticipant"): FunctionFragment;
+    getFunction(nameOrSignature: "ACCOUNTS_ROLE" | "ADMIN_ROLE" | "AUDITOR_ROLE" | "BUYER_ROLE" | "CRM_ROLE" | "DEFAULT_ADMIN_ROLE" | "INSPECTOR_ROLE" | "LENDER_ROLE" | "OPERATIONS_ROLE" | "OUTPUT_ROLE" | "SELLER_ROLE" | "WAREHOUSE_ROLE" | "accountUsed" | "changeAccount" | "extraRolesOf" | "getParticipant" | "getRoleAdmin" | "grantRole" | "hasRole" | "isPlatformRole" | "isStaffRole" | "isVerified" | "isVerifiedAs" | "participantOf" | "registerParticipant" | "rejectParticipant" | "renounceRole" | "revokeRole" | "selfRegisterParticipant" | "supportsInterface" | "updateDetailsHash" | "verifyParticipant"): FunctionFragment;
 
     getEvent(nameOrSignatureOrTopic: "ParticipantAccountChanged" | "ParticipantDetailsUpdated" | "ParticipantExtraRole" | "ParticipantRegistered" | "ParticipantSelfRegistered" | "ParticipantStatusChanged" | "RoleAdminChanged" | "RoleGranted" | "RoleRevoked"): EventFragment;
 
@@ -21,9 +21,12 @@ export declare namespace AccessRegistry {
 encodeFunctionData(functionFragment: 'ADMIN_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'AUDITOR_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'BUYER_ROLE', values?: undefined): string;
+encodeFunctionData(functionFragment: 'CRM_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'DEFAULT_ADMIN_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'INSPECTOR_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'LENDER_ROLE', values?: undefined): string;
+encodeFunctionData(functionFragment: 'OPERATIONS_ROLE', values?: undefined): string;
+encodeFunctionData(functionFragment: 'OUTPUT_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'SELLER_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'WAREHOUSE_ROLE', values?: undefined): string;
 encodeFunctionData(functionFragment: 'accountUsed', values: [AddressLike]): string;
@@ -51,9 +54,12 @@ encodeFunctionData(functionFragment: 'verifyParticipant', values: [BytesLike]): 
 decodeFunctionResult(functionFragment: 'ADMIN_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'AUDITOR_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'BUYER_ROLE', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'CRM_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'DEFAULT_ADMIN_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'INSPECTOR_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'LENDER_ROLE', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'OPERATIONS_ROLE', data: BytesLike): Result;
+decodeFunctionResult(functionFragment: 'OUTPUT_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'SELLER_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'WAREHOUSE_ROLE', data: BytesLike): Result;
 decodeFunctionResult(functionFragment: 'accountUsed', data: BytesLike): Result;
@@ -253,6 +259,14 @@ decodeFunctionResult(functionFragment: 'verifyParticipant', data: BytesLike): Re
     
 
     
+    CRM_ROLE: TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >
+    
+
+    
     DEFAULT_ADMIN_ROLE: TypedContractMethod<
       [],
       [string],
@@ -270,6 +284,22 @@ decodeFunctionResult(functionFragment: 'verifyParticipant', data: BytesLike): Re
 
     
     LENDER_ROLE: TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >
+    
+
+    
+    OPERATIONS_ROLE: TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >
+    
+
+    
+    OUTPUT_ROLE: TypedContractMethod<
       [],
       [string],
       'view'
@@ -475,6 +505,11 @@ getFunction(nameOrSignature: 'BUYER_ROLE'): TypedContractMethod<
       [string],
       'view'
     >;
+getFunction(nameOrSignature: 'CRM_ROLE'): TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >;
 getFunction(nameOrSignature: 'DEFAULT_ADMIN_ROLE'): TypedContractMethod<
       [],
       [string],
@@ -486,6 +521,16 @@ getFunction(nameOrSignature: 'INSPECTOR_ROLE'): TypedContractMethod<
       'view'
     >;
 getFunction(nameOrSignature: 'LENDER_ROLE'): TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >;
+getFunction(nameOrSignature: 'OPERATIONS_ROLE'): TypedContractMethod<
+      [],
+      [string],
+      'view'
+    >;
+getFunction(nameOrSignature: 'OUTPUT_ROLE'): TypedContractMethod<
       [],
       [string],
       'view'

@@ -99,6 +99,7 @@ const STAFF: ReadonlySet<Role> = new Set([
   Role.ADMIN,
   Role.ACCOUNTS,
   Role.AUDITOR,
+  Role.OUTPUT,
 ]);
 
 /**

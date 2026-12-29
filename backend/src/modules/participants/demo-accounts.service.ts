@@ -27,6 +27,9 @@ const STAFF: ParticipantRole[] = [
   Role.AUDITOR,
   Role.INSPECTOR,
   Role.LENDER,
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
 ];
 const OTHERS: ParticipantRole[] = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
 /** Whose demo number is which: roles added later go last, so none moves. */
@@ -39,6 +42,9 @@ const PHONE_ORDER: ParticipantRole[] = [
   Role.SELLER,
   Role.INSPECTOR,
   Role.LENDER,
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
 ];
 /** The demo lender's staff work at this partner bank (its code on the bank list). */
 export const DEMO_BANK = {
@@ -56,6 +62,9 @@ const LABEL: Record<Role, string> = {
   [Role.SELLER]: 'Seller',
   [Role.INSPECTOR]: 'Quality Inspector',
   [Role.LENDER]: 'Lender',
+  [Role.OPERATIONS]: 'Operations',
+  [Role.CRM]: 'CRM',
+  [Role.OUTPUT]: 'Output',
 };
 
 /**

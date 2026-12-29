@@ -182,6 +182,11 @@ export function buildDataset(scale: number): Dataset {
   // After them all, for the same reason: the partner bank's staff member.
   person('lender');
   const lenderStaff = people.pop()!;
+  // Later still: the office staff who take a WeGro loan's first steps.
+  person('operations');
+  person('crm');
+  // And after them, the one who settles WeGro loans with crop.
+  person('output');
 
   // One deposit per depositing seller, the stories in turn; each bid by a
   // buyer of its own.

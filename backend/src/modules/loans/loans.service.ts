@@ -37,7 +37,11 @@ import { searchWords, wordPattern } from '../../common/search/words';
 import { bdDate, bdDayEnd, bdDayStart } from '../../common/time/bd-dates';
 import type { EnvironmentVariables } from '../../config/env.validation';
 import type { AuthUser } from '../auth/auth-user';
-import { Lender, LenderKind } from '../lenders/entities/lender.entity';
+import {
+  Lender,
+  LenderKind,
+  WEGRO_LENDER_ID,
+} from '../lenders/entities/lender.entity';
 import {
   NotificationCategory,
   NotificationKind,
@@ -62,9 +66,16 @@ import type {
   ListLoansQueryDto,
   LoanDto,
   LoanLenderDto,
+  RecommendLoanDto,
 } from './dto/loans.dto';
 import { Loan } from './entities/loan.entity';
-import { LoanStatus, OPEN_LOAN, TAB_STATUSES } from './loans.enums';
+import {
+  type LoanStep,
+  LoanStatus,
+  OPEN_LOAN,
+  TAB_STATUSES,
+  WITHDRAWABLE,
+} from './loans.enums';
 
 /** Who sees every loan: the super admin and the office. */
 const SEES_ALL: ReadonlySet<Role> = new Set([
@@ -73,12 +84,22 @@ const SEES_ALL: ReadonlySet<Role> = new Set([
   Role.ACCOUNTS,
   Role.AUDITOR,
 ]);
+/** Office staff who take a WeGro loan's first steps: they see WeGro's loans. */
+const WEGRO_STEPS: ReadonlySet<Role> = new Set([Role.OPERATIONS, Role.CRM]);
 /** Office people who see borrowers' details and payment references; not auditors. */
 const SEES_DETAILS: ReadonlySet<Role> = new Set([
   Role.SUPER_ADMIN,
   Role.ADMIN,
   Role.ACCOUNTS,
+  Role.OPERATIONS,
+  Role.CRM,
 ]);
+/** Whose role each step of a WeGro application is. */
+const STEP_ROLE: Record<Exclude<LoanStep, 'seller'>, Role> = {
+  operations: Role.OPERATIONS,
+  crm: Role.CRM,
+  accounts: Role.ACCOUNTS,
+};
 
 /** Simple interest for `days` at `rateBps` a year, to the nearest poisha. */
 export function simpleInterest(
@@ -99,9 +120,11 @@ export const daysBetween = (from: string, to: string): number =>
 /**
  * Loans against warehouse receipts. A seller applies to WeGro or a partner
  * bank with a New Loan receipt; the ledger holds the receipt while the
- * application waits and while the loan runs. The bank's staff (Accounts for
- * WeGro) approve or decline it; the money is paid and repaid outside the
- * exchange. Repaid, the receipt is For Sale again; not repaid by its due
+ * application waits and while the loan runs. A bank's staff approve or
+ * decline it. WeGro's goes through office staff in turn: Operations records
+ * it, CRM recommends its terms (or declines it), the seller accepts a lower
+ * amount, and Accounts disburses it or sends it back to CRM. The money is
+ * paid and repaid outside the exchange. Repaid, the receipt is For Sale again; not repaid by its due
  * date, the lender may take the whole receipt.
  */
 @Injectable()
@@ -157,6 +180,8 @@ export class LoansService {
     if (SEES_ALL.has(actor.role)) {
       if (q.lenderId)
         qb.andWhere('l.lender_id = :lender', { lender: q.lenderId });
+    } else if (WEGRO_STEPS.has(actor.role)) {
+      qb.andWhere('l.lender_id = :lender', { lender: WEGRO_LENDER_ID });
     } else if (actor.role === Role.LENDER) {
       qb.andWhere('l.lender_id = :lender', {
         lender:
@@ -274,6 +299,7 @@ export class LoansService {
           uuidToBytes32(row.id),
           receiptId,
           uuidToBytes32(lender.id),
+          row.amountAsked,
           row.detailsHash,
         ),
       );
@@ -284,7 +310,7 @@ export class LoansService {
       throw error;
     }
     const loan = await this.loans.findOneByOrFail({ id: row.id });
-    await this.notify(await this.lenderSidePeople(lender.id, [actor.id]), {
+    await this.notify(await this.stepPeople(loan, [actor.id]), {
       category: NotificationCategory.ACTION,
       kind: NotificationKind.LOAN_APPLIED,
       title: `A seller applied for a loan of ৳${poishaToTaka(loan.amountAsked)}`,
@@ -298,31 +324,276 @@ export class LoansService {
     return this.one(actor, loan.id);
   }
 
-  /** The seller takes back an application still waiting. */
+  /** The seller takes back an application not yet lent (a lower amount they won't take, say). */
   async withdraw(actor: AuthUser, id: string): Promise<LoanDto> {
-    const loan = await this.seen(actor, id);
-    if (loan.borrowerId !== actor.id) {
-      throw new ForbiddenException({
-        message: 'Only the seller who applied can withdraw an application',
-        code: ErrorCode.LOAN_NOT_BORROWER,
-      });
-    }
-    inStatus(loan, LoanStatus.APPLIED);
+    const loan = await this.borrowers(actor, id);
+    inStatus(loan, ...WITHDRAWABLE);
+    // Whoever its step waits for is told, and those who handled it.
+    const told = await this.stepPeople(loan, []);
     await this.send(actor, (c) =>
       c.withdrawLoan.populateTransaction(uuidToBytes32(id)),
     );
     await this.tell(actor, loan, NotificationKind.LOAN_WITHDRAWN, 'withdrawn', [
-      ...(await this.lenderSidePeople(loan.lenderId, [])),
+      ...told,
+      ...handlers(loan),
     ]);
+    return this.one(actor, id);
+  }
+
+  /** The seller takes the lower amount CRM recommended: it goes to Accounts. */
+  async accept(actor: AuthUser, id: string): Promise<LoanDto> {
+    const loan = await this.borrowers(actor, id);
+    inStatus(loan, LoanStatus.RECOMMENDED);
+    await this.send(actor, (c) =>
+      c.acceptTerms.populateTransaction(uuidToBytes32(id)),
+    );
+    const now = await this.loans.findOneByOrFail({ id });
+    await this.agreed(actor, now);
+    return this.one(actor, id);
+  }
+
+  // --- A WeGro application's office steps ---
+
+  /** Operations records a WeGro application and sends it to CRM. */
+  async record(actor: AuthUser, id: string, note?: string): Promise<LoanDto> {
+    const loan = await this.stepOf(actor, id, 'operations');
+    const recordNote = note || null;
+    await this.take(id, actor, LoanStatus.APPLIED, 'recordedById', {
+      recordNote,
+    });
+    try {
+      await this.send(actor, (c) =>
+        c.recordLoan.populateTransaction(
+          uuidToBytes32(id),
+          recordNote
+            ? fingerprint('lending.record', {
+                v: 1,
+                loanId: id,
+                note: recordNote,
+              })
+            : ZERO_HASH,
+        ),
+      );
+    } catch (error) {
+      if (error instanceof ContractRevertException) {
+        await this.loans.update(
+          { id, status: LoanStatus.APPLIED },
+          { recordedById: null, recordNote: null },
+        );
+      }
+      throw error;
+    }
+    await this.notify(await this.teamOf(Role.CRM, [actor.id]), {
+      category: NotificationCategory.ACTION,
+      kind: NotificationKind.LOAN_RECORDED,
+      title: `A WeGro loan of ৳${poishaToTaka(loan.amountAsked)} waits for CRM's terms`,
+      params: {
+        amount: poishaToTaka(loan.amountAsked),
+        termMonths: loan.termMonths,
+      },
+      subject: { type: 'loan', id },
+      key: `loan:${id}:recorded`,
+    });
+    return this.one(actor, id);
+  }
+
+  /**
+   * CRM recommends a WeGro loan's terms: an amount up to what was asked, the
+   * rate a year and the due date. All that was asked goes to Accounts; less
+   * waits for the seller to accept.
+   */
+  async recommend(
+    actor: AuthUser,
+    id: string,
+    dto: RecommendLoanDto,
+  ): Promise<LoanDto> {
+    const loan = await this.stepOf(actor, id, 'crm');
+    const terms = await this.terms(dto);
+    if (terms.amount > loan.amountAsked) {
+      throw new UnprocessableEntityException({
+        message: 'The amount recommended is more than the seller asked for',
+        code: ErrorCode.LOAN_ABOVE_ASKED,
+        details: { asked: poishaToTaka(loan.amountAsked) },
+      });
+    }
+    const termsHash = recommendationFingerprint({ id, ...terms });
+    await this.take(id, actor, LoanStatus.RECORDED, 'recommendedById', {
+      ...terms,
+      termsHash,
+    });
+    try {
+      await this.send(actor, (c) =>
+        c.recommendLoan.populateTransaction(
+          uuidToBytes32(id),
+          terms.amount,
+          terms.rateBps,
+          bdDayEnd(terms.dueOn),
+          termsHash,
+        ),
+      );
+    } catch (error) {
+      if (error instanceof ContractRevertException) {
+        await this.loans.update(
+          { id, status: LoanStatus.RECORDED },
+          {
+            recommendedById: null,
+            amount: null,
+            rateBps: null,
+            dueOn: null,
+            termsHash: null,
+          },
+        );
+      }
+      throw error;
+    }
+    const now = await this.loans.findOneByOrFail({ id });
+    if (now.status === LoanStatus.ACCEPTED) {
+      await this.agreed(actor, now);
+    } else {
+      await this.notify([loan.borrowerId], {
+        category: NotificationCategory.ACTION,
+        kind: NotificationKind.LOAN_RECOMMENDED,
+        title: `WeGro offers ৳${poishaToTaka(terms.amount)} of the ৳${poishaToTaka(loan.amountAsked)} you asked for`,
+        params: {
+          amount: poishaToTaka(terms.amount),
+          amountAsked: poishaToTaka(loan.amountAsked),
+          ratePercent: poishaToTaka(BigInt(terms.rateBps)),
+          dueOn: terms.dueOn,
+        },
+        subject: { type: 'loan', id },
+        key: `loan:${id}:recommended:${stepKey(now)}`,
+      });
+    }
+    return this.one(actor, id);
+  }
+
+  /** Accounts sends a WeGro loan's terms back to CRM, with the reason. */
+  async sendBack(
+    actor: AuthUser,
+    id: string,
+    reason: string,
+  ): Promise<LoanDto> {
+    const loan = await this.stepOf(actor, id, 'accounts');
+    const cleared = {
+      amount: null,
+      rateBps: null,
+      dueOn: null,
+      termsHash: null,
+      recommendedById: null,
+      decidedById: null,
+    };
+    await this.take(id, actor, LoanStatus.ACCEPTED, 'decidedById', {
+      ...cleared,
+      sentBackReason: reason,
+      sentBackById: actor.id,
+    });
+    try {
+      await this.send(actor, (c) =>
+        c.sendBackLoan.populateTransaction(
+          uuidToBytes32(id),
+          fingerprint('lending.send-back', { v: 1, loanId: id, reason }),
+        ),
+      );
+    } catch (error) {
+      if (error instanceof ContractRevertException) {
+        await this.loans.update(
+          { id, status: LoanStatus.ACCEPTED },
+          {
+            amount: loan.amount,
+            rateBps: loan.rateBps,
+            dueOn: loan.dueOn,
+            termsHash: loan.termsHash,
+            recommendedById: loan.recommendedById,
+            decidedById: null,
+            sentBackReason: loan.sentBackReason,
+            sentBackById: loan.sentBackById,
+          },
+        );
+      }
+      throw error;
+    }
+    const now = await this.loans.findOneByOrFail({ id });
+    await this.notify(await this.teamOf(Role.CRM, [actor.id]), {
+      category: NotificationCategory.ACTION,
+      kind: NotificationKind.LOAN_SENT_BACK,
+      title: `Accounts sent a WeGro loan's terms back: ${reason}`,
+      params: { amountAsked: poishaToTaka(loan.amountAsked), reason },
+      subject: { type: 'loan', id },
+      key: `loan:${id}:sent-back:${stepKey(now)}`,
+    });
+    return this.one(actor, id);
+  }
+
+  /**
+   * Accounts disburses a WeGro loan on its agreed terms: the payment to the
+   * seller is made outside the exchange, its reference kept encrypted and
+   * used once. The loan runs.
+   */
+  async disburse(
+    actor: AuthUser,
+    id: string,
+    paymentReference: string,
+  ): Promise<LoanDto> {
+    const loan = await this.stepOf(actor, id, 'accounts');
+    const today = bdDate(await this.clock.now());
+    if (loan.dueOn! <= today) {
+      throw new UnprocessableEntityException({
+        message: 'The due date must be after today',
+        code: ErrorCode.LOAN_DUE_DATE_PAST,
+        details: { today },
+      });
+    }
+    const ref = normalisePaymentRef(paymentReference);
+    const paymentRefHash = hashPaymentRef(ref, this.paymentRefSecret);
+    await this.usedOnce(() =>
+      this.take(id, actor, LoanStatus.ACCEPTED, 'decidedById', {
+        paymentRefEnc: this.crypto.encrypt(ref, refContext(id)),
+        paymentRefHash,
+      }),
+    );
+    try {
+      await this.send(actor, (c) =>
+        c.disburseLoan.populateTransaction(uuidToBytes32(id), paymentRefHash),
+      );
+    } catch (error) {
+      if (error instanceof ContractRevertException) {
+        await this.loans.update(
+          { id, status: LoanStatus.ACCEPTED },
+          { decidedById: null, paymentRefEnc: null, paymentRefHash: null },
+        );
+      }
+      throw error;
+    }
+    await this.tell(
+      actor,
+      loan,
+      NotificationKind.LOAN_DISBURSED,
+      'disbursed',
+      [loan.borrowerId, ...handlers(loan)],
+      { amount: poishaToTaka(loan.amount!), dueOn: loan.dueOn! },
+    );
     return this.one(actor, id);
   }
 
   // --- The lender ---
 
-  /** Declines a waiting application, with the reason the seller is told. */
+  /**
+   * Declines a waiting application, with the reason the seller is told: a
+   * bank's staff; for WeGro, CRM once Operations recorded it.
+   */
   async decline(actor: AuthUser, id: string, reason: string): Promise<LoanDto> {
-    const loan = await this.decidable(actor, id);
-    await this.claim(id, actor, { declineReason: reason });
+    const wegro = await this.isWeGros(id);
+    const loan = wegro
+      ? await this.stepOf(actor, id, 'crm')
+      : await this.decidable(actor, id);
+    if (wegro) {
+      await this.take(id, actor, LoanStatus.RECORDED, 'recommendedById', {
+        declineReason: reason,
+        decidedById: actor.id,
+      });
+    } else {
+      await this.claim(id, actor, { declineReason: reason });
+    }
     try {
       await this.send(actor, (c) =>
         c.declineLoan.populateTransaction(
@@ -331,7 +602,16 @@ export class LoansService {
         ),
       );
     } catch (error) {
-      if (error instanceof ContractRevertException) await this.unclaim(id);
+      if (error instanceof ContractRevertException) {
+        if (wegro) {
+          await this.loans.update(
+            { id, status: LoanStatus.RECORDED },
+            { recommendedById: null, declineReason: null, decidedById: null },
+          );
+        } else {
+          await this.unclaim(id);
+        }
+      }
       throw error;
     }
     await this.tell(
@@ -339,7 +619,12 @@ export class LoansService {
       loan,
       NotificationKind.LOAN_DECLINED,
       'declined',
-      [loan.borrowerId, ...(await this.lenderSidePeople(loan.lenderId, []))],
+      [
+        loan.borrowerId,
+        ...(wegro
+          ? handlers(loan)
+          : await this.lenderSidePeople(loan.lenderId, [])),
+      ],
       { reason },
     );
     return this.one(actor, id);
@@ -355,52 +640,38 @@ export class LoansService {
     id: string,
     dto: ApproveLoanDto,
   ): Promise<LoanDto> {
-    const loan = await this.decidable(actor, id);
-    const today = bdDate(await this.clock.now());
-    if (dto.dueDate <= today) {
-      throw new UnprocessableEntityException({
-        message: 'The due date must be after today',
-        code: ErrorCode.LOAN_DUE_DATE_PAST,
-        details: { today },
+    if (await this.isWeGros(id)) {
+      await this.seen(actor, id);
+      throw new ConflictException({
+        message: 'WeGro’s loans go through Operations, CRM and Accounts',
+        code: ErrorCode.LOAN_WEGRO_STEPS,
       });
     }
-    const amount = takaToPoisha(dto.amount);
-    // Percent to two places is basis points, as taka to two places is poisha.
-    const rateBps = Number(takaToPoisha(dto.ratePercent));
+    const loan = await this.decidable(actor, id);
+    const { amount, rateBps, dueOn } = await this.terms(dto);
     const ref = normalisePaymentRef(dto.paymentReference);
     const paymentRefHash = hashPaymentRef(ref, this.paymentRefSecret);
     const termsHash = loanTermsFingerprint(
-      { id, amount, rateBps, dueOn: dto.dueDate },
+      { id, amount, rateBps, dueOn },
       paymentRefHash,
     );
-    try {
-      await this.claim(id, actor, {
+    await this.usedOnce(() =>
+      this.claim(id, actor, {
         amount,
         rateBps,
-        dueOn: dto.dueDate,
+        dueOn,
         termsHash,
         paymentRefEnc: this.crypto.encrypt(ref, refContext(id)),
         paymentRefHash,
-      });
-    } catch (error) {
-      if (
-        error instanceof QueryFailedError &&
-        (error.driverError as { code?: string }).code === '23505'
-      ) {
-        throw new ConflictException({
-          message: 'This payment reference was already used',
-          code: ErrorCode.PAYMENT_REF_ALREADY_USED,
-        });
-      }
-      throw error;
-    }
+      }),
+    );
     try {
       await this.send(actor, (c) =>
         c.approveLoan.populateTransaction(
           uuidToBytes32(id),
           amount,
           rateBps,
-          bdDayEnd(dto.dueDate),
+          bdDayEnd(dueOn),
           termsHash,
         ),
       );
@@ -414,7 +685,7 @@ export class LoansService {
       NotificationKind.LOAN_APPROVED,
       'approved',
       [loan.borrowerId, ...(await this.lenderSidePeople(loan.lenderId, []))],
-      { amount: poishaToTaka(amount), dueOn: dto.dueDate },
+      { amount: poishaToTaka(amount), dueOn },
     );
     return this.one(actor, id);
   }
@@ -461,6 +732,7 @@ export class LoansService {
       !loan ||
       (!SEES_ALL.has(actor.role) &&
         loan.borrowerId !== actor.id &&
+        !(WEGRO_STEPS.has(actor.role) && loan.lenderId === WEGRO_LENDER_ID) &&
         (actor.role !== Role.LENDER ||
           (await this.lenderOf(actor)) !== loan.lenderId))
     ) {
@@ -488,6 +760,167 @@ export class LoansService {
     const loan = await this.forLender(actor, id);
     inStatus(loan, LoanStatus.APPLIED);
     return loan;
+  }
+
+  /** A loan of the seller's own. */
+  private async borrowers(actor: AuthUser, id: string): Promise<Loan> {
+    const loan = await this.seen(actor, id);
+    if (loan.borrowerId !== actor.id) {
+      throw new ForbiddenException({
+        message: 'Only the seller who applied can do this',
+        code: ErrorCode.LOAN_NOT_BORROWER,
+      });
+    }
+    return loan;
+  }
+
+  private async isWeGros(id: string): Promise<boolean> {
+    const loan = await this.loans.findOneBy({ id });
+    return loan?.lenderId === WEGRO_LENDER_ID;
+  }
+
+  /**
+   * A WeGro application waiting for `step`, which is the actor's (the super
+   * admin holds every office role).
+   */
+  private async stepOf(
+    actor: AuthUser,
+    id: string,
+    step: Exclude<LoanStep, 'seller'>,
+  ): Promise<Loan> {
+    const loan = await this.seen(actor, id);
+    if (!actsAs(actor.role, STEP_ROLE[step])) {
+      throw new ForbiddenException({
+        message: `This step of a WeGro loan is ${step}'s`,
+        code: ErrorCode.LOAN_NOT_YOUR_STEP,
+        details: { step },
+      });
+    }
+    if (loan.lenderId !== WEGRO_LENDER_ID || waitingFor(loan) !== step) {
+      throw new ConflictException({
+        message: `This loan is ${loan.status}`,
+        code: ErrorCode.LOAN_WRONG_STATUS,
+        details: { status: loan.status },
+      });
+    }
+    return loan;
+  }
+
+  /**
+   * Takes a step on a loan in `status`: one person at a time, each holding
+   * it in `by` (the same person may try again after a ledger hiccup).
+   */
+  private async take(
+    id: string,
+    actor: AuthUser,
+    status: LoanStatus,
+    by: 'recordedById' | 'recommendedById' | 'decidedById',
+    values: Partial<Loan>,
+  ): Promise<void> {
+    const column = {
+      recordedById: 'recorded_by_id',
+      recommendedById: 'recommended_by_id',
+      decidedById: 'decided_by_id',
+    }[by];
+    const taken = await this.loans
+      .createQueryBuilder()
+      .update()
+      .set({ [by]: actor.id, ...values })
+      .where('id = :id AND status = :status', { id, status })
+      .andWhere(`(${column} IS NULL OR ${column} = :me)`, { me: actor.id })
+      .execute();
+    if (taken.affected !== 1) {
+      throw new ConflictException({
+        message: 'Someone else is deciding this application',
+        code: ErrorCode.LOAN_DECIDING,
+      });
+    }
+  }
+
+  /** A payment reference is used once: a second use is refused. */
+  private async usedOnce(write: () => Promise<void>): Promise<void> {
+    try {
+      await write();
+    } catch (error) {
+      if (
+        error instanceof QueryFailedError &&
+        (error.driverError as { code?: string }).code === '23505'
+      ) {
+        throw new ConflictException({
+          message: 'This payment reference was already used',
+          code: ErrorCode.PAYMENT_REF_ALREADY_USED,
+        });
+      }
+      throw error;
+    }
+  }
+
+  /** Terms in poisha and basis points; the due date after today. */
+  private async terms(dto: {
+    amount: string;
+    ratePercent: string;
+    dueDate: string;
+  }): Promise<{ amount: bigint; rateBps: number; dueOn: string }> {
+    const today = bdDate(await this.clock.now());
+    if (dto.dueDate <= today) {
+      throw new UnprocessableEntityException({
+        message: 'The due date must be after today',
+        code: ErrorCode.LOAN_DUE_DATE_PAST,
+        details: { today },
+      });
+    }
+    return {
+      amount: takaToPoisha(dto.amount),
+      // Percent to two places is basis points, as taka to two places is poisha.
+      rateBps: Number(takaToPoisha(dto.ratePercent)),
+      dueOn: dto.dueDate,
+    };
+  }
+
+  /** A WeGro loan's terms are agreed: Accounts disburses; the seller is told. */
+  private async agreed(actor: AuthUser, loan: Loan): Promise<void> {
+    const params = {
+      amount: poishaToTaka(loan.amount!),
+      amountAsked: poishaToTaka(loan.amountAsked),
+      ratePercent: poishaToTaka(BigInt(loan.rateBps!)),
+      dueOn: loan.dueOn!,
+    };
+    const key = `loan:${loan.id}:agreed:${stepKey(loan)}`;
+    await this.notify(await this.teamOf(Role.ACCOUNTS, [actor.id]), {
+      category: NotificationCategory.ACTION,
+      kind: NotificationKind.LOAN_TERMS_AGREED,
+      title: `A WeGro loan of ৳${params.amount} is agreed, to disburse`,
+      params,
+      subject: { type: 'loan', id: loan.id },
+      key,
+    });
+    if (loan.borrowerId !== actor.id) {
+      await this.notify([loan.borrowerId], {
+        category: NotificationCategory.OUTCOME,
+        kind: NotificationKind.LOAN_TERMS_AGREED,
+        title: `Your WeGro loan of ৳${params.amount} is agreed: Accounts pays it out next`,
+        params,
+        subject: { type: 'loan', id: loan.id },
+        key,
+      });
+    }
+  }
+
+  /** Verified people of one office role, the doer left out. */
+  private teamOf(role: Role, except: string[]): Promise<string[]> {
+    return this.writer.withRole(this.dataSource.manager, [role], except);
+  }
+
+  /**
+   * Who acts next on a loan waiting: for WeGro, the team its step waits for
+   * (the CRM person whose terms wait for the seller); a bank's staff.
+   */
+  private async stepPeople(loan: Loan, except: string[]): Promise<string[]> {
+    const step = waitingFor(loan);
+    if (step === 'seller')
+      return loan.recommendedById ? [loan.recommendedById] : [];
+    if (step) return this.teamOf(STEP_ROLE[step], except);
+    return this.lenderSidePeople(loan.lenderId, except);
   }
 
   private async running(actor: AuthUser, id: string): Promise<Loan> {
@@ -700,9 +1133,14 @@ export class LoansService {
     const plainOf = new Map(details.map((d) => [d.userId, this.codec.open(d)]));
     const names = await this.people.names(
       rows.flatMap((r) =>
-        [r.borrowerId, r.decidedById, r.closedById].filter(
-          (x): x is string => !!x,
-        ),
+        [
+          r.borrowerId,
+          r.decidedById,
+          r.closedById,
+          r.recordedById,
+          r.recommendedById,
+          r.sentBackById,
+        ].filter((x): x is string => !!x),
       ),
     );
     const person = (id: string | null) =>
@@ -722,6 +1160,13 @@ export class LoansService {
           )
         : null;
       const active = l.status === LoanStatus.ACTIVE;
+      const step = waitingFor(l);
+      // CRM's terms while they wait; the office's notes are not the seller's.
+      const pending =
+        (l.status === LoanStatus.RECOMMENDED ||
+          l.status === LoanStatus.ACCEPTED) &&
+        l.amount !== null;
+      const office = l.borrowerId !== actor.id;
       return {
         id: l.id,
         status: l.status,
@@ -776,6 +1221,28 @@ export class LoansService {
         closedAt: l.closedAt,
         defaultClaimable: active && now.getTime() / 1000 >= bdDayEnd(l.dueOn!),
         lenderSide: sideOf(lender),
+        waitingFor: step,
+        myStep:
+          step === 'seller'
+            ? l.borrowerId === actor.id
+            : !!step && actsAs(actor.role, STEP_ROLE[step]),
+        recordedBy: l.recordedAt ? person(l.recordedById) : null,
+        recordedAt: l.recordedAt,
+        recordNote: office ? l.recordNote : null,
+        recommendedBy: l.recommendedAt ? person(l.recommendedById) : null,
+        recommendedAt: l.recommendedAt,
+        acceptedAt: l.acceptedAt,
+        recommended: pending
+          ? {
+              amount: poishaToTaka(l.amount!),
+              ratePercent: poishaToTaka(BigInt(l.rateBps!)),
+              dueOn: l.dueOn!,
+              full: l.amount === l.amountAsked,
+            }
+          : null,
+        sentBackReason: office ? l.sentBackReason : null,
+        sentBackBy: office && l.sentBackAt ? person(l.sentBackById) : null,
+        sentBackAt: office ? l.sentBackAt : null,
       };
     });
   }
@@ -821,10 +1288,52 @@ export function loanTermsFingerprint(
   });
 }
 
+/** What the ledger keeps of CRM's terms for a WeGro loan. */
+export function recommendationFingerprint(
+  l: Pick<Loan, 'id' | 'rateBps'> & { amount: bigint; dueOn: string },
+): string {
+  return fingerprint('lending.recommendation', {
+    v: 1,
+    loanId: l.id,
+    amount: String(l.amount),
+    rateBps: l.rateBps,
+    dueOn: l.dueOn,
+  });
+}
+
 export const refContext = (loanId: string) => `loans.payment_ref:${loanId}`;
 
-function inStatus(loan: Loan, status: LoanStatus): void {
-  if (loan.status !== status) {
+const ZERO_HASH = `0x${'0'.repeat(64)}`;
+
+/** Whose step a WeGro application waits for; null once decided, or a bank's. */
+export function waitingFor(
+  l: Pick<Loan, 'lenderId' | 'status'>,
+): LoanStep | null {
+  if (l.lenderId !== WEGRO_LENDER_ID) return null;
+  switch (l.status) {
+    case LoanStatus.APPLIED:
+      return 'operations';
+    case LoanStatus.RECORDED:
+      return 'crm';
+    case LoanStatus.RECOMMENDED:
+      return 'seller';
+    case LoanStatus.ACCEPTED:
+      return 'accounts';
+    default:
+      return null;
+  }
+}
+
+/** The office staff who handled a WeGro application so far. */
+const handlers = (l: Loan): string[] =>
+  [l.recordedById, l.recommendedById].filter((x): x is string => !!x);
+
+/** Tells one round of terms from the next after a send-back. */
+const stepKey = (l: Pick<Loan, 'sentBackAt'>): number =>
+  l.sentBackAt?.getTime() ?? 0;
+
+function inStatus(loan: Loan, ...statuses: LoanStatus[]): void {
+  if (!statuses.includes(loan.status)) {
     throw new ConflictException({
       message: `This loan is ${loan.status}`,
       code: ErrorCode.LOAN_WRONG_STATUS,

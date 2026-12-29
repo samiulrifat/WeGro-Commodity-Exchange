@@ -2,6 +2,7 @@ import {
   Body,
   Controller,
   Get,
+  HttpCode,
   HttpStatus,
   Param,
   ParseUUIDPipe,
@@ -20,11 +21,12 @@ import type { AuthUser } from '../auth/auth-user';
 import { CurrentUser, Roles } from '../auth/decorators';
 import { Role } from '../users/roles';
 import {
+  CounterSettlementDto,
   ListSettlementsQueryDto,
   ListWaitingQueryDto,
+  OfferSettlementDto,
   ReceiptSettlementDto,
   ReturnReceiptDto,
-  SettleLoanDto,
   SettlementDto,
   SettlementWaitingDto,
 } from './dto/settlements.dto';
@@ -37,14 +39,16 @@ const OFFICE = [
   Role.ADMIN,
   Role.ACCOUNTS,
   Role.AUDITOR,
+  Role.OUTPUT,
 ] as const;
-/** Who settles for WeGro: Accounts (the super admin holds its power). */
-const SETTLES = [Role.SUPER_ADMIN, Role.ACCOUNTS] as const;
+/** Who settles for WeGro: Output (the super admin holds its power). */
+const SETTLES = [Role.SUPER_ADMIN, Role.OUTPUT] as const;
 
 /**
- * Loan Settlement: Accounts settles a seller's WeGro loan with the crop of
- * their Loan Settlement receipt, or hands the receipt back to a seller who
- * owes WeGro nothing.
+ * Loan Settlement: Output offers terms to settle a seller's WeGro loan with
+ * the crop of their Loan Settlement receipt; the seller accepts, turns them
+ * down or asks a higher price; Output confirms what both agreed. Or Output
+ * hands the receipt back to a seller who owes WeGro nothing.
  */
 @ApiTags('Loan Settlements')
 @ApiBearerAuth()
@@ -57,7 +61,8 @@ export class SettlementsController {
   @Roles(...OFFICE)
   @ApiOkResponse({
     type: [SettlementWaitingDto],
-    description: 'Loan Settlement receipts held by sellers, oldest first',
+    description:
+      'Loan Settlement receipts held by sellers, nothing being agreed, oldest first',
   })
   waiting(
     @Query() q: ListWaitingQueryDto,
@@ -68,7 +73,10 @@ export class SettlementsController {
   @Get()
   @ApiPaged()
   @Roles(...OFFICE)
-  @ApiOkResponse({ type: [SettlementDto], description: 'Newest first' })
+  @ApiOkResponse({
+    type: [SettlementDto],
+    description: 'Being agreed, waiting longest first; else newest first',
+  })
   list(
     @CurrentUser() actor: AuthUser,
     @Query() q: ListSettlementsQueryDto,
@@ -96,17 +104,78 @@ export class SettlementsController {
     return this.settlements.one(actor, id);
   }
 
-  @Post()
+  @Post('offer')
   @Roles(...SETTLES)
   @ApiCreatedResponse({
     type: SettlementDto,
-    description: 'WeGro takes the whole units the loan needs',
+    description:
+      'Terms for the seller to answer: a first offer, or new terms in answer to their price',
   })
-  settle(
+  offer(
     @CurrentUser() actor: AuthUser,
-    @Body() dto: SettleLoanDto,
+    @Body() dto: OfferSettlementDto,
   ): Promise<SettlementDto> {
-    return this.settlements.settle(actor, dto);
+    return this.settlements.offer(actor, dto);
+  }
+
+  @Post(':id/counter')
+  @Roles(Role.SELLER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: SettlementDto,
+    description: 'The seller asks a higher price; Output answers',
+  })
+  counter(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+    @Body() dto: CounterSettlementDto,
+  ): Promise<SettlementDto> {
+    return this.settlements.counter(actor, id, dto);
+  }
+
+  @Post(':id/accept')
+  @Roles(Role.SELLER, ...SETTLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: SettlementDto,
+    description:
+      'The seller accepts Output’s terms, or Output the seller’s price; Output then confirms',
+  })
+  accept(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+  ): Promise<SettlementDto> {
+    return this.settlements.accept(actor, id);
+  }
+
+  @Post(':id/reject')
+  @Roles(Role.SELLER)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: SettlementDto,
+    description:
+      'The seller turns the terms down: the receipt is theirs, Not Chosen',
+  })
+  reject(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+  ): Promise<SettlementDto> {
+    return this.settlements.reject(actor, id);
+  }
+
+  @Post(':id/confirm')
+  @Roles(...SETTLES)
+  @HttpCode(HttpStatus.OK)
+  @ApiOkResponse({
+    type: SettlementDto,
+    description:
+      'WeGro takes the whole units the loan and its commission need; what is over is the seller’s',
+  })
+  confirm(
+    @CurrentUser() actor: AuthUser,
+    @Param('id', uuid) id: string,
+  ): Promise<SettlementDto> {
+    return this.settlements.confirm(actor, id);
   }
 
   @Post('return')

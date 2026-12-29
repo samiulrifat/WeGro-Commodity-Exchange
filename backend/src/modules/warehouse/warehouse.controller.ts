@@ -86,6 +86,8 @@ const SITE_STAFF = [Role.WAREHOUSE, Role.INSPECTOR];
 const RECEIPT_READERS = [
   ...STAFF,
   ...SITE_STAFF,
+  // Output prices the crop chosen for Loan Settlement.
+  Role.OUTPUT,
   Role.BUYER,
   Role.SELLER,
   // A bank's staff: the receipts their bank holds.

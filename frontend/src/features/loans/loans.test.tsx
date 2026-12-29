@@ -68,6 +68,18 @@ function loan(over: Partial<LoanDto> = {}): LoanDto {
     closedAt: null,
     defaultClaimable: false,
     lenderSide: false,
+    waitingFor: null,
+    myStep: false,
+    recordedBy: null,
+    recordedAt: null,
+    recordNote: null,
+    recommendedBy: null,
+    recommendedAt: null,
+    acceptedAt: null,
+    recommended: null,
+    sentBackReason: null,
+    sentBackBy: null,
+    sentBackAt: null,
     ...over,
   };
 }
@@ -379,7 +391,7 @@ describe('a loan’s page', () => {
     });
     expect(screen.getByText('BEFTN-1')).toBeTruthy();
     expect(screen.getByText(/৳\s?3,000/)).toBeTruthy();
-    expect(screen.getByText(/Approved by Nasrin Akter/)).toBeTruthy();
+    expect(screen.getByText(/Disbursed by Nasrin Akter/)).toBeTruthy();
     expect(
       screen.getByText(
         'If it is not repaid, a default may be claimed from 1 Jul 2027.',
@@ -476,6 +488,220 @@ describe('a loan’s page', () => {
       await screen.findByRole('button', { name: /Try Again/ }),
     );
     expect(await screen.findByRole('heading', { level: 1 })).toBeTruthy();
+  });
+});
+
+describe('a WeGro application’s steps', () => {
+  const wegro = (over: Partial<LoanDto> = {}) =>
+    loan({ lender: WEGRO, waitingFor: 'operations', ...over });
+  const RECORDED = {
+    status: 'recorded' as const,
+    waitingFor: 'crm' as const,
+    recordedBy: { id: 'ops-1', fullName: 'Rafiq Ops' },
+    recordedAt: '2026-12-10T05:00:00Z',
+    recordNote: 'Receipt and seller checked',
+  };
+  const OFFERED = {
+    ...RECORDED,
+    status: 'recommended' as const,
+    waitingFor: 'seller' as const,
+    recommendedBy: { id: 'crm-1', fullName: 'Shila CRM' },
+    recommendedAt: '2026-12-10T06:00:00Z',
+    recommended: {
+      amount: '40000.00',
+      ratePercent: '9.00',
+      dueOn: '2027-06-30',
+      full: false,
+    },
+  };
+  const posted = (sent: Sent[]) => sent.filter((s) => s.method === 'POST');
+
+  it('lets Operations record it, with or without a note for CRM', async () => {
+    const { sent } = await open('operations', wegro({ myStep: true }));
+    expect(
+      screen.getByText('Waiting for Operations to record it.'),
+    ).toBeTruthy();
+    // Not a bank's single approval.
+    expect(screen.queryByRole('button', { name: 'Approve Loan' })).toBeNull();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Record and Send to CRM' }),
+    );
+    let dialog = await screen.findByRole('dialog');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Record and Send to CRM' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Record and Send to CRM' }),
+    );
+    dialog = await screen.findByRole('dialog');
+    await userEvent.type(
+      within(dialog).getByLabelText('Note for CRM (Optional)'),
+      ' Checked at the gate ',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Record and Send to CRM' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posted(sent).map((s) => [s.url.pathname, s.body])).toEqual([
+      ['/api/loans/loan-1/record', {}],
+      ['/api/loans/loan-1/record', { note: 'Checked at the gate' }],
+    ]);
+  });
+
+  it('lets CRM set the terms, no more than asked, or decline', async () => {
+    const { sent } = await open('crm', wegro({ ...RECORDED, myStep: true }));
+    expect(screen.getByText('WeGro’s Steps')).toBeTruthy();
+    expect(screen.getByText(/Recorded by Rafiq Ops/)).toBeTruthy();
+    expect(screen.getByText('Receipt and seller checked')).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Set the Terms' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    // No payment reference: Accounts pays it out later.
+    expect(within(dialog).queryByLabelText('Payment Reference')).toBeNull();
+    const amount = within(dialog).getByLabelText('Amount Offered');
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '50000.01');
+    await userEvent.type(
+      within(dialog).getByLabelText('Interest Rate (% a Year)'),
+      '9',
+    );
+    await userEvent.type(
+      within(dialog).getByLabelText('Due Date'),
+      '2027-06-30',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Set the Terms' }),
+    );
+    expect(
+      within(dialog).getByText(/no more than the ৳\s?50,000 asked for/),
+    ).toBeTruthy();
+    await userEvent.clear(amount);
+    await userEvent.type(amount, '40000');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Set the Terms' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(screen.getByRole('button', { name: 'Decline' }));
+    const no = await screen.findByRole('dialog');
+    await userEvent.type(within(no).getByLabelText('Reason'), 'Too much');
+    await userEvent.click(within(no).getByRole('button', { name: 'Decline' }));
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posted(sent).map((s) => [s.url.pathname, s.body])).toEqual([
+      [
+        '/api/loans/loan-1/recommend',
+        { amount: '40000', ratePercent: '9', dueDate: '2027-06-30' },
+      ],
+      ['/api/loans/loan-1/decline', { reason: 'Too much' }],
+    ]);
+  });
+
+  it('shows the seller the lower offer to accept or withdraw, without the office’s notes', async () => {
+    const { sent } = await open(
+      'seller',
+      wegro({
+        ...OFFERED,
+        recordNote: null,
+        borrower: { id: 'me', fullName: 'Me' },
+        myStep: true,
+      }),
+    );
+    expect(
+      screen.getByText(
+        'WeGro offers less than you asked for: accept the terms, or withdraw the application.',
+      ),
+    ).toBeTruthy();
+    expect(
+      screen.getByText('Terms Offered', { selector: 'h3, div' }),
+    ).toBeTruthy();
+    expect(
+      screen.getByText(/WeGro offers ৳\s?40,000 of the ৳\s?50,000 asked for/),
+    ).toBeTruthy();
+    expect(screen.queryByText('Operations’ Note:')).toBeNull();
+    expect(
+      screen.getByRole('button', { name: 'Withdraw Application' }),
+    ).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Accept the Terms' }),
+    );
+    const dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/9% a year, due 30 Jun 2027/)).toBeTruthy();
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Accept the Terms' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posted(sent)[0]!.url.pathname).toBe('/api/loans/loan-1/accept');
+  });
+
+  it('lets Accounts disburse agreed terms with the payment reference, or send them back', async () => {
+    const agreed = wegro({
+      ...OFFERED,
+      status: 'accepted',
+      waitingFor: 'accounts',
+      myStep: true,
+      acceptedAt: '2026-12-10T07:00:00Z',
+      sentBackBy: { id: 'acc-1', fullName: 'Nasrin Akter' },
+      sentBackAt: '2026-12-10T05:30:00Z',
+      sentBackReason: 'Rate is wrong',
+      recommended: { ...OFFERED.recommended, amount: '50000.00', full: true },
+    });
+    const { sent } = await open('accounts', agreed);
+    expect(
+      screen.getByText('Terms agreed: waiting for Accounts to disburse it.'),
+    ).toBeTruthy();
+    expect(screen.getByText(/Sent back to CRM by Nasrin Akter/)).toBeTruthy();
+    expect(screen.getByText(/Terms set by Shila CRM/)).toBeTruthy();
+    expect(screen.getByText(/Terms agreed on/)).toBeTruthy();
+    expect(screen.getByText('Rate is wrong')).toBeTruthy();
+    expect(screen.getByText('All that was asked for.')).toBeTruthy();
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Disburse Loan' }),
+    );
+    let dialog = await screen.findByRole('dialog');
+    expect(within(dialog).getByText(/Pay the seller ৳\s?50,000/)).toBeTruthy();
+    await userEvent.type(
+      within(dialog).getByLabelText('Bank Reference'),
+      'BEFTN-9',
+    );
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Disburse Loan' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    await userEvent.click(
+      screen.getByRole('button', { name: 'Send Back to CRM' }),
+    );
+    dialog = await screen.findByRole('dialog');
+    await userEvent.type(within(dialog).getByLabelText('Reason'), 'Due date');
+    await userEvent.click(
+      within(dialog).getByRole('button', { name: 'Send Back to CRM' }),
+    );
+    await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+    expect(posted(sent).map((s) => [s.url.pathname, s.body])).toEqual([
+      ['/api/loans/loan-1/disburse', { paymentReference: 'BEFTN-9' }],
+      ['/api/loans/loan-1/send-back', { reason: 'Due date' }],
+    ]);
+  });
+
+  it('shows others where it waits, with nothing for them to do', async () => {
+    await open('auditor', wegro({ ...OFFERED }));
+    expect(
+      screen.getByText('Waiting for the seller to accept the terms offered.'),
+    ).toBeTruthy();
+    expect(screen.queryByText('What Happens Next')).toBeNull();
+  });
+
+  it('tells Operations and CRM the list is WeGro’s', async () => {
+    for (const [role, text] of [
+      ['operations', /Record each new one and send it to CRM/],
+      ['crm', /Set the terms of each one Operations recorded/],
+    ] as const) {
+      await signedInAs(role);
+      server();
+      await renderPage(<LoansPage search={{}} />, '/loans');
+      expect(await screen.findByText(text)).toBeTruthy();
+      cleanup();
+    }
   });
 });
 

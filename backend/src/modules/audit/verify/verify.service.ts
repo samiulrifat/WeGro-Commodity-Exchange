@@ -29,10 +29,16 @@ import { Lender } from '../../lenders/entities/lender.entity';
 import { lenderHash } from '../../lenders/lenders.service';
 import { LoanSettlement } from '../../loans/entities/loan-settlement.entity';
 import { Loan } from '../../loans/entities/loan.entity';
-import { LoanStatus, SettlementStatus } from '../../loans/loans.enums';
+import {
+  LoanStatus,
+  OPEN_LOAN,
+  SettlementStatus,
+} from '../../loans/loans.enums';
+import { WEGRO_LENDER_ID } from '../../lenders/entities/lender.entity';
 import {
   applicationFingerprint,
   loanTermsFingerprint,
+  recommendationFingerprint,
 } from '../../loans/loans.service';
 import {
   settlementFingerprint,
@@ -69,9 +75,19 @@ const LOAN_STATUS = [
   'active',
   'repaid',
   'defaulted',
+  'recorded',
+  'recommended',
+  'accepted',
 ];
 /** LoanBook's SettlementStatus, in the contract's order. */
-const SETTLEMENT_STATUS = ['none', 'settled', 'returned'];
+const SETTLEMENT_STATUS = [
+  'none',
+  'settled',
+  'returned',
+  'offered',
+  'countered',
+  'agreed',
+];
 /** OrderBook's TradeStatus, in the contract's order. */
 const TRADE_STATUS = ['none', 'awaiting_payment', 'paid', 'expired'];
 
@@ -187,17 +203,30 @@ export class VerifyService {
     m.check('borrower', uuidToBytes32(l.borrowerId), c.borrower);
     m.check('lenderId', uuidToBytes32(l.lenderId), c.lenderId);
     if (l.termsHash) {
+      // WeGro's are CRM's terms, the payment reference on its own.
+      const wegro = l.lenderId === WEGRO_LENDER_ID;
       m.fingerprint(
-        loanTermsFingerprint(l, l.paymentRefHash ?? ''),
+        wegro
+          ? recommendationFingerprint({
+              id: l.id,
+              amount: l.amount ?? 0n,
+              rateBps: l.rateBps,
+              dueOn: l.dueOn ?? '',
+            })
+          : loanTermsFingerprint(l, l.paymentRefHash ?? ''),
         l.termsHash,
         c.termsHash,
         'terms',
       );
+      if (wegro && l.status === LoanStatus.ACTIVE) {
+        m.check('payment', l.paymentRefHash ?? '', c.paymentHash);
+      }
       m.check('amount', l.amount ?? 0n, c.amount);
       m.check('rateBps', BigInt(l.rateBps ?? 0), c.rateBps);
       m.check('dueAt', BigInt(l.dueOn ? bdDayEnd(l.dueOn) : 0), c.dueAt);
     }
-    const open = [LoanStatus.APPLIED, LoanStatus.ACTIVE].includes(l.status);
+    m.check('asked', l.amountAsked, c.asked);
+    const open = OPEN_LOAN.includes(l.status);
     m.check(
       'pledged',
       open,
@@ -232,7 +261,12 @@ export class VerifyService {
       s.termsHash,
       c.termsHash,
     );
-    m.check('status', s.status, SETTLEMENT_STATUS[Number(c.status)]);
+    // Turned down by the seller is returned on the ledger.
+    m.check(
+      'status',
+      s.status === SettlementStatus.REJECTED ? 'returned' : s.status,
+      SETTLEMENT_STATUS[Number(c.status)],
+    );
     m.check('receiptId', s.receiptId, c.receiptId);
     m.check('seller', uuidToBytes32(s.sellerId), c.seller);
     m.check(
@@ -243,9 +277,15 @@ export class VerifyService {
     if (!returned) {
       m.check('owed', s.amountOwed ?? 0n, c.owed);
       m.check('pricePerKg', s.pricePerKg ?? 0n, c.pricePerKg);
+    }
+    // What confirming it worked out, and the payout of what was over.
+    if (s.status === SettlementStatus.SETTLED) {
       m.check('quantityTaken', BigInt(s.quantityTaken ?? 0), c.quantityTaken);
       m.check('stillOwed', s.stillOwed ?? 0n, c.stillOwed);
       m.check('takenReceiptId', s.takenReceiptId, c.takenReceiptId);
+      m.check('commission', s.commission ?? 0n, c.commission);
+      m.check('extra', s.extra ?? 0n, c.extra);
+      m.check('payoutHash', s.payoutHash ?? ZERO_BYTES32, c.payoutHash);
     }
     return m.done();
   }

@@ -13,7 +13,9 @@ export type Role =
   | 'seller'
   | 'warehouse'
   | 'inspector'
-  | 'lender';
+  | 'lender'
+  | 'operations'
+  | 'crm';
 
 /** How each demo account's button reads (its role, in English). */
 const ROLE_NAMES: Record<Role, string> = {
@@ -26,6 +28,8 @@ const ROLE_NAMES: Record<Role, string> = {
   warehouse: 'Warehouse Operator',
   inspector: 'Quality Inspector',
   lender: 'Lender',
+  operations: 'Operations',
+  crm: 'CRM',
 };
 
 /**
@@ -369,7 +373,8 @@ export async function demoSellerLoanReceipt(
 /**
  * A running WeGro loan of the demo seller's, through the API: `amount` taka
  * against a fresh New Loan receipt of `quantity` kg, applied for by the
- * seller and approved by Accounts. Gives the loan's and the receipt's ids.
+ * seller, recorded by Operations, its terms set by CRM (all that was asked)
+ * and disbursed by Accounts. Gives the loan's and the receipt's ids.
  */
 export async function demoSellerWeGroLoan(
   page: Page,
@@ -388,11 +393,16 @@ export async function demoSellerWeGroLoan(
     termMonths: 6,
     note: 'For the next planting',
   });
-  const accounts = await apiAs(page, 'accounts');
-  await accounts('POST', `/loans/${loan.id}/approve`, {
+  const operations = await apiAs(page, 'operations');
+  await operations('POST', `/loans/${loan.id}/record`, {});
+  const crm = await apiAs(page, 'crm');
+  await crm('POST', `/loans/${loan.id}/recommend`, {
     amount,
     ratePercent: '12',
     dueDate: bdDay(180),
+  });
+  const accounts = await apiAs(page, 'accounts');
+  await accounts('POST', `/loans/${loan.id}/disburse`, {
     paymentReference: `WG-PAY-${RUN}-${receipt.slice(2, 8)}`,
   });
   await page.context().clearCookies();

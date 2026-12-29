@@ -4,6 +4,7 @@ import request from 'supertest';
 import { DataSource } from 'typeorm';
 import { ChainClock } from '../src/blockchain/chain-clock';
 import { bdDate } from '../src/common/time/bd-dates';
+import { WEGRO_LENDER_ID } from '../src/modules/lenders/entities/lender.entity';
 import { User } from '../src/modules/users/entities/user.entity';
 import { Role } from '../src/modules/users/roles';
 import {
@@ -32,8 +33,13 @@ const ALL_QUEUES = [
   'trade-proofs.pending',
   'trade-proofs.refund-due',
   'payouts.to-pay',
-  'loans.wegro-waiting',
-  'settlements.to-settle',
+  'loans.to-record',
+  'loans.to-recommend',
+  'loans.to-disburse',
+  'settlements.to-offer',
+  'settlements.to-answer',
+  'settlements.to-confirm',
+  'settlement-payouts.to-pay',
   'bank-accounts.pending',
   'sites.no-inspector',
   'releases.disputed',
@@ -87,6 +93,9 @@ describe('Dashboard (node + database)', () => {
       Role.SELLER,
       Role.WAREHOUSE,
       Role.INSPECTOR,
+      Role.OPERATIONS,
+      Role.CRM,
+      Role.OUTPUT,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db
@@ -268,13 +277,22 @@ describe('Dashboard (node + database)', () => {
     const keys = async (token: string) =>
       (await dashboard(token)).queues.map((q: Queue) => q.key);
     // Accounts checks buyers' payments and refunds, pays sellers out and
-    // decides WeGro's loan applications; no payment waits now.
+    // disburses WeGro's agreed loans; no payment waits now.
     expect(await keys(t.accounts)).toEqual([
       'trade-proofs.pending',
       'trade-proofs.refund-due',
       'payouts.to-pay',
-      'loans.wegro-waiting',
-      'settlements.to-settle',
+      'loans.to-disburse',
+      'settlement-payouts.to-pay',
+    ]);
+    // Operations records WeGro's new applications; CRM sets their terms;
+    // Output agrees and confirms Loan Settlements.
+    expect(await keys(t.operations)).toEqual(['loans.to-record']);
+    expect(await keys(t.crm)).toEqual(['loans.to-recommend']);
+    expect(await keys(t.output)).toEqual([
+      'settlements.to-offer',
+      'settlements.to-answer',
+      'settlements.to-confirm',
     ]);
     expect(
       queue(await dashboard(t.accounts), 'trade-proofs.pending').count,
@@ -541,5 +559,54 @@ describe('Dashboard (node + database)', () => {
         await as(token).get('/dashboard').expect(403);
       }
     });
+  });
+
+  it('passes a WeGro application from Operations to CRM to Accounts, each step in its own queue', async () => {
+    const receipt = await m.receipt({ quantity: 1000, purpose: 'new_loan' });
+    const loan = (
+      await as(t.seller)
+        .post('/loans', {
+          receiptId: receipt,
+          lenderId: WEGRO_LENDER_ID,
+          amount: '25000',
+          termMonths: 6,
+        })
+        .expect(201)
+    ).body.data as { id: string };
+    const step = async (token: string, key: string) =>
+      queue(await dashboard(token), key);
+    expect(await step(t.operations, 'loans.to-record')).toMatchObject({
+      count: 1,
+      oldest: [
+        {
+          id: loan.id,
+          person: { id: user.seller.id },
+          params: { amount: '25000.00', termMonths: 6, quantity: 1000 },
+        },
+      ],
+    });
+    await as(t.operations).post(`/loans/${loan.id}/record`).expect(200);
+    expect((await step(t.operations, 'loans.to-record')).count).toBe(0);
+    expect(await step(t.crm, 'loans.to-recommend')).toMatchObject({
+      count: 1,
+      oldest: [{ id: loan.id, params: { amount: '25000.00' } }],
+    });
+    await as(t.crm)
+      .post(`/loans/${loan.id}/recommend`, {
+        amount: '20000',
+        ratePercent: '10',
+        dueDate: await day(90),
+      })
+      .expect(200);
+    // Less than asked: the seller's to accept first.
+    expect((await step(t.crm, 'loans.to-recommend')).count).toBe(0);
+    expect((await step(t.accounts, 'loans.to-disburse')).count).toBe(0);
+    await as(t.seller).post(`/loans/${loan.id}/accept`).expect(200);
+    expect(await step(t.accounts, 'loans.to-disburse')).toMatchObject({
+      count: 1,
+      oldest: [{ id: loan.id, params: { amount: '20000.00' } }],
+    });
+    await as(t.seller).post(`/loans/${loan.id}/withdraw`).expect(200);
+    expect((await step(t.accounts, 'loans.to-disburse')).count).toBe(0);
   });
 });

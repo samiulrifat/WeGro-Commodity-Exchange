@@ -60,6 +60,7 @@ export function useItemText() {
       case 'trade-proofs.pending':
       case 'trade-proofs.refund-due':
       case 'payouts.to-pay':
+      case 'settlement-payouts.to-pay':
       case 'my-trades.to-pay':
         return t('dashboard.item.trade', {
           quantity: t('collect.kg', {
@@ -71,7 +72,9 @@ export function useItemText() {
           amount: fmt.taka(str(p, 'amount')),
         });
       // An application: how much is asked against how much of what.
-      case 'loans.wegro-waiting':
+      case 'loans.to-record':
+      case 'loans.to-recommend':
+      case 'loans.to-disburse':
         return t('dashboard.item.loan', {
           amount: fmt.taka(str(p, 'amount')),
           quantity: t('collect.kg', {
@@ -80,6 +83,18 @@ export function useItemText() {
           product: bengali
             ? str(p, 'productBn') || str(p, 'product')
             : str(p, 'product'),
+        });
+      // Crop being agreed for a loan: how much of what, at what price a kg.
+      case 'settlements.to-answer':
+      case 'settlements.to-confirm':
+        return t('dashboard.item.settlement', {
+          quantity: t('collect.kg', {
+            quantity: fmt.number(str(p, 'quantity')),
+          }),
+          product: bengali
+            ? str(p, 'productBn') || str(p, 'product')
+            : str(p, 'product'),
+          price: fmt.taka(str(p, 'amount')),
         });
       // A running loan: how much, from whom.
       case 'my-loans.due':

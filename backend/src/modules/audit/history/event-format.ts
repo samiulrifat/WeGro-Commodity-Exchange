@@ -61,6 +61,7 @@ const TITLES: Readonly<Record<string, string>> = {
   MaxMatchesSet: 'Matches per transaction changed',
   SellerPaid: 'Seller paid out by Accounts',
   CommissionRateSet: 'Commission rate changed',
+  CommissionRatesSet: 'Loan book linked to the commission rate',
   // LoanBook
   LenderAdded: 'Lender added',
   LenderUpdated: 'Lender details changed',
@@ -70,10 +71,21 @@ const TITLES: Readonly<Record<string, string>> = {
   LoanWithdrawn: 'Seller withdrew the application: the receipt is free',
   LoanDeclined: 'Lender declined the application: the receipt is free',
   LoanApproved: 'Lender approved the loan',
+  LoanRecorded: 'Operations recorded the application and sent it to CRM',
+  LoanRecommended: 'CRM recommended the loan’s terms',
+  LoanTermsAccepted: 'Seller accepted the lower amount',
+  LoanSentBack: 'Accounts sent the terms back to CRM',
+  LoanDisbursed: 'Accounts paid the loan out: it runs',
   LoanRepaid: 'Lender marked the loan repaid: the crop is For Sale again',
   LoanDefaulted: 'Not repaid by the due date: the lender took the receipt',
-  LoanSettled: 'WeGro took crop to settle a loan',
+  SettlementOffered: 'Output offered terms to settle a loan with crop',
+  SettlementCountered: 'Seller asked a higher price',
+  SettlementAgreed: 'Settlement terms agreed',
+  SettlementRejected: 'Seller turned the terms down: the receipt is theirs again',
+  LoanSettled: 'Output confirmed: WeGro took crop to settle a loan',
+  SettlementCommission: 'WeGro’s commission on the crop taken, and what was over',
   SettlementReturned: 'Loan Settlement receipt returned to the seller',
+  SettlementPaidOut: 'Accounts paid the seller what was over from a settlement',
 };
 
 /** Expiries run by the platform's own jobs: shown as done by the system. */

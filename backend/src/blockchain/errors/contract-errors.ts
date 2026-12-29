@@ -32,6 +32,9 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotHolder: HttpStatus.FORBIDDEN,
   NotBorrower: HttpStatus.FORBIDDEN,
   NotLenderSide: HttpStatus.FORBIDDEN,
+  NotYourStep: HttpStatus.FORBIDDEN,
+  NotTheSeller: HttpStatus.FORBIDDEN,
+  NotAWeGroLoan: HttpStatus.CONFLICT,
   RoleManagedByRegistry: HttpStatus.FORBIDDEN,
 
   // The thing referred to does not exist.
@@ -92,6 +95,10 @@ export const CONTRACT_ERROR_STATUS: Record<string, HttpStatus> = {
   NotPledged: HttpStatus.CONFLICT,
   SettlementExists: HttpStatus.CONFLICT,
   NotSellersWeGroLoan: HttpStatus.CONFLICT,
+  WrongSettlementStatus: HttpStatus.CONFLICT,
+  SettlementOpen: HttpStatus.CONFLICT,
+  ReceiptNotSettleable: HttpStatus.CONFLICT,
+  NoPayoutDue: HttpStatus.CONFLICT,
 
   // Well-formed, but breaks a business rule against other records.
   NoReferencePrice: HttpStatus.UNPROCESSABLE_ENTITY,

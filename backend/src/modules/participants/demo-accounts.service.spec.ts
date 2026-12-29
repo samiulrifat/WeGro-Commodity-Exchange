@@ -15,6 +15,9 @@ const STAFF = [
   Role.AUDITOR,
   Role.INSPECTOR,
   Role.LENDER,
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
 ];
 const OTHERS = [Role.WAREHOUSE, Role.BUYER, Role.SELLER];
 

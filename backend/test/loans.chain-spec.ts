@@ -51,6 +51,14 @@ interface LoanBody {
   closedAt: string | null;
   defaultClaimable: boolean;
   lenderSide: boolean;
+  waitingFor: string | null;
+  myStep: boolean;
+  recordedBy: { id: string } | null;
+  recordNote: string | null;
+  recommendedBy: { id: string } | null;
+  recommended: { amount: string; full: boolean } | null;
+  sentBackReason: string | null;
+  sentBackBy: { id: string } | null;
 }
 
 describe('Loans (node + database)', () => {
@@ -118,6 +126,8 @@ describe('Loans (node + database)', () => {
       Role.WAREHOUSE,
       Role.INSPECTOR,
       Role.LENDER,
+      Role.OPERATIONS,
+      Role.CRM,
     ]) {
       t[r] = await demoToken(http, r);
       user[r] = await db
@@ -229,16 +239,56 @@ describe('Loans (node + database)', () => {
       .expect(200);
   });
 
-  it('lets Accounts decline and approve WeGro’s applications, and mark them repaid: the crop is For Sale again', async () => {
+  it('takes a WeGro application through Operations, CRM and Accounts: the crop is For Sale again once repaid', async () => {
     const receipt = await m.receipt({ quantity: 1000, purpose: 'new_loan' });
     const first = (await apply(receipt, WEGRO_LENDER_ID).expect(201)).body
       .data as LoanBody;
-    expect(await kinds(t.accounts)).toContain('loan.applied');
+    expect(first).toMatchObject({ waitingFor: 'operations', myStep: false });
+    expect(await kinds(t.operations)).toContain('loan.applied');
+    // Only Operations' step now: CRM can't decline it yet, Accounts can't approve it.
+    await as(t.crm)
+      .post(`/loans/${first.id}/decline`, { reason: 'Too much' })
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WRONG_STATUS'));
+    await as(t.accounts).post(`/loans/${first.id}/record`).expect(403);
+    await as(t.accounts)
+      .post(`/loans/${first.id}/approve`, {
+        amount: '50000',
+        ratePercent: '12',
+        dueDate: await day(365),
+        paymentReference: ref('LOAN-WEGRO-0'),
+      })
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WEGRO_STEPS'));
+    // A bank's loans are not Operations' to see.
     await as(t.lender)
       .post(`/loans/${first.id}/decline`, { reason: 'Not our bank' })
       .expect(404);
+
+    const recorded = (
+      await as(t.operations)
+        .post(`/loans/${first.id}/record`, {
+          note: 'Receipt and seller checked',
+        })
+        .expect(200)
+    ).body.data as LoanBody;
+    expect(recorded).toMatchObject({
+      status: 'recorded',
+      waitingFor: 'crm',
+      recordedBy: { id: user.operations.id },
+      recordNote: 'Receipt and seller checked',
+    });
+    // The office's note is not the seller's.
+    expect((await loan(first.id)).recordNote).toBeNull();
+    await as(t.operations)
+      .post(`/loans/${first.id}/record`)
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WRONG_STATUS'));
+    expect(await kinds(t.crm)).toContain('loan.recorded');
+
+    // CRM declines it, with the reason the seller is told.
     const declined = (
-      await as(t.accounts)
+      await as(t.crm)
         .post(`/loans/${first.id}/decline`, {
           reason: 'Too much for this crop',
         })
@@ -247,41 +297,120 @@ describe('Loans (node + database)', () => {
     expect(declined).toMatchObject({
       status: 'declined',
       declineReason: 'Too much for this crop',
-      decidedBy: { id: user.accounts.id },
+      decidedBy: { id: user.crm.id },
+      waitingFor: null,
     });
     expect(await kinds(t.seller)).toContain('loan.declined');
 
+    // Again: CRM offers less than asked, the seller accepts.
     const second = (await apply(receipt, WEGRO_LENDER_ID, '30000').expect(201))
       .body.data as LoanBody;
+    await as(t.super_admin).post(`/loans/${second.id}/record`).expect(200);
     const terms = {
-      amount: '30000',
+      amount: '20000',
       ratePercent: '12',
       dueDate: await day(365),
-      paymentReference: ref('LOAN-WEGRO'),
     };
-    await as(t.accounts)
-      .post(`/loans/${second.id}/approve`, { ...terms, dueDate: await day() })
+    await as(t.crm)
+      .post(`/loans/${second.id}/recommend`, { ...terms, amount: '30000.01' })
+      .expect(422)
+      .expect((r) => expect(r.body.code).toBe('LOAN_ABOVE_ASKED'));
+    await as(t.crm)
+      .post(`/loans/${second.id}/recommend`, { ...terms, dueDate: await day() })
       .expect(422)
       .expect((r) => expect(r.body.code).toBe('LOAN_DUE_DATE_PAST'));
-    const approved = (
+    await as(t.operations)
+      .post(`/loans/${second.id}/recommend`, terms)
+      .expect(403);
+    const offered = (
+      await as(t.crm).post(`/loans/${second.id}/recommend`, terms).expect(200)
+    ).body.data as LoanBody;
+    expect(offered).toMatchObject({
+      status: 'recommended',
+      waitingFor: 'seller',
+      recommendedBy: { id: user.crm.id },
+      recommended: {
+        amount: '20000.00',
+        ratePercent: '12.00',
+        dueOn: terms.dueDate,
+        full: false,
+      },
+      amount: null,
+    });
+    const mine = await loan(second.id);
+    expect(mine).toMatchObject({ myStep: true, waitingFor: 'seller' });
+    expect(await kinds(t.seller)).toContain('loan.recommended');
+    await as(t.accounts)
+      .post(`/loans/${second.id}/disburse`, {
+        paymentReference: ref('LOAN-WEGRO'),
+      })
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WRONG_STATUS'));
+    await as(t.buyer).post(`/loans/${second.id}/accept`).expect(403);
+    expect(
+      (await as(t.seller).post(`/loans/${second.id}/accept`).expect(200)).body
+        .data,
+    ).toMatchObject({ status: 'accepted', waitingFor: 'accounts' });
+    expect(await kinds(t.accounts)).toContain('loan.terms-agreed');
+
+    // Accounts sends the terms back; CRM's next terms are all that was asked.
+    await as(t.crm)
+      .post(`/loans/${second.id}/send-back`, { reason: 'Rate is wrong' })
+      .expect(403);
+    const back = (
       await as(t.accounts)
-        .post(`/loans/${second.id}/approve`, terms)
+        .post(`/loans/${second.id}/send-back`, { reason: 'Rate is wrong' })
         .expect(200)
     ).body.data as LoanBody;
-    expect(approved).toMatchObject({
+    expect(back).toMatchObject({
+      status: 'recorded',
+      waitingFor: 'crm',
+      recommended: null,
+      sentBackReason: 'Rate is wrong',
+      sentBackBy: { id: user.accounts.id },
+    });
+    expect((await loan(second.id)).sentBackReason).toBeNull();
+    expect(await kinds(t.crm)).toContain('loan.sent-back');
+    const full = (
+      await as(t.crm)
+        .post(`/loans/${second.id}/recommend`, {
+          ...terms,
+          amount: '30000',
+          ratePercent: '9',
+        })
+        .expect(200)
+    ).body.data as LoanBody;
+    // All that was asked needs no accepting.
+    expect(full).toMatchObject({
+      status: 'accepted',
+      waitingFor: 'accounts',
+      recommended: { amount: '30000.00', full: true },
+    });
+
+    const disbursed = (
+      await as(t.accounts)
+        .post(`/loans/${second.id}/disburse`, {
+          paymentReference: ref('LOAN-WEGRO'),
+        })
+        .expect(200)
+    ).body.data as LoanBody;
+    expect(disbursed).toMatchObject({
       status: 'active',
       amount: '30000.00',
-      ratePercent: '12.00',
+      ratePercent: '9.00',
       dueOn: terms.dueDate,
-      // A year at 12%.
-      interest: '3600.00',
-      amountDue: '33600.00',
+      // A year at 9%.
+      interest: '2700.00',
+      amountDue: '32700.00',
       paymentReference: ref('LOAN-WEGRO'),
+      decidedBy: { id: user.accounts.id },
       defaultClaimable: false,
+      waitingFor: null,
     });
     // The seller sees the terms and the reference of the money paid to them.
     expect((await loan(second.id)).paymentReference).toBe(ref('LOAN-WEGRO'));
-    expect(await kinds(t.seller)).toContain('loan.approved');
+    expect(await kinds(t.seller)).toContain('loan.disbursed');
+    expect(await kinds(t.crm)).toContain('loan.disbursed');
     await as(t.accounts)
       .post(`/loans/${second.id}/default`)
       .expect(409)
@@ -297,15 +426,54 @@ describe('Loans (node + database)', () => {
     });
     expect((await receiptOf(receipt)).purpose).toBe('for_sale');
     expect(await kinds(t.seller)).toContain('loan.repaid');
-    // The reference is used once.
+
+    // The reference is used once; the seller may withdraw at any step before the money.
     const receipt2 = await m.receipt({ quantity: 1000, purpose: 'new_loan' });
     const third = (await apply(receipt2, WEGRO_LENDER_ID).expect(201)).body
       .data as LoanBody;
+    await as(t.operations).post(`/loans/${third.id}/record`).expect(200);
+    await as(t.crm)
+      .post(`/loans/${third.id}/recommend`, { ...terms, amount: '50000' })
+      .expect(200);
     await as(t.accounts)
-      .post(`/loans/${third.id}/approve`, terms)
+      .post(`/loans/${third.id}/disburse`, {
+        paymentReference: ref('LOAN-WEGRO'),
+      })
       .expect(409)
       .expect((r) => expect(r.body.code).toBe('PAYMENT_REF_ALREADY_USED'));
-    await as(t.seller).post(`/loans/${third.id}/withdraw`).expect(200);
+    expect(
+      (await as(t.seller).post(`/loans/${third.id}/withdraw`).expect(200)).body
+        .data.status,
+    ).toBe('withdrawn');
+    expect(await kinds(t.accounts)).toContain('loan.withdrawn');
+  });
+
+  it('keeps WeGro’s office steps to WeGro’s loans, each seeing only WeGro’s', async () => {
+    const receipt = await m.receipt({ quantity: 1000, purpose: 'new_loan' });
+    const banks = (await apply(receipt, bank).expect(201)).body
+      .data as LoanBody;
+    expect(banks.waitingFor).toBeNull();
+    await as(t.operations).get(`/loans/${banks.id}`).expect(404);
+    await as(t.crm)
+      .post(`/loans/${banks.id}/recommend`, {
+        amount: '100',
+        ratePercent: '1',
+        dueDate: await day(30),
+      })
+      .expect(404);
+    await as(t.accounts).post(`/loans/${banks.id}/record`).expect(403);
+    await as(t.super_admin)
+      .post(`/loans/${banks.id}/record`)
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WRONG_STATUS'));
+    const listed = (await as(t.crm).get('/loans?tab=waiting').expect(200)).body
+      .data as LoanBody[];
+    expect(listed.every((l) => l.lender.id === WEGRO_LENDER_ID)).toBe(true);
+    await as(t.seller)
+      .post(`/loans/${banks.id}/accept`)
+      .expect(409)
+      .expect((r) => expect(r.body.code).toBe('LOAN_WRONG_STATUS'));
+    await as(t.seller).post(`/loans/${banks.id}/withdraw`).expect(200);
   });
 
   it('hands the whole receipt to the bank once the due date has passed unpaid', async () => {

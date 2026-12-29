@@ -46,6 +46,54 @@ const injectedRtkApi = api
         }),
         invalidatesTags: ['Loans'],
       }),
+      loansAccept: build.mutation<LoansAcceptApiResponse, LoansAcceptApiArg>({
+        query: (queryArg) => ({
+          url: `/api/loans/${queryArg.id}/accept`,
+          method: 'POST',
+        }),
+        invalidatesTags: ['Loans'],
+      }),
+      loansRecord: build.mutation<LoansRecordApiResponse, LoansRecordApiArg>({
+        query: (queryArg) => ({
+          url: `/api/loans/${queryArg.id}/record`,
+          method: 'POST',
+          body: queryArg.recordLoanDto,
+        }),
+        invalidatesTags: ['Loans'],
+      }),
+      loansRecommend: build.mutation<
+        LoansRecommendApiResponse,
+        LoansRecommendApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/loans/${queryArg.id}/recommend`,
+          method: 'POST',
+          body: queryArg.recommendLoanDto,
+        }),
+        invalidatesTags: ['Loans'],
+      }),
+      loansSendBack: build.mutation<
+        LoansSendBackApiResponse,
+        LoansSendBackApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/loans/${queryArg.id}/send-back`,
+          method: 'POST',
+          body: queryArg.sendBackLoanDto,
+        }),
+        invalidatesTags: ['Loans'],
+      }),
+      loansDisburse: build.mutation<
+        LoansDisburseApiResponse,
+        LoansDisburseApiArg
+      >({
+        query: (queryArg) => ({
+          url: `/api/loans/${queryArg.id}/disburse`,
+          method: 'POST',
+          body: queryArg.disburseLoanDto,
+        }),
+        invalidatesTags: ['Loans'],
+      }),
       loansDecline: build.mutation<LoansDeclineApiResponse, LoansDeclineApiArg>(
         {
           query: (queryArg) => ({
@@ -129,6 +177,44 @@ export type LoansWithdrawApiResponse = /** status 200  */ {
 export type LoansWithdrawApiArg = {
   id: string;
 };
+export type LoansAcceptApiResponse =
+  /** status 200 The seller takes CRM’s lower amount: it goes to Accounts */ {
+    data: LoanDto;
+  };
+export type LoansAcceptApiArg = {
+  id: string;
+};
+export type LoansRecordApiResponse =
+  /** status 200 Operations recorded a WeGro application: it goes to CRM */ {
+    data: LoanDto;
+  };
+export type LoansRecordApiArg = {
+  id: string;
+  recordLoanDto: RecordLoanDto;
+};
+export type LoansRecommendApiResponse =
+  /** status 200 CRM’s terms: all that was asked goes to Accounts, less to the seller */ {
+    data: LoanDto;
+  };
+export type LoansRecommendApiArg = {
+  id: string;
+  recommendLoanDto: RecommendLoanDto;
+};
+export type LoansSendBackApiResponse =
+  /** status 200 Accounts sent the terms back: CRM recommends again */ {
+    data: LoanDto;
+  };
+export type LoansSendBackApiArg = {
+  id: string;
+  sendBackLoanDto: SendBackLoanDto;
+};
+export type LoansDisburseApiResponse = /** status 200 The loan is running */ {
+  data: LoanDto;
+};
+export type LoansDisburseApiArg = {
+  id: string;
+  disburseLoanDto: DisburseLoanDto;
+};
 export type LoansDeclineApiResponse = /** status 200  */ {
   data: LoanDto;
 };
@@ -160,6 +246,9 @@ export type LoansClaimDefaultApiArg = {
 export type LoanStatus =
   | 'submitted'
   | 'applied'
+  | 'recorded'
+  | 'recommended'
+  | 'accepted'
   | 'withdrawn'
   | 'declined'
   | 'active'
@@ -197,6 +286,13 @@ export type BorrowerDetailsDto = {
   dateOfBirth?: string | null;
   address?: string | null;
 };
+export type RecommendedTermsDto = {
+  amount: string;
+  ratePercent: string;
+  dueOn: string;
+  /** All that was asked */
+  full: boolean;
+};
 export type LoanDto = {
   id: string;
   status: LoanStatus;
@@ -228,6 +324,23 @@ export type LoanDto = {
   defaultClaimable: boolean;
   /** The caller decides it, for the lender */
   lenderSide: boolean;
+  /** A WeGro application: whose step it waits for (null when none, or a bank’s) */
+  waitingFor?: ('operations' | 'crm' | 'seller' | 'accounts') | null;
+  /** The step it waits for is the caller’s */
+  myStep: boolean;
+  recordedBy?: PersonRefDto | null;
+  recordedAt?: string | null;
+  /** Operations’ note; not for the seller */
+  recordNote?: string | null;
+  recommendedBy?: PersonRefDto | null;
+  recommendedAt?: string | null;
+  acceptedAt?: string | null;
+  /** CRM’s terms, until Accounts disburses them */
+  recommended?: RecommendedTermsDto | null;
+  /** Why Accounts last sent the terms back; office only */
+  sentBackReason?: string | null;
+  sentBackBy?: PersonRefDto | null;
+  sentBackAt?: string | null;
 };
 export type PageMetaDto = {
   page: number;
@@ -245,6 +358,24 @@ export type ApplyLoanDto = {
   amount: string;
   termMonths: number;
   note?: string;
+};
+export type RecordLoanDto = {
+  note?: string;
+};
+export type RecommendLoanDto = {
+  /** Taka lent */
+  amount: string;
+  /** Interest, percent a year, 0 to 100, up to two places */
+  ratePercent: string;
+  /** Repaid by the end of this day; a default may be claimed from the next */
+  dueDate: string;
+};
+export type SendBackLoanDto = {
+  reason: string;
+};
+export type DisburseLoanDto = {
+  /** The reference of the payment to the seller; used once */
+  paymentReference: string;
 };
 export type DeclineLoanDto = {
   reason: string;
@@ -268,6 +399,11 @@ export const {
   useLoansOneQuery,
   useLazyLoansOneQuery,
   useLoansWithdrawMutation,
+  useLoansAcceptMutation,
+  useLoansRecordMutation,
+  useLoansRecommendMutation,
+  useLoansSendBackMutation,
+  useLoansDisburseMutation,
   useLoansDeclineMutation,
   useLoansApproveMutation,
   useLoansMarkRepaidMutation,

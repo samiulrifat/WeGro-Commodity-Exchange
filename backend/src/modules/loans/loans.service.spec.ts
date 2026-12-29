@@ -25,6 +25,8 @@ const RECEIPT = `0x${'ab'.repeat(32)}`;
 const SELLER = actor(Role.SELLER);
 const STAFF = actor(Role.LENDER);
 const ACCOUNTS = actor(Role.ACCOUNTS);
+const OPS = actor(Role.OPERATIONS);
+const CRM = actor(Role.CRM);
 
 const BANK = {
   id: BANK_ID,
@@ -324,12 +326,156 @@ describe('LoansService', () => {
   });
 });
 
+describe('WeGro’s office steps', () => {
+  const ID = loanRow().id;
+  const wegro = (over: Partial<Loan> = {}) =>
+    loanRow({ lenderId: WEGRO_LENDER_ID, ...over });
+  const AGREED = {
+    status: LoanStatus.ACCEPTED,
+    amount: 4_000_000n,
+    rateBps: 900,
+    dueOn: '2027-04-30',
+    termsHash: `0x${'2'.repeat(64)}`,
+    recordedById: OPS.id,
+    recommendedById: CRM.id,
+  };
+  const last = (w: ReturnType<typeof setup>) =>
+    w.loans.update.mock.calls.at(-1)![1] as Partial<Loan>;
+
+  it('undoes Operations’ record when the ledger refuses it, and passes on other failures', async () => {
+    const w = setup({ loan: wegro(), lender: WEGRO });
+    w.chain.fail(revert('WrongLoanStatus'));
+    await expect(w.service.record(OPS, ID, 'Checked')).rejects.toThrow();
+    expect(last(w)).toEqual({ recordedById: null, recordNote: null });
+    w.chain.fail(new Error('node down'));
+    await expect(w.service.record(OPS, ID)).rejects.toThrow('node down');
+    expect(w.loans.update).toHaveBeenCalledTimes(1);
+    // One person at a time.
+    w.exec.value = { affected: 0 };
+    await expect(w.service.record(OPS, ID)).rejects.toMatchObject({
+      response: { code: 'LOAN_DECIDING' },
+    });
+  });
+
+  it('undoes CRM’s terms or decline when the ledger refuses them', async () => {
+    const w = setup({
+      loan: wegro({ status: LoanStatus.RECORDED, recordedById: OPS.id }),
+      lender: WEGRO,
+    });
+    w.chain.fail(revert('WrongLoanStatus'));
+    await expect(
+      w.service.recommend(CRM, ID, {
+        amount: '40000',
+        ratePercent: '9',
+        dueDate: '2027-04-30',
+      }),
+    ).rejects.toThrow();
+    expect(last(w)).toMatchObject({
+      recommendedById: null,
+      amount: null,
+      termsHash: null,
+    });
+    w.chain.fail(revert('WrongLoanStatus'));
+    await expect(w.service.decline(CRM, ID, 'Too much')).rejects.toThrow();
+    expect(last(w)).toEqual({
+      recommendedById: null,
+      declineReason: null,
+      decidedById: null,
+    });
+    w.chain.fail(new Error('node down'));
+    await expect(w.service.decline(CRM, ID, 'Too much')).rejects.toThrow(
+      'node down',
+    );
+    w.chain.fail(new Error('node down'));
+    await expect(
+      w.service.recommend(CRM, ID, {
+        amount: '40000',
+        ratePercent: '9',
+        dueDate: '2027-04-30',
+      }),
+    ).rejects.toThrow('node down');
+    expect(w.loans.update).toHaveBeenCalledTimes(2);
+    // Declining is CRM's step for WeGro, not Accounts'.
+    await expect(
+      w.service.decline(ACCOUNTS, ID, 'Too much'),
+    ).rejects.toMatchObject({
+      response: { code: 'LOAN_NOT_YOUR_STEP', details: { step: 'crm' } },
+    });
+  });
+
+  it('puts the terms back when the ledger refuses Accounts’ send-back, and frees a refused disbursal', async () => {
+    const w = setup({ loan: wegro(AGREED), lender: WEGRO });
+    w.chain.fail(revert('WrongLoanStatus'));
+    await expect(
+      w.service.sendBack(ACCOUNTS, ID, 'Rate is wrong'),
+    ).rejects.toThrow();
+    expect(last(w)).toMatchObject({
+      amount: 4_000_000n,
+      rateBps: 900,
+      dueOn: '2027-04-30',
+      recommendedById: CRM.id,
+      decidedById: null,
+    });
+    w.chain.fail(revert('WrongLoanStatus'));
+    await expect(w.service.disburse(ACCOUNTS, ID, 'BEFTN-1')).rejects.toThrow();
+    expect(last(w)).toEqual({
+      decidedById: null,
+      paymentRefEnc: null,
+      paymentRefHash: null,
+    });
+    w.chain.fail(new Error('node down'));
+    await expect(
+      w.service.sendBack(ACCOUNTS, ID, 'Rate is wrong'),
+    ).rejects.toThrow('node down');
+    w.chain.fail(new Error('node down'));
+    await expect(w.service.disburse(ACCOUNTS, ID, 'BEFTN-1')).rejects.toThrow(
+      'node down',
+    );
+    expect(w.loans.update).toHaveBeenCalledTimes(2);
+  });
+
+  it('refuses to disburse terms whose due date has come since they were agreed', async () => {
+    const w = setup({
+      loan: wegro({ ...AGREED, dueOn: '2026-10-14' }),
+      lender: WEGRO,
+    });
+    await expect(
+      w.service.disburse(ACCOUNTS, ID, 'BEFTN-1'),
+    ).rejects.toMatchObject({
+      response: {
+        code: 'LOAN_DUE_DATE_PAST',
+        details: { today: '2026-10-14' },
+      },
+    });
+  });
+
+  it('tells the CRM person whose terms wait when the seller withdraws', async () => {
+    const offered = wegro({
+      ...AGREED,
+      status: LoanStatus.RECOMMENDED,
+    });
+    let w = setup({ loan: offered, lender: WEGRO });
+    await w.service.withdraw(SELLER, ID);
+    expect((w.writer.send.mock.calls[0] as unknown[])[1]).toEqual([
+      CRM.id,
+      OPS.id,
+      CRM.id,
+    ]);
+    w = setup({
+      loan: wegro({ status: LoanStatus.RECOMMENDED }),
+      lender: WEGRO,
+    });
+    await w.service.withdraw(SELLER, ID);
+    expect((w.writer.send.mock.calls[0] as unknown[])[1]).toEqual([]);
+  });
+});
+
 describe('LoansSync', () => {
   it('leaves events it does not know, or for loans not made here', async () => {
     const handlers = { on: jest.fn(), onReset: jest.fn() };
     const sync = new LoansSync(handlers as never);
     sync.onModuleInit();
-    expect(handlers.on).toHaveBeenCalledTimes(6);
+    expect(handlers.on).toHaveBeenCalledTimes(11);
     const m = { createQueryBuilder: jest.fn(), query: jest.fn() };
     await sync.apply(
       { eventName: 'LenderAdded', args: {} } as never,

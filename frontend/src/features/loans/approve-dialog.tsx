@@ -2,7 +2,11 @@ import { type FormEvent, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { toast } from 'sonner';
 import { type ApiError, toApiError } from '@/api/errors';
-import { type LoanDto, useLoansApproveMutation } from '@/api/generated/loans';
+import {
+  type LoanDto,
+  useLoansApproveMutation,
+  useLoansRecommendMutation,
+} from '@/api/generated/loans';
 import { FormError } from '@/app/auth/form-error';
 import { Button } from '@/components/ui/button';
 import {
@@ -25,20 +29,25 @@ import { toPoisha, typedTaka } from '@/lib/money';
 import { typedRate } from './loan-parts';
 
 /**
- * The lender approves an application: the amount lent (paid to the seller
+ * A bank approves an application: the amount lent (paid to the seller
  * outside the exchange, with its reference), the rate a year and the due
- * date. Starts from what the seller asked for.
+ * date. For WeGro, CRM sets the same terms without paying (`recommend`), no
+ * more than was asked for. Starts from what the seller asked for.
  */
 export function ApproveDialog({
   loan,
+  recommend = false,
   onClose,
 }: {
   loan: LoanDto;
+  recommend?: boolean;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const [approve, approving] = useLoansApproveMutation();
+  const [offer, offering] = useLoansRecommendMutation();
+  const busy = approving.isLoading || offering.isLoading;
   const [amount, setAmount] = useState(loan.amountAsked.replace(/\.00$/, ''));
   const [rate, setRate] = useState('');
   const [dueDate, setDueDate] = useState('');
@@ -48,10 +57,13 @@ export function ApproveDialog({
   const taka = typedTaka(amount);
   const percent = typedRate(rate);
   const problems = {
-    amount: taka === null || toPoisha(taka) <= 0n,
+    amount:
+      taka === null ||
+      toPoisha(taka) <= 0n ||
+      (recommend && toPoisha(taka) > toPoisha(loan.amountAsked)),
     rate: percent === null,
     dueDate: !/^\d{4}-\d{2}-\d{2}$/.test(dueDate),
-    reference: !reference.trim(),
+    reference: !recommend && !reference.trim(),
   };
   const show = (k: keyof typeof problems) => tried && problems[k];
 
@@ -60,17 +72,17 @@ export function ApproveDialog({
     setTried(true);
     setError(null);
     if (Object.values(problems).some(Boolean)) return;
+    const terms = { amount: taka!, ratePercent: percent!, dueDate };
     try {
-      await approve({
-        id: loan.id,
-        approveLoanDto: {
-          amount: taka!,
-          ratePercent: percent!,
-          dueDate,
-          paymentReference: reference.trim(),
-        },
-      }).unwrap();
-      toast.success(t('loans.approved'));
+      if (recommend) {
+        await offer({ id: loan.id, recommendLoanDto: terms }).unwrap();
+      } else {
+        await approve({
+          id: loan.id,
+          approveLoanDto: { ...terms, paymentReference: reference.trim() },
+        }).unwrap();
+      }
+      toast.success(t(recommend ? 'loans.recommendedDone' : 'loans.approved'));
       onClose();
     } catch (err) {
       setError(toApiError(err as never));
@@ -86,9 +98,11 @@ export function ApproveDialog({
           className="grid gap-4"
         >
           <DialogHeader>
-            <DialogTitle>{t('loans.approveTitle')}</DialogTitle>
+            <DialogTitle>
+              {t(recommend ? 'loans.recommendTitle' : 'loans.approveTitle')}
+            </DialogTitle>
             <DialogDescription>
-              {t('loans.approveText', {
+              {t(recommend ? 'loans.recommendText' : 'loans.approveText', {
                 amount: fmt.taka(loan.amountAsked),
                 months: fmt.number(loan.termMonths),
               })}
@@ -96,7 +110,7 @@ export function ApproveDialog({
           </DialogHeader>
           <Field data-invalid={show('amount') || undefined}>
             <FieldLabel htmlFor="approve-amount">
-              {t('loans.amountLent')}
+              {t(recommend ? 'loans.amountOffered' : 'loans.amountLent')}
             </FieldLabel>
             <Input
               id="approve-amount"
@@ -106,7 +120,15 @@ export function ApproveDialog({
               onChange={(e) => setAmount(e.target.value)}
               className="text-lg font-bold"
             />
-            {show('amount') && <FieldError>{t('step.amountRule')}</FieldError>}
+            {show('amount') && (
+              <FieldError>
+                {recommend
+                  ? t('loans.aboveAsked', {
+                      amount: fmt.taka(loan.amountAsked),
+                    })
+                  : t('step.amountRule')}
+              </FieldError>
+            )}
           </Field>
           <Field data-invalid={show('rate') || undefined}>
             <FieldLabel htmlFor="approve-rate">
@@ -140,33 +162,35 @@ export function ApproveDialog({
               <FieldDescription>{t('loans.dueDateHint')}</FieldDescription>
             )}
           </Field>
-          <Field data-invalid={show('reference') || undefined}>
-            <FieldLabel htmlFor="approve-reference">
-              {t('loans.paymentReference')}
-            </FieldLabel>
-            <Input
-              id="approve-reference"
-              maxLength={128}
-              value={reference}
-              aria-invalid={show('reference') || undefined}
-              onChange={(e) => setReference(e.target.value)}
-              className="font-mono"
-            />
-            {show('reference') ? (
-              <FieldError>{t('payments.refRequired')}</FieldError>
-            ) : (
-              <FieldDescription>{t('loans.referenceHint')}</FieldDescription>
-            )}
-          </Field>
+          {!recommend && (
+            <Field data-invalid={show('reference') || undefined}>
+              <FieldLabel htmlFor="approve-reference">
+                {t('loans.paymentReference')}
+              </FieldLabel>
+              <Input
+                id="approve-reference"
+                maxLength={128}
+                value={reference}
+                aria-invalid={show('reference') || undefined}
+                onChange={(e) => setReference(e.target.value)}
+                className="font-mono"
+              />
+              {show('reference') ? (
+                <FieldError>{t('payments.refRequired')}</FieldError>
+              ) : (
+                <FieldDescription>{t('loans.referenceHint')}</FieldDescription>
+              )}
+            </Field>
+          )}
           <FormError error={error} />
           <DialogFooter>
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('catalog.cancel')}
             </Button>
-            <Button type="submit" disabled={approving.isLoading}>
-              {approving.isLoading
+            <Button type="submit" disabled={busy}>
+              {busy
                 ? t('people.actions.working')
-                : t('loans.approve')}
+                : t(recommend ? 'loans.recommend' : 'loans.approve')}
             </Button>
           </DialogFooter>
         </form>

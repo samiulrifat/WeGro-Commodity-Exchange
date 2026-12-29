@@ -8,7 +8,18 @@ export const LOAN_TABS = ['waiting', 'active', 'closed'] as const;
 export const OPEN_LOAN: readonly LoanStatus[] = [
   'submitted',
   'applied',
+  'recorded',
+  'recommended',
+  'accepted',
   'active',
+];
+
+/** Before the money: the seller may still withdraw. */
+export const WITHDRAWABLE: readonly LoanStatus[] = [
+  'applied',
+  'recorded',
+  'recommended',
+  'accepted',
 ];
 
 /** How a status shows: done well, waiting, or ended badly. */
@@ -21,6 +32,9 @@ export function statusTone(
       return 'success';
     case 'submitted':
     case 'applied':
+    case 'recorded':
+    case 'recommended':
+    case 'accepted':
       return 'warning';
     case 'declined':
     case 'defaulted':

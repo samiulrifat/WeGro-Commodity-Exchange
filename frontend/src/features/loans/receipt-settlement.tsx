@@ -7,13 +7,20 @@ import {
   type PriceGuideDto,
   type ReceiptSettlementDto,
   type SettlementDto,
+  type SettlementStepDto,
+  useSettlementsAcceptMutation,
+  useSettlementsConfirmMutation,
+  useSettlementsCounterMutation,
   useSettlementsForReceiptQuery,
+  useSettlementsOfferMutation,
+  useSettlementsRejectMutation,
   useSettlementsReturnReceiptMutation,
-  useSettlementsSettleMutation,
 } from '@/api/generated/loan-settlements';
-import type { ReceiptDetailDto } from '@/api/generated/warehouse';
+import { loansApi } from '@/api/generated/loans';
+import { settlementPayoutsApi } from '@/api/generated/settlement-payouts';
+import { type ReceiptDetailDto, warehouseApi } from '@/api/generated/warehouse';
 import { FormError } from '@/app/auth/form-error';
-import { holdsRole } from '@/app/navigation';
+import { actsAs, holdsRole } from '@/app/navigation';
 import { StatusPill } from '@/components/status-pill';
 import { StepDialog } from '@/components/step-dialog';
 import { Button } from '@/components/ui/button';
@@ -41,19 +48,25 @@ import {
 import { Input } from '@/components/ui/input';
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { useNamed } from '@/features/exchange/exchange-utils';
+import { percentOf } from '@/features/seller-payouts/payout-parts';
 import { useFormat } from '@/i18n/use-format';
 import { toPoisha, toTaka, typedTaka } from '@/lib/money';
-import { useAppSelector } from '@/store/hooks';
+import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { portion, settlementTone } from './settlement-parts';
 
-/** Who sees a receipt's settlements: the office; and who settles: Accounts (the super admin holds its power). */
-const OFFICE = new Set(['super_admin', 'admin', 'accounts', 'auditor']);
-const SETTLES = new Set(['super_admin', 'accounts']);
+/** Who sees a receipt's settlements: the office, Output among them. */
+const OFFICE = new Set(['super_admin', 'admin', 'accounts', 'auditor', 'output']);
+/** Settlements still being agreed. */
+const OPEN = new Set(['submitted', 'offered', 'countered', 'agreed']);
+
+type Step = 'offer' | 'return' | 'counter' | 'accept' | 'reject' | 'confirm';
 
 /**
- * On a Loan Settlement receipt, or one with settlements: for Accounts, the
- * way to settle the seller's WeGro loan with the crop or hand the receipt
- * back; for the seller, what waits and what was done.
+ * On a Loan Settlement receipt, or one with settlements: for Output, the
+ * way to offer terms for the seller's WeGro loan, answer the seller and
+ * confirm what both agreed, or hand the receipt back; for the seller, the
+ * terms to accept, turn down or ask a higher price for; for both, what was
+ * done.
  */
 export function ReceiptSettlementCard({
   receipt: r,
@@ -66,44 +79,120 @@ export function ReceiptSettlementCard({
   const settling = r.purpose === 'loan_settlement';
   // Sellers see their own Loan Settlement receipts; the office every such one.
   if (!settling || !(office || mine)) return null;
-  return <Settlement receiptId={r.id} office={office} />;
+  return <Settlement receiptId={r.id} office={office} seller={mine} />;
 }
 
 function Settlement({
   receiptId,
   office,
+  seller,
 }: {
   receiptId: string;
   office: boolean;
+  seller: boolean;
 }) {
   const { t } = useTranslation();
-  const user = useAppSelector((s) => s.session.user!);
-  const [step, setStep] = useState<'settle' | 'return' | null>(null);
+  const fmt = useFormat();
+  const dispatch = useAppDispatch();
+  const role = useAppSelector((s) => s.session.user!.role);
+  const [step, setStep] = useState<Step | null>(null);
   const [back] = useSettlementsReturnReceiptMutation();
+  const [counter] = useSettlementsCounterMutation();
+  const [accept] = useSettlementsAcceptMutation();
+  const [reject] = useSettlementsRejectMutation();
+  const [confirm] = useSettlementsConfirmMutation();
   const query = useSettlementsForReceiptQuery({ receiptId });
   if (!query.data) return null;
   const v = query.data.data;
-  const sending = v.settlements.find((s) => s.status === 'submitted');
-  const acts = v.settleable && SETTLES.has(user.role);
+  const open = v.settlements.find((s) => OPEN.has(s.status));
+  const done = v.settlements.filter((s) => !OPEN.has(s.status));
+  const output = actsAs(role, 'output');
+  // What the seller and Output may do at each step.
+  const may = {
+    offer: output && (v.settleable || open?.status === 'countered'),
+    back: output && v.settleable,
+    answer: seller && open?.status === 'offered',
+    reject:
+      seller && (open?.status === 'offered' || open?.status === 'countered'),
+    acceptPrice: output && open?.status === 'countered',
+    confirm: output && open?.status === 'agreed',
+  };
+  // The receipt, the loan and any payout change with the crop.
+  const refresh = () => {
+    dispatch(warehouseApi.util.invalidateTags(['Warehouse']));
+    dispatch(loansApi.util.invalidateTags(['Loans']));
+    dispatch(settlementPayoutsApi.util.invalidateTags(['Settlement Payouts']));
+  };
+  const after = async (p: { unwrap: () => Promise<unknown> }) => {
+    await p.unwrap();
+    refresh();
+  };
   return (
     <Card>
       <CardHeader>
         <CardTitle className="text-lg">{t('settlements.card')}</CardTitle>
         <CardDescription>
-          {sending
-            ? t('settlements.sending')
+          {open
+            ? t(
+                `settlements.${office ? 'officeStep' : 'sellerStep'}.${open.status}`,
+              )
             : v.settleable
               ? t(office ? 'settlements.officeText' : 'settlements.sellerText')
               : null}
         </CardDescription>
       </CardHeader>
-      {(acts || v.settlements.length > 0) && (
-        <CardContent className="grid gap-3">
-          {acts && (
-            <div className="flex flex-wrap gap-2">
-              <Button className="min-h-11" onClick={() => setStep('settle')}>
-                {t('settlements.settle')}
+      {(may.offer || may.back || open || done.length > 0) && (
+        <CardContent className="grid gap-4">
+          {open && open.status !== 'submitted' && (
+            <div className="grid gap-3 rounded-xl bg-muted p-3">
+              <Terms settlement={open} />
+              <Steps steps={open.steps} />
+            </div>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {may.answer && (
+              <Button className="min-h-11" onClick={() => setStep('accept')}>
+                {t('settlements.accept')}
               </Button>
+            )}
+            {may.acceptPrice && (
+              <Button className="min-h-11" onClick={() => setStep('accept')}>
+                {t('settlements.acceptPrice')}
+              </Button>
+            )}
+            {may.confirm && (
+              <Button className="min-h-11" onClick={() => setStep('confirm')}>
+                {t('settlements.confirm')}
+              </Button>
+            )}
+            {may.offer && (
+              <Button
+                className="min-h-11"
+                variant={open ? 'outline' : 'default'}
+                onClick={() => setStep('offer')}
+              >
+                {t(open ? 'settlements.offerAgain' : 'settlements.offer')}
+              </Button>
+            )}
+            {may.answer && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setStep('counter')}
+              >
+                {t('settlements.counter')}
+              </Button>
+            )}
+            {may.reject && (
+              <Button
+                variant="outline"
+                className="min-h-11"
+                onClick={() => setStep('reject')}
+              >
+                {t('settlements.reject')}
+              </Button>
+            )}
+            {may.back && (
               <Button
                 variant="outline"
                 className="min-h-11"
@@ -111,13 +200,18 @@ function Settlement({
               >
                 {t('settlements.return')}
               </Button>
-            </div>
-          )}
-          <Done list={v.settlements} office={office} />
+            )}
+          </div>
+          <Done list={done} office={office} />
         </CardContent>
       )}
-      {step === 'settle' && (
-        <SettleDialog view={v} onClose={() => setStep(null)} />
+      {step === 'offer' && (
+        <OfferDialog
+          view={v}
+          open={open ?? null}
+          onDone={refresh}
+          onClose={() => setStep(null)}
+        />
       )}
       {step === 'return' && (
         <StepDialog
@@ -127,12 +221,138 @@ function Settlement({
           confirm={t('settlements.return')}
           done={t('settlements.returned')}
           onSubmit={(x) =>
-            back({ returnReceiptDto: { receiptId, reason: x.reason! } })
+            after(back({ returnReceiptDto: { receiptId, reason: x.reason! } }))
           }
           onClose={() => setStep(null)}
         />
       )}
+      {open && step === 'counter' && (
+        <StepDialog
+          title={t('settlements.counterTitle')}
+          text={t('settlements.counterText', {
+            price: fmt.taka(open.pricePerKg ?? '0'),
+          })}
+          fields={['amount']}
+          labels={{ amount: t('settlements.askedPrice') }}
+          confirm={t('settlements.counter')}
+          done={t('settlements.countered')}
+          onSubmit={(x) =>
+            counter({
+              id: open.id,
+              counterSettlementDto: { pricePerKg: x.amount! },
+            }).unwrap()
+          }
+          onClose={() => setStep(null)}
+        />
+      )}
+      {open && step === 'accept' && (
+        <StepDialog
+          title={t(
+            seller ? 'settlements.acceptTitle' : 'settlements.acceptPriceTitle',
+          )}
+          text={t('settlements.acceptText', {
+            price: fmt.taka(open.pricePerKg ?? '0'),
+          })}
+          confirm={t(
+            seller ? 'settlements.accept' : 'settlements.acceptPrice',
+          )}
+          done={t('settlements.agreed')}
+          onSubmit={() => accept({ id: open.id }).unwrap()}
+          onClose={() => setStep(null)}
+        />
+      )}
+      {open && step === 'reject' && (
+        <StepDialog
+          title={t('settlements.rejectTitle')}
+          text={t('settlements.rejectText')}
+          confirm={t('settlements.reject')}
+          destructive
+          done={t('settlements.rejected')}
+          onSubmit={() => after(reject({ id: open.id }))}
+          onClose={() => setStep(null)}
+        />
+      )}
+      {open && step === 'confirm' && (
+        <StepDialog
+          title={t('settlements.confirmTitle')}
+          text={t('settlements.confirmText')}
+          confirm={t('settlements.confirm')}
+          done={t('settlements.settled')}
+          onSubmit={() => after(confirm({ id: open.id }))}
+          onClose={() => setStep(null)}
+        />
+      )}
     </Card>
+  );
+}
+
+/** The terms on the table: the price, what WeGro takes, its commission, and the rest. */
+function Terms({ settlement: s }: { settlement: SettlementDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  if (!s.pricePerKg || !s.amountOwed) return null;
+  const extra = toPoisha(s.extra ?? '0');
+  const owes = toPoisha(s.stillOwed ?? '0');
+  return (
+    <div className="grid gap-1 text-sm">
+      <p className="font-medium">
+        {t('settlements.terms', {
+          price: fmt.taka(s.pricePerKg),
+          owed: fmt.taka(s.amountOwed),
+        })}
+      </p>
+      <p>
+        {t('settlements.preview', {
+          kg: fmt.number(s.quantityTaken ?? 0),
+          worth: fmt.taka(s.worth ?? '0'),
+        })}
+      </p>
+      <p>
+        {t('settlements.previewCommission', {
+          rate: percentOf(fmt, s.commissionBps ?? 0),
+          amount: fmt.taka(s.commission ?? '0'),
+        })}
+      </p>
+      {extra > 0n && (
+        <p>
+          {t('settlements.previewExtra', { amount: fmt.taka(s.extra!) })}
+        </p>
+      )}
+      {owes > 0n && (
+        <p>
+          {t('settlements.previewOwed', { amount: fmt.taka(s.stillOwed!) })}
+        </p>
+      )}
+    </div>
+  );
+}
+
+/** Each offer and answer so far, oldest first. */
+export function Steps({ steps }: { steps: SettlementStepDto[] }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  if (steps.length === 0) return null;
+  return (
+    <ol className="grid gap-1 text-sm">
+      {steps.map((x, i) => (
+        <li key={i} className="grid gap-0.5">
+          <span>
+            {t(`settlements.step.${x.side}.${x.step}`, {
+              price: fmt.taka(x.pricePerKg ?? '0'),
+            })}
+          </span>
+          <span className="text-muted-foreground">
+            {x.by && (
+              <>
+                <span translate="no">{x.by.fullName}</span>
+                {' · '}
+              </>
+            )}
+            {fmt.dateTime(x.at)}
+          </span>
+        </li>
+      ))}
+    </ol>
   );
 }
 
@@ -142,15 +362,19 @@ function Done({ list, office }: { list: SettlementDto[]; office: boolean }) {
   const fmt = useFormat();
   return list.map((s) => {
     const words =
-      s.status === 'returned'
-        ? t('settlements.returnedBy', {
-            name: s.decidedBy.fullName,
-            at: fmt.dateTime(s.decidedAt ?? s.createdAt),
-          })
-        : t('settlements.preview', {
+      s.status === 'settled'
+        ? t('settlements.preview', {
             kg: fmt.number(s.quantityTaken ?? 0),
             worth: fmt.taka(s.worth ?? '0'),
-          });
+          })
+        : s.status === 'rejected'
+          ? t('settlements.rejectedOn', {
+              at: fmt.dateTime(s.decidedAt ?? s.createdAt),
+            })
+          : t('settlements.returnedBy', {
+              name: s.decidedBy.fullName,
+              at: fmt.dateTime(s.decidedAt ?? s.createdAt),
+            });
     return (
       <div
         key={s.id}
@@ -182,6 +406,18 @@ function Done({ list, office }: { list: SettlementDto[]; office: boolean }) {
               {t('settlements.previewOwed', { amount: fmt.taka(s.stillOwed) })}
             </span>
           )}
+          {s.payout && (
+            <span className="text-muted-foreground">
+              {s.payout.status === 'paid'
+                ? t('settlements.payoutPaid', {
+                    amount: fmt.taka(s.payout.finalPayable),
+                    at: fmt.dateTime(s.payout.paidOutAt ?? s.createdAt),
+                  })
+                : t('settlements.payoutToPay', {
+                    amount: fmt.taka(s.payout.finalPayable),
+                  })}
+            </span>
+          )}
           {s.reason && (
             <span className="text-muted-foreground">
               {t('settlements.reason')}: <span translate="no">{s.reason}</span>
@@ -201,30 +437,44 @@ const OUTSIDE = 'outside';
 const plainTaka = (taka: string) => taka.replace(/\.00$/, '');
 
 /**
- * Accounts settles the seller's WeGro loan: one of their running loans on
- * the exchange (what is owed today filled in) or, by its reference, one
- * made outside it; what is owed and the price a kilogram (the market's
- * guide filled in). Shows what WeGro would take, and what becomes of the
- * loan, before it is sent.
+ * Output offers terms for the seller's WeGro loan: one of their running
+ * loans on the exchange (what is owed today filled in) or, by its
+ * reference, one made outside it; what is owed and the price a kilogram
+ * (the market's guide filled in; after the seller asked more, their price).
+ * Shows what WeGro would take, its commission, and what becomes of the loan
+ * and the rest, before it goes to the seller.
  */
-function SettleDialog({
+function OfferDialog({
   view,
+  open,
+  onDone,
   onClose,
 }: {
   view: ReceiptSettlementDto;
+  /** The settlement being agreed, when answering the seller with new terms. */
+  open: SettlementDto | null;
+  onDone: () => void;
   onClose: () => void;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
   const named = useNamed();
-  const [settle, settling] = useSettlementsSettleMutation();
-  const first = view.loans[0];
+  const [offer, offering] = useSettlementsOfferMutation();
+  const first = open
+    ? view.loans.find((l) => l.id === open.loanId)
+    : view.loans[0];
   const [loanId, setLoanId] = useState(first?.id ?? OUTSIDE);
   const loan = view.loans.find((l) => l.id === loanId);
-  const [reference, setReference] = useState('');
-  const [owed, setOwed] = useState(first ? plainTaka(first.amountOwed) : '');
+  const [reference, setReference] = useState(open?.loanReference ?? '');
+  const [owed, setOwed] = useState(
+    open?.amountOwed
+      ? plainTaka(open.amountOwed)
+      : first
+        ? plainTaka(first.amountOwed)
+        : '',
+  );
   const [price, setPrice] = useState(
-    view.guide?.pricePerKg.replace(/\.00$/, '') ?? '',
+    plainTaka(open?.pricePerKg ?? view.guide?.pricePerKg ?? ''),
   );
   const [tried, setTried] = useState(false);
   const [error, setError] = useState<ApiError | null>(null);
@@ -245,6 +495,7 @@ function SettleDialog({
           toPoisha(priceTaka!),
           kg,
           view.receipt.unitKg,
+          view.commissionBps,
         );
 
   function choose(id: string) {
@@ -259,15 +510,16 @@ function SettleDialog({
     setError(null);
     if (Object.values(problems).some(Boolean)) return;
     try {
-      await settle({
-        settleLoanDto: {
+      await offer({
+        offerSettlementDto: {
           receiptId: view.receipt.id,
           ...(loan ? { loanId: loan.id } : { loanReference: reference.trim() }),
           amountOwed: owedTaka!,
           pricePerKg: priceTaka!,
         },
       }).unwrap();
-      toast.success(t('settlements.settled'));
+      toast.success(t('settlements.offered'));
+      onDone();
       onClose();
     } catch (err) {
       setError(toApiError(err as never));
@@ -275,7 +527,7 @@ function SettleDialog({
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
+    <Dialog open onOpenChange={(o) => !o && onClose()}>
       <DialogContent>
         <form
           onSubmit={(e) => void submit(e)}
@@ -283,10 +535,11 @@ function SettleDialog({
           className="grid gap-4"
         >
           <DialogHeader>
-            <DialogTitle>{t('settlements.settleTitle')}</DialogTitle>
+            <DialogTitle>{t('settlements.offerTitle')}</DialogTitle>
             <DialogDescription>
-              {t('settlements.settleText', {
+              {t('settlements.offerText', {
                 unit: view.receipt.unitKg,
+                rate: percentOf(fmt, view.commissionBps),
               })}
             </DialogDescription>
           </DialogHeader>
@@ -358,6 +611,7 @@ function SettleDialog({
                 aria-invalid={show('reference') || undefined}
                 onChange={(e) => setReference(e.target.value)}
                 className="font-mono"
+                translate="no"
               />
               {show('reference') ? (
                 <FieldError>{t('settlements.referenceNeeded')}</FieldError>
@@ -406,9 +660,13 @@ function SettleDialog({
               <p className="font-medium">
                 {t('settlements.preview', {
                   kg: fmt.number(preview.taken),
-                  worth: fmt.taka(
-                    toTaka(BigInt(preview.taken) * toPoisha(priceTaka!)),
-                  ),
+                  worth: fmt.taka(toTaka(preview.worth)),
+                })}
+              </p>
+              <p>
+                {t('settlements.previewCommission', {
+                  rate: percentOf(fmt, view.commissionBps),
+                  amount: fmt.taka(toTaka(preview.commission)),
                 })}
               </p>
               <p>
@@ -418,6 +676,13 @@ function SettleDialog({
                     })
                   : t('settlements.previewAll')}
               </p>
+              {preview.extra > 0n && (
+                <p>
+                  {t('settlements.previewExtra', {
+                    amount: fmt.taka(toTaka(preview.extra)),
+                  })}
+                </p>
+              )}
               {preview.stillOwed > 0n && (
                 <p>
                   {t('settlements.previewOwed', {
@@ -441,10 +706,10 @@ function SettleDialog({
             <Button type="button" variant="ghost" onClick={onClose}>
               {t('catalog.cancel')}
             </Button>
-            <Button type="submit" disabled={settling.isLoading}>
-              {settling.isLoading
+            <Button type="submit" disabled={offering.isLoading}>
+              {offering.isLoading
                 ? t('people.actions.working')
-                : t('settlements.settle')}
+                : t('settlements.send')}
             </Button>
           </DialogFooter>
         </form>

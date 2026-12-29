@@ -242,7 +242,9 @@ export type ParticipantsListApiArg = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   status?: 'pending' | 'verified' | 'rejected';
   chainState?: 'submitted' | 'confirmed';
   district?: District;
@@ -451,7 +453,9 @@ export type ParticipantDetailDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -463,6 +467,8 @@ export type ParticipantDetailDto = {
     | 'seller'
     | 'inspector'
     | 'lender'
+    | 'operations'
+    | 'crm'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -577,7 +583,9 @@ export type RegisterParticipantDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   fullName: string;
   phone: string;
   /** 10-digit smart card NID, or the old 13- or 17-digit NID */
@@ -602,7 +610,9 @@ export type ParticipantSummaryDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -614,6 +624,8 @@ export type ParticipantSummaryDto = {
     | 'seller'
     | 'inspector'
     | 'lender'
+    | 'operations'
+    | 'crm'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -687,6 +699,8 @@ export type LedgerParticipantDto = {
         | 'seller'
         | 'inspector'
         | 'lender'
+        | 'operations'
+        | 'crm'
       )
     | null;
   extraRoles: (
@@ -699,6 +713,8 @@ export type LedgerParticipantDto = {
     | 'seller'
     | 'inspector'
     | 'lender'
+    | 'operations'
+    | 'crm'
   )[];
   account?: string | null;
   detailsHash?: string | null;
@@ -776,7 +792,9 @@ export type DetailChangeSummaryDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */
@@ -796,7 +814,9 @@ export type DetailChangeReviewDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */

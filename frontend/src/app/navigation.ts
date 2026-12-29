@@ -27,6 +27,9 @@ const STAFF: ReadonlySet<Role> = new Set<Role>([
   'auditor',
   'inspector',
   'lender',
+  'operations',
+  'crm',
+  'output',
 ]);
 export const isStaff = (role: Role) => STAFF.has(role);
 
@@ -35,6 +38,9 @@ const OFFICE_ROLES: ReadonlySet<Role> = new Set<Role>([
   'admin',
   'accounts',
   'auditor',
+  'operations',
+  'crm',
+  'output',
 ]);
 
 /** The office's dashboard (queues, figures, trends); everyone else has their own. */
@@ -272,6 +278,7 @@ const SELLER_WAREHOUSE = item('warehouse', 'myReceipts', [
 const PAYMENTS = item('payments', 'payments', [
   sub('/payments/buyer-payments', 'buyerPayments'),
   sub('/payments/seller-payouts', 'sellerPayouts'),
+  sub('/payments/settlement-payouts', 'settlementPayouts'),
   sub('/payments/accounts', 'paymentAccounts'),
 ]);
 /**
@@ -310,7 +317,7 @@ const LENDERS = sub('/people/lenders', 'lenders');
 
 /** Loans against receipts: a bank's staff see their bank's. */
 const LOANS = item('loans', 'loans');
-/** The office sees every loan, and the WeGro loans settled with crop (Accounts settles them). */
+/** The office sees every loan, and the WeGro loans settled with crop (Output settles them). */
 const LOANS_OFFICE = item('loans', 'loans', [
   sub('/loans', 'allLoans'),
   sub('/loans/settlements', 'settlements'),
@@ -367,6 +374,17 @@ export const NAV: Record<Role, readonly NavItem[]> = {
     WAREHOUSE,
     PRODUCE_ONLY,
     item('audit', 'audit', [LEDGER_ACTIVITY]),
+  ],
+  // WeGro's loan applications: Operations records them, CRM sets their terms.
+  operations: [item('dashboard', 'dashboard'), LOANS],
+  crm: [item('dashboard', 'dashboard'), LOANS],
+  // WeGro loans settled with crop: Output agrees the price with the seller
+  // and confirms it, looking at the receipts and the market's prices.
+  output: [
+    item('dashboard', 'dashboard'),
+    item('loans', 'loans', [sub('/loans/settlements', 'settlements')]),
+    item('warehouse', 'warehouse', [RECEIPTS]),
+    item('exchange', 'exchange', [MARKETS]),
   ],
   auditor: [
     item('dashboard', 'dashboard'),

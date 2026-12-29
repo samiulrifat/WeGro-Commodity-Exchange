@@ -21,6 +21,7 @@ export default buildModule("PlatformModule", (m) => {
   // for WeGro, a bank's own staff for it.
   m.call(warehouseReceipt, "setLenderDesk", [loanBook], { from: superAdmin, id: "receiptsLenderDesk" });
   m.call(orderBook, "setLenderDesk", [loanBook], { from: superAdmin, id: "ordersLenderDesk" });
+  m.call(loanBook, "setCommissionRates", [orderBook], { from: superAdmin, id: "loansCommissionRates" });
 
   return { registry, warehouseReceipt, productRegistry, orderBook, loanBook };
 });

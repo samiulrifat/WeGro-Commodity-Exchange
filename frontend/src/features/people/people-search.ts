@@ -19,6 +19,9 @@ const ROLES = new Set<string>([
   'accounts',
   'auditor',
   'inspector',
+  'operations',
+  'crm',
+  'output',
 ]);
 const STATUSES = new Set<string>(['pending', 'verified', 'rejected']);
 const DISTRICT_SET = new Set<string>(DISTRICTS);

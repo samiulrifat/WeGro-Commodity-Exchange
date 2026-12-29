@@ -17,7 +17,12 @@ import { PaginationQueryDto } from '../../../common/dto/pagination.dto';
 import { NamedCodeDto, PersonRefDto } from '../../../common/dto/refs.dto';
 import { SEARCH_MAX_LENGTH } from '../../users/person-search';
 import { LenderKind } from '../../lenders/entities/lender.entity';
-import { LOAN_TABS, type LoanTab, LoanStatus } from '../loans.enums';
+import {
+  LOAN_TABS,
+  type LoanStep,
+  type LoanTab,
+  LoanStatus,
+} from '../loans.enums';
 
 const Text = () =>
   Transform(({ value }: { value: unknown }) =>
@@ -93,7 +98,8 @@ export class DeclineLoanDto {
   reason: string;
 }
 
-export class ApproveLoanDto {
+/** A loan's terms: what is lent, its rate and its due date. */
+export class LoanTermsDto {
   @ApiProperty({ example: '50000', description: 'Taka lent' })
   @Matches(TAKA, {
     message: 'amount must be taka above zero, e.g. "50000" or "50000.50"',
@@ -117,7 +123,12 @@ export class ApproveLoanDto {
   @IsDateString({ strict: true })
   @Matches(/^\d{4}-\d{2}-\d{2}$/, { message: 'dueDate must be YYYY-MM-DD' })
   dueDate: string;
+}
 
+/** CRM's terms for a WeGro loan: an amount up to what was asked. */
+export class RecommendLoanDto extends LoanTermsDto {}
+
+export class PaymentReferenceDto {
   @ApiProperty({
     example: 'BEFTN 20261216 88120',
     description: 'The reference of the payment to the seller; used once',
@@ -126,6 +137,56 @@ export class ApproveLoanDto {
   @MinLength(1)
   @MaxLength(128)
   paymentReference: string;
+}
+
+/** A partner bank's approval: its terms and the payment reference. */
+export class ApproveLoanDto extends LoanTermsDto {
+  @ApiProperty({
+    example: 'BEFTN 20261216 88120',
+    description: 'The reference of the payment to the seller; used once',
+  })
+  @IsString()
+  @MinLength(1)
+  @MaxLength(128)
+  paymentReference: string;
+}
+
+/** Operations records a WeGro application for CRM, with a note if any. */
+export class RecordLoanDto {
+  @ApiPropertyOptional({ maxLength: 500 })
+  @IsOptional()
+  @Text()
+  @IsString()
+  @MaxLength(500)
+  note?: string;
+}
+
+/** Accounts disburses a WeGro loan: the payment's reference. */
+export class DisburseLoanDto extends PaymentReferenceDto {}
+
+/** Accounts sends a WeGro loan's terms back to CRM. */
+export class SendBackLoanDto {
+  @ApiProperty({ example: 'The rate is above what we offer this crop' })
+  @Text()
+  @IsString()
+  @MinLength(3)
+  @MaxLength(500)
+  reason: string;
+}
+
+/** Terms CRM recommended, while they wait for the seller or Accounts. */
+export class RecommendedTermsDto {
+  @ApiProperty({ example: '40000.00' })
+  amount: string;
+
+  @ApiProperty({ example: '12.00' })
+  ratePercent: string;
+
+  @ApiProperty({ example: '2027-06-30' })
+  dueOn: string;
+
+  @ApiProperty({ description: 'All that was asked' })
+  full: boolean;
 }
 
 /** What a lender's side sees of whom they lend to. */
@@ -270,4 +331,57 @@ export class LoanDto {
 
   @ApiProperty({ description: 'The caller decides it, for the lender' })
   lenderSide: boolean;
+
+  @ApiPropertyOptional({
+    enum: ['operations', 'crm', 'seller', 'accounts'],
+    nullable: true,
+    description:
+      'A WeGro application: whose step it waits for (null when none, or a bank’s)',
+  })
+  waitingFor: LoanStep | null;
+
+  @ApiProperty({ description: 'The step it waits for is the caller’s' })
+  myStep: boolean;
+
+  @ApiPropertyOptional({ type: PersonRefDto, nullable: true })
+  recordedBy: PersonRefDto | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  recordedAt: Date | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Operations’ note; not for the seller',
+  })
+  recordNote: string | null;
+
+  @ApiPropertyOptional({ type: PersonRefDto, nullable: true })
+  recommendedBy: PersonRefDto | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  recommendedAt: Date | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  acceptedAt: Date | null;
+
+  @ApiPropertyOptional({
+    type: RecommendedTermsDto,
+    nullable: true,
+    description: 'CRM’s terms, until Accounts disburses them',
+  })
+  recommended: RecommendedTermsDto | null;
+
+  @ApiPropertyOptional({
+    nullable: true,
+    type: String,
+    description: 'Why Accounts last sent the terms back; office only',
+  })
+  sentBackReason: string | null;
+
+  @ApiPropertyOptional({ type: PersonRefDto, nullable: true })
+  sentBackBy: PersonRefDto | null;
+
+  @ApiPropertyOptional({ nullable: true, type: Date })
+  sentBackAt: Date | null;
 }

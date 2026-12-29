@@ -26,26 +26,29 @@ import { receiptNumber } from '@/features/warehouse/receipt-utils';
 import { useFormat } from '@/i18n/use-format';
 import { type ListSearch, tabOf } from '@/lib/list-search';
 import { toPoisha } from '@/lib/money';
+import { percentOf } from '@/features/seller-payouts/payout-parts';
 import { useAppSelector } from '@/store/hooks';
+import { Steps } from './receipt-settlement';
 import { SETTLEMENT_TABS, settlementTone } from './settlement-parts';
 
 const PAGE_SIZE = 20;
 
 /**
- * Loan Settlements: sellers' Loan Settlement receipts waiting for Accounts,
- * then the loans settled with crop and the receipts handed back. Searched by
- * the seller or the crop.
+ * Loan Settlements: sellers' Loan Settlement receipts waiting for Output's
+ * first offer, those being agreed with the seller, then the loans settled
+ * with crop and the receipts handed back. Searched by the seller or the
+ * crop.
  */
 export function SettlementsPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
   const navigate = useNavigate();
   const page = search.page ?? 1;
   const tab = tabOf(SETTLEMENT_TABS, search.tab);
-  const waiting = tab === 'to-settle';
+  const waiting = tab === 'to-offer';
   const args = { q: search.q, page, limit: PAGE_SIZE };
   const toSettle = useSettlementsWaitingQuery(args, { skip: !waiting });
   const done = useSettlementsListQuery(
-    { ...args, tab: tab === 'returned' ? 'returned' : 'settled' },
+    { ...args, tab: tab === 'to-offer' ? 'open' : tab },
     { skip: waiting },
   );
   const query = waiting ? toSettle : done;
@@ -67,7 +70,7 @@ export function SettlementsPage({ search }: { search: ListSearch }) {
         current={tab}
         label={t('settlements.tabs')}
         word={(x) => t(`settlements.tab.${x}`)}
-        onPick={(x) => set({ tab: x === 'to-settle' ? undefined : x })}
+        onPick={(x) => set({ tab: x === 'to-offer' ? undefined : x })}
       />
       <SearchBox
         className="lg:max-w-xl"
@@ -174,7 +177,11 @@ function SettlementCard({ settlement: s }: { settlement: SettlementDto }) {
   );
 }
 
-/** What was owed, the price, what WeGro took and what is still owed. */
+/**
+ * What was owed, the price, what WeGro took and what it was worth, WeGro's
+ * commission, and what is still owed or over for the seller. While being
+ * agreed, as it would be at today's commission.
+ */
 function Figures({ settlement: s }: { settlement: SettlementDto }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -190,7 +197,7 @@ function Figures({ settlement: s }: { settlement: SettlementDto }) {
   }
   const owes = toPoisha(s.stillOwed ?? '0') > 0n;
   return (
-    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+    <dl className="grid grid-cols-2 gap-3 sm:grid-cols-3">
       <Amount
         label={t('settlements.amountOwed')}
         value={fmt.taka(s.amountOwed)}
@@ -205,11 +212,26 @@ function Figures({ settlement: s }: { settlement: SettlementDto }) {
           quantity: fmt.number(s.quantityTaken ?? 0),
         })}
       />
+      <Amount label={t('settlements.worth')} value={fmt.taka(s.worth ?? '0')} />
       <Amount
-        label={t('settlements.stillOwed')}
-        value={fmt.taka(s.stillOwed!)}
-        tone={owes ? 'text-destructive' : 'text-success'}
+        label={t('payouts.commissionAt', {
+          rate: percentOf(fmt, s.commissionBps ?? 0),
+        })}
+        value={`−${fmt.taka(s.commission ?? '0')}`}
       />
+      {owes ? (
+        <Amount
+          label={t('settlements.stillOwed')}
+          value={fmt.taka(s.stillOwed!)}
+          tone="text-destructive"
+        />
+      ) : (
+        <Amount
+          label={t('settlements.extra')}
+          value={fmt.taka(s.extra ?? '0')}
+          tone="text-success"
+        />
+      )}
     </dl>
   );
 }
@@ -269,15 +291,10 @@ export function SettlementPage({ id }: { id: string }) {
       {back}
       <PageHeader
         title={t('settlements.title')}
-        description={t(
-          s.status === 'returned'
-            ? 'settlements.returnedBy'
-            : 'settlements.settledBy',
-          {
-            name: s.decidedBy.fullName,
-            at: fmt.dateTime(s.decidedAt ?? s.createdAt),
-          },
-        )}
+        description={t(`settlements.header.${s.status}`, {
+          name: (s.confirmedBy ?? s.decidedBy).fullName,
+          at: fmt.dateTime(s.decidedAt ?? s.createdAt),
+        })}
       />
       <div className="grid items-start gap-6 lg:grid-cols-[minmax(0,1fr)_minmax(0,22rem)]">
         <Card>
@@ -336,10 +353,28 @@ export function SettlementPage({ id }: { id: string }) {
                   )}
                 </p>
               ))}
+            {s.payout && (
+              <p className="text-sm">
+                {s.payout.status === 'paid'
+                  ? t('settlements.payoutPaid', {
+                      amount: fmt.taka(s.payout.finalPayable),
+                      at: fmt.dateTime(s.payout.paidOutAt ?? s.createdAt),
+                    })
+                  : t('settlements.payoutToPay', {
+                      amount: fmt.taka(s.payout.finalPayable),
+                    })}
+              </p>
+            )}
             {s.status === 'submitted' && (
               <p className="text-sm text-muted-foreground">
                 {t('settlements.sending')}
               </p>
+            )}
+            {s.steps.length > 0 && (
+              <section className="grid gap-2">
+                <h2 className="font-semibold">{t('settlements.steps')}</h2>
+                <Steps steps={s.steps} />
+              </section>
             )}
           </CardContent>
         </Card>

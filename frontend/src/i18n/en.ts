@@ -41,6 +41,9 @@ export const en = {
     auditor: 'Auditor',
     seller: 'Seller',
     lender: 'Lender',
+    operations: 'Operations',
+    crm: 'CRM',
+    output: 'Output',
   },
   /** By the code the API uses. */
   districts: {
@@ -224,6 +227,10 @@ export const en = {
         'Only an issued receipt chosen for a New Loan can be borrowed against.',
       LOAN_RECEIPT_TAKEN:
         'This receipt already has a loan or an application waiting.',
+      LOAN_ABOVE_ASKED: 'The amount can’t be more than the seller asked for.',
+      LOAN_NOT_YOUR_STEP: 'This step of a WeGro loan is another team’s.',
+      LOAN_WEGRO_STEPS:
+        'WeGro’s loans go through Operations, CRM and Accounts, not a single approval.',
       LOAN_WRONG_STATUS:
         'This loan has moved on: refresh to see where it stands.',
       SETTLEMENT_NOT_FOUND: 'This settlement could not be found.',
@@ -231,6 +238,13 @@ export const en = {
         'Only an issued receipt a seller chose for Loan Settlement can be settled or returned.',
       SETTLEMENT_SENDING:
         'Someone is settling this receipt already: refresh to see it.',
+      SETTLEMENT_WRONG_STEP:
+        'This settlement has moved on: refresh to see where it stands.',
+      SETTLEMENT_PRICE_NOT_HIGHER:
+        'Ask a price higher than the one offered.',
+      SETTLEMENT_NO_PAYOUT:
+        'Nothing is over from this settlement to pay the seller.',
+      SETTLEMENT_COST_NOT_FOUND: 'This cost could not be found.',
       SETTLEMENT_LOAN_NOT_RUNNING:
         'That loan is no longer a running WeGro loan of this seller: refresh and choose again.',
       SETTLEMENT_ONE_LOAN:
@@ -587,6 +601,30 @@ export const en = {
       },
     },
     loan: {
+      recorded: {
+        title:
+          'A WeGro loan application of {{amount, taka}} waits for its terms',
+        body: 'For {{termMonths, number}} months',
+      },
+      recommended: {
+        title:
+          'WeGro offers {{amount, taka}} of the {{amountAsked, taka}} you asked for',
+        body: 'At {{ratePercent, number}}% a year, due {{dueOn, date}}: accept the terms or withdraw.',
+      },
+      'terms-agreed': {
+        title:
+          'A WeGro loan of {{amount, taka}} is agreed: Accounts pays it out next',
+        body: 'At {{ratePercent, number}}% a year, due {{dueOn, date}}',
+      },
+      'sent-back': {
+        title:
+          'Accounts sent back the terms of a WeGro loan application of {{amountAsked, taka}}',
+        body: '{{reason}}',
+      },
+      disbursed: {
+        title:
+          '{{lender}} paid out a loan of {{amount, taka}}, due {{dueOn, date}}',
+      },
       applied: {
         title: 'A seller applied for a loan of {{amount, taka}}',
         body: 'For {{termMonths, number}} months',
@@ -614,7 +652,34 @@ export const en = {
       settled: {
         title:
           'WeGro took {{quantity, number}} kg of {{product}} to settle your loan of {{amountOwed, taka}}',
-        body: 'At {{pricePerKg, taka}} a kg; still owed: {{stillOwed, taka}}',
+        body: 'At {{pricePerKg, taka}} a kg; still owed: {{stillOwed, taka}}; over for you: {{extra, taka}}',
+      },
+      'settlement-offered': {
+        title:
+          'WeGro offers {{pricePerKg, taka}} a kg of your {{product}} to settle a loan of {{amountOwed, taka}}',
+        body: 'Accept it, turn it down or ask a higher price.',
+      },
+      'settlement-countered': {
+        title:
+          'A seller asks {{pricePerKg, taka}} a kg of {{product}} to settle their loan',
+        body: 'Accept their price or offer new terms.',
+      },
+      'settlement-agreed': {
+        title:
+          'Loan Settlement of {{product}} agreed at {{pricePerKg, taka}} a kg',
+      },
+      'settlement-rejected': {
+        title:
+          'A seller turned down the terms to settle their loan with {{product}}',
+      },
+      'settlement-cost-added': {
+        title:
+          'A cost of {{amount, taka}} comes off what is over from your loan settlement',
+        body: '{{description}}',
+      },
+      'settlement-paid-out': {
+        title:
+          'WeGro paid you {{amount, taka}}, what was over from your loan settlement',
       },
       'settlement-returned': {
         title:
@@ -767,6 +832,7 @@ export const en = {
       products: 'Products',
       buyerPayments: 'Buyer Payments',
       sellerPayouts: 'Seller Payouts',
+      settlementPayouts: 'Settlement Payouts',
       paymentAccounts: 'Payment Accounts',
       allReceipts: 'Receipts',
       wegroReceipts: 'WeGro’s Receipts',
@@ -1376,7 +1442,10 @@ export const en = {
       lender:
         'Your bank’s loan applications and loans. You see each applicant’s ID details and crop; approve or decline, then mark the loan repaid or, after its due date, take the receipt.',
       office:
-        'Every loan against receipts. Accounts decides WeGro’s; each partner bank’s staff decide that bank’s.',
+        'Every loan against receipts. WeGro’s go to Operations to record, CRM to set the terms, the seller to accept anything less than asked, and Accounts to disburse; each partner bank’s staff decide that bank’s.',
+      operations:
+        'WeGro’s loan applications. Record each new one and send it to CRM; you see the applicant’s ID details and crop.',
+      crm: 'WeGro’s loan applications. Set the terms of each one Operations recorded (all that was asked, or less) or decline it; Accounts disburses once they are agreed.',
     },
     tabs: 'Loans by Status',
     tab: { waiting: 'Waiting', active: 'Running', closed: 'Closed' },
@@ -1396,6 +1465,9 @@ export const en = {
       active: 'Running',
       repaid: 'Repaid',
       defaulted: 'Defaulted',
+      recorded: 'With CRM',
+      recommended: 'Terms Offered',
+      accepted: 'To Disburse',
     },
     against: '{{kg}} kg of {{product}} at {{site}}',
     amountAsked: 'Amount Asked',
@@ -1478,14 +1550,72 @@ export const en = {
     waitingTitle_one: '{{count, number}} Application Waiting',
     waitingTitle_other: '{{count, number}} Applications Waiting',
     openAll: 'Open All Loans',
+    waitingFor: {
+      operations: 'Waiting for Operations to record it.',
+      crm: 'Waiting for CRM to set the terms.',
+      seller: 'Waiting for the seller to accept the terms offered.',
+      accounts: 'Terms agreed: waiting for Accounts to disburse it.',
+    },
+    waitingMine: {
+      operations: 'WeGro is recording your application.',
+      crm: 'WeGro is working out the terms of your loan.',
+      seller:
+        'WeGro offers less than you asked for: accept the terms, or withdraw the application.',
+      accounts: 'Terms agreed: WeGro pays the loan out to you next.',
+    },
+    steps: 'WeGro’s Steps',
+    recordedBy: 'Recorded by {{name}} on {{at}}',
+    recordNote: 'Operations’ Note',
+    recommendedBy: 'Terms set by {{name}} on {{at}}',
+    acceptedOn: 'Terms agreed on {{at}}',
+    sentBackBy: 'Sent back to CRM by {{name}} on {{at}}',
+    sentBackReason: 'Why It Was Sent Back',
+    disbursedBy: 'Disbursed by {{name}} on {{at}}',
+    offer: 'Terms Offered',
+    offerLess: 'WeGro offers {{amount}} of the {{asked}} asked for.',
+    offerFull: 'All that was asked for.',
+    amountOffered: 'Amount Offered',
+    record: 'Record and Send to CRM',
+    recordTitle: 'Record this application?',
+    recordText:
+      'It goes to CRM to set the terms. Add a note for CRM if there is anything they should know.',
+    recordNoteLabel: 'Note for CRM (Optional)',
+    recordedDone: 'Recorded and sent to CRM.',
+    recommend: 'Set the Terms',
+    recommendTitle: 'Set the loan’s terms',
+    recommendText:
+      'The seller asked for {{amount}} for {{months}} months. All of it goes straight to Accounts to disburse; less waits for the seller to accept.',
+    recommendedDone: 'Terms sent.',
+    aboveAsked:
+      'Enter an amount above zero, no more than the {{amount}} asked for.',
+    accept: 'Accept the Terms',
+    acceptTitle: 'Accept WeGro’s terms?',
+    acceptText:
+      'You get {{amount}} at {{rate}}% a year, due {{date}}. Accounts pays it out next.',
+    acceptedDone: 'Terms accepted.',
+    disburse: 'Disburse Loan',
+    disburseTitle: 'Disburse the loan',
+    disburseText:
+      'Pay the seller {{amount}} outside the exchange, then enter the payment’s reference here. It can be used only once.',
+    disbursedDone: 'Loan disbursed.',
+    sendBack: 'Send Back to CRM',
+    sendBackTitle: 'Send the terms back to CRM?',
+    sendBackText: 'CRM sets the terms again. Tell them why.',
+    sentBackDone: 'Sent back to CRM.',
   },
   settlements: {
     intro:
-      'Sellers’ crop chosen to settle a WeGro loan. Settle it with the seller’s WeGro loan on the exchange (or an outside loan’s reference), what is owed and a price per kg: WeGro takes the whole units of the receipt the loan needs, and the rest stays the seller’s, For Sale. A loan on the exchange that is covered is repaid. A seller who owes WeGro nothing gets the receipt back.',
+      'Sellers’ crop chosen to settle a WeGro loan. Output offers terms: the seller’s WeGro loan on the exchange (or an outside loan’s reference), what is owed and a price per kg. The seller accepts, turns them down or asks a higher price, which Output accepts or answers. Output confirms what both agreed: WeGro takes the whole units of the receipt the loan and its commission need, and the rest stays the seller’s, For Sale. What the crop is worth beyond the loan Accounts pays the seller, in Settlement Payouts. A seller who owes WeGro nothing gets the receipt back.',
     tabs: 'Loan Settlements by Status',
-    tab: { 'to-settle': 'To Settle', settled: 'Settled', returned: 'Returned' },
+    tab: {
+      'to-offer': 'To Offer',
+      open: 'Being Agreed',
+      settled: 'Settled',
+      returned: 'Returned',
+    },
     none: {
-      'to-settle': 'No receipts waiting to be settled',
+      'to-offer': 'No receipts waiting for an offer',
+      open: 'No settlements being agreed',
       settled: 'No loans settled yet',
       returned: 'No receipts returned',
     },
@@ -1493,8 +1623,21 @@ export const en = {
     search: 'Seller’s name, mobile number or NID; crop',
     status: {
       submitted: 'Being Recorded',
+      offered: 'Offered',
+      countered: 'Higher Price Asked',
+      agreed: 'Agreed',
       settled: 'Settled',
       returned: 'Returned',
+      rejected: 'Turned Down',
+    },
+    header: {
+      submitted: 'Being recorded on the ledger.',
+      offered: 'Offered by {{name}} on {{at}}: waiting for the seller.',
+      countered: 'The seller asked a higher price: waiting for Output.',
+      agreed: 'Agreed: waiting for Output to confirm.',
+      settled: 'Confirmed by {{name}} on {{at}}',
+      returned: 'Returned by {{name}} on {{at}}',
+      rejected: 'Turned down by the seller on {{at}}',
     },
     issuedOn: 'Issued on {{date}}',
     openReceipt: 'Open the Receipt',
@@ -1502,13 +1645,67 @@ export const en = {
     back: 'All Loan Settlements',
     card: 'Loan Settlement',
     sellerText:
-      'This crop is to settle your WeGro loan: Accounts takes what the loan needs, and the rest is For Sale again.',
+      'This crop is to settle your WeGro loan: Output will offer a price for it.',
     officeText:
-      'The seller chose this crop to settle a WeGro loan. Settle it, or return the receipt if they owe WeGro nothing.',
-    settle: 'Settle Loan',
-    settleTitle: 'Settle the seller’s WeGro loan',
-    settleText:
-      'WeGro takes the whole {{unit, number}} kg units of this receipt the amount owed needs at this price, rounded up; the rest stays the seller’s, For Sale.',
+      'The seller chose this crop to settle a WeGro loan. Offer terms, or return the receipt if they owe WeGro nothing.',
+    officeStep: {
+      submitted: 'Being recorded on the ledger.',
+      offered: 'Terms sent: waiting for the seller to answer.',
+      countered:
+        'The seller asks a higher price. Accept it, or offer new terms.',
+      agreed: 'Both agreed. Confirm to settle the loan with the crop.',
+    },
+    sellerStep: {
+      submitted: 'Being recorded on the ledger.',
+      offered:
+        'WeGro offers these terms. Accept them, ask a higher price, or turn them down.',
+      countered: 'You asked a higher price: waiting for WeGro to answer.',
+      agreed: 'Agreed: WeGro will confirm and settle your loan.',
+    },
+    offer: 'Offer Terms',
+    offerAgain: 'Offer New Terms',
+    offerTitle: 'Offer terms for the seller’s WeGro loan',
+    offerText:
+      'WeGro takes the whole {{unit, number}} kg units of this receipt whose worth, less WeGro’s commission of {{rate}}, covers what is owed, rounded up; the rest stays the seller’s, For Sale. The seller sees these terms before anything is taken.',
+    send: 'Send to the Seller',
+    offered: 'Terms sent to the seller.',
+    accept: 'Accept Terms',
+    acceptPrice: 'Accept Their Price',
+    acceptTitle: 'Accept these terms?',
+    acceptPriceTitle: 'Accept the seller’s price?',
+    acceptText:
+      'At {{price}} a kg. Output then confirms, and WeGro takes the crop the loan needs.',
+    agreed: 'Agreed.',
+    counter: 'Ask a Higher Price',
+    counterTitle: 'Ask a higher price',
+    counterText:
+      'WeGro offers {{price}} a kg. Enter the price you ask, higher than that.',
+    askedPrice: 'Price You Ask a Kilogram',
+    countered: 'Your price was sent to WeGro.',
+    reject: 'Turn Down',
+    rejectTitle: 'Turn these terms down?',
+    rejectText:
+      'Nothing is taken and the loan keeps running. The receipt is yours to choose again.',
+    rejected: 'Terms turned down.',
+    rejectedOn: 'Turned down on {{at}}',
+    confirm: 'Confirm Settlement',
+    confirmTitle: 'Confirm this settlement?',
+    confirmText:
+      'WeGro takes the crop as agreed and the loan is paid; what is over goes to Accounts to pay the seller. This cannot be undone.',
+    settled: 'Loan settled.',
+    terms: '{{price}} a kg for a loan owing {{owed}}.',
+    steps: 'Offers and Answers',
+    step: {
+      output: {
+        offered: 'Output offered {{price}} a kg',
+        agreed: 'Output accepted {{price}} a kg',
+      },
+      seller: {
+        countered: 'The seller asked {{price}} a kg',
+        agreed: 'The seller accepted {{price}} a kg',
+        rejected: 'The seller turned the terms down',
+      },
+    },
     whichLoan: 'Which Loan',
     exchangeLoan:
       'Loan of {{amount}} against {{kg}} kg of {{product}}, due {{due}}',
@@ -1530,10 +1727,13 @@ export const en = {
     basis: { last: 'last trade’s price', reference: 'reference price' },
     noGuide: 'No market price for this product yet.',
     preview: 'WeGro takes {{kg}} kg, worth {{worth}}.',
+    previewCommission: 'WeGro’s commission of {{rate}}: {{amount}}.',
     previewLeft: '{{kg}} kg stays the seller’s, For Sale.',
     previewAll: 'All of the crop is taken.',
     previewOwed: 'Still owed after: {{amount}}.',
-    settled: 'Loan settled.',
+    previewExtra: 'Over for the seller, paid by Accounts: {{amount}}.',
+    payoutToPay: 'Over for the seller: {{amount}}, for Accounts to pay.',
+    payoutPaid: 'Paid to the seller: {{amount}} on {{at}}.',
     return: 'Return to Seller',
     returnTitle: 'Return this receipt to the seller?',
     returnText:
@@ -1543,13 +1743,24 @@ export const en = {
     quantityTaken: 'Taken by WeGro',
     worth: 'Worth at the Price',
     stillOwed: 'Still Owed',
-    settledBy: 'Settled by {{name}} on {{at}}',
+    extra: 'Over for the Seller',
     returnedBy: 'Returned by {{name}} on {{at}}',
     sending: 'Being recorded on the ledger.',
     takenReceipt: 'WeGro’s Receipt {{number}}',
     allTaken: 'WeGro took the whole receipt.',
     reason: 'Reason',
     earlier: 'Settlements of This Crop',
+  },
+  settlementPayouts: {
+    intro:
+      'Sellers paid what their crop was worth beyond the loan it settled: the worth of what WeGro took, less WeGro’s commission, the loan and any Other Costs, paid into the seller’s verified bank account. Kept apart from trades’ payouts. Add Other Costs before paying; once paid, the payout is final.',
+    none: {
+      'to-pay': 'No sellers waiting to be paid for a settlement',
+      paid: 'No settlement payouts yet',
+    },
+    forSettlement: '{{quantity}} kg of {{product}} at {{price}} a kg',
+    settledOn: 'Settled on {{at}}',
+    loanPaid: 'Loan Paid',
   },
   paymentAccounts: {
     intro:
@@ -1639,6 +1850,7 @@ export const en = {
     amountRule: 'Enter an amount above zero, and no more than allowed.',
     bankReference: 'Bank Reference',
     reason: 'Reason',
+    note: 'Note',
   },
 
   exchange: {
@@ -2866,8 +3078,17 @@ export const en = {
         ending: 'Your Receipts Whose Term Ends Soon',
       },
       'my-qcs': { 'to-bring': 'Your QCs to Take to the Warehouse' },
-      loans: { 'wegro-waiting': 'Loan Applications to WeGro' },
-      settlements: { 'to-settle': 'Loan Settlements to Do' },
+      loans: {
+        'to-record': 'WeGro Loans to Record',
+        'to-recommend': 'WeGro Loans to Set the Terms Of',
+        'to-disburse': 'WeGro Loans to Disburse',
+      },
+      settlements: {
+        'to-offer': 'Loan Settlements to Offer Terms For',
+        'to-answer': 'Loan Settlements Where the Seller Asks More',
+        'to-confirm': 'Loan Settlements to Confirm',
+      },
+      'settlement-payouts': { 'to-pay': 'Settlement Payouts to Pay' },
       'my-loans': { due: 'Your Loans Due Soon' },
       'site-qcs': { 'to-take-in': 'QCs Waiting to Be Taken In' },
       'site-collections': { 'to-hand-over': 'Collections to Hand Over' },
@@ -2898,6 +3119,7 @@ export const en = {
       trade: '{{quantity}} of {{product}} for {{amount}}',
       loan: '{{amount}} against {{quantity}} of {{product}}',
       loanDue: '{{amount}} from {{lender}}',
+      settlement: '{{quantity}} of {{product}} at {{price}} a kg',
     },
     my: {
       trades: 'Trades',

@@ -5,11 +5,15 @@ import { useTranslation } from 'react-i18next';
 import { toApiError } from '@/api/errors';
 import {
   type LoanDto,
+  useLoansAcceptMutation,
   useLoansClaimDefaultMutation,
   useLoansDeclineMutation,
+  useLoansDisburseMutation,
   useLoansListQuery,
   useLoansMarkRepaidMutation,
   useLoansOneQuery,
+  useLoansRecordMutation,
+  useLoansSendBackMutation,
   useLoansWithdrawMutation,
 } from '@/api/generated/loans';
 import { holdsRole, mayOpen } from '@/app/navigation';
@@ -31,14 +35,20 @@ import { useDistrictName } from '@/i18n/use-names';
 import { type ListSearch, tabOf } from '@/lib/list-search';
 import { useAppSelector } from '@/store/hooks';
 import { ApproveDialog } from './approve-dialog';
-import { dayAfter, LOAN_TABS, lenderOf, statusTone } from './loan-parts';
+import {
+  dayAfter,
+  LOAN_TABS,
+  lenderOf,
+  statusTone,
+  WITHDRAWABLE,
+} from './loan-parts';
 
 const PAGE_SIZE = 20;
 
 /**
  * Loans against receipts. A seller sees their own; a bank's staff their
- * bank's applications and loans; the office every one (Accounts decides
- * WeGro's). Searched by the borrower, the lender or the crop.
+ * bank's applications and loans; Operations and CRM WeGro's; the rest of the
+ * office every one. Searched by the borrower, the lender or the crop.
  */
 export function LoansPage({ search }: { search: ListSearch }) {
   const { t } = useTranslation();
@@ -55,7 +65,13 @@ export function LoansPage({ search }: { search: ListSearch }) {
     });
   const rows = query.data?.data ?? [];
   const meta = query.data?.meta;
-  const who = seller ? 'seller' : user.role === 'lender' ? 'lender' : 'office';
+  const who = seller
+    ? 'seller'
+    : user.role === 'lender' ||
+        user.role === 'operations' ||
+        user.role === 'crm'
+      ? user.role
+      : 'office';
   return (
     <div className="grid gap-6">
       <PageHeader
@@ -278,14 +294,19 @@ export function LoanPage({ id }: { id: string }) {
                   <span translate="no">{l.note}</span>
                 </p>
               )}
+              <Waiting loan={l} own={own} />
               <Outcome loan={l} />
             </CardContent>
           </Card>
+          {l.recordedAt && <Steps loan={l} />}
           {l.borrowerDetails && <Borrower loan={l} />}
         </div>
         <div className="grid gap-6">
           <Actions loan={l} own={own} />
-          {l.amount && <Terms loan={l} />}
+          {l.recommended && <Offer loan={l} />}
+          {l.amount &&
+            l.status !== 'recommended' &&
+            l.status !== 'accepted' && <Terms loan={l} />}
           {VERIFIERS.has(user.role) && l.status !== 'submitted' && (
             <Card>
               <CardHeader>
@@ -311,10 +332,17 @@ function Outcome({ loan: l }: { loan: LoanDto }) {
   const lines: string[] = [];
   if (l.decidedAt) {
     lines.push(
-      t(l.status === 'declined' ? 'loans.declinedBy' : 'loans.approvedBy', {
-        name: l.decidedBy?.fullName ?? '',
-        at: fmt.dateTime(l.decidedAt),
-      }),
+      t(
+        l.status === 'declined'
+          ? 'loans.declinedBy'
+          : l.lender.kind === 'wegro'
+            ? 'loans.disbursedBy'
+            : 'loans.approvedBy',
+        {
+          name: l.decidedBy?.fullName ?? '',
+          at: fmt.dateTime(l.decidedAt),
+        },
+      ),
     );
   }
   if (l.closedAt) {
@@ -337,6 +365,120 @@ function Outcome({ loan: l }: { loan: LoanDto }) {
         </p>
       )}
     </div>
+  );
+}
+
+/** Whose step a WeGro application waits for, said to the seller in their own words. */
+function Waiting({ loan: l, own }: { loan: LoanDto; own: boolean }) {
+  const { t } = useTranslation();
+  if (!l.waitingFor) return null;
+  return (
+    <p className="rounded-xl bg-muted p-3 text-sm">
+      {t(
+        own
+          ? (`loans.waitingMine.${l.waitingFor}` as 'loans.waitingMine.crm')
+          : (`loans.waitingFor.${l.waitingFor}` as 'loans.waitingFor.crm'),
+      )}
+    </p>
+  );
+}
+
+/** A WeGro application's steps so far: recorded, terms set, agreed, sent back. */
+function Steps({ loan: l }: { loan: LoanDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const lines = [
+    t('loans.recordedBy', {
+      name: l.recordedBy?.fullName ?? '',
+      at: fmt.dateTime(l.recordedAt!),
+    }),
+    ...(l.sentBackAt
+      ? [
+          t('loans.sentBackBy', {
+            name: l.sentBackBy?.fullName ?? '',
+            at: fmt.dateTime(l.sentBackAt),
+          }),
+        ]
+      : []),
+    ...(l.recommendedAt
+      ? [
+          t('loans.recommendedBy', {
+            name: l.recommendedBy?.fullName ?? '',
+            at: fmt.dateTime(l.recommendedAt),
+          }),
+        ]
+      : []),
+    ...(l.acceptedAt
+      ? [t('loans.acceptedOn', { at: fmt.dateTime(l.acceptedAt) })]
+      : []),
+  ];
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">{t('loans.steps')}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3 text-sm">
+        <ul className="grid gap-1 text-muted-foreground">
+          {lines.map((x) => (
+            <li key={x}>{x}</li>
+          ))}
+        </ul>
+        {l.recordNote && (
+          <p>
+            <span className="text-muted-foreground">
+              {t('loans.recordNote')}:{' '}
+            </span>
+            <span translate="no">{l.recordNote}</span>
+          </p>
+        )}
+        {l.sentBackReason && (
+          <p>
+            <span className="text-muted-foreground">
+              {t('loans.sentBackReason')}:{' '}
+            </span>
+            <span translate="no">{l.sentBackReason}</span>
+          </p>
+        )}
+      </CardContent>
+    </Card>
+  );
+}
+
+/** The terms CRM set, while they wait for the seller or for Accounts. */
+function Offer({ loan: l }: { loan: LoanDto }) {
+  const { t } = useTranslation();
+  const fmt = useFormat();
+  const o = l.recommended!;
+  return (
+    <Card>
+      <CardHeader>
+        <CardTitle className="text-lg">{t('loans.offer')}</CardTitle>
+      </CardHeader>
+      <CardContent className="grid gap-3">
+        <dl className="grid grid-cols-2 gap-3">
+          <Amount
+            label={t('loans.amountOffered')}
+            value={fmt.taka(o.amount)}
+            tone="text-success"
+          />
+          <Amount
+            label={t('loans.rate')}
+            value={t('loans.ratePerYear', {
+              rate: fmt.number(Number(o.ratePercent)),
+            })}
+          />
+          <Amount label={t('loans.dueDate')} value={fmt.date(o.dueOn)} />
+        </dl>
+        <p className="text-sm text-muted-foreground">
+          {o.full
+            ? t('loans.offerFull')
+            : t('loans.offerLess', {
+                amount: fmt.taka(o.amount),
+                asked: fmt.taka(l.amountAsked),
+              })}
+        </p>
+      </CardContent>
+    </Card>
   );
 }
 
@@ -417,9 +559,22 @@ function Terms({ loan: l }: { loan: LoanDto }) {
   );
 }
 
-type Step = 'withdraw' | 'decline' | 'approve' | 'repaid' | 'default';
+type Step =
+  | 'withdraw'
+  | 'decline'
+  | 'approve'
+  | 'repaid'
+  | 'default'
+  | 'record'
+  | 'recommend'
+  | 'accept'
+  | 'disburse'
+  | 'send-back';
 
-/** The next steps: the seller withdraws a waiting application; the lender decides, then closes it. */
+/**
+ * The next steps: the seller withdraws before the money (and accepts lower
+ * terms); a bank decides, then closes it; WeGro's go Operations, CRM, Accounts.
+ */
 function Actions({ loan: l, own }: { loan: LoanDto; own: boolean }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -428,10 +583,19 @@ function Actions({ loan: l, own }: { loan: LoanDto; own: boolean }) {
   const [decline] = useLoansDeclineMutation();
   const [repaid] = useLoansMarkRepaidMutation();
   const [claim] = useLoansClaimDefaultMutation();
+  const [record] = useLoansRecordMutation();
+  const [accept] = useLoansAcceptMutation();
+  const [disburse] = useLoansDisburseMutation();
+  const [sendBack] = useLoansSendBackMutation();
+  const wegro = l.lender.kind === 'wegro';
   const waiting = l.status === 'applied';
   const active = l.status === 'active';
+  const mine = (s: LoanDto['waitingFor']) => l.myStep && l.waitingFor === s;
   const buttons: Array<{ step: Step; label: string; outline?: boolean }> = [
-    ...(own && waiting
+    ...(own && mine('seller')
+      ? [{ step: 'accept' as const, label: t('loans.accept') }]
+      : []),
+    ...(own && WITHDRAWABLE.includes(l.status)
       ? [
           {
             step: 'withdraw' as const,
@@ -440,12 +604,35 @@ function Actions({ loan: l, own }: { loan: LoanDto; own: boolean }) {
           },
         ]
       : []),
-    ...(l.lenderSide && waiting
+    ...(!wegro && l.lenderSide && waiting
       ? [
           { step: 'approve' as const, label: t('loans.approve') },
           {
             step: 'decline' as const,
             label: t('loans.decline'),
+            outline: true,
+          },
+        ]
+      : []),
+    ...(mine('operations')
+      ? [{ step: 'record' as const, label: t('loans.record') }]
+      : []),
+    ...(mine('crm')
+      ? [
+          { step: 'recommend' as const, label: t('loans.recommend') },
+          {
+            step: 'decline' as const,
+            label: t('loans.decline'),
+            outline: true,
+          },
+        ]
+      : []),
+    ...(mine('accounts')
+      ? [
+          { step: 'disburse' as const, label: t('loans.disburse') },
+          {
+            step: 'send-back' as const,
+            label: t('loans.sendBack'),
             outline: true,
           },
         ]
@@ -490,6 +677,72 @@ function Actions({ loan: l, own }: { loan: LoanDto; own: boolean }) {
       </CardContent>
       {step === 'approve' && (
         <ApproveDialog loan={l} onClose={() => setStep(null)} />
+      )}
+      {step === 'recommend' && (
+        <ApproveDialog loan={l} recommend onClose={() => setStep(null)} />
+      )}
+      {step === 'record' && (
+        <StepDialog
+          title={t('loans.recordTitle')}
+          text={t('loans.recordText')}
+          fields={['note']}
+          labels={{ note: t('loans.recordNoteLabel') }}
+          confirm={t('loans.record')}
+          done={t('loans.recordedDone')}
+          onSubmit={(v) =>
+            record({ id: l.id, recordLoanDto: { note: v.note } }).unwrap()
+          }
+          onClose={() => setStep(null)}
+        />
+      )}
+      {step === 'accept' && (
+        <StepDialog
+          title={t('loans.acceptTitle')}
+          text={t('loans.acceptText', {
+            amount: fmt.taka(l.recommended!.amount),
+            rate: fmt.number(Number(l.recommended!.ratePercent)),
+            date: fmt.date(l.recommended!.dueOn),
+          })}
+          confirm={t('loans.accept')}
+          done={t('loans.acceptedDone')}
+          onSubmit={() => accept({ id: l.id }).unwrap()}
+          onClose={() => setStep(null)}
+        />
+      )}
+      {step === 'disburse' && (
+        <StepDialog
+          title={t('loans.disburseTitle')}
+          text={t('loans.disburseText', {
+            amount: fmt.taka(l.recommended!.amount),
+          })}
+          fields={['reference']}
+          confirm={t('loans.disburse')}
+          done={t('loans.disbursedDone')}
+          onSubmit={(v) =>
+            disburse({
+              id: l.id,
+              disburseLoanDto: { paymentReference: v.reference! },
+            }).unwrap()
+          }
+          onClose={() => setStep(null)}
+        />
+      )}
+      {step === 'send-back' && (
+        <StepDialog
+          title={t('loans.sendBackTitle')}
+          text={t('loans.sendBackText')}
+          fields={['reason']}
+          confirm={t('loans.sendBack')}
+          destructive
+          done={t('loans.sentBackDone')}
+          onSubmit={(v) =>
+            sendBack({
+              id: l.id,
+              sendBackLoanDto: { reason: v.reason! },
+            }).unwrap()
+          }
+          onClose={() => setStep(null)}
+        />
       )}
       {step === 'withdraw' && (
         <StepDialog

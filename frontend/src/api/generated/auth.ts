@@ -265,7 +265,9 @@ export type SessionUserDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
@@ -277,6 +279,8 @@ export type SessionUserDto = {
     | 'seller'
     | 'inspector'
     | 'lender'
+    | 'operations'
+    | 'crm'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   /** The language the person chose; null until chosen (English) */
@@ -313,7 +317,9 @@ export type MeResponseDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   /** Further roles of someone who signed up with several */
   extraRoles?: (
     | 'super_admin'
@@ -325,6 +331,8 @@ export type MeResponseDto = {
     | 'seller'
     | 'inspector'
     | 'lender'
+    | 'operations'
+    | 'crm'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   fullName: string;
@@ -383,7 +391,9 @@ export type DemoAccountDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
   fullName: string;
 };
 export type DemoLoginDto = {
@@ -396,7 +406,9 @@ export type DemoLoginDto = {
     | 'buyer'
     | 'seller'
     | 'inspector'
-    | 'lender';
+    | 'lender'
+    | 'operations'
+    | 'crm';
 };
 export type SignUpCodeRequestDto = {
   phone: string;

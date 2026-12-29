@@ -153,6 +153,12 @@ export enum ErrorCode {
   LOAN_DECIDING = 'LOAN_DECIDING',
   /** The due date must be after today */
   LOAN_DUE_DATE_PAST = 'LOAN_DUE_DATE_PAST',
+  /** The amount recommended is more than the seller asked for ({asked}) */
+  LOAN_ABOVE_ASKED = 'LOAN_ABOVE_ASKED',
+  /** WeGro's loans go through Operations, CRM and Accounts */
+  LOAN_WEGRO_STEPS = 'LOAN_WEGRO_STEPS',
+  /** This step of a WeGro loan is {step}'s */
+  LOAN_NOT_YOUR_STEP = 'LOAN_NOT_YOUR_STEP',
   /** This lender is not taking new loan applications */
   LOAN_LENDER_INACTIVE = 'LOAN_LENDER_INACTIVE',
   /** Only the seller who applied can withdraw an application */
@@ -393,16 +399,24 @@ export enum ErrorCode {
   SESSION_ENDED = 'SESSION_ENDED',
   /** Session expired. Please sign in again. */
   SESSION_EXPIRED = 'SESSION_EXPIRED',
+  /** This cost could not be found */
+  SETTLEMENT_COST_NOT_FOUND = 'SETTLEMENT_COST_NOT_FOUND',
   /** This is not a running WeGro loan of this receipt's seller */
   SETTLEMENT_LOAN_NOT_RUNNING = 'SETTLEMENT_LOAN_NOT_RUNNING',
+  /** Nothing is over for the seller from this settlement */
+  SETTLEMENT_NO_PAYOUT = 'SETTLEMENT_NO_PAYOUT',
   /** Give either a loan on the exchange or an outside loan's reference, not both */
   SETTLEMENT_ONE_LOAN = 'SETTLEMENT_ONE_LOAN',
   /** This settlement could not be found */
   SETTLEMENT_NOT_FOUND = 'SETTLEMENT_NOT_FOUND',
+  /** Ask a higher price than the one on the table */
+  SETTLEMENT_PRICE_NOT_HIGHER = 'SETTLEMENT_PRICE_NOT_HIGHER',
   /** Only an issued receipt a seller chose for Loan Settlement can be settled or returned */
   SETTLEMENT_RECEIPT_NOT_READY = 'SETTLEMENT_RECEIPT_NOT_READY',
   /** Someone is settling this receipt already */
   SETTLEMENT_SENDING = 'SETTLEMENT_SENDING',
+  /** This settlement is not waiting for that */
+  SETTLEMENT_WRONG_STEP = 'SETTLEMENT_WRONG_STEP',
   /** Sign in required */
   SIGN_IN_REQUIRED = 'SIGN_IN_REQUIRED',
   /** This site is closed: it takes no new goods or operators */

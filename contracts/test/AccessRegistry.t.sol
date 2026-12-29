@@ -101,11 +101,14 @@ contract AccessRegistryTest is Test {
         assertEq(registry.participantOf(tania), TANIA);
     }
 
-    function test_EightDistinctPlatformRoles() public view {
-        bytes32[8] memory roles = [
+    function test_ElevenDistinctPlatformRoles() public view {
+        bytes32[11] memory roles = [
             registry.ADMIN_ROLE(),
             registry.ACCOUNTS_ROLE(),
             registry.AUDITOR_ROLE(),
+            registry.OPERATIONS_ROLE(),
+            registry.CRM_ROLE(),
+            registry.OUTPUT_ROLE(),
             registry.INSPECTOR_ROLE(),
             registry.LENDER_ROLE(),
             registry.WAREHOUSE_ROLE(),
@@ -120,7 +123,7 @@ contract AccessRegistryTest is Test {
                 assertTrue(roles[i] != roles[j]);
             }
         }
-        assertEq(staff, 5);
+        assertEq(staff, 8);
         assertFalse(registry.isPlatformRole(SUPER));
         assertFalse(registry.isPlatformRole(keccak256("ADMN_ROLE")));
         // WeGro's other roles are not the exchange's.

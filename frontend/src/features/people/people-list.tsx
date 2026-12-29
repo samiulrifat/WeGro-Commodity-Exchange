@@ -44,6 +44,9 @@ const ROLES: ReadonlyArray<NonNullable<PeopleSearch['role']>> = [
   'accounts',
   'auditor',
   'inspector',
+  'operations',
+  'crm',
+  'output',
 ];
 const STATUSES = ['pending', 'verified', 'rejected'] as const;
 

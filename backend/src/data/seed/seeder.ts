@@ -957,7 +957,8 @@ export class Seeder {
       });
     }
     if (stored) {
-      // And a WeGro loan Accounts approved, running for three months.
+      // And a WeGro loan, running for three months: Operations recorded it,
+      // CRM recommended all that was asked, Accounts disbursed it.
       const receiptId = await this.deposit(
         data,
         { ...stored, quantity: 400 },
@@ -971,21 +972,28 @@ export class Seeder {
         amount: '10000',
         termMonths: 3,
       });
-      await loansService.approve(
+      await loansService.record(
+        await this.as(data.people.operations[0]),
+        loan.id,
+        'Receipt and seller checked',
+      );
+      await loansService.recommend(await this.as(data.people.crm[0]), loan.id, {
+        amount: '10000',
+        ratePercent: '9',
+        dueDate: this.day(await this.today(), 90),
+      });
+      await loansService.disburse(
         await this.as(data.people.accounts[0]),
         loan.id,
-        {
-          amount: '10000',
-          ratePercent: '9',
-          dueDate: this.day(await this.today(), 90),
-          paymentReference: `SEED-LOAN-${randomBytes(4).toString('hex').toUpperCase()}`,
-        },
+        `SEED-LOAN-${randomBytes(4).toString('hex').toUpperCase()}`,
       );
     }
     const settling = loans[1][0];
     if (settling) {
-      // Another of theirs already settled: WeGro took the whole units its
-      // loan needed at the opening price; the rest is For Sale again.
+      // Another of theirs already settled: Output offered the opening
+      // price, the seller accepted, Output confirmed. WeGro took the whole
+      // units its loan and commission needed; the rest is For Sale again,
+      // and what the units were worth beyond them waits for Accounts.
       const receiptId = await this.deposit(
         data,
         { ...settling, quantity: 500 },
@@ -994,15 +1002,16 @@ export class Seeder {
         ReceiptPurpose.LOAN_SETTLEMENT,
       );
       const price = OPENING_PRICES[settling.productCode]!;
-      await this.get(SettlementsService).settle(
-        await this.as(data.people.accounts[0]),
-        {
-          receiptId,
-          loanReference: `SEED-WG-${randomBytes(4).toString('hex').toUpperCase()}`,
-          amountOwed: poishaToTaka(takaToPoisha(price) * 350n),
-          pricePerKg: price,
-        },
-      );
+      const settlements = this.get(SettlementsService);
+      const output = await this.as(data.people.output[0]);
+      const offered = await settlements.offer(output, {
+        receiptId,
+        loanReference: `SEED-WG-${randomBytes(4).toString('hex').toUpperCase()}`,
+        amountOwed: poishaToTaka(takaToPoisha(price) * 350n),
+        pricePerKg: price,
+      });
+      await settlements.accept(await this.as(settling.sellerId), offered.id);
+      await settlements.confirm(output, offered.id);
     }
     if (open) {
       const today = await this.today();

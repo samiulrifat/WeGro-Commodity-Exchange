@@ -69,6 +69,8 @@ export interface StepValues {
   amount?: string;
   reference?: string;
   reason?: string;
+  /** Optional, unlike the reason. */
+  note?: string;
 }
 
 /**
@@ -95,8 +97,8 @@ export function StepDialog({
   initial?: StepValues;
   /** The most the amount may be, in taka. */
   maxAmount?: string;
-  /** What the amount and the reason are called here, if not that. */
-  labels?: { amount?: string; reason?: string };
+  /** What the amount, the reason and the note are called here, if not that. */
+  labels?: { amount?: string; reason?: string; note?: string };
   confirm: string;
   destructive?: boolean;
   /** Said once it is done. */
@@ -134,6 +136,8 @@ export function StepDialog({
         ...(asks('amount') && { amount: typed! }),
         ...(asks('reference') && { reference: values.reference!.trim() }),
         ...(asks('reason') && { reason: values.reason!.trim() }),
+        ...(asks('note') &&
+          values.note?.trim() && { note: values.note.trim() }),
       });
       toast.success(done);
       onClose();
@@ -210,6 +214,20 @@ export function StepDialog({
                   {t('people.actions.reasonShort', { min: 3 })}
                 </FieldError>
               )}
+            </Field>
+          )}
+          {asks('note') && (
+            <Field>
+              <FieldLabel htmlFor="step-note">
+                {labels.note ?? t('step.note')}
+              </FieldLabel>
+              <Textarea
+                id="step-note"
+                rows={3}
+                maxLength={500}
+                value={values.note ?? ''}
+                onChange={(e) => set({ note: e.target.value })}
+              />
             </Field>
           )}
           <FormError error={error} />

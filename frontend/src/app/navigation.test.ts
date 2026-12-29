@@ -52,10 +52,19 @@ describe('navigation', () => {
       buyer: '/dashboard',
       seller: '/dashboard',
       lender: '/dashboard',
+      operations: '/dashboard',
+      crm: '/dashboard',
     });
     for (const role of Object.keys(NAV) as Role[]) {
       expect(hasOfficeDashboard(role)).toBe(
-        ['super_admin', 'admin', 'accounts', 'auditor'].includes(role),
+        [
+          'super_admin',
+          'admin',
+          'accounts',
+          'auditor',
+          'operations',
+          'crm',
+        ].includes(role),
       );
     }
   });
@@ -131,6 +140,9 @@ describe('navigation', () => {
       'bankCrop',
       'myBank',
     ]);
+    // Operations and CRM: their queues and WeGro's loan applications.
+    expect(labels('operations')).toEqual(['dashboard', 'loans']);
+    expect(labels('crm')).toEqual(['dashboard', 'loans']);
     // Loans: a seller's own; every one for the office; never a buyer's.
     for (const role of [
       'super_admin',

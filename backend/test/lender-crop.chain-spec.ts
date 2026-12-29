@@ -167,20 +167,27 @@ describe('A lender’s own crop (node + database)', () => {
   });
 
   it('lets the office sell and collect WeGro’s crop: no commission, no payout', async () => {
-    // Accounts settles a WeGro loan with 400 kg of the seller's crop.
+    // A WeGro loan settled with 400 kg of the seller's crop: offered and
+    // confirmed for Output (by the super admin), accepted by the seller.
     const settled = await m.receipt({
       quantity: 1000,
       purpose: 'loan_settlement',
     });
-    const taken = (
-      await as(t.accounts)
-        .post('/loan-settlements', {
+    const offered = (
+      await as(t.super_admin)
+        .post('/loan-settlements/offer', {
           receiptId: settled,
           loanReference: ref('WG-LN'),
-          amountOwed: '12000',
+          amountOwed: '11880',
           pricePerKg: '30',
         })
         .expect(201)
+    ).body.data.id as string;
+    await as(t.seller).post(`/loan-settlements/${offered}/accept`).expect(200);
+    const taken = (
+      await as(t.super_admin)
+        .post(`/loan-settlements/${offered}/confirm`)
+        .expect(200)
     ).body.data.takenReceiptId as string;
 
     // In WeGro's section for the office, For Sale; nobody else's.
