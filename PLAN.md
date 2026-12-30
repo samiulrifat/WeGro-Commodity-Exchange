@@ -16,15 +16,16 @@ This folder started on 2026-11-26 as a copy of WeGro's crop-financing platform (
 | **Buyer** | Posts bids, pays WeGro for each trade and uploads the proof, and then holds the receipt: they resell it or collect the crop. Signs up themselves. One account can be both buyer and seller. |
 | **Quality inspector** | Works at one or more warehouses. Checks the crop before it is taken in: weighs it, records a reading for each quality limit, and issues a QC (quality certificate) on the ledger. Re-checks stored crop. |
 | **Warehouse operator** | Works at one approved warehouse. Takes crop in against the seller's QC, placing it in lots, and issues the receipt. Hands crop over at collection. |
-| **Accounts** | Checks buyers' payment proofs against the bank statement, records refunds, and pays sellers their Final Payable. Acts for WeGro as a lender: disburses WeGro's loans once their terms are agreed (or sends them back to CRM), marks them repaid, and settles WeGro loans with crop. |
+| **Accounts** | Checks buyers' payment proofs against the bank statement, records refunds, and pays sellers their Final Payable. Acts for WeGro as a lender: disburses WeGro's loans once their terms are agreed (or sends them back to CRM), marks them repaid, and pays sellers what their crop was worth beyond the loan it settled (Settlement Payouts). |
 | **Operations** | WeGro office staff. Records each new application for a WeGro loan and sends it to CRM. Sees only WeGro's loans. |
 | **CRM** | WeGro office staff. Sets the terms of each WeGro loan application Operations recorded (the amount, up to what was asked; the yearly rate; the due date), or declines it. Sees only WeGro's loans. |
+| **Output** | WeGro office staff. Settles WeGro loans with crop: offers the seller terms for their Loan Settlement receipt, answers a higher price they ask, confirms what both agreed, or returns a receipt to a seller who owes WeGro nothing. Opens those receipts, WeGro's loans and the market's prices. |
 | **Lender** | A partner bank's staff, each at one bank. They decide their bank's loan applications, mark loans repaid, and claim crop on default. |
 | **Admin** | Defines the standard products, approves warehouses and assigns their staff, sets price limits, handles disputes. |
 | **Auditor** | Reads everything, checks records against the ledger, receives market surveillance alerts. |
 | **Super admin** | Creates staff, registers partner banks, sets the commission rate, and holds every office power. Never acts as a buyer, seller or operator. |
 
-WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer) have no job here and were removed on 2026-11-30 (TODO item 12). Operations came back on 2026-12-29 with a new job, with CRM, for WeGro's loans (TODO item 56); both are registered by the super admin, who holds their powers. Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
+WeGro's other roles (investor, farmer as a project owner, field officer, supplier, insurer) have no job here and were removed on 2026-11-30 (TODO item 12). Operations came back on 2026-12-29 with a new job, with CRM, for WeGro's loans (TODO item 56), and Output followed for loans settled with crop (TODO item 57); all three are registered by the super admin, who holds their powers. Whether trading goes through registered trading members instead of directly waits on section 6, question 2.
 
 ---
 
@@ -61,7 +62,7 @@ The receipt is now the crop. The warehouse cannot release that crop to anyone bu
 A new receipt is **Not Chosen**: it cannot be sold or collected until its seller picks one of three purposes, on the ledger:
 - **For Sale**: it can be sold on the exchange (2.4) or collected (2.7). Crop bought on the exchange starts For Sale.
 - **New Loan**: the seller borrows against it from WeGro or a partner bank (2.9).
-- **Loan Settlement**: the seller owes WeGro a loan (one running on the exchange, or one made outside it), and Accounts settles it with this crop (2.10).
+- **Loan Settlement**: the seller owes WeGro a loan (one running on the exchange, or one made outside it), and WeGro's Output team agrees with the seller a price for this crop to settle it (2.10).
 
 When crop is put up For Sale, the receipt shows its **Expected Payable**: kilograms × the product's 7-day average price of paid trades, weighted by kilograms. If there were none, it uses the last close, then the reference price. It is shown with the commission off too. For Sale crop can move to a loan purpose when nothing of it is held for orders or collection. New Loan crop goes back to For Sale once no loan is open.
 
@@ -109,7 +110,9 @@ WeGro is lender #1 on the ledger from the start; its office acts for it (Operati
 
 ### 2.10 A WeGro loan settled with crop
 
-On a Loan Settlement receipt, Accounts picks the loan: one of the seller's running WeGro loans on the exchange, or, by its reference (kept only as a fingerprint), one made outside it. Then the amount owed (for a loan on the exchange, filled in with what is owed today: the amount lent with simple interest, or what an earlier settlement left owed; Accounts may change it) and a price per kg; the market's last price is shown as a guide. WeGro takes the whole units of the receipt the loan needs at that price, rounded up, as a receipt of its own. The rest stays the seller's, For Sale. Crop worth less than the loan is all taken, and what is still owed is recorded. A loan on the exchange that the crop covers is repaid, and the receipt held for it is For Sale again; one it doesn't cover keeps running for the rest, its receipt still held (added 2026-12-17, TODO item 53). A seller who owes WeGro nothing gets the receipt back, Not Chosen, with the reason. The seller doesn't confirm: choosing Loan Settlement is their consent, and they are told what was done.
+On a Loan Settlement receipt, **Output offers terms**: the loan (one of the seller's running WeGro loans on the exchange, or, by its reference, kept only as a fingerprint, one made outside it), the amount owed (for a loan on the exchange, filled in with what is owed today: the amount lent with simple interest, or what an earlier settlement left owed; Output may change it) and a price per kg, filled in with the market's last price and changeable. The seller sees the whole offer: what WeGro would take, its commission and what is over. They **accept**, **turn it down** (the receipt goes back to them, Not Chosen, and the loan keeps running) or **ask a higher price**; Output accepts that price or answers with new terms, back and forth, every offer and answer kept on the settlement's page. Once both agree, **Output confirms**, and only then is anything taken, on the ledger (changed 2026-12-29, TODO item 57).
+
+A settlement is a kind of trade, so **WeGro's commission** comes off at the trades' rate (1%), on what WeGro takes, before the loan is paid. WeGro takes the whole units of the receipt whose worth, less the commission, covers what is owed, rounded up, as a receipt of its own; the rest stays the seller's, For Sale. Crop worth less than the loan and commission is all taken, and what is still owed is recorded. A loan on the exchange that the crop covers is repaid, and the receipt held for it is For Sale again; one it doesn't cover keeps running for the rest, its receipt still held (added 2026-12-17, TODO item 53). What rounding up to whole units leaves over goes to **Accounts**, who pay it to the seller from **Settlement Payouts**, a page of its own apart from trades' payouts: into the seller's verified bank account, less any Other Costs, with the payment reference kept as a fingerprint. A seller who owes WeGro nothing gets the receipt back from Output, Not Chosen, with the reason.
 
 **A lender's own crop.** Crop a lender takes (WeGro's in a loan settlement, a bank's on a default) becomes a receipt the lender holds, For Sale, in its own section: **WeGro's Receipts** for the office, **Our Bank's Receipts** for a bank's staff, listing only what that lender holds. Admins and the super admin act for WeGro and auditors look; a bank's own Lender staff act for their bank. Acting means what a seller does with their receipt: sell it on the exchange (the order is the lender's, and buyers still see only the exchange) or collect it from the warehouse, always by someone named, whose code goes to them by SMS. WeGro selling its own crop takes no seller commission and pays nobody out: the money is already WeGro's once Accounts accepts the buyer's payment. A bank selling is paid like a seller, the 1% commission taken, into the bank's account, entered on the bank's page and verified by another admin (added 2026-12-23, TODO item 55).
 
@@ -159,7 +162,7 @@ Carried over from WeGro and kept working throughout:
 
 | Area | What happens to it |
 |---|---|
-| Sign-in, people, roles, keys, consent, revoking access | Kept, with the exchange's eleven roles. |
+| Sign-in, people, roles, keys, consent, revoking access | Kept, with the exchange's twelve roles. |
 | Audit, notifications, dashboard, jobs, system status | Kept, with the project parts cut out. |
 | Catalog | Kept, extended with lot size, tick, quality limits, approved warehouses and price limits. Inputs, farm-update types and weather events go. |
 | Warehouses and receipts | Kept, but crop is checked (a QC) before it is taken in, receipts are issued to whoever deposits (not a project's farmer), carry the seller's chosen purpose, can be traded again after a sale, can be pledged for a loan, and are released only against the collection code. Buy-back by WeGro goes. |
@@ -214,7 +217,7 @@ All ten steps are done (the first nine by 2026-12-09, the corrections by 2026-12
 7. **The public price page.**
 8. **Surveillance alerts.**
 9. **Sample data, load test and Bengali review** of the whole platform.
-10. **The reviewers' corrections** (TODO items 43–53): quality checks before intake, the seller's choice, cash balances removed, trades waiting for payment, buyer payment proofs, commission and seller payouts, lenders, new loans, loan settlement, the wrap-up, and settlements paying loans on the exchange.
+10. **The reviewers' corrections** (TODO items 43–53): quality checks before intake, the seller's choice, cash balances removed, trades waiting for payment, buyer payment proofs, commission and seller payouts, lenders, new loans, loan settlement, the wrap-up, and settlements paying loans on the exchange. Since then: each receipt's own unit size, lenders' own crop, WeGro's loans through Operations and CRM, and loan settlements agreed through Output.
 
 ---
 

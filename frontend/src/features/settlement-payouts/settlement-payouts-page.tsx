@@ -70,9 +70,7 @@ export function SettlementPayoutsPage({ search }: { search: ListSearch }) {
         <EmptyState
           icon={HandCoins}
           title={
-            search.q
-              ? t('payouts.noMatch')
-              : t(`settlementPayouts.none.${tab}`)
+            search.q ? t('payouts.noMatch') : t(`settlementPayouts.none.${tab}`)
           }
         />
       ) : (

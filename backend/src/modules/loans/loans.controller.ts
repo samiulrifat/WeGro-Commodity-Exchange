@@ -43,6 +43,7 @@ const SEES = [
   Role.AUDITOR,
   Role.OPERATIONS,
   Role.CRM,
+  Role.OUTPUT,
   Role.LENDER,
   Role.SELLER,
 ] as const;

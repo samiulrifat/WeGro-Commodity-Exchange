@@ -11,12 +11,14 @@ import {
 } from './support';
 
 /**
- * The demo seller's tonne is set aside to settle a WeGro loan. Accounts
- * settles it from the receipt: 10,000 taka owed at 30 a kg takes 400 kg,
- * and the seller's 600 kg is For Sale again. Another of their receipts goes
- * back to them, owing WeGro nothing.
+ * The demo seller's tonne is set aside to settle a WeGro loan. Output
+ * offers 30 a kg for 10,000 taka owed; the seller asks 32, which Output
+ * accepts and confirms: WeGro takes 400 kg worth 12,800, its 1% commission
+ * is 128, and the 2,672 over is for Accounts to pay, in Settlement Payouts.
+ * The seller's 600 kg is For Sale again. Another of their receipts goes back
+ * to them, owing WeGro nothing.
  */
-test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt', async ({
+test('Output and the seller agree a price, Output settles the loan with crop, and a receipt goes back', async ({
   page,
   errors,
 }) => {
@@ -24,26 +26,26 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
   const settling = await demoSellerLoanReceipt(page, 'loan_settlement', 1000);
   const returning = await demoSellerLoanReceipt(page, 'loan_settlement', 200);
 
-  // The seller sees what waits for Accounts.
+  // The seller sees what waits for Output.
   await signInAs(page, 'seller');
   await go(page, `/warehouse/receipts/${settling}`);
   await expect(
     page.getByText(
-      'This crop is to settle your WeGro loan: Accounts takes what the loan needs, and the rest is For Sale again.',
+      'This crop is to settle your WeGro loan: Output will offer a price for it.',
     ),
   ).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Settle Loan' })).toBeHidden();
+  await expect(page.getByRole('button', { name: 'Offer Terms' })).toBeHidden();
 
-  // Accounts finds it under Loans > Loan Settlements and settles it.
+  // Output finds it under Loans > Loan Settlements and offers terms.
   await signOut(page);
-  await signInAs(page, 'accounts');
+  await signInAs(page, 'output');
   await go(page, '/loans/settlements');
   await expect(
     page.getByRole('heading', { name: 'Loan Settlements' }),
   ).toBeVisible();
   await go(page, `/warehouse/receipts/${settling}`);
-  await page.getByRole('button', { name: 'Settle Loan' }).click();
-  const dialog = page.getByRole('dialog');
+  await page.getByRole('button', { name: 'Offer Terms' }).click();
+  let dialog = page.getByRole('dialog');
   // A loan made outside the exchange, when the seller has some running here.
   const outside = dialog.getByRole('radio', {
     name: 'A Loan Made Outside the Exchange',
@@ -56,16 +58,51 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
     dialog.getByText(/^WeGro takes 400 kg, worth ৳\s?12,000\.$/),
   ).toBeVisible();
   await expect(
+    dialog.getByText(/^WeGro’s commission of 1\.00%: ৳\s?120\.$/),
+  ).toBeVisible();
+  await expect(
     dialog.getByText('600 kg stays the seller’s, For Sale.'),
   ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Settle Loan' }).click();
+  await dialog.getByRole('button', { name: 'Send to the Seller' }).click();
+  await expect(page.getByText('Terms sent to the seller.')).toBeVisible();
+
+  // The seller asks more.
+  await signOut(page);
+  await signInAs(page, 'seller');
+  await go(page, `/warehouse/receipts/${settling}`);
+  await expect(page.getByText(/^WeGro offers these terms\./)).toBeVisible();
+  await page.getByRole('button', { name: 'Ask a Higher Price' }).click();
+  dialog = page.getByRole('dialog');
+  await dialog.getByLabel('Price You Ask a Kilogram').fill('32');
+  await dialog.getByRole('button', { name: 'Ask a Higher Price' }).click();
+  await expect(page.getByText('Your price was sent to WeGro.')).toBeVisible();
+
+  // Output accepts the seller's price and confirms.
+  await signOut(page);
+  await signInAs(page, 'output');
+  await go(page, '/loans/settlements?tab=open');
+  await go(page, `/warehouse/receipts/${settling}`);
+  await expect(page.getByText(/^The seller asked ৳\s?32 a kg$/)).toBeVisible();
+  await page.getByRole('button', { name: 'Accept Their Price' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Accept Their Price' })
+    .click();
+  await expect(page.getByText('Agreed.', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Confirm Settlement' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Confirm Settlement' })
+    .click();
   await expect(page.getByText('Loan settled.')).toBeVisible();
 
-  // Listed as settled, newest first; its page shows what WeGro took.
-  await go(page, '/loans/settlements?tab=settled');
-  await page.locator('article').first().getByRole('link').first().click();
+  // Its page shows what WeGro took, and what is over for Accounts to pay.
+  await page.getByRole('link', { name: /^WeGro takes 400 kg/ }).click();
   await page.waitForURL(/\/loans\/settlements\/[0-9a-f-]{36}$/);
   await expect(page.getByText('Taken by WeGro')).toBeVisible();
+  await expect(
+    page.getByText(/^Over for the seller: ৳\s?2,672, for Accounts to pay\.$/),
+  ).toBeVisible();
 
   // The other receipt goes back to the seller, with the reason.
   await go(page, `/warehouse/receipts/${returning}`);
@@ -79,6 +116,15 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
     .getByRole('button', { name: 'Return to Seller' })
     .click();
   await expect(page.getByText('Receipt returned to the seller.')).toBeVisible();
+
+  // Accounts pays what is over from Settlement Payouts, apart from trades'.
+  await signOut(page);
+  await signInAs(page, 'accounts');
+  await go(page, '/payments/settlement-payouts');
+  await expect(
+    page.getByRole('heading', { name: 'Settlement Payouts' }),
+  ).toBeVisible();
+  await expect(page.locator('article').first()).toBeVisible();
 
   // The seller's 600 kg is For Sale; the returned one waits for their choice.
   await signOut(page);
@@ -98,10 +144,11 @@ test('Accounts settles a seller’s WeGro loan with crop, and returns a receipt'
 
 /**
  * The demo seller has a running WeGro loan on the exchange against 200 kg.
- * Accounts settles it with the crop of another receipt, picking that loan:
- * covered, the loan is repaid and the 200 kg is For Sale again.
+ * Output offers terms for it with the crop of another receipt, picking that
+ * loan; the seller accepts and Output confirms: covered, the loan is repaid
+ * and the 200 kg is For Sale again.
  */
-test('Accounts pays off a seller’s running WeGro loan with crop: the loan is repaid', async ({
+test('Output pays off a seller’s running WeGro loan with crop: the loan is repaid', async ({
   page,
   errors,
 }) => {
@@ -109,9 +156,9 @@ test('Accounts pays off a seller’s running WeGro loan with crop: the loan is r
   const { loanId, receipt: pledged } = await demoSellerWeGroLoan(page, '7700');
   const settling = await demoSellerLoanReceipt(page, 'loan_settlement', 1000);
 
-  await signInAs(page, 'accounts');
+  await signInAs(page, 'output');
   await go(page, `/warehouse/receipts/${settling}`);
-  await page.getByRole('button', { name: 'Settle Loan' }).click();
+  await page.getByRole('button', { name: 'Offer Terms' }).click();
   const dialog = page.getByRole('dialog');
   await expect(dialog.getByText('Which Loan')).toBeVisible();
   await dialog
@@ -125,10 +172,30 @@ test('Accounts pays off a seller’s running WeGro loan with crop: the loan is r
   await expect(
     dialog.getByText('The loan is repaid, and its 200 kg is For Sale again.'),
   ).toBeVisible();
-  await dialog.getByRole('button', { name: 'Settle Loan' }).click();
-  await expect(page.getByText('Loan settled.')).toBeVisible();
+  await dialog.getByRole('button', { name: 'Send to the Seller' }).click();
+  await expect(page.getByText('Terms sent to the seller.')).toBeVisible();
 
-  // The receipt's card links to the loan, now repaid.
+  // The seller accepts.
+  await signOut(page);
+  await signInAs(page, 'seller');
+  await go(page, `/warehouse/receipts/${settling}`);
+  await page.getByRole('button', { name: 'Accept Terms' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Accept Terms' })
+    .click();
+  await expect(page.getByText('Agreed.', { exact: true })).toBeVisible();
+
+  // Output confirms; the receipt's card links to the loan, now repaid.
+  await signOut(page);
+  await signInAs(page, 'output');
+  await go(page, `/warehouse/receipts/${settling}`);
+  await page.getByRole('button', { name: 'Confirm Settlement' }).click();
+  await page
+    .getByRole('dialog')
+    .getByRole('button', { name: 'Confirm Settlement' })
+    .click();
+  await expect(page.getByText('Loan settled.')).toBeVisible();
   await page.getByRole('link', { name: 'Open the Loan It Paid' }).click();
   await page.waitForURL(new RegExp(`/loans/${loanId}$`));
   await expect(page.getByText('Repaid').first()).toBeVisible();

@@ -244,7 +244,8 @@ export type ParticipantsListApiArg = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   status?: 'pending' | 'verified' | 'rejected';
   chainState?: 'submitted' | 'confirmed';
   district?: District;
@@ -455,7 +456,8 @@ export type ParticipantDetailDto = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -469,6 +471,7 @@ export type ParticipantDetailDto = {
     | 'lender'
     | 'operations'
     | 'crm'
+    | 'output'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -585,7 +588,8 @@ export type RegisterParticipantDto = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   fullName: string;
   phone: string;
   /** 10-digit smart card NID, or the old 13- or 17-digit NID */
@@ -612,7 +616,8 @@ export type ParticipantSummaryDto = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   /** Further roles of someone who signed up with several */
   extraRoles: (
     | 'super_admin'
@@ -626,6 +631,7 @@ export type ParticipantSummaryDto = {
     | 'lender'
     | 'operations'
     | 'crm'
+    | 'output'
   )[];
   status: 'pending' | 'verified' | 'rejected';
   chainState: 'submitted' | 'confirmed' | 'operator';
@@ -701,6 +707,7 @@ export type LedgerParticipantDto = {
         | 'lender'
         | 'operations'
         | 'crm'
+        | 'output'
       )
     | null;
   extraRoles: (
@@ -715,6 +722,7 @@ export type LedgerParticipantDto = {
     | 'lender'
     | 'operations'
     | 'crm'
+    | 'output'
   )[];
   account?: string | null;
   detailsHash?: string | null;
@@ -794,7 +802,8 @@ export type DetailChangeSummaryDto = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */
@@ -816,7 +825,8 @@ export type DetailChangeReviewDto = {
     | 'inspector'
     | 'lender'
     | 'operations'
-    | 'crm';
+    | 'crm'
+    | 'output';
   status: DetailChangeStatus;
   changedFields: DetailField[];
   /** The ID check on the requested details */

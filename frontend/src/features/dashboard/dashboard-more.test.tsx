@@ -86,6 +86,22 @@ describe('waiting items in words', () => {
     expect(say('my-loans.due', { amount: '10000.00', lender: 'WeGro' })).toBe(
       '৳ 10,000 from WeGro',
     );
+    // Crop being agreed for a loan: its price a kg.
+    expect(
+      say('settlements.to-answer', {
+        quantity: 1000,
+        product: 'Maize, Bogura',
+        amount: '32.00',
+      }),
+    ).toBe('1,000 kg of Maize, Bogura at ৳ 32 a kg');
+    // What is over from a settlement, worded as a trade's payout.
+    expect(
+      say('settlement-payouts.to-pay', {
+        quantity: 400,
+        product: 'Maize, Bogura',
+        amount: '1880.00',
+      }),
+    ).toBe('400 kg of Maize, Bogura for ৳ 1,880');
   });
 
   it('uses Bengali words and digits', async () => {
@@ -204,12 +220,26 @@ describe('where a waiting item opens', () => {
     expect(itemPath('loans.to-record', item())).toBe('/loans/x1');
     expect(itemPath('my-loans.due', item())).toBe('/loans/x1');
     expect(QUEUE_LIST['loans.to-record']).toEqual({ to: '/loans' });
-    // A receipt to settle is settled on its own page.
-    expect(itemPath('settlements.to-settle', item())).toBe(
-      '/warehouse/receipts/x1',
-    );
-    expect(QUEUE_LIST['settlements.to-settle']).toEqual({
+    // A settlement is agreed and confirmed on the receipt's own page.
+    for (const key of [
+      'settlements.to-offer',
+      'settlements.to-answer',
+      'settlements.to-confirm',
+    ] as const)
+      expect(itemPath(key, item())).toBe('/warehouse/receipts/x1');
+    expect(QUEUE_LIST['settlements.to-offer']).toEqual({
       to: '/loans/settlements',
+    });
+    expect(QUEUE_LIST['settlements.to-confirm']).toEqual({
+      to: '/loans/settlements',
+      search: { tab: 'open' },
+    });
+    // What is over for a seller is paid from Settlement Payouts.
+    expect(itemPath('settlement-payouts.to-pay', item())).toBe(
+      '/payments/settlement-payouts',
+    );
+    expect(QUEUE_LIST['settlement-payouts.to-pay']).toEqual({
+      to: '/payments/settlement-payouts',
     });
     expect(QUEUE_LIST['my-loans.due']).toEqual({
       to: '/loans',

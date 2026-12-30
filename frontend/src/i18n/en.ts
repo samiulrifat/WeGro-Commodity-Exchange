@@ -240,8 +240,7 @@ export const en = {
         'Someone is settling this receipt already: refresh to see it.',
       SETTLEMENT_WRONG_STEP:
         'This settlement has moved on: refresh to see where it stands.',
-      SETTLEMENT_PRICE_NOT_HIGHER:
-        'Ask a price higher than the one offered.',
+      SETTLEMENT_PRICE_NOT_HIGHER: 'Ask a price higher than the one offered.',
       SETTLEMENT_NO_PAYOUT:
         'Nothing is over from this settlement to pay the seller.',
       SETTLEMENT_COST_NOT_FOUND: 'This cost could not be found.',

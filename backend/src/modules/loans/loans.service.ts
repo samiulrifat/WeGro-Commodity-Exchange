@@ -84,8 +84,15 @@ const SEES_ALL: ReadonlySet<Role> = new Set([
   Role.ACCOUNTS,
   Role.AUDITOR,
 ]);
-/** Office staff who take a WeGro loan's first steps: they see WeGro's loans. */
-const WEGRO_STEPS: ReadonlySet<Role> = new Set([Role.OPERATIONS, Role.CRM]);
+/**
+ * Office staff who see WeGro's loans: Operations and CRM take their first
+ * steps; Output settles them with crop.
+ */
+const WEGRO_STEPS: ReadonlySet<Role> = new Set([
+  Role.OPERATIONS,
+  Role.CRM,
+  Role.OUTPUT,
+]);
 /** Office people who see borrowers' details and payment references; not auditors. */
 const SEES_DETAILS: ReadonlySet<Role> = new Set([
   Role.SUPER_ADMIN,

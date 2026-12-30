@@ -78,7 +78,12 @@ async function show(
   answer: (s: Sent) => Reply | undefined,
 ) {
   await signedInAs(role);
-  const sent = fakeServer(answer);
+  // A receipt page also asks for its settlements: none here.
+  const sent = fakeServer((s) =>
+    s.url.pathname.startsWith('/api/loan-settlements/receipt/')
+      ? { body: { data: { settlements: [] } } }
+      : answer(s),
+  );
   const view = await renderPage(ui, path);
   return { sent, ...view };
 }

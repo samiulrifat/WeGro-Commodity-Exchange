@@ -15,7 +15,8 @@ export type Role =
   | 'inspector'
   | 'lender'
   | 'operations'
-  | 'crm';
+  | 'crm'
+  | 'output';
 
 /** How each demo account's button reads (its role, in English). */
 const ROLE_NAMES: Record<Role, string> = {
@@ -30,6 +31,7 @@ const ROLE_NAMES: Record<Role, string> = {
   lender: 'Lender',
   operations: 'Operations',
   crm: 'CRM',
+  output: 'Output',
 };
 
 /**
@@ -411,25 +413,32 @@ export async function demoSellerWeGroLoan(
 
 /** A Bangladesh calendar day, `offset` days from today, as YYYY-MM-DD. */
 /**
- * WeGro's own crop, through the API: Accounts settles an outside WeGro
- * loan of the demo seller's with `owed` taka of a fresh tonne at ৳30 a kg.
- * Gives the receipt WeGro took.
+ * WeGro's own crop, through the API: Output offers terms for an outside
+ * WeGro loan of the demo seller's with `owed` taka of a fresh tonne at ৳30
+ * a kg, the seller accepts and Output confirms: 5,900 taka with the 1%
+ * commission takes 200 kg. Gives the receipt WeGro took.
  */
 export async function demoWeGroCrop(
   page: Page,
-  owed = '6000',
+  owed = '5900',
 ): Promise<string> {
   const { receipt } = await demoSellerReceipt(page, 1000, 'loan_settlement');
-  const accounts = await apiAs(page, 'accounts');
-  const settled = await accounts<{ takenReceiptId: string }>(
+  const output = await apiAs(page, 'output');
+  const offered = await output<{ id: string }>(
     'POST',
-    '/loan-settlements',
+    '/loan-settlements/offer',
     {
       receiptId: receipt,
       loanReference: `WG-LN-${RUN}-${receipt.slice(2, 8)}`,
       amountOwed: owed,
       pricePerKg: '30',
     },
+  );
+  const seller = await apiAs(page, 'seller');
+  await seller('POST', `/loan-settlements/${offered.id}/accept`);
+  const settled = await output<{ takenReceiptId: string }>(
+    'POST',
+    `/loan-settlements/${offered.id}/confirm`,
   );
   await page.context().clearCookies();
   return settled.takenReceiptId;

@@ -32,6 +32,7 @@ import { Route as AppLoansLoanIdRouteImport } from './routes/_app/loans/$loanId'
 import { Route as AppPaymentsAccountsRouteImport } from './routes/_app/payments/accounts'
 import { Route as AppPaymentsBuyerPaymentsRouteImport } from './routes/_app/payments/buyer-payments'
 import { Route as AppPaymentsSellerPayoutsRouteImport } from './routes/_app/payments/seller-payouts'
+import { Route as AppPaymentsSettlementPayoutsRouteImport } from './routes/_app/payments/settlement-payouts'
 import { Route as AppPeopleIndexRouteImport } from './routes/_app/people/index'
 import { Route as AppPeoplePersonIdRouteImport } from './routes/_app/people/$personId'
 import { Route as AppPeopleBankDetailsRouteImport } from './routes/_app/people/bank-details'
@@ -188,6 +189,12 @@ const AppPaymentsSellerPayoutsRoute =
   AppPaymentsSellerPayoutsRouteImport.update({
     id: '/payments/seller-payouts',
     path: '/payments/seller-payouts',
+    getParentRoute: () => AppRoute,
+  } as any)
+const AppPaymentsSettlementPayoutsRoute =
+  AppPaymentsSettlementPayoutsRouteImport.update({
+    id: '/payments/settlement-payouts',
+    path: '/payments/settlement-payouts',
     getParentRoute: () => AppRoute,
   } as any)
 const AppPeopleIndexRoute = AppPeopleIndexRouteImport.update({
@@ -426,6 +433,7 @@ export interface FileRoutesByFullPath {
   '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
+  '/payments/settlement-payouts': typeof AppPaymentsSettlementPayoutsRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -491,6 +499,7 @@ export interface FileRoutesByTo {
   '/payments/accounts': typeof AppPaymentsAccountsRoute
   '/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
+  '/payments/settlement-payouts': typeof AppPaymentsSettlementPayoutsRoute
   '/people/$personId': typeof AppPeoplePersonIdRoute
   '/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/people/new': typeof AppPeopleNewRoute
@@ -558,6 +567,7 @@ export interface FileRoutesById {
   '/_app/payments/accounts': typeof AppPaymentsAccountsRoute
   '/_app/payments/buyer-payments': typeof AppPaymentsBuyerPaymentsRoute
   '/_app/payments/seller-payouts': typeof AppPaymentsSellerPayoutsRoute
+  '/_app/payments/settlement-payouts': typeof AppPaymentsSettlementPayoutsRoute
   '/_app/people/$personId': typeof AppPeoplePersonIdRoute
   '/_app/people/bank-details': typeof AppPeopleBankDetailsRoute
   '/_app/people/new': typeof AppPeopleNewRoute
@@ -625,6 +635,7 @@ export interface FileRouteTypes {
     | '/payments/accounts'
     | '/payments/buyer-payments'
     | '/payments/seller-payouts'
+    | '/payments/settlement-payouts'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -690,6 +701,7 @@ export interface FileRouteTypes {
     | '/payments/accounts'
     | '/payments/buyer-payments'
     | '/payments/seller-payouts'
+    | '/payments/settlement-payouts'
     | '/people/$personId'
     | '/people/bank-details'
     | '/people/new'
@@ -756,6 +768,7 @@ export interface FileRouteTypes {
     | '/_app/payments/accounts'
     | '/_app/payments/buyer-payments'
     | '/_app/payments/seller-payouts'
+    | '/_app/payments/settlement-payouts'
     | '/_app/people/$personId'
     | '/_app/people/bank-details'
     | '/_app/people/new'
@@ -977,6 +990,13 @@ declare module '@tanstack/react-router' {
       path: '/payments/seller-payouts'
       fullPath: '/payments/seller-payouts'
       preLoaderRoute: typeof AppPaymentsSellerPayoutsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/payments/settlement-payouts': {
+      id: '/_app/payments/settlement-payouts'
+      path: '/payments/settlement-payouts'
+      fullPath: '/payments/settlement-payouts'
+      preLoaderRoute: typeof AppPaymentsSettlementPayoutsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/people/': {
@@ -1280,6 +1300,7 @@ interface AppRouteChildren {
   AppPaymentsAccountsRoute: typeof AppPaymentsAccountsRoute
   AppPaymentsBuyerPaymentsRoute: typeof AppPaymentsBuyerPaymentsRoute
   AppPaymentsSellerPayoutsRoute: typeof AppPaymentsSellerPayoutsRoute
+  AppPaymentsSettlementPayoutsRoute: typeof AppPaymentsSettlementPayoutsRoute
   AppPeoplePersonIdRoute: typeof AppPeoplePersonIdRoute
   AppPeopleBankDetailsRoute: typeof AppPeopleBankDetailsRoute
   AppPeopleNewRoute: typeof AppPeopleNewRoute
@@ -1338,6 +1359,7 @@ const AppRouteChildren: AppRouteChildren = {
   AppPaymentsAccountsRoute: AppPaymentsAccountsRoute,
   AppPaymentsBuyerPaymentsRoute: AppPaymentsBuyerPaymentsRoute,
   AppPaymentsSellerPayoutsRoute: AppPaymentsSellerPayoutsRoute,
+  AppPaymentsSettlementPayoutsRoute: AppPaymentsSettlementPayoutsRoute,
   AppPeoplePersonIdRoute: AppPeoplePersonIdRoute,
   AppPeopleBankDetailsRoute: AppPeopleBankDetailsRoute,
   AppPeopleNewRoute: AppPeopleNewRoute,

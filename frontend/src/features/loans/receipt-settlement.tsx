@@ -55,14 +55,29 @@ import { useAppDispatch, useAppSelector } from '@/store/hooks';
 import { portion, settlementTone } from './settlement-parts';
 
 /** Who sees a receipt's settlements: the office, Output among them. */
-const OFFICE = new Set(['super_admin', 'admin', 'accounts', 'auditor', 'output']);
+const OFFICE = new Set([
+  'super_admin',
+  'admin',
+  'accounts',
+  'auditor',
+  'output',
+]);
 /** Settlements still being agreed. */
 const OPEN = new Set(['submitted', 'offered', 'countered', 'agreed']);
+type OpenStatus = 'submitted' | 'offered' | 'countered' | 'agreed';
+/** The offers and answers there can be: Output offers or accepts; the seller asks more, accepts or turns down. */
+type StepKey =
+  | 'output.offered'
+  | 'output.agreed'
+  | 'seller.countered'
+  | 'seller.agreed'
+  | 'seller.rejected';
 
 type Step = 'offer' | 'return' | 'counter' | 'accept' | 'reject' | 'confirm';
 
 /**
- * On a Loan Settlement receipt, or one with settlements: for Output, the
+ * On a Loan Settlement receipt, or one with settlements (the seller's
+ * receipt after one, For Sale again, or what WeGro took): for Output, the
  * way to offer terms for the seller's WeGro loan, answer the seller and
  * confirm what both agreed, or hand the receipt back; for the seller, the
  * terms to accept, turn down or ask a higher price for; for both, what was
@@ -76,20 +91,29 @@ export function ReceiptSettlementCard({
   const user = useAppSelector((s) => s.session.user!);
   const office = OFFICE.has(user.role);
   const mine = r.owner.id === user.id && holdsRole(user, 'seller');
-  const settling = r.purpose === 'loan_settlement';
-  // Sellers see their own Loan Settlement receipts; the office every such one.
-  if (!settling || !(office || mine)) return null;
-  return <Settlement receiptId={r.id} office={office} seller={mine} />;
+  // Sellers see their own receipts' settlements; the office every one's.
+  if (!(office || mine)) return null;
+  return (
+    <Settlement
+      receiptId={r.id}
+      office={office}
+      seller={mine}
+      settling={r.purpose === 'loan_settlement'}
+    />
+  );
 }
 
 function Settlement({
   receiptId,
   office,
   seller,
+  settling,
 }: {
   receiptId: string;
   office: boolean;
   seller: boolean;
+  /** Chosen for Loan Settlement now; else shown only for what was done. */
+  settling: boolean;
 }) {
   const { t } = useTranslation();
   const fmt = useFormat();
@@ -104,6 +128,8 @@ function Settlement({
   const query = useSettlementsForReceiptQuery({ receiptId });
   if (!query.data) return null;
   const v = query.data.data;
+  // Once settled the rest is For Sale again: what was done stays shown.
+  if (!settling && v.settlements.length === 0) return null;
   const open = v.settlements.find((s) => OPEN.has(s.status));
   const done = v.settlements.filter((s) => !OPEN.has(s.status));
   const output = actsAs(role, 'output');
@@ -134,7 +160,7 @@ function Settlement({
         <CardDescription>
           {open
             ? t(
-                `settlements.${office ? 'officeStep' : 'sellerStep'}.${open.status}`,
+                `settlements.${office ? 'officeStep' : 'sellerStep'}.${open.status as OpenStatus}`,
               )
             : v.settleable
               ? t(office ? 'settlements.officeText' : 'settlements.sellerText')
@@ -253,9 +279,7 @@ function Settlement({
           text={t('settlements.acceptText', {
             price: fmt.taka(open.pricePerKg ?? '0'),
           })}
-          confirm={t(
-            seller ? 'settlements.accept' : 'settlements.acceptPrice',
-          )}
+          confirm={t(seller ? 'settlements.accept' : 'settlements.acceptPrice')}
           done={t('settlements.agreed')}
           onSubmit={() => accept({ id: open.id }).unwrap()}
           onClose={() => setStep(null)}
@@ -286,19 +310,21 @@ function Settlement({
   );
 }
 
-/** The terms on the table: the price, what WeGro takes, its commission, and the rest. */
+/**
+ * The terms on the table: the price, what WeGro takes, its commission, and
+ * the rest. Every settlement past its first record carries them.
+ */
 function Terms({ settlement: s }: { settlement: SettlementDto }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  if (!s.pricePerKg || !s.amountOwed) return null;
   const extra = toPoisha(s.extra ?? '0');
   const owes = toPoisha(s.stillOwed ?? '0');
   return (
     <div className="grid gap-1 text-sm">
       <p className="font-medium">
         {t('settlements.terms', {
-          price: fmt.taka(s.pricePerKg),
-          owed: fmt.taka(s.amountOwed),
+          price: fmt.taka(s.pricePerKg!),
+          owed: fmt.taka(s.amountOwed!),
         })}
       </p>
       <p>
@@ -314,9 +340,7 @@ function Terms({ settlement: s }: { settlement: SettlementDto }) {
         })}
       </p>
       {extra > 0n && (
-        <p>
-          {t('settlements.previewExtra', { amount: fmt.taka(s.extra!) })}
-        </p>
+        <p>{t('settlements.previewExtra', { amount: fmt.taka(s.extra!) })}</p>
       )}
       {owes > 0n && (
         <p>
@@ -331,13 +355,12 @@ function Terms({ settlement: s }: { settlement: SettlementDto }) {
 export function Steps({ steps }: { steps: SettlementStepDto[] }) {
   const { t } = useTranslation();
   const fmt = useFormat();
-  if (steps.length === 0) return null;
   return (
     <ol className="grid gap-1 text-sm">
       {steps.map((x, i) => (
         <li key={i} className="grid gap-0.5">
           <span>
-            {t(`settlements.step.${x.side}.${x.step}`, {
+            {t(`settlements.step.${`${x.side}.${x.step}` as StepKey}`, {
               price: fmt.taka(x.pricePerKg ?? '0'),
             })}
           </span>
@@ -528,7 +551,7 @@ function OfferDialog({
 
   return (
     <Dialog open onOpenChange={(o) => !o && onClose()}>
-      <DialogContent>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg">
         <form
           onSubmit={(e) => void submit(e)}
           noValidate

@@ -59,8 +59,14 @@ export const QUEUE_LIST: Record<QueueKey, Target> = {
   'loans.to-recommend': { to: '/loans' },
   'loans.to-disburse': { to: '/loans' },
   'settlements.to-offer': { to: '/loans/settlements' },
-  'settlements.to-answer': { to: '/loans/settlements', search: { tab: 'open' } },
-  'settlements.to-confirm': { to: '/loans/settlements', search: { tab: 'open' } },
+  'settlements.to-answer': {
+    to: '/loans/settlements',
+    search: { tab: 'open' },
+  },
+  'settlements.to-confirm': {
+    to: '/loans/settlements',
+    search: { tab: 'open' },
+  },
   'settlement-payouts.to-pay': { to: '/payments/settlement-payouts' },
   'my-loans.due': { to: '/loans', search: { tab: 'active' } },
   'my-trades.to-pay': { to: '/exchange/trades', search: { tab: 'awaiting' } },

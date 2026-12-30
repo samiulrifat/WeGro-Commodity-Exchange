@@ -240,6 +240,7 @@ describe('Dashboard (node + database)', () => {
           k !== 'surveillance.open' &&
           !k.startsWith('trade-proofs.') &&
           !k.startsWith('payouts.') &&
+          !k.startsWith('settlement-payouts.') &&
           !k.startsWith('loans.') &&
           !k.startsWith('settlements.'),
       ),

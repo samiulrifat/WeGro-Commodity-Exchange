@@ -72,6 +72,8 @@ describe('Loan settlements (node + database)', () => {
       http.post(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
     put: (path: string, body: object) =>
       http.put(`/api${path}`).auth(token, { type: 'bearer' }).send(body),
+    delete: (path: string) =>
+      http.delete(`/api${path}`).auth(token, { type: 'bearer' }),
   });
 
   async function day(offset = 0): Promise<string> {
@@ -371,6 +373,23 @@ describe('Loan settlements (node + database)', () => {
     await as(t.admin)
       .post(`/participants/${user.seller.id}/bank-account/verify`)
       .expect(200);
+    // A cost put on by mistake comes off again.
+    const wrong = (
+      await as(t.accounts)
+        .post(`/settlement-payouts/${id}/costs`, {
+          description: 'Entered twice',
+          amount: '10',
+        })
+        .expect(201)
+    ).body.data as { costs: { id: string }[]; finalPayable: string };
+    expect(wrong.finalPayable).toBe('2662.00');
+    const removed = (
+      await as(t.accounts)
+        .delete(`/settlement-payouts/${id}/costs/${wrong.costs[0]!.id}`)
+        .expect(200)
+    ).body.data as { costs: unknown[]; finalPayable: string };
+    expect(removed.costs).toEqual([]);
+    expect(removed.finalPayable).toBe('2672.00');
     await as(t.accounts)
       .post(`/settlement-payouts/${id}/costs`, {
         description: 'Bags and loading',
@@ -602,6 +621,8 @@ describe('Loan settlements (node + database)', () => {
     expect(offered.loans).toEqual([
       expect.objectContaining({ id: loan.id, partlySettled: false }),
     ]);
+    // Output opens the WeGro loan it settles.
+    await as(t.output).get(`/loans/${loan.id}`).expect(200);
     await offer(first, '10000', '30', t.output, {
       loanId: loan.id,
       loanReference: 'WG-LN-BOTH',
