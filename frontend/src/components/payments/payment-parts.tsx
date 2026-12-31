@@ -45,7 +45,7 @@ export function PayTo({
     usePaymentAccountsInUseQuery({ for: 'balances' }).data?.data ?? [];
   return (
     <Card className="overflow-hidden p-0">
-      <div className="flex items-center gap-2 bg-ink px-5 py-4 text-white">
+      <div className="flex items-center gap-2 bg-banner px-5 py-4 text-banner-foreground">
         <Landmark aria-hidden className="size-5" />
         <h2 className="font-semibold">{t('booking.payTo')}</h2>
       </div>

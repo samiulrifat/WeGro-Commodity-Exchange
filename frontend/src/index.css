@@ -4,9 +4,16 @@
 @import '@fontsource-variable/manrope';
 @import '@fontsource-variable/noto-sans-bengali';
 
-/* Dark mode comes later: every colour below is a token, so a .dark block
-   redefining them is all it will take. */
-@custom-variant dark (&:is(.dark *));
+/* Dark mode: the sun and moon switch (components/theme-switch.tsx) puts
+   .dark on <html>, and the .dark block below gives every token a shade that
+   stands out on a dark background. On screen only: printing is always light. */
+@custom-variant dark {
+  @media screen {
+    &:is(.dark *) {
+      @slot;
+    }
+  }
+}
 
 /*
  * WeGro palette, from the logo and WeGro's current product. Where a product
@@ -90,12 +97,20 @@
   --danger-soft: var(--wegro-red-50);
   --danger-on-soft: var(--wegro-red-700);
   --neutral: var(--wegro-grey-500);
+  /* Text on the solid fills above (status pills, the unread count). */
+  --warning-foreground: #ffffff;
+  --danger-foreground: #ffffff;
+  --neutral-foreground: #ffffff;
 
   --chart-1: var(--wegro-green-700);
   --chart-2: var(--wegro-leaf-500);
   --chart-3: var(--wegro-amber-500);
   --chart-4: var(--wegro-orange-500);
   --chart-5: #8a949c;
+  /* Price and trend charts: the line, the bars and the quiet bars. */
+  --chart-strong: var(--wegro-green-800);
+  --chart-bar: var(--wegro-green-500);
+  --chart-soft: var(--wegro-green-200);
 
   --radius: 0.5rem;
 
@@ -116,6 +131,88 @@
   --ink: var(--wegro-ink);
   --ink-hover: var(--wegro-green-900);
   --ink-foreground: #ffffff;
+  /* Headers that carry a page's main figures: the receipt, where to pay. */
+  --banner: var(--wegro-ink);
+  --banner-foreground: #ffffff;
+}
+
+/*
+ * Dark: the same hues, lightened until they shine on the near-black green
+ * background. Every text pair is WCAG AA (4.5:1) or better; solid fills that
+ * carry text (buttons, pills, the selected chips) turn light and their text
+ * dark, so nothing fades into the page.
+ */
+@media screen {
+  .dark {
+    color-scheme: dark;
+
+    --background: #0f1716;
+    --foreground: #e7eeec; /* 14:1 on cards */
+    --card: #151f1d;
+    --card-foreground: #e7eeec;
+    --popover: #151f1d;
+    --popover-foreground: #e7eeec;
+    --primary: #8cc63f; /* leaf, lightened: 8:1 as text, dark text on it 8.9:1 */
+    --primary-hover: #a0d65a;
+    --primary-foreground: #0f1716;
+    --secondary: #173a32;
+    --secondary-foreground: #9fdcc9;
+    --muted: #1c2725;
+    --muted-foreground: #a5b3af; /* 7.7:1 on cards */
+    --accent: #173a32;
+    --accent-foreground: #b9e8d9;
+    --destructive: #ff7a70;
+    --destructive-on-soft: #ff9a92;
+    --border: #2c3a37;
+    --input: #55635f;
+    --ring: #8cc63f;
+
+    --brand: #5cc8a8; /* logo green, lightened: 8.2:1 */
+    --brand-foreground: #04221f;
+    --success: #5cc8a8;
+    --success-soft: #12302a;
+    --warning: #f2a65a;
+    --warning-strong: #f7b26b;
+    --warning-soft: #33230f;
+    --warning-on-soft: #f6bb7c;
+    --warning-foreground: #1f1405;
+    --danger: #ff7a70;
+    --danger-soft: #3b1715;
+    --danger-on-soft: #ff9a92;
+    --danger-foreground: #2a0907;
+    --neutral: #a3acb6;
+    --neutral-foreground: #111827;
+
+    --chart-1: #5cc8a8;
+    --chart-2: #8cc63f;
+    --chart-3: #f7922a;
+    --chart-4: #f47a52;
+    --chart-5: #8a949c;
+    --chart-strong: #5cc8a8;
+    --chart-bar: #3f9e83;
+    --chart-soft: #2f5f53;
+
+    --sidebar: #121b19;
+    --sidebar-foreground: #e7eeec;
+    --sidebar-primary: #5cc8a8;
+    --sidebar-primary-foreground: #04221f;
+    --sidebar-accent: #173a32;
+    --sidebar-accent-foreground: #b9e8d9;
+    --sidebar-border: #2c3a37;
+    --sidebar-ring: #8cc63f;
+
+    --nav-active: #2e4a14;
+    --nav-active-foreground: #e4f3cc;
+
+    /* Ink turns light: the sign-in button, the selected chips, the receipt
+       banner, with dark text on them (13.6:1). */
+    --ink: #dcebe6;
+    --ink-hover: #c4ddd5;
+    --ink-foreground: #04221f;
+    /* The receipt and pay-to headers stay deep WeGro green, white text 9:1. */
+    --banner: #134a3f;
+    --banner-foreground: #ffffff;
+  }
 }
 
 @theme inline {
@@ -137,10 +234,15 @@
   --color-danger-soft: var(--danger-soft);
   --color-danger-on-soft: var(--danger-on-soft);
   --color-neutral: var(--neutral);
+  --color-neutral-foreground: var(--neutral-foreground);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-danger-foreground: var(--danger-foreground);
   --color-wegro-leaf: var(--wegro-leaf-500);
   --color-ink: var(--ink);
   --color-ink-hover: var(--ink-hover);
   --color-ink-foreground: var(--ink-foreground);
+  --color-banner: var(--banner);
+  --color-banner-foreground: var(--banner-foreground);
   --color-nav-active: var(--nav-active);
   --color-nav-active-foreground: var(--nav-active-foreground);
   --color-wegro-amber: var(--wegro-amber-500);

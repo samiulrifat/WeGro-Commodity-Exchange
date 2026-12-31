@@ -105,6 +105,8 @@ data?.meta; // { page, limit, total, totalPages }
 
 English by default; the `EN | বাংলা` switch changes the whole app at once. The choice is remembered on the device and, once signed in, saved to the account, where notifications and SMS use it too.
 
+Light or dark: the sun and moon switch beside `EN | বাংলা` (`components/theme-switch.tsx`, `lib/theme.ts`). Until it is used the app follows the device's own setting; the pick is kept on that device only (`wegro.theme`), and a small script in `index.html` sets it before the first paint, so a dark page never flashes white. The dark colours are the `.dark` block in `src/index.css`: WeGro's greens, leaf and amber brightened for a deep green-black page, every text pair WCAG AA or better. Solid fills that carry text use their `*-foreground` colour, never a fixed white, so a pill or button keeps its text readable in both themes. Printing is always light.
+
 - Words live in [src/i18n/en.ts](src/i18n/en.ts) and [bn.ts](src/i18n/bn.ts). English is the source of every key: the type check fails if Bengali misses one, and a test checks both fill in the same values. Bengali is downloaded only when chosen.
 - Every error code, input rule and notification kind from the backend must be worded: `npm run api:generate` writes the backend's lists to `src/api/generated/codes.ts`, and the type check fails until both languages have them.
 - English labels (menus, titles, buttons, tabs, headings, fields, statuses) are in Title Case with formal wording; sentences are in sentence case.
@@ -155,7 +157,7 @@ What keeps it fast, and should be kept:
 | `lenders.spec.ts` | The super admin registers a staff member at the sample partner bank; the demo lender, who works there too, sees the newcomer among its staff |
 | `loans.spec.ts` | The demo seller applies to Bangladesh Krishi Bank from a fresh New Loan receipt; the bank's staff member approves it, then marks it repaid, and the receipt is For Sale again. Then a WeGro application: Operations records it, CRM offers less than asked, the seller accepts, and Accounts disburses it |
 | `settlements.spec.ts` | Output offers ৳30 a kg for a seller's outside WeGro loan of 10,000 on a fresh 1,000 kg Loan Settlement receipt; the seller asks ৳32, Output accepts and confirms (WeGro takes 400 kg with its 1% commission, ৳2,672 over for Accounts in Settlement Payouts, 600 kg stays For Sale) and returns another receipt to its seller, who must choose again; then Output pays off the seller's running WeGro loan with another receipt, picking it, the seller accepts and Output confirms: the loan is repaid and its crop For Sale again; then an admin sells and collects WeGro's own crop |
-| `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page and the public price pages in both languages and on every role's menu pages and one record of each kind; on the phone also 44 px targets and no sideways scrolling |
+| `accessibility.spec.ts` | axe (WCAG 2.1 AA) on the sign-in page and the public price pages in both languages and on every role's menu pages and one record of each kind, in the light theme and again in the dark one; on the phone also 44 px targets and no sideways scrolling |
 | `bengali.spec.ts` | The same pages in Bengali, the public price pages too: no English sentence or English dictionary string shows, nothing scrolls sideways |
 
 The checks themselves (axe, small targets, English in Bengali) live in [e2e/checks.ts](e2e/checks.ts), so the stories run them on the dialogs and records the sweeps cannot reach.

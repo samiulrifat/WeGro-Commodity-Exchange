@@ -144,7 +144,7 @@ function Header({ receipt: r }: { receipt: ReceiptDetailDto }) {
       : r.produce.name;
   const left = daysLeft(r.expiresOn);
   return (
-    <section className="grid gap-4 rounded-2xl bg-ink p-5 text-white sm:p-8">
+    <section className="grid gap-4 rounded-2xl bg-banner p-5 text-banner-foreground sm:p-8">
       <ReceiptStatus receipt={r} />
       <div className="grid gap-1">
         <h1 className="text-2xl font-bold sm:text-4xl">
@@ -154,22 +154,25 @@ function Header({ receipt: r }: { receipt: ReceiptDetailDto }) {
             unit: r.produce.unit,
           })}
         </h1>
-        <p className="text-white/85">
+        <p className="text-banner-foreground/85">
           {receiptNumber(r.id)} · {r.site.name}
         </p>
       </div>
-      <p className="text-white/85">
-        <span className="font-semibold text-white" translate="no">
+      <p className="text-banner-foreground/85">
+        <span className="font-semibold text-banner-foreground" translate="no">
           {r.owner.kind === 'lender' && bengali
             ? (r.owner.nameBn ?? r.owner.name)
             : r.owner.name}
         </span>
         {r.owner.kind === 'lender' && (
-          <span className="text-white/85"> · {t('warehouse.lenderHeld')}</span>
+          <span className="text-banner-foreground/85">
+            {' '}
+            · {t('warehouse.lenderHeld')}
+          </span>
         )}
       </p>
       {expiringSoon(r) && (
-        <p className="w-fit rounded-lg bg-warning px-3 py-1.5 text-sm font-semibold text-white">
+        <p className="w-fit rounded-lg bg-warning px-3 py-1.5 text-sm font-semibold text-warning-foreground">
           {t('warehouse.daysLeft', { count: left })}
         </p>
       )}

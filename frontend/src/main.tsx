@@ -5,11 +5,13 @@ import { captureInstallOffer } from '@/app/pwa/install';
 import { watchConnection } from '@/app/session';
 import { startEarly } from '@/app/startup';
 import { initI18n } from '@/i18n';
+import { watchTheme } from '@/lib/theme';
 import { store } from '@/store/store';
 import './index.css';
 
 // Before anything renders: the browser makes its install offer only once.
 captureInstallOffer();
+watchTheme();
 watchConnection(store);
 // The session and the first page's code, while the language loads.
 startEarly(store);

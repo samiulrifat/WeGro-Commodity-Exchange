@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { LanguageSwitch } from '@/components/language-switch';
+import { ThemeSwitch } from '@/components/theme-switch';
 import { Logo } from '@/components/logo';
 import { cn } from '@/lib/utils';
 import { OfflineBanner } from '../pwa/offline-banner';
@@ -26,8 +27,9 @@ export function AuthPage({
   return (
     <div className="flex min-h-dvh flex-col bg-muted">
       <OfflineBanner />
-      <div className="flex justify-end p-4 sm:px-6">
+      <div className="flex items-center justify-end gap-2 p-4 sm:px-6">
         <LanguageSwitch />
+        <ThemeSwitch />
       </div>
       <main className="flex flex-1 flex-col items-center gap-6 px-4 pb-10 sm:justify-center">
         <div

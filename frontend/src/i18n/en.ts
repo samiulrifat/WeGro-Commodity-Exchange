@@ -20,6 +20,9 @@ import type { RevocationReason } from '@/api/generated/participants';
  * (a produce, a measurement) arrive in the reader's language already.
  */
 export const en = {
+  theme: {
+    dark: 'Dark Mode',
+  },
   language: {
     label: 'Language',
     notSaved:

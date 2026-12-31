@@ -76,7 +76,7 @@ export function ReceiptPrint({
       <article className="grid gap-[8mm] text-[11pt] leading-snug">
         <header className="flex items-start justify-between gap-[6mm] border-b-2 border-black pb-[4mm]">
           <div className="grid gap-[2mm]">
-            <Logo className="h-[12mm]" />
+            <Logo onDark={false} className="h-[12mm]" />
             <h1 className="text-[20pt] font-bold">
               {t('warehouse.receiptTitle')}
             </h1>

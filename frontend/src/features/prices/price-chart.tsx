@@ -62,14 +62,14 @@ export function PriceChart({ history: h }: { history: PriceHistoryDto }) {
         <span className="inline-flex items-center gap-1.5">
           <span
             className="h-0.5 w-4 rounded"
-            style={{ background: 'var(--wegro-green-800)' }}
+            style={{ background: 'var(--chart-strong)' }}
           />
           {t('prices.closeLine')}
         </span>
         <span className="inline-flex items-center gap-1.5">
           <span
             className="h-3 w-2 rounded-sm"
-            style={{ background: 'var(--wegro-green-200)' }}
+            style={{ background: 'var(--chart-soft)' }}
           />
           {t('prices.volumeBars')}
         </span>
@@ -112,11 +112,7 @@ export function PriceChart({ history: h }: { history: PriceHistoryDto }) {
               <g key={d.day}>
                 <path
                   d={columnPath(x(i) - bar / 2, volTop + VOL_H - hgt, bar, hgt)}
-                  fill={
-                    active === i
-                      ? 'var(--wegro-green-500)'
-                      : 'var(--wegro-green-200)'
-                  }
+                  fill={active === i ? 'var(--chart-bar)' : 'var(--chart-soft)'}
                 />
                 {(last - i) % every === 0 && (
                   <text
@@ -142,7 +138,7 @@ export function PriceChart({ history: h }: { history: PriceHistoryDto }) {
           <path
             d={line}
             fill="none"
-            stroke="var(--wegro-green-800)"
+            stroke="var(--chart-strong)"
             strokeWidth={2}
             strokeLinejoin="round"
           />
@@ -151,7 +147,7 @@ export function PriceChart({ history: h }: { history: PriceHistoryDto }) {
               cx={x(active ?? 0)}
               cy={y(Number(days[active ?? 0]!.close))}
               r={4}
-              fill="var(--wegro-green-800)"
+              fill="var(--chart-strong)"
             />
           )}
           {active !== null && (

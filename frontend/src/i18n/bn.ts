@@ -5,6 +5,9 @@ import type { Translation } from './en';
  * release (NFR-8, TODO item 24).
  */
 export const bn: Translation = {
+  theme: {
+    dark: 'ডার্ক মোড',
+  },
   language: {
     label: 'ভাষা',
     notSaved:

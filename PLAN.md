@@ -141,6 +141,7 @@ Carried over from WeGro and kept working throughout:
 - **Notifications** for each step: QC issued, receipt issued, order filled (fully or partly), order expired, payment accepted or rejected, trade paid or lapsed, seller paid, loan decided or closed, loan settled, collection ready, alert raised. Everyone connected is told and the person who did the action is not, except of their own order filling: both sides of a trade are told.
 - **Dashboards** per role, **audit** history checked against the ledger, **system status**.
 - **English and বাংলা** everywhere, with Bengali digits and ৳ amounts.
+- **Light and dark**, by a sun and moon switch beside EN | বাংলা. It follows the device's own setting until the person picks, and the pick is kept on that device. The dark colours are WeGro's own greens, leaf and amber, brightened to stand out on a deep green-black page; every text and button stays as readable as in light. Printing is always light.
 
 ---
 
@@ -153,7 +154,7 @@ Carried over from WeGro and kept working throughout:
 - Each person has their own ledger key, held by the platform. Contracts identify people by participant id.
 - Quality is a separate product, never a grade field.
 - Errors and notifications travel as codes and are translated in the app.
-- The frontend keeps WeGro's look: same shell, components, brand, theme and language switch. New screens (order book, price page, payments, loans) are built from those parts.
+- The frontend keeps WeGro's look: same shell, components, brand, theme and language switch. New screens (order book, price page, payments, loans) are built from those parts. Dark mode is the same look in WeGro's colours brightened, not a restyle.
 - Every list has a search box with a Find button.
 
 ---

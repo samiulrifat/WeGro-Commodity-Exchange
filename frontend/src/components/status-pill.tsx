@@ -16,14 +16,26 @@ const pill = cva(
       appearance: { solid: '', soft: '' },
     },
     compoundVariants: [
-      { tone: 'success', appearance: 'solid', class: 'bg-brand text-white' },
-      { tone: 'neutral', appearance: 'solid', class: 'bg-neutral text-white' },
+      {
+        tone: 'success',
+        appearance: 'solid',
+        class: 'bg-brand text-brand-foreground',
+      },
+      {
+        tone: 'neutral',
+        appearance: 'solid',
+        class: 'bg-neutral text-neutral-foreground',
+      },
       {
         tone: 'warning',
         appearance: 'solid',
-        class: 'bg-warning text-white',
+        class: 'bg-warning text-warning-foreground',
       },
-      { tone: 'danger', appearance: 'solid', class: 'bg-danger text-white' },
+      {
+        tone: 'danger',
+        appearance: 'solid',
+        class: 'bg-danger text-danger-foreground',
+      },
       {
         tone: 'success',
         appearance: 'soft',

@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { useTranslation } from 'react-i18next';
 import { LanguageSwitch } from '@/components/language-switch';
+import { ThemeSwitch } from '@/components/theme-switch';
 import { Logo } from '@/components/logo';
 import { buttonVariants } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
@@ -26,6 +27,7 @@ export function PublicFrame({ children }: { children: ReactNode }) {
         </Link>
         <div className="flex flex-wrap items-center gap-2">
           <LanguageSwitch />
+          <ThemeSwitch />
           <Link
             to="/sign-in"
             className={cn(

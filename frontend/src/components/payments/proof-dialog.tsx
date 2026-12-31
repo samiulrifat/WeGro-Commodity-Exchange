@@ -177,7 +177,7 @@ export function ProofDialog({
                   className={cn(
                     'min-h-11 rounded-full border px-5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                     method === m
-                      ? 'border-brand bg-brand text-white'
+                      ? 'border-brand bg-brand text-brand-foreground'
                       : 'bg-card hover:bg-muted',
                   )}
                 >

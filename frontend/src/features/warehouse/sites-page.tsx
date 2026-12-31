@@ -109,7 +109,7 @@ export function SitesPage({ search }: { search: SiteListSearch }) {
                 className={cn(
                   'min-h-11 shrink-0 rounded-full border px-5 text-sm font-semibold outline-none focus-visible:ring-3 focus-visible:ring-ring/50',
                   state === x
-                    ? 'border-ink bg-ink text-white'
+                    ? 'border-ink bg-ink text-ink-foreground'
                     : 'bg-card hover:bg-muted',
                 )}
               >

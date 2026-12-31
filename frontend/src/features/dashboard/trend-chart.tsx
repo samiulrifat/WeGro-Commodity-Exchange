@@ -113,9 +113,7 @@ export function TrendChart({
                   <path
                     d={columnPath(x, y(v), bar, h)}
                     fill={
-                      shown === i
-                        ? 'var(--wegro-green-800)'
-                        : 'var(--wegro-green-500)'
+                      shown === i ? 'var(--chart-strong)' : 'var(--chart-bar)'
                     }
                   />
                 )}
